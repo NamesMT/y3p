@@ -12,6 +12,17 @@ import { fillable, fillEntry } from './fill/entry'
 import { problemOf, takeProblem } from './fill/problem'
 import { siteToRemember } from './fill/remember'
 
+interface Question {
+  /** Another one for each question, also about the same entry */
+  turn: number
+  /** Of the vault */
+  number: number
+  id: string
+  website: string
+  /** The user wants it filled now, so a yes does that too. */
+  fills?: boolean
+}
+
 /** In milliseconds: how long the list says that something was filled. */
 const SAID = 5000
 
@@ -63,8 +74,13 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
   // Filling.
 
   const problem = shallowRef<PopupProblem | null>(null)
-  /** `fills`: the user wants it filled now, so a yes does that too. */
-  const question = shallowRef<{ number: number, id: string, website: string, fills?: boolean } | null>(null)
+  const question = shallowRef<Question | null>(null)
+  /** Goes up with each question and each end of one, so that a late one does not appear. */
+  let turn = 0
+  function ask(asks: Omit<Question, 'turn'> | null): void {
+    turn++
+    question.value = asks && { ...asks, turn }
+  }
   /** That, with the entry as it is now. Another page can throw the entry away or give it a website meanwhile. */
   const asked = computed(() => {
     const entry = question.value && vaults.entries(question.value.number).value.find(({ id }) => id === question.value!.id)
@@ -97,7 +113,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     if (filling.value !== null || tab.value?.id === undefined)
       return
     filling.value = id
-    question.value = null
+    ask(null)
     // Before trying again: only then is it new when it comes back.
     problem.value = null
     say(null)
@@ -161,12 +177,12 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     }
     if (isAsked)
       return 'waits'
-    question.value = {
+    ask({
       number,
       id,
       website: address,
       fills: true,
-    }
+    })
     return 'asks'
   }
 
@@ -185,16 +201,16 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
       return
     const { number } = current.value!
     const entry = entryOf(id)
-    question.value = null
+    ask(null)
+    const mine = turn
     if (!entry)
       return
     // The page can have changed since the popup opened.
     await look()
     const isWanted = await deviceSettings.getValue().then(({ rememberWebsites }) => rememberWebsites, () => false)
     const address = await siteToRemember(entry, tab.value?.url, isWanted)
-    // Or another entry was chosen meanwhile.
-    if (address && !question.value && current.value?.number === number && current.value.open)
-      question.value = { number, id, website: address }
+    if (address && turn === mine && current.value?.number === number && current.value.open)
+      ask({ number, id, website: address })
   }
 
   async function allow(): Promise<void> {
@@ -207,7 +223,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
       await vaults.run(number, 'addWebsite', entry.id, website)
       if (question.value !== answered)
         return
-      question.value = null
+      ask(null)
       if (fills) {
         // The vault says it only later.
         await fillOn({
@@ -229,13 +245,16 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
   }
 
   // It names the page too.
-  watch(website, () => question.value = null)
+  watch(website, (now) => {
+    if (question.value && question.value.website !== now)
+      ask(null)
+  })
   // It names an entry, so it goes with the vault.
   watch([
     () => current.value?.number,
     () => current.value?.open,
   ], () => {
-    question.value = null
+    ask(null)
     say(null)
   }, { flush: 'sync' })
   onScopeDispose(() => clearTimeout(timer))
@@ -266,7 +285,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     asked,
     copied,
     allow,
-    refuse: () => void (question.value = null),
+    refuse: () => ask(null),
     /** The way on of its own problem. `false` if it is not from here. */
     act(given: PopupProblem): boolean {
       if (given !== problem.value)

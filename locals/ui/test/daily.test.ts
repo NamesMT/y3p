@@ -609,10 +609,15 @@ describe('around the list', () => {
     const page = await openPopup('choose-another')
     expect(await text(page, '[role=group]')).toMatch(/This entry is for github\.com\. Don’t allow Allow and fill Fill once$/)
     expect(await focused(page)).toBe('Don’t allow')
+    // The focus went past the warning.
+    expect(await spoken(page)).toContain('This entry is for github.com.')
     await page.key('Enter', { ctrl: true })
-    // In one go, or a slow computer would take too long for it.
     await page.eval(() => {
+      // As if no time had passed, however slow the computer is
+      const { now } = performance
+      performance.now = () => 0
       document.querySelectorAll<HTMLElement>('[role=group] button').forEach((button, index) => index && button.click())
+      performance.now = now
     })
     expect(await events(page)).toEqual([])
     await expect.poll(async () => {

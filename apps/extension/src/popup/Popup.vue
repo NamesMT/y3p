@@ -235,7 +235,7 @@ function settle() {
         </template>
       </EntryList>
       <template v-if="asked" #bottom>
-        <RememberSite :key="`${asked.id} ${asked.entry.websites.length}`" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @once="filler.fillOnce" @refuse="filler.refuse" />
+        <RememberSite :key="`${asked.turn} ${asked.entry.websites.length}`" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @once="filler.fillOnce" @refuse="filler.refuse" />
       </template>
     </PopupFrame>
   </PageParts>

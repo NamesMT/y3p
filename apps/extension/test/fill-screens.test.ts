@@ -297,6 +297,54 @@ describe('the popup of the shortcut', () => {
     await shows(popup, `Filled on ${website.slice(8)}.`)
     expect(await valuesIn(page)).toEqual({ user: 'ada', pass: PASSWORD })
     await expect.poll(() => websites(number)).toEqual([website])
+    await expect.poll(() => text(popup), { timeout: 10_000 }).not.toContain('Filled on')
+    expect(await text(popup)).not.toContain('Password copied.')
+  })
+
+  it('gives the focus back to the search field, also if nothing had it', async () => {
+    const { popup } = await pressOn()
+    await popup.eval(() => (document.activeElement as HTMLElement).blur())
+    await popup.click('[role=row] b')
+    await shows(popup, 'Allow filling Shop on')
+    await popup.key('Escape')
+    await expect.poll(() => popup.eval(() => (document.activeElement as HTMLInputElement).type)).toBe('search')
+    expect(await text(popup)).not.toContain('Allow filling')
+  })
+
+  it('counts the time anew when the question to remember becomes the one to fill', async () => {
+    const { page } = await start(CODE, () => [
+      { kind: 'code', name: 'Shop', website: 'https://elsewhere.example' },
+    ])
+    await app.eval(() => chrome.action.setPopup({ popup: 'popup.html' }))
+    await page.key('F', { alt: true, shift: true })
+    const popup = await browser.popup()
+    opened.push(popup)
+    await shows(popup, 'Choose an entry')
+    await popup.eval(() => {
+      const { clipboard } = navigator
+      const write = clipboard.writeText.bind(clipboard)
+      clipboard.writeText = () => {
+        clipboard.writeText = write
+        return Promise.reject(new Error('Refused'))
+      }
+    })
+    await popup.click('[role=row] b')
+    await shows(popup, 'Try again')
+    await press(popup, 'Don’t allow')
+    await press(popup, 'Try again')
+    await shows(popup, 'Allow filling Shop on')
+    expect(await text(popup)).not.toContain('Fill once')
+    await sleep(800)
+    // In one go: the click on the entry, and one on the button that this brings.
+    await popup.eval(async () => {
+      document.querySelector<HTMLElement>('[role=row] b')!.click()
+      await new Promise(resolve => setTimeout(resolve))
+      Array.from(document.querySelectorAll('button')).find(({ textContent }) => textContent.trim() === 'Fill once')!.click()
+    })
+    await sleep(300)
+    expect(await valuesIn(page)).toEqual({ code: '' })
+    await shows(popup, 'This entry is for elsewhere.example.')
+    expect(await popup.eval(() => document.activeElement!.textContent.trim())).toBe('Don’t allow')
   })
 
   it('takes a second click on the entry as a yes', async () => {
