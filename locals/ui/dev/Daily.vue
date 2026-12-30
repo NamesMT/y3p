@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EntryType } from '@y3p/core'
-import type { EntryView, LockAfter, Outcome, PopupProblem, Shown } from '../src/index'
+import type { CopyHow, EntryView, LockAfter, Outcome, PopupProblem, Shown } from '../src/index'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import {
   Button,
@@ -96,8 +96,10 @@ function turn(id: string) {
   opened.value = opened.value.symmetricDifference(new Set([id]))
 }
 
-function copy(id: string, withCtrl: boolean) {
-  note(withCtrl ? 'copyWithCtrl' : 'copy', id)
+function copy(id: string, how?: CopyHow) {
+  note(how === 'withCtrl'
+    ? 'copyWithCtrl'
+    : 'copy', id)
   const entry = entries.value.find(entry => entry.id === id)!
   outcome.value = state.refuses
     ? { id, type: 'copyFailed' }

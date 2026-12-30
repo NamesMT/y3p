@@ -33,9 +33,17 @@ const isOfAnother = computed(() => entry.websites.length > 0)
 const box = useTemplateRef('box')
 let before: Element | null = null
 onMounted(() => {
-  speak(t('popup.allowQuestion', question.value))
+  // The focus goes past the warning, so it is spoken too.
+  speak([
+    t('popup.allowQuestion', question.value),
+    isOfAnother.value && t('popup.entryIsFor', {
+      websites: listText(known.value),
+    }),
+  ].filter(Boolean).join(' '))
   if (fills) {
-    before = document.activeElement
+    before = document.activeElement === document.body
+      ? document.querySelector('input[type=search]')
+      : document.activeElement
     box.value!.querySelector('button')!.focus()
   }
 })
@@ -44,9 +52,11 @@ onUnmounted(() => {
     before.focus()
 })
 
-/** The second click of two fast ones was meant for the list, which stood here before. */
-function answer(event: MouseEvent, yes: 'allow' | 'once') {
-  if (isOfAnother.value && event.detail > 1)
+/** In milliseconds. A click so soon was meant for the list, which stood here before. */
+const TOO_SOON = 700
+const since = performance.now()
+function answer(yes: 'allow' | 'once') {
+  if (isOfAnother.value && performance.now() - since < TOO_SOON)
     return
   if (yes === 'allow')
     emit('allow')
@@ -99,10 +109,10 @@ function onKey(event: KeyboardEvent) {
         <Button v-if="isOfAnother" @click="$emit('refuse')">
           {{ t('popup.dontAllow') }}
         </Button>
-        <Button v-if="entry.canEdit" :kind="isOfAnother ? 'quiet' : 'main'" @click="answer($event, 'allow')">
+        <Button v-if="entry.canEdit" :kind="isOfAnother ? 'quiet' : 'main'" @click="answer('allow')">
           {{ fills ? t('popup.allowAndFill') : t('popup.allow') }}
         </Button>
-        <Button v-if="fills" :kind="isOfAnother || entry.canEdit ? 'quiet' : 'main'" @click="answer($event, 'once')">
+        <Button v-if="fills" :kind="isOfAnother || entry.canEdit ? 'quiet' : 'main'" @click="answer('once')">
           {{ t('popup.fillOnce') }}
         </Button>
         <Button v-if="!isOfAnother" kind="quiet" @click="$emit('refuse')">

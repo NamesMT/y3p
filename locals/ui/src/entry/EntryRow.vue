@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { Ref } from 'vue'
-import type { EntryView, Outcome, Shown } from '../model'
+import type { CopyHow, EntryView, Outcome, Shown } from '../model'
 import { t } from '@local/locales'
 import { ChevronRight, Eye, EyeOff } from '@lucide/vue'
 import { computed } from 'vue'
@@ -35,7 +35,7 @@ const { entry, shown, outcome, picks } = defineProps<{
   /** It is shown beside the list. */
   isOpen?: boolean
 }>()
-defineEmits<{ copy: [withCtrl?: boolean], show: [], hide: [], fill: [], open: [] }>()
+defineEmits<{ copy: [how?: CopyHow], show: [], hide: [], fill: [], open: [] }>()
 
 const now = useNow()
 
@@ -72,7 +72,7 @@ const copyName = computed(() => [
   <div role="row" class="group mb-rowgap" :data-current="current || undefined">
     <div
       class="flex flex-wrap cursor-pointer items-center rounded-ctl px-1.5 hover:bg-card group-data-[current]:(bg-card outline-1 outline-input outline -outline-offset-1) look-large:bg-card look-compact:group-odd:bg-card look-compact:hover:shadow-[inset_0_0_0_1px_var(--border)] look-large:hover:shadow-[inset_0_0_0_1px_var(--border)]"
-      @click="opens ? $emit('open') : $emit('copy', $event.ctrlKey || $event.metaKey)"
+      @click="opens ? $emit('open') : $emit('copy', $event.ctrlKey || $event.metaKey ? 'withCtrl' : undefined)"
     >
       <div :id="cell" role="gridcell" :aria-selected="opens ? isOpen : undefined" class="min-w-0 flex-1">
         <button
@@ -129,7 +129,7 @@ const copyName = computed(() => [
     <div v-if="outcome" role="gridcell" class="mx-2 my-1">
       <div v-if="outcome.type === 'copyFailed'" class="flex flex-wrap items-center justify-between gap-2.5 py-1">
         <span class="text-small text-warning font-650">{{ outcomeText(outcome, entry.kind ?? 'code', now) }}</span>
-        <Button kind="quiet" @click="$emit('copy')">
+        <Button kind="quiet" @click="$emit('copy', 'again')">
           {{ t('common.tryAgain') }}
         </Button>
       </div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EntryType } from '@y3p/core'
 import type { ShallowRef } from 'vue'
-import type { EntryView, Outcome, Shown } from '../model'
+import type { CopyHow, EntryView, Outcome, Shown } from '../model'
 import { t } from '@local/locales'
 import { X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
@@ -48,8 +48,7 @@ const { entries, kind, website, matching = [], shown, outcome = null, opened, ha
   hasPages?: boolean
 }>()
 const emit = defineEmits<{
-  /** `withCtrl`: Ctrl was held, or Command on a Mac. Means something only with `picks`. */
-  copy: [id: string, withCtrl: boolean]
+  copy: [id: string, how?: CopyHow]
   show: [id: string]
   hide: [id: string]
   fill: [id: string]
@@ -166,10 +165,16 @@ function onSearchKey(event: KeyboardEvent) {
       : -1)
   }
   else if (event.key === 'Enter' && !event.repeat && current.value !== null) {
-    if (opens.value)
+    // This may bring up a button with the focus, and the rest of the same key press would press it.
+    event.preventDefault()
+    if (opens.value) {
       open(current.value)
-    else
-      copy(current.value, event.ctrlKey || event.metaKey)
+    }
+    else {
+      copy(current.value, event.ctrlKey || event.metaKey
+        ? 'withCtrl'
+        : undefined)
+    }
   }
   else if (event.key === 'Escape' && query.value) {
     // Otherwise it would close the popup.
@@ -190,9 +195,9 @@ async function onRowKey(event: KeyboardEvent) {
   grid.value?.querySelector<HTMLElement>('[data-current] [tabindex="0"]')?.focus()
 }
 
-function copy(id: string, withCtrl = false) {
+function copy(id: string, how?: CopyHow) {
   chosen.value = id
-  emit('copy', id, withCtrl)
+  emit('copy', id, how)
 }
 function show(id: string) {
   chosen.value = id
@@ -310,7 +315,7 @@ watch(() => opened, (id) => {
           :website="website && fillable.has(entry.id) ? website : undefined"
           :filling="filling === entry.id"
           :outcome="outcome?.id === entry.id ? outcome : undefined"
-          @copy="withCtrl => copy(entry.id, withCtrl)"
+          @copy="how => copy(entry.id, how)"
           @show="show(entry.id)"
           @hide="hide(entry.id)"
           @fill="fill(entry.id)"

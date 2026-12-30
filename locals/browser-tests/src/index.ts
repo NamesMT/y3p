@@ -324,8 +324,8 @@ export class Page extends Context {
     return point
   }
 
-  /** Clicks with the mouse on the middle of an element. `count`: 2 for the second click of a double click. */
-  async click(selector: string, { ctrl = false, count = 1 } = {}): Promise<void> {
+  /** Clicks with the mouse on the middle of an element. */
+  async click(selector: string, { ctrl = false } = {}): Promise<void> {
     const point = await this.hover(selector)
     const modifiers = 2 * Number(ctrl)
     await this.#input('Input.dispatchMouseEvent', {
@@ -333,14 +333,14 @@ export class Page extends Context {
       ...point,
       button: 'left',
       buttons: 1,
-      clickCount: count,
+      clickCount: 1,
       modifiers,
     })
     await this.#input('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
       ...point,
       button: 'left',
-      clickCount: count,
+      clickCount: 1,
       modifiers,
     })
   }

@@ -610,11 +610,15 @@ describe('around the list', () => {
     expect(await text(page, '[role=group]')).toMatch(/This entry is for github\.com\. Don’t allow Allow and fill Fill once$/)
     expect(await focused(page)).toBe('Don’t allow')
     await page.key('Enter', { ctrl: true })
-    for (const button of [2, 3])
-      await page.click(`[role=group] button:nth-of-type(${button})`, { count: 2 })
-    await settle(page)
+    // In one go, or a slow computer would take too long for it.
+    await page.eval(() => {
+      document.querySelectorAll<HTMLElement>('[role=group] button').forEach((button, index) => index && button.click())
+    })
     expect(await events(page)).toEqual([])
-    await page.click('[role=group] button:nth-of-type(3)')
+    await expect.poll(async () => {
+      await page.click('[role=group] button:nth-of-type(3)')
+      return (await events(page)).length
+    }).toBe(1)
     expect(await events(page)).toEqual(['once'])
   })
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { SavedCode } from '@local/app/useNewCode'
 import type { Vaults } from '@local/app/vault/client'
+import type { CopyHow } from '@local/ui'
 import type { EntryType } from '@y3p/core'
 import { openForms, POPUP_DELAY } from '@local/app/drafts'
 import { useAllCodes } from '@local/app/useAllCodes'
@@ -50,13 +51,19 @@ function sayNothing() {
   outcome.value = null
   filled.value = null
 }
+// What was copied before is no news any more.
+watch(filled, said => said && (outcome.value = null))
 function fill(id: string) {
   sayNothing()
   return filler.fill(id)
 }
-async function copyEntry(id: string, once: boolean) {
+async function copyEntry(id: string, how?: CopyHow) {
+  const picked = how === 'again'
+    ? null
+    : filler.pick(id, how === 'withCtrl')
+  if (picked === 'waits')
+    return
   sayNothing()
-  const picked = filler.pick(id, once)
   if (picked === 'done')
     return
   const said = await copy(id)
@@ -89,6 +96,9 @@ function showSaved({ vault, id }: SavedCode, savedKind: EntryType = 'code') {
     vault: vaultName(own.value.find(({ number }) => number === vault)!),
   }
 }
+
+// The question stands below the list that it is about.
+watch([kind, editing, scansFor], filler.refuse)
 
 async function unlock(password: string) {
   const { number } = current.value!
@@ -225,7 +235,7 @@ function settle() {
         </template>
       </EntryList>
       <template v-if="asked" #bottom>
-        <RememberSite :key="asked.entry.id" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @once="filler.fillOnce" @refuse="filler.refuse" />
+        <RememberSite :key="`${asked.id} ${asked.entry.websites.length}`" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @once="filler.fillOnce" @refuse="filler.refuse" />
       </template>
     </PopupFrame>
   </PageParts>

@@ -1,4 +1,5 @@
 import type { Browser, Page } from '@local/browser-tests'
+import { setTimeout as sleep } from 'node:timers/promises'
 import { ANY_SITE, launch } from '@local/browser-tests'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { fill, press, shows, text } from './daily-help'
@@ -250,6 +251,9 @@ describe('the popup of the right-click menu', () => {
     await press(popup, 'Don’t allow')
     expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
     await popup.click('[role=row] b')
+    await shows(popup, 'Allow and fill')
+    // A click at once does not count.
+    await sleep(800)
     await press(popup, 'Allow and fill')
     await expect.poll(async () => (await valuesIn(page)).pass).toBe('invented password')
     await expect.poll(() => app.eval(number => vaults.entries(number).value[0]!.websites.map(({ address }) => address).sort(), number))
@@ -284,6 +288,9 @@ describe('the popup of the shortcut', () => {
     await popup.key('Enter')
     await shows(popup, `Allow filling Shop on ${website.slice(8)}?`)
     await shows(popup, 'Password copied.')
+    // The same press must not be the answer too.
+    await sleep(1000)
+    await shows(popup, `Allow filling Shop on ${website.slice(8)}?`)
     expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
     expect(await websites(number)).toEqual([])
     await popup.key('Enter')
@@ -296,7 +303,7 @@ describe('the popup of the shortcut', () => {
     const { number, website, page, popup } = await pressOn()
     await popup.click('[role=row] b')
     await shows(popup, 'Allow filling Shop on')
-    await popup.click('[role=row] b', { count: 2 })
+    await popup.click('[role=row] b')
     await expect.poll(async () => (await valuesIn(page)).pass).toBe(PASSWORD)
     await expect.poll(() => websites(number)).toEqual([website])
   })
@@ -330,9 +337,57 @@ describe('the popup of the shortcut', () => {
     await expect.poll(() => text(popup)).not.toContain('This entry is for')
     expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
     await popup.click('[role=row] b')
+    await shows(popup, 'Fill once')
+    await sleep(800)
     await press(popup, 'Fill once')
     await expect.poll(async () => (await valuesIn(page)).pass).toBe(PASSWORD)
     expect(await websites(number)).toEqual(['https://elsewhere.example'])
+  })
+
+  it('keeps the warning after Enter on an entry of another website', async () => {
+    const { page, popup } = await pressOn({ website: 'https://elsewhere.example' })
+    await popup.type('sho')
+    await popup.key('Enter')
+    await sleep(1000)
+    await shows(popup, 'This entry is for elsewhere.example.')
+    await popup.key('Enter')
+    await expect.poll(() => text(popup)).not.toContain('This entry is for')
+    expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+  })
+
+  it('asks about the entry as it is now', async () => {
+    const { number, page, popup } = await pressOn()
+    await popup.click('[role=row] b')
+    await shows(popup, 'Allow filling Shop on')
+    await app.eval(number => vaults.run(number, 'addWebsite', vaults.entries(number).value[0]!.id, 'https://elsewhere.example'), number)
+    await shows(popup, 'This entry is for elsewhere.example.')
+    await popup.key('Enter')
+    await expect.poll(() => text(popup)).not.toContain('Allow filling')
+    await popup.click('[role=row] b')
+    await shows(popup, 'Allow filling Shop on')
+    await app.eval(number => vaults.run(number, 'trash', [vaults.entries(number).value[0]!.id]), number)
+    await expect.poll(() => text(popup)).not.toContain('Allow filling')
+    expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+  })
+
+  it('only copies when copying is tried again, and forgets the question with the list', async () => {
+    const { number, page, popup } = await pressOn()
+    await popup.eval(() => {
+      const { clipboard } = navigator
+      const write = clipboard.writeText.bind(clipboard)
+      clipboard.writeText = () => {
+        clipboard.writeText = write
+        return Promise.reject(new Error('Refused'))
+      }
+    })
+    await popup.click('[role=row] b')
+    await press(popup, 'Try again')
+    await shows(popup, 'Password copied.')
+    await shows(popup, 'Allow filling Shop on')
+    expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+    expect(await websites(number)).toEqual([])
+    await press(popup, 'Codes')
+    await expect.poll(() => text(popup)).not.toContain('Allow filling')
   })
 
   it('only copies an entry of a kind that the page does not ask for', async () => {

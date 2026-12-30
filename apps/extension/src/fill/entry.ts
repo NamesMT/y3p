@@ -10,10 +10,12 @@ import { fill } from './start'
 
 // Which entries can be filled, and with what.
 
+/** Whether there is a website where it can be filled. */
+const isForPages = ({ kind, inTrashSince }: EntryView) => (kind === 'code' || kind === 'password') && inTrashSince === null
+
 /** The entries that can be filled on a page, by their websites. The origin has to come from Chrome. */
 export async function fillable(entries: readonly EntryView[], origin: string): Promise<EntryView[]> {
-  return await matching(entries.filter(({ kind, inTrashSince }) =>
-    (kind === 'code' || kind === 'password') && inTrashSince === null), origin)
+  return await matching(entries.filter(isForPages), origin)
 }
 
 /** Reads the one secret that is needed, and no more. Throws `NotFound` if there is nothing to fill. */
@@ -58,7 +60,10 @@ function textOf(shown: Shown): string {
 export async function fillEntry(tabId: number, vaults: Pick<Vaults, 'run'>, number: number, entry: EntryView, website: string, once = false): Promise<FillResult> {
   return await fill(tabId, async (origin, fields) => {
     // The button stood there for another page. Another address of the same entry is one too.
-    if (websiteAddress(origin) !== website || !(once || (await fillable([entry], origin)).length))
+    const canFill = once
+      ? isForPages(entry)
+      : (await fillable([entry], origin)).length > 0
+    if (websiteAddress(origin) !== website || !canFill)
       throw new LineError('pageChanged')
     return await valuesOf(entry, fields, {
       code: () => vaults.run(number, 'code', entry.id),

@@ -64,7 +64,14 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
 
   const problem = shallowRef<PopupProblem | null>(null)
   /** `fills`: the user wants it filled now, so a yes does that too. */
-  const asked = shallowRef<{ number: number, entry: EntryView, website: string, fills?: boolean } | null>(null)
+  const question = shallowRef<{ number: number, id: string, website: string, fills?: boolean } | null>(null)
+  /** That, with the entry as it is now. Another page can throw the entry away or give it a website meanwhile. */
+  const asked = computed(() => {
+    const entry = question.value && vaults.entries(question.value.number).value.find(({ id }) => id === question.value!.id)
+    return entry && entry.inTrashSince === null && !entry.websites.some(({ address }) => address === question.value!.website)
+      ? { ...question.value!, entry }
+      : null
+  })
   /** The popup was opened to fill the page: a click on an entry is for that. */
   const picks = ref(false)
   const filling = ref<string | null>(null)
@@ -90,7 +97,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     if (filling.value !== null || tab.value?.id === undefined)
       return
     filling.value = id
-    asked.value = null
+    question.value = null
     // Before trying again: only then is it new when it comes back.
     problem.value = null
     say(null)
@@ -127,34 +134,40 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
   const picksKind = (kind: EntryType) => picks.value && !!website.value && kind !== 'token' && (askedFor.value ?? kind) === kind
 
   /**
-   * What a click on an entry was for: `done` here, or it only `asks`, and the entry is copied too. `null`: only to copy.
-   * The second click on an entry without a website is a yes. `once`: with Ctrl, to fill it without remembering the
-   * website. An entry of another website is filled only with a button of the question: this page can look like the
-   * right one, and two fast clicks read nothing.
+   * What a click on an entry was for: `done` here, or it only `asks`, and the entry is copied too. `waits`: nothing
+   * happens. `null`: only to copy. The second click on an entry without a website is a yes. `once`: with Ctrl, to fill it
+   * without remembering the website. An entry of another website is filled only with a button of the question: this page
+   * can look like the right one, and two fast clicks read nothing.
    */
-  function pick(id: string, once = false): 'done' | 'asks' | null {
+  function pick(id: string, once = false): 'done' | 'asks' | 'waits' | null {
     const entry = entryOf(id)
     if (!entry?.kind || !picksKind(entry.kind))
       return null
-    const isAsked = asked.value?.fills && asked.value.entry.id === id
+    const { number } = current.value!
+    const address = website.value!
+    // Or it is not known yet what fits.
+    if (isSaving || filling.value !== null || !found.value.has(number))
+      return 'waits'
     if (matching.value.includes(id)) {
       void fill(id)
+      return 'done'
     }
-    else if (!entry.websites.length && (once || isAsked)) {
+    const isAsked = asked.value?.fills && asked.value.id === id
+    if (!entry.websites.length && (once || isAsked)) {
       void (isAsked && !once && entry.canEdit
         ? allow()
-        : fillOn(entry, website.value!, true))
+        : fillOn(entry, address, true))
+      return 'done'
     }
-    else if (!isAsked) {
-      asked.value = {
-        number: current.value!.number,
-        entry,
-        website: website.value!,
-        fills: true,
-      }
-      return 'asks'
+    if (isAsked)
+      return 'waits'
+    question.value = {
+      number,
+      id,
+      website: address,
+      fills: true,
     }
-    return 'done'
+    return 'asks'
   }
 
   /** The other yes to that question: the entry does not get the website. */
@@ -167,31 +180,35 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
 
   /** After a code is on the clipboard: asks whether y3p may fill it here, if that is new. */
   async function copied(id: string): Promise<void> {
+    // Copied again, below the question whether to fill it
+    if (asked.value?.fills && asked.value.id === id)
+      return
     const { number } = current.value!
     const entry = entryOf(id)
-    asked.value = null
+    question.value = null
     if (!entry)
       return
     // The page can have changed since the popup opened.
     await look()
     const isWanted = await deviceSettings.getValue().then(({ rememberWebsites }) => rememberWebsites, () => false)
     const address = await siteToRemember(entry, tab.value?.url, isWanted)
-    if (address && current.value?.number === number && current.value.open)
-      asked.value = { number, entry, website: address }
+    // Or another entry was chosen meanwhile.
+    if (address && !question.value && current.value?.number === number && current.value.open)
+      question.value = { number, id, website: address }
   }
 
   async function allow(): Promise<void> {
-    if (!asked.value || isSaving)
+    if (!asked.value || isSaving || filling.value !== null)
       return
-    const question = asked.value
+    const { number, entry, website, fills } = asked.value
+    const answered = question.value
     isSaving = true
     try {
-      await vaults.run(question.number, 'addWebsite', question.entry.id, question.website)
-      if (asked.value !== question)
+      await vaults.run(number, 'addWebsite', entry.id, website)
+      if (question.value !== answered)
         return
-      asked.value = null
-      if (question.fills) {
-        const { entry, website } = question
+      question.value = null
+      if (fills) {
         // The vault says it only later.
         await fillOn({
           ...entry,
@@ -211,12 +228,14 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     }
   }
 
+  // It names the page too.
+  watch(website, () => question.value = null)
   // It names an entry, so it goes with the vault.
   watch([
     () => current.value?.number,
     () => current.value?.open,
   ], () => {
-    asked.value = null
+    question.value = null
     say(null)
   }, { flush: 'sync' })
   onScopeDispose(() => clearTimeout(timer))
@@ -247,7 +266,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     asked,
     copied,
     allow,
-    refuse: () => void (asked.value = null),
+    refuse: () => void (question.value = null),
     /** The way on of its own problem. `false` if it is not from here. */
     act(given: PopupProblem): boolean {
       if (given !== problem.value)

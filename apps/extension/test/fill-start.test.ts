@@ -636,6 +636,11 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
       })
       expect(await valuesIn(page)).toEqual({ user, pass })
       expect(await app.eval(number => vaults.entries(number).value[0]!.websites.map(({ address }) => address), number)).toEqual(['https://other.example'])
+      await app.eval(number => vaults.run(number, 'trash', [vaults.entries(number).value[0]!.id]), number)
+      expect(await fillEntry(number, website, 0, true)).toEqual({
+        result: { state: 'pageChanged' },
+        asked: [],
+      })
     })
 
     it('does not ask for the password if the page wants only the account', async () => {

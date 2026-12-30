@@ -6,7 +6,7 @@ import { speak } from '../lib/speak'
 import T from '../lib/T.vue'
 import { Notice } from '../parts'
 
-/** After "Fill with y3p" in the right-click menu: a click on an entry fills it, and does not copy. */
+/** The shortcut or the right-click menu opened the popup: a click on an entry is for filling this page. */
 const { website } = defineProps<{
   /** The address of the page that is open */
   website: string

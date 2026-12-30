@@ -256,6 +256,12 @@ export interface EntryView {
 /** `otp` is there with the setup key of a one-time code. */
 export type Shown = { code: string, until: number } | { text: string, otp?: OtpInfo | null }
 
+/**
+ * `withCtrl`: Ctrl was held, or Command on a Mac, which means something only while an entry is chosen for a page.
+ * `again`: after copying failed, so it is only to copy.
+ */
+export type CopyHow = 'withCtrl' | 'again'
+
 /** What just happened to an entry, and is known to be true. The list says it at the entry until the app takes it away. */
 export type Outcome = { id: string } & (
   /** `until` is when a one-time code changes. */
