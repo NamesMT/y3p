@@ -139,7 +139,7 @@ The server makes a missing folder itself. One that exists must be for this user 
 
 The invite is a code for one new person. It works once, and for 7 days. Send it in a way that nobody else can read.
 
-On the device [with your vault](https://y3p.app/guide/start), open **Settings → Sync → Set up sync**. Choose **A y3p server** and press **Continue**. Type the address, such as `https://sync.example.org`, and the invite, then press **Connect**. If Chrome asks, allow the address. It worked when you see **Connected**.
+On the device [with your vault](https://y3p.app/guide/start), open **Settings → Sync → Set up sync**. Choose **A y3p server** and press **Continue**. Type the address, such as `https://sync.example.org`, and the invite, then press **Connect**. If Chrome or Firefox asks, allow the address. It worked when you see **Connected**.
 
 Then [add your other devices](https://y3p.app/guide/sync#another-device) in the app. They need no invite.
 
@@ -181,7 +181,7 @@ To see which device asks, add `--log-ids` to `serve`. Then each line also has th
 
 From a web page, only the app at `https://web.y3p.app` can use the server, if you change nothing. It still needs an invite, a device code or a token.
 
-To change that, add `--origins` to `serve`:
+Chrome and Firefox extensions need no entry in this list. To change which web apps can connect, add `--origins` to `serve`:
 
 | Option | Web apps that can use the server |
 |---|---|

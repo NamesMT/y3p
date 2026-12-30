@@ -601,6 +601,10 @@ async fn other_sites_cannot_use_an_invite_or_even_count_a_try() {
         "https://web.y3p.app:444",
         "null",
         "chrome-extension://bad.example",
+        "moz-extension://bad.example",
+        "moz-extension://12345678-1234-1234-1234-123456789abc.example",
+        "moz-extension://12345678-1234-1234-1234-123456789abz",
+        "moz-extension://1234567811234-1234-1234-123456789abc",
     ] {
         for request in [server.ask("OPTIONS", "/v1/join"), join.clone()] {
             let answer = request.header("Origin", origin).send().await;
@@ -619,6 +623,22 @@ async fn other_sites_cannot_use_an_invite_or_even_count_a_try() {
         .header(
             "Origin",
             "chrome-extension://abcdefghijklmnopabcdefghijklmnop",
+        )
+        .send()
+        .await;
+    answer.ok();
+    assert_eq!(answer.header("access-control-allow-origin"), None);
+}
+
+#[tokio::test]
+async fn firefox_extension_joins_without_cors() {
+    let server = Server::with(Limits::default()).await;
+    let answer = server
+        .ask("POST", "/v1/join")
+        .json(&joining(&server.invite(), Some("home"), "one"))
+        .header(
+            "Origin",
+            "moz-extension://12345678-1234-4234-8234-123456789abc",
         )
         .send()
         .await;

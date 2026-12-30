@@ -228,6 +228,13 @@ impl App {
             .is_some_and(|id| {
                 id.len() == 32 && id.bytes().all(|byte| (b'a'..=b'p').contains(&byte))
             })
+            || origin.strip_prefix("moz-extension://").is_some_and(|id| {
+                id.len() == 36
+                    && id.bytes().enumerate().all(|(at, byte)| match at {
+                        8 | 13 | 18 | 23 => byte == b'-',
+                        _ => byte.is_ascii_hexdigit(),
+                    })
+            })
         {
             return Ok(None);
         }
