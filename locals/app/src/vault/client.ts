@@ -14,7 +14,7 @@ import type { Announced, Asked, Given, Need, NoStore, Said, Seen, SeenOpen, Sync
 import type { Calls } from './serve'
 import { computed, ref, shallowReactive } from 'vue'
 import { platform } from '../platform'
-import { isOfThisPage, MINUTE, openName, OWN_TIME, ownName, readKept, removeKey, writeKey } from '../session/keys'
+import { isOfThisPage, MINUTE, openName, OWN_TIME, ownName, readKept, readTimes, removeKey, writeKey } from '../session/keys'
 import { hasSlept, lockEverywhere, locksOf, lockWithComputer, sayAsleep } from '../session/locking'
 import { readTries, waitAfter, writeTries } from '../session/tries'
 import { deviceSettings, readSettings, settingsNumber, VAULT_SETTINGS, writeSettings } from '../settings'
@@ -392,6 +392,7 @@ export function openVaults(): Vaults {
               : isSaved)
         // The user hears it when the lists are right again.
         : Promise.all(numbers.map(number => opened.get(number))).then(() => null)
+      follow(isSaved)
       isSaved.catch(() => null).then((isSaved) => {
         // The ended worker may not have come to it.
         if (isSaved !== false)
@@ -551,6 +552,12 @@ export function openVaults(): Vaults {
   /** The count when the computer was last locked. */
   let lastComputerLock = 0
   const waits = new Set<Promise<unknown>>()
+  /** What must end before the page may load again, beside `waits`. */
+  const unfinished = new Set<Promise<unknown>>()
+  function follow(promise: Promise<unknown>): void {
+    unfinished.add(promise)
+    promise.catch(() => {}).finally(() => unfinished.delete(promise))
+  }
   let saveDraft: Parameters<Vaults['beforeLock']>[0] = () => undefined
 
   /** What the worker may still do before a visible page ends it: a save that is running, or else the draft. */
@@ -587,9 +594,9 @@ export function openVaults(): Vaults {
     const { value } = letGo(number)!
     // On a website, nobody else has the key, and a clock that goes back would make it valid again.
     if (platform.isWebsite)
-      void removeKey(number)
+      follow(removeKey(number))
     else if (value === ownName(number))
-      void platform.session.remove(value)
+      follow(platform.session.remove(value))
     hide(number)
     if (!wait) {
       void restart()
@@ -614,7 +621,7 @@ export function openVaults(): Vaults {
       ...held.keys(),
     ])) {
       if ((settings.get(number) ?? VAULT_SETTINGS).lockWithComputer && lockHere(number))
-        void removeKey(number)
+        follow(removeKey(number))
     }
   }
 
@@ -658,7 +665,9 @@ export function openVaults(): Vaults {
 
   async function lock(number: number): Promise<void> {
     lockHere(number)
-    await lockEverywhere(channel, number).catch(fail)
+    const locking = lockEverywhere(channel, number)
+    follow(locking)
+    await locking.catch(fail)
   }
 
   function checkOpen(number: number): void {
@@ -752,7 +761,7 @@ export function openVaults(): Vaults {
     }
     // The page that locks may have ended before it could remove the key.
     else if (lockHere(data.lock)) {
-      void removeKey(data.lock)
+      follow(removeKey(data.lock))
     }
   }
   platform.session.watch((changes) => {
@@ -1268,6 +1277,22 @@ export function openVaults(): Vaults {
     },
 
     lock,
+
+    async settled() {
+      while (waits.size || unfinished.size) {
+        await Promise.allSettled([
+          ...waits,
+          ...unfinished,
+        ])
+      }
+      // Another page may be the one that removes the key.
+      for (let tries = 0; tries < 20; tries++) {
+        if (!(await readTimes()).some(({ name, until }) => isOfThisPage(name) && until > Date.now()))
+          return true
+        await pause(50)
+      }
+      return false
+    },
 
     beforeLock(given) {
       saveDraft = given

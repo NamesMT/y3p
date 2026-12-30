@@ -37,6 +37,7 @@ import BackupPages from './backup/BackupPages.vue'
 import FirstRun from './FirstRun.vue'
 import KeysPages from './KeysPages.vue'
 import { readPlace, readWish, writePlace } from './place'
+import { renewWhenLocked } from './renew'
 import ResetPassword from './ResetPassword.vue'
 import ScanKit from './ScanKit.vue'
 import SettingsPage from './settings/SettingsPage.vue'
@@ -68,7 +69,7 @@ const keysStep = shallowRef<KeysStep | null>(null)
 const syncStep = shallowRef<SyncStep | null>(null)
 const backup = useBackup(vaults, current, problems, computed(() => tries.value > 0 || needsPassword.value !== null || keysStep.value !== null || syncStep.value !== null), use)
 const { step: backupStep, waiting, taking, isHome } = backup
-const { state: unlocking, withPassword, withKit, withScanned, offerEveryTime, giveUp } = useUnlock(vaults, current, problems.isOnlyHere, backup.openCopy)
+const { state: unlocking, withPassword, withKit, withScanned, offerEveryTime, giveUp, hasPicked } = useUnlock(vaults, current, problems.isOnlyHere, backup.openCopy)
 /** The user types a kit code. */
 const isRecovering = ref(false)
 /** From the kit, instead */
@@ -530,11 +531,17 @@ function stopTaking() {
   cancelRecovery()
   taking.value = null
 }
+
+const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlocking.wrong && !hasPicked.value && !isRecovering.value && !tries.value && needsPassword.value === null
+  && !keysStep.value && !syncStep.value && !backupStep.value && !backup.problem.value && !waiting.value && !taking.value
+  && !inSettings.value && importInto.value === null && !['waiting', 'here'].includes(handedOver.value?.state ?? '') && !updating.value
+  && !ofDevice.value && !problems.isReplacing.value)
 </script>
 
 <template>
   <PageParts>
-    <Stopped v-if="ofDevice" :problems="problems" :vault="current" />
+    <main v-if="isRenewing" />
+    <Stopped v-else-if="ofDevice" :problems="problems" :vault="current" />
     <BackupPages v-else-if="backupStep && !tries && needsPassword === null" :backup="backup" :vaults="vaults" :keys="keys" />
     <KeysPages v-else-if="keysStep" :keys="keys" :sync="sync" @entry="openEntry" />
     <SyncPages v-else-if="syncStep" :sync="sync" :vaults="vaults" />

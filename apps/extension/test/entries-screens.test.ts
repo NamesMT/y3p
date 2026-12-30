@@ -546,7 +546,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
         }, way)
       }
       await hasTitle(from, 'Unlock Vault 02')
-      expect(await all(from)).not.toContain(secret)
+      await expect.poll(() => all(from)).not.toContain(secret)
       await unlockWith(from, PASSWORD)
       await shows(from, FOUND)
       await press(from, 'Go on with New password: New one')

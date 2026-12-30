@@ -158,8 +158,11 @@ async function run() {
       await other.goto(site.origin)
       await isLocked(other)
       await unlock(other)
+      await page.evaluate(() => void (window.planted = true))
       await press('Lock Personal', other)
       await isLocked(other)
+      await isLocked(page)
+      await page.waitForFunction(() => !('planted' in window) && document.readyState === 'complete')
       await isLocked(page)
 
       step = 'a lock in another tab keeps an open form'

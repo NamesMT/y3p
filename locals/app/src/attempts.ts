@@ -1,6 +1,10 @@
 import type { Ref } from 'vue'
 import type { VaultErrorCode } from './vault/protocol'
+import { shallowRef } from 'vue'
 import { codeOf } from './vault/protocol'
+
+/** How many tries of this page have not ended, also those whose page is gone. */
+export const running = shallowRef(0)
 
 interface Attempts {
   /** Calls `run` at once: Chrome wants that for a file picker. `late` and `lost` are for a page that is gone. */
@@ -22,6 +26,7 @@ export function attempts(working: Ref<boolean>, begin: () => void): Attempts {
       const mine = ++turn
       working.value = true
       begin()
+      running.value++
       let go: () => void
       try {
         const result = await run()
@@ -37,7 +42,12 @@ export function attempts(working: Ref<boolean>, begin: () => void): Attempts {
       }
       if (mine === turn)
         working.value = false
-      go()
+      try {
+        go()
+      }
+      finally {
+        running.value--
+      }
     },
 
     giveUp() {

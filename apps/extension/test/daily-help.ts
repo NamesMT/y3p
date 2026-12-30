@@ -48,7 +48,7 @@ export async function fill(page: Page, label: string, value: string): Promise<vo
     const input = Array.from(document.querySelectorAll('label')).find(({ textContent }) => textContent.trim() === label)?.control as HTMLInputElement | null
     input?.focus()
     input?.select()
-    return document.activeElement === (input ?? null)
+    return !!input && document.activeElement === input
   }, label), { message: `a field "${label}"`, timeout: 15_000 }).toBe(true)
   await page.type(value)
 }
@@ -65,6 +65,13 @@ export async function closePopup(popup: Page): Promise<void> {
 export async function unlockWith(page: Page, password: string): Promise<void> {
   await fill(page, 'Master password', password)
   await page.key('Enter')
+}
+
+/** Locks the last open vault of a full page, which then loads again: nothing is left of what a test put into it. */
+export async function lockLast(page: Page, name: string): Promise<void> {
+  await page.eval(() => void Object.assign(globalThis, { planted: true }))
+  await press(page, `Lock ${name}`)
+  await expect.poll(() => page.eval(() => document.readyState === 'complete' && !('planted' in globalThis)), { timeout: 15_000 }).toBe(true)
 }
 
 /** The place of a page: what stands after `#`. */

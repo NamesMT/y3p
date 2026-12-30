@@ -187,6 +187,8 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
 
   return {
     state,
+    /** The next unlocking gets another time than the setting says. */
+    hasPicked: computed(() => picked.value !== null),
     /** Offers that a vault is asked for every time, without a change of its setting. */
     offerEveryTime() {
       state.lockAfter = 'everyTime'

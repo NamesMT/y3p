@@ -4,7 +4,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { hasSmallDisks, launch } from '@local/browser-tests'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { closePopup, fill, hasTitle, openPopup, placeOf, prepare, press, removeFrom, shows, text, unlockWith } from './daily-help'
+import { closePopup, fill, hasTitle, lockLast, openPopup, placeOf, prepare, press, removeFrom, shows, text, unlockWith } from './daily-help'
 import { profileFolder } from './store-help'
 import { add, PASSWORD } from './vault-help'
 
@@ -144,6 +144,43 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
       await popupShows('Master password')
     })
 
+    it('loads the page again when its last vault was locked', async () => {
+      await unlockWith(page, PASSWORD)
+      await shows(page, 'No codes in Personal yet')
+      await page.eval(() => void Object.assign(globalThis, { planted: true }))
+      await press(page, 'Lock Personal')
+      await hasTitle(page, 'Unlock Vault 01')
+      // The other vault is still open.
+      expect(await page.eval(() => 'planted' in globalThis)).toBe(true)
+      await press(page, 'Passwords 02')
+      await lockLast(page, 'Passwords')
+      await hasTitle(page, 'Unlock Vault 02')
+      await unlockWith(page, OTHER)
+      await shows(page, 'No codes in Passwords yet')
+      await press(page, 'Vault 01 locked')
+      await hasTitle(page, 'Unlock Vault 01')
+      await unlockWith(page, PASSWORD)
+      await shows(page, 'No codes in Personal yet')
+    })
+
+    it('keeps what is typed for one vault when the last open one is locked elsewhere', async () => {
+      await press(page, 'Passwords 02')
+      await press(page, 'Lock Passwords')
+      await hasTitle(page, 'Unlock Vault 02')
+      await fill(page, 'Master password', OTHER)
+      await page.eval(async () => {
+        await chrome.storage.session.remove('open-1')
+        new BroadcastChannel('y3p').postMessage({ lock: 1 })
+      })
+      await shows(page, 'Vault 01 locked')
+      await new Promise(resolve => setTimeout(resolve, 1000))
+      await page.key('Enter')
+      await shows(page, 'No codes in Passwords yet')
+      await press(page, 'Vault 01 locked')
+      await unlockWith(page, PASSWORD)
+      await shows(page, 'No codes in Personal yet')
+    })
+
     it('unlocks long after everything was locked', async () => {
       await page.eval(async () => {
         const names = Object.keys(await chrome.storage.session.get(null)).filter(name => /^(?:open|own)-/.test(name))
@@ -169,7 +206,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
       await press(page, '02 Passwords Unlocked')
       await press(page, 'Lock Passwords')
       await hasTitle(page, 'Unlock Vault 02')
-      await page.eval(() => new Promise(resolve => setTimeout(resolve, 3000)))
+      await new Promise(resolve => setTimeout(resolve, 3000))
       expect(await text(page)).not.toContain('Couldn’t unlock')
     })
 
@@ -205,7 +242,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     })
 
     it('shows a vault that is open only there, and says so', async () => {
-      await press(page, 'Lock Passwords')
+      await lockLast(page, 'Passwords')
       await page.eval(() => {
         const { storage: { session } } = chrome
         session.set = () => Promise.reject(new Error('No space'))
@@ -508,9 +545,12 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
         return
       }
       await tab.eval(() => dispatchEvent(new Event('resume')))
-      await expect.poll(() => tab.eval(() => document.title)).toBe('written')
-      await tab.eval(() => void (location.hash = '#1'))
-      await expect.poll(() => text(tab)).toContain('Unlock Vault 01')
+      await expect.poll(() => tab.eval(() => document.title)).not.toBe('paused')
+      // The page loads again, and can lose an address that it gets at that moment.
+      await expect.poll(async () => {
+        await tab.eval(() => void (location.hash = '#1'))
+        return await text(tab)
+      }, { timeout: 5000 }).toContain('Unlock Vault 01')
       await expect.poll(() => tab.eval(async () => 'open-1' in await chrome.storage.session.get('open-1'))).toBe(false)
       await observer.close()
       await tab.close()

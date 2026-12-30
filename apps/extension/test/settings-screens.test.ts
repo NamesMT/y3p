@@ -29,6 +29,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   // Whatever became of the last test
+  await expect.poll(() => text(page)).toMatch(/Unlock Vault 01|Codes 1/)
   if ((await text(page)).includes('Unlock Vault 01'))
     await unlockWith(page, PASSWORD)
   await shows(page, 'Codes 1')

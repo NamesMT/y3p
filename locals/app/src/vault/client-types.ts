@@ -161,6 +161,8 @@ export interface Vaults {
    * a hidden page: that must have its draft saved already.
    */
   beforeLock: (saveDraft: (number: number) => Promise<unknown> | undefined) => void
+  /** What the last locks still had to save is done. `false`: a key that opens a vault here again is still there. */
+  settled: () => Promise<boolean>
   /** Of a vault on this device. A shorter `lockAfter` counts at once, a longer one from the next unlocking on. */
   settings: (number: number) => Readonly<Ref<VaultSettings>>
   /** Only while it is open. */

@@ -95,7 +95,7 @@ function submit() {
 <!-- Under a finger it stands at the top, so that the keyboard of a phone covers neither the field nor the button. -->
 <template>
   <div class="size-full flex flex-col overflow-y-auto px-5.5 py-5">
-    <form class="m-auto pointer-coarse:mt-0 max-w-105 w-full flex flex-col gap-3" @submit.prevent="submit">
+    <form data-unlock class="m-auto pointer-coarse:mt-0 max-w-105 w-full flex flex-col gap-3" @submit.prevent="submit">
       <div>
         <h1 class="flex flex-wrap items-baseline gap-x-[0.35em] text-title font-650 leading-tight">
           <T v-if="vaults.length > 1" k="lock.titleOf" :v="{ vault: vaultName(vault) }">

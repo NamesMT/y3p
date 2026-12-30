@@ -50,3 +50,27 @@ it('does it with the next click if the browser refuses, and never after another 
   page.dispatchEvent(new Event('click'))
   expect(writeText).toHaveBeenCalledOnce()
 })
+
+it('goes on after the page was loaded again', async () => {
+  const values = new Map<string, string>()
+  vi.stubGlobal('sessionStorage', {
+    getItem: (name: string) => values.get(name) ?? null,
+    setItem: (name: string, value: string) => values.set(name, value),
+    removeItem: (name: string) => values.delete(name),
+  })
+  const at = Date.now() + 30_000
+  await clearing(valuesInMemory())(at)
+  page.dispatchEvent(new Event('pagehide'))
+  vi.clearAllTimers()
+
+  const session = valuesInMemory()
+  clearing(session)
+  expect(values.size).toBe(0)
+  await vi.advanceTimersByTimeAsync(0)
+  expect(session.all).toEqual({
+    clipboard: { at },
+  })
+  await vi.advanceTimersByTimeAsync(31_000)
+  expect(writeText).toHaveBeenCalledWith('')
+  expect(session.all).toMatchObject({ clipboardCleared: at })
+})
