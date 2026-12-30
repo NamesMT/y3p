@@ -597,6 +597,7 @@ describe('the daily path', () => {
     await unlockWith(page, PASSWORD)
     await hasFocus(page, 'Search codes')
     await nav('Passwords')(page)
+    await expect.poll(() => page.eval(() => document.querySelector('input')!.placeholder)).toBe('Search passwords')
     await page.click('[role=row]:last-child button')
     await press(page, 'Move to another vault')
     await hasFocus(page, 'Cancel')
