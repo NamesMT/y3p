@@ -365,7 +365,10 @@ async fn a_backup_is_whole_while_the_server_writes() {
     let (folder, server) = home(&[]).await;
     let mut stored = hash(&file("home", "one", "file"));
     let mut number = 0;
-    for round in 0..5 {
+    let mut round = 0;
+    // Where a backup takes no time, only one upload fits into each.
+    while round < 5 || number < 6 {
+        round += 1;
         let name = text(&folder, &format!("backup-{round}"));
         let copy = folder.0.join(&name);
         let mut backup = Command::new(PROGRAM)
@@ -405,7 +408,6 @@ async fn a_backup_is_whole_while_the_server_writes() {
         run(&folder, &["backup", &name]).fails(1, "exists already");
         assert_eq!(std::fs::read(&copy).unwrap(), before);
     }
-    assert!(number > 5, "{number} uploads");
     let name = text(&folder, "cut-off");
     std::fs::write(format!("{name}.part"), "something").unwrap();
     run(&folder, &["backup", &name]).fails(1, "cut off");
