@@ -45,7 +45,7 @@ y3p keeps your sign-in codes and passwords on your own devices, and syncs them t
 | **Chrome extension** | The best choice on a computer: only it can fill in websites. [Install it](https://y3p.app/guide/start) |
 | **Web app** | For phones, Firefox and Safari. Open [web.y3p.app](https://web.y3p.app) and install it: it works offline |
 | **Sync server** | Optional. One small program with one SQLite database, for you and the people you trust. [Run it](./crates/y3p-server/README.md#install) with home-hosted, Docker or by itself |
-| **Desktop and mobile apps** | Planned, on the same core |
+| **Desktop and mobile apps** | [Planned](./ROADMAP.md), on the same core |
 
 Every [release](https://github.com/NamesMT/y3p/releases) has the extension, the web app and the server as files, with their SHA-256 sums.
 
@@ -122,7 +122,7 @@ Nothing. y3p is free and open source, and there is nothing to buy.
 
 ## Contributing
 
-Bug reports, ideas, code and [better translations](./locals/locales/LANGUAGES.md) are welcome. [CONTRIBUTING.md](./CONTRIBUTING.md) says how to start.
+Bug reports, ideas, code and [better translations](./locals/locales/LANGUAGES.md) are welcome. [CONTRIBUTING.md](./CONTRIBUTING.md) says how to start, and the [roadmap](./ROADMAP.md) what comes next.
 
 With [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/) and [rustup](https://rustup.rs/):
 
