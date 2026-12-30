@@ -61,7 +61,9 @@ export async function openLine(tabId: number): Promise<Line> {
       return
     const { tab, frameId, origin, documentLifecycle } = other.sender ?? {}
     // Chrome may already keep the page for the back button, and then gives it another frame id.
-    if (documentLifecycle !== 'active') {
+    if (import.meta.env.FIREFOX
+      ? !tab?.active
+      : documentLifecycle !== 'active') {
       other.disconnect()
       close('pageChanged')
       return
@@ -102,10 +104,16 @@ export async function openLine(tabId: number): Promise<Line> {
   }
 
   chrome.runtime.onConnect.addListener(connect)
-  putInto(tabId, name).catch(async error => close(await reasonFor(tabId, error)))
+  const injected = putInto(tabId, name).catch(async error => close(await reasonFor(tabId, error)))
 
   try {
     const fields = readFields(await next(Date.now() + CHECK_LIMIT))
+    // Firefox has no documentLifecycle. Check the browser's document id on both ends.
+    if (import.meta.env.FIREFOX) {
+      const id = await injected
+      if (!id || id !== port?.sender?.documentId || problem)
+        throw new LineError('pageChanged')
+    }
     const origin = port!.sender!.origin!
     return {
       origin,
@@ -138,17 +146,19 @@ export async function openLine(tabId: number): Promise<Line> {
   }
 }
 
-async function putInto(tabId: number, name: string): Promise<void> {
+async function putInto(tabId: number, name: string): Promise<string | undefined> {
   for (let tries = 1; ; tries++) {
     try {
-      await chrome.scripting.executeScript({
+      const result = await chrome.scripting.executeScript({
         target: { tabId },
         func: page,
         args: [name],
         // Otherwise it waits for a page that never finishes loading.
         injectImmediately: true,
       })
-      return
+      return import.meta.env.FIREFOX
+        ? result[0]?.documentId
+        : undefined
     }
     catch (error) {
       // For a moment after a page was loaded, its process may not know yet of the access that a shortcut gave.

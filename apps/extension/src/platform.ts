@@ -1,9 +1,13 @@
 import type { Platform } from '@local/app/platform'
+import { useBrowser } from '@local/locales'
 import { handOver } from './handover'
 import { openLicenses, openWebsite } from './open'
 import { askPermission, hasPermission, keepPermissions } from './permissions'
 import { values } from './values'
 import { startWorker } from './workers'
+
+if (import.meta.env.FIREFOX)
+  useBrowser('Firefox')
 
 const SILENT_LIMIT = 15_000
 
@@ -16,10 +20,12 @@ export const platform: Platform = {
 
   signIn: {
     // Of the build, never in the repository.
-    clients: {
-      googleDrive: import.meta.env.WXT_GOOGLE_CLIENT_ID,
-      oneDrive: import.meta.env.WXT_MICROSOFT_CLIENT_ID,
-    },
+    clients: import.meta.env.FIREFOX
+      ? {}
+      : {
+          googleDrive: import.meta.env.WXT_GOOGLE_CLIENT_ID,
+          oneDrive: import.meta.env.WXT_MICROSOFT_CLIENT_ID,
+        },
     // Without the permission, there is no `chrome.identity`.
     returnAddress: () => chrome.identity?.getRedirectURL() ?? '',
     async visit(url, interactive) {

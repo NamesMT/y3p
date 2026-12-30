@@ -15,7 +15,8 @@ import { startUploads } from './upload'
 export function startBackground(): void {
   usePlatform(values)
   // Pages of the extension can still read it, and scripts in web pages cannot.
-  void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
+  if (!import.meta.env.FIREFOX)
+    void chrome.storage.local.setAccessLevel({ accessLevel: 'TRUSTED_CONTEXTS' })
   watchLocks()
   startFilling({
     isWanted: async () => (await deviceSettings.getValue()).fillFromMenu,

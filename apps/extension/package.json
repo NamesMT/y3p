@@ -7,6 +7,8 @@
   "scripts": {
     "dev": "wxt",
     "build": "NODE_ENV=production OUT=dist wxt build && node scripts/check-build.mjs",
+    "build:firefox": "NODE_ENV=production OUT=dist-firefox wxt build -b firefox --mv3 && node scripts/check-build.mjs --firefox",
+    "test:firefox": "node test/firefox/run.mjs",
     "build:test": "NODE_ENV=production OUT=dist-test WXT_GOOGLE_CLIENT_ID=invented.apps.googleusercontent.com WXT_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000 wxt build",
     "pack": "turbo run build build:wasm --filter=@local/extension^... && pnpm run build && node scripts/pack.mjs",
     "lint": "eslint .",

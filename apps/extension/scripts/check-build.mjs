@@ -95,9 +95,10 @@ export function mistakes(app, out) {
 function ofManifest(app, out) {
   const read = file => JSON.parse(fs.readFileSync(file, 'utf8'))
   const built = read(path.join(out, 'manifest.json'))
-  const manifest = read(path.join(app, 'test/manifest.expected.json'))
+  const firefox = path.basename(out) === 'dist-firefox'
+  const manifest = read(path.join(app, firefox ? 'test/manifest-firefox.expected.json' : 'test/manifest.expected.json'))
   // Only with a client id of Google or Microsoft, which is never in the repository.
-  if (process.env.WXT_GOOGLE_CLIENT_ID || process.env.WXT_MICROSOFT_CLIENT_ID)
+  if (!firefox && (process.env.WXT_GOOGLE_CLIENT_ID || process.env.WXT_MICROSOFT_CLIENT_ID))
     manifest.optional_permissions.push('identity')
   const expected = {
     ...manifest,
@@ -211,6 +212,7 @@ export function copyProject() {
   const made = [
     'dist',
     'dist-test',
+    'dist-firefox',
     'packed',
     '.output',
     '.wxt',
@@ -240,6 +242,9 @@ export function build(app, out, environment = 'production') {
   execFileSync(process.execPath, [
     path.join(app, 'node_modules/wxt/bin/wxt.mjs'),
     'build',
+    ...(out === 'dist-firefox'
+      ? ['-b', 'firefox', '--mv3']
+      : []),
   ], {
     cwd: app,
     env: { ...process.env, NODE_ENV: environment, OUT: out },
@@ -251,8 +256,9 @@ function buildTwice(dist) {
   const copy = copyProject()
   try {
     const app = path.join(copy, 'apps/extension')
-    build(app, 'dist')
-    return differences(dist, path.join(app, 'dist')).map(file => `${file}: not the same when built in another folder`)
+    const out = path.basename(dist)
+    build(app, out)
+    return differences(dist, path.join(app, out)).map(file => `${file}: not the same when built in another folder`)
   }
   finally {
     fs.rmSync(copy, { recursive: true, force: true })
@@ -261,7 +267,9 @@ function buildTwice(dist) {
 
 if (import.meta.main) {
   const app = path.resolve(import.meta.dirname, '..')
-  const dist = path.join(app, 'dist')
+  const dist = path.join(app, process.argv.includes('--firefox')
+    ? 'dist-firefox'
+    : 'dist')
   const found = process.argv.includes('--twice')
     ? buildTwice(dist)
     : mistakes(app, dist)
