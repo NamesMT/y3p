@@ -227,12 +227,12 @@ describe('the popup of the right-click menu', () => {
       },
     ])
     const popup = await pickOn(page)
-    await shows(popup, `Click an entry to fill it on ${website.slice(8)}`)
+    await shows(popup, `Choose an entry to fill on ${website.slice(8)}`)
     expect(await text(popup)).not.toContain('No entry here is for this website')
     await popup.click('[role=row] b')
     await shows(popup, `Filled on ${website.slice(8)}.`)
     expect(await valuesIn(page)).toEqual({ user: 'ada', pass: 'invented password' })
-    await expect.poll(() => text(popup)).not.toContain('Click an entry')
+    await expect.poll(() => text(popup)).not.toContain('Choose an entry')
   })
 
   it('asks before it fills an entry of another website, and fills nothing after a no', async () => {
@@ -254,6 +254,103 @@ describe('the popup of the right-click menu', () => {
     await expect.poll(async () => (await valuesIn(page)).pass).toBe('invented password')
     await expect.poll(() => app.eval(number => vaults.entries(number).value[0]!.websites.map(({ address }) => address).sort(), number))
       .toEqual(['https://elsewhere.example', website].sort())
+  })
+})
+
+describe('the popup of the shortcut', () => {
+  const PASSWORD = 'invented password'
+  const websites = (number: number) => app.eval(number => vaults.entries(number).value[0]!.websites.map(({ address }) => address), number)
+  /** Pressed as a real key, on a page with a login that no entry is for. */
+  async function pressOn(entry: Partial<NewEntry> = {}) {
+    const started = await start(LOGIN, () => [
+      {
+        kind: 'password',
+        name: 'Shop',
+        account: 'ada',
+        ...entry,
+      },
+    ])
+    await app.eval(() => chrome.action.setPopup({ popup: 'popup.html' }))
+    await started.page.key('F', { alt: true, shift: true })
+    const popup = await browser.popup()
+    opened.push(popup)
+    await shows(popup, `Choose an entry to fill on ${started.website.slice(8)}`)
+    return { ...started, popup }
+  }
+
+  it('copies with Enter and asks, and a second Enter allows the website and fills', async () => {
+    const { number, website, page, popup } = await pressOn()
+    await popup.type('sho')
+    await popup.key('Enter')
+    await shows(popup, `Allow filling Shop on ${website.slice(8)}?`)
+    await shows(popup, 'Password copied.')
+    expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+    expect(await websites(number)).toEqual([])
+    await popup.key('Enter')
+    await shows(popup, `Filled on ${website.slice(8)}.`)
+    expect(await valuesIn(page)).toEqual({ user: 'ada', pass: PASSWORD })
+    await expect.poll(() => websites(number)).toEqual([website])
+  })
+
+  it('takes a second click on the entry as a yes', async () => {
+    const { number, website, page, popup } = await pressOn()
+    await popup.click('[role=row] b')
+    await shows(popup, 'Allow filling Shop on')
+    await popup.click('[role=row] b', { count: 2 })
+    await expect.poll(async () => (await valuesIn(page)).pass).toBe(PASSWORD)
+    await expect.poll(() => websites(number)).toEqual([website])
+  })
+
+  it.each(['a click with Ctrl', 'Enter with Ctrl', 'the button'])('fills once with %s, and remembers nothing', async (how) => {
+    const { number, page, popup } = await pressOn()
+    if (how === 'a click with Ctrl') {
+      await popup.click('[role=row] b', { ctrl: true })
+    }
+    else if (how === 'Enter with Ctrl') {
+      await popup.type('sho')
+      await popup.key('Enter', { ctrl: true })
+    }
+    else {
+      await popup.click('[role=row] b')
+      await press(popup, 'Fill once')
+    }
+    await expect.poll(() => valuesIn(page)).toEqual({ user: 'ada', pass: PASSWORD })
+    await shows(popup, 'Filled on')
+    expect(await websites(number)).toEqual([])
+  })
+
+  it('fills an entry of another website only with a button of the question', async () => {
+    const { number, page, popup } = await pressOn({ website: 'https://elsewhere.example' })
+    await popup.click('[role=row] b', { ctrl: true })
+    await shows(popup, 'This entry is for elsewhere.example.')
+    await popup.click('[role=row] b')
+    await popup.click('[role=row] b', { ctrl: true })
+    // The main answer is no.
+    await popup.key('Enter')
+    await expect.poll(() => text(popup)).not.toContain('This entry is for')
+    expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+    await popup.click('[role=row] b')
+    await press(popup, 'Fill once')
+    await expect.poll(async () => (await valuesIn(page)).pass).toBe(PASSWORD)
+    expect(await websites(number)).toEqual(['https://elsewhere.example'])
+  })
+
+  it('only copies an entry of a kind that the page does not ask for', async () => {
+    const { page } = await start(LOGIN, () => [
+      { kind: 'code', name: 'Shop', website: 'https://elsewhere.example' },
+      { kind: 'password', name: 'Shop' },
+    ])
+    await app.eval(() => chrome.action.setPopup({ popup: 'popup.html' }))
+    await page.key('F', { alt: true, shift: true })
+    const popup = await browser.popup()
+    opened.push(popup)
+    await shows(popup, 'Choose an entry')
+    await press(popup, 'Codes')
+    await expect.poll(() => text(popup)).not.toContain('Choose an entry')
+    await popup.click('[role=row] b')
+    await shows(popup, 'Code copied.')
+    await expect.poll(() => text(popup)).toContain('Allow filling')
+    expect(await text(popup)).not.toContain('Fill once')
   })
 })
 

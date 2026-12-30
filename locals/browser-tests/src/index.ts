@@ -58,6 +58,7 @@ export interface KeyOptions {
   shift?: boolean
   /** A shortcut of the extension also gives `activeTab`, as in a real browser. */
   alt?: boolean
+  ctrl?: boolean
   /** How many more times the key comes before it is released, as when it is held down. */
   repeats?: number
 }
@@ -323,21 +324,24 @@ export class Page extends Context {
     return point
   }
 
-  /** Clicks with the mouse on the middle of an element. */
-  async click(selector: string): Promise<void> {
+  /** Clicks with the mouse on the middle of an element. `count`: 2 for the second click of a double click. */
+  async click(selector: string, { ctrl = false, count = 1 } = {}): Promise<void> {
     const point = await this.hover(selector)
+    const modifiers = 2 * Number(ctrl)
     await this.#input('Input.dispatchMouseEvent', {
       type: 'mousePressed',
       ...point,
       button: 'left',
       buttons: 1,
-      clickCount: 1,
+      clickCount: count,
+      modifiers,
     })
     await this.#input('Input.dispatchMouseEvent', {
       type: 'mouseReleased',
       ...point,
       button: 'left',
-      clickCount: 1,
+      clickCount: count,
+      modifiers,
     })
   }
 
@@ -347,14 +351,14 @@ export class Page extends Context {
   }
 
   /** Presses and releases a key. */
-  async key(key: Key, { shift = false, alt = false, repeats = 0 }: KeyOptions = {}): Promise<void> {
+  async key(key: Key, { shift = false, alt = false, ctrl = false, repeats = 0 }: KeyOptions = {}): Promise<void> {
     const [windowsVirtualKeyCode, nativeVirtualKeyCode] = KEYS[key]
     const params = {
       key,
       code: { ' ': 'Space', 'F': 'KeyF' }[key as string] ?? key,
       windowsVirtualKeyCode,
       nativeVirtualKeyCode,
-      modifiers: Number(alt) + 8 * Number(shift),
+      modifiers: Number(alt) + 2 * Number(ctrl) + 8 * Number(shift),
     }
     const text = { 'Enter': '\r', ' ': ' ' }[key as string]
     for (let i = 0; i <= repeats; i++) {

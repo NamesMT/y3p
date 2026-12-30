@@ -30,8 +30,8 @@ const NAME = 'fillProblem'
 const LIMIT = 10_000
 
 /**
- * `kind`: what the page asks for, if something can be chosen for it. `picks`: from the right-click menu, so the next
- * click on an entry fills it.
+ * `kind`: what the page asks for, if something can be chosen for it. `picks`: the page can be filled, so the next
+ * click on an entry is for that.
  */
 export interface ForPopup {
   problem: PopupProblem | null

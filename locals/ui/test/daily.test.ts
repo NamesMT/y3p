@@ -578,6 +578,54 @@ describe('around the list', () => {
     await page.key('Enter')
     expect(await events(page)).toEqual(['refuse'])
   })
+
+  it('takes the focus if the page is to be filled: another Enter is a yes, but not one that is held', async () => {
+    const page = await openPopup('choose-new')
+    expect(await text(page, '[role=group]')).toBe('Allow filling My bank on bank.example? Allow and fill Fill once Not now')
+    expect(await focused(page)).toBe('Allow and fill')
+    await page.key('Enter')
+    expect(await events(page)).toEqual(['allow'])
+    await expect.poll(() => focused(page)).toBe(SEARCH)
+
+    const held = await openPopup('choose-new')
+    await held.eval(() => document.activeElement!.dispatchEvent(new KeyboardEvent('keydown', {
+      key: 'Enter',
+      repeat: true,
+      bubbles: true,
+      cancelable: true,
+    })))
+    await settle(held)
+    expect(await events(held)).toEqual([])
+    await held.key('Enter', { ctrl: true })
+    expect(await events(held)).toEqual(['once'])
+
+    const left = await openPopup('choose-new')
+    await left.key('Escape')
+    expect(await events(left)).toEqual(['refuse'])
+    expect(await left.isOpen()).toBe(true)
+  })
+
+  it('takes nothing that was too fast for a yes if the entry is for another website', async () => {
+    const page = await openPopup('choose-another')
+    expect(await text(page, '[role=group]')).toMatch(/This entry is for github\.com\. Don’t allow Allow and fill Fill once$/)
+    expect(await focused(page)).toBe('Don’t allow')
+    await page.key('Enter', { ctrl: true })
+    for (const button of [2, 3])
+      await page.click(`[role=group] button:nth-of-type(${button})`, { count: 2 })
+    await settle(page)
+    expect(await events(page)).toEqual([])
+    await page.click('[role=group] button:nth-of-type(3)')
+    expect(await events(page)).toEqual(['once'])
+  })
+
+  it('says whether Ctrl was held', async () => {
+    const page = await openPopup('choose-to-fill')
+    await page.key('Enter', { ctrl: true })
+    await page.click('[role=row]:nth-child(2) b', { ctrl: true })
+    await page.click('[role=row]:nth-child(2) b')
+    const [first, second, third] = await events(page)
+    expect([first, second?.split(' ')[0], third?.split(' ')[0]]).toEqual(['copyWithCtrl e0', 'copyWithCtrl', 'copy'])
+  })
 })
 
 describe('a scanned code', () => {

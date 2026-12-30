@@ -35,7 +35,7 @@ const { entry, shown, outcome, picks } = defineProps<{
   /** It is shown beside the list. */
   isOpen?: boolean
 }>()
-defineEmits<{ copy: [], show: [], hide: [], fill: [], open: [] }>()
+defineEmits<{ copy: [withCtrl?: boolean], show: [], hide: [], fill: [], open: [] }>()
 
 const now = useNow()
 
@@ -72,7 +72,7 @@ const copyName = computed(() => [
   <div role="row" class="group mb-rowgap" :data-current="current || undefined">
     <div
       class="flex flex-wrap cursor-pointer items-center rounded-ctl px-1.5 hover:bg-card group-data-[current]:(bg-card outline-1 outline-input outline -outline-offset-1) look-large:bg-card look-compact:group-odd:bg-card look-compact:hover:shadow-[inset_0_0_0_1px_var(--border)] look-large:hover:shadow-[inset_0_0_0_1px_var(--border)]"
-      @click="opens ? $emit('open') : $emit('copy')"
+      @click="opens ? $emit('open') : $emit('copy', $event.ctrlKey || $event.metaKey)"
     >
       <div :id="cell" role="gridcell" :aria-selected="opens ? isOpen : undefined" class="min-w-0 flex-1">
         <button

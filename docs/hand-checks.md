@@ -102,7 +102,7 @@ Use a page on which you can sign in, and an invented password entry with the add
 
 1. Click on the page, and press Alt+Shift+F. The account and the password are filled in, and nothing is sent. If Windows changes the keyboard language or nothing happens, note it, and choose other keys at `chrome://extensions/shortcuts`.
 2. Lock the vault, and press the keys again. The popup opens, and asks for the master password.
-3. In **Settings**, **Filling**, turn on **Fill from the right-click menu**. Chrome may ask for the permission: allow it. Click with the right mouse button into the field for the account, and choose **Fill with y3p**. The popup says **Click an entry to fill it**. Click the entry: both fields are filled. On a website that no entry has, a click on an entry asks before it fills.
+3. In **Settings**, **Filling**, turn on **Fill from the right-click menu**. Chrome may ask for the permission: allow it. Click with the right mouse button into the field for the account, and choose **Fill with y3p**. The popup says **Choose an entry to fill**. Click the entry: both fields are filled. On a website that no entry has, a click on an entry copies it and asks. A second click fills, and so does Control+click at once, which adds no website to the entry.
 4. Turn it off again. The item is gone from the menu.
 
 ## 12. A screen reader

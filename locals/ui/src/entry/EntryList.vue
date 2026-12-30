@@ -32,7 +32,7 @@ const { entries, kind, website, matching = [], shown, outcome = null, opened, ha
   /** By id. Whoever fetched them takes them away again. */
   shown?: Readonly<Record<string, Shown>>
   outcome?: Outcome | null
-  /** `copy` fills a code or password instead: only the names for a screen reader change here. */
+  /** `copy` is for filling the page: only the names for a screen reader change here. */
   picks?: boolean
   /** The id of the entry that is being filled */
   filling?: string | null
@@ -48,7 +48,8 @@ const { entries, kind, website, matching = [], shown, outcome = null, opened, ha
   hasPages?: boolean
 }>()
 const emit = defineEmits<{
-  copy: [id: string]
+  /** `withCtrl`: Ctrl was held, or Command on a Mac. Means something only with `picks`. */
+  copy: [id: string, withCtrl: boolean]
   show: [id: string]
   hide: [id: string]
   fill: [id: string]
@@ -168,7 +169,7 @@ function onSearchKey(event: KeyboardEvent) {
     if (opens.value)
       open(current.value)
     else
-      copy(current.value)
+      copy(current.value, event.ctrlKey || event.metaKey)
   }
   else if (event.key === 'Escape' && query.value) {
     // Otherwise it would close the popup.
@@ -189,9 +190,9 @@ async function onRowKey(event: KeyboardEvent) {
   grid.value?.querySelector<HTMLElement>('[data-current] [tabindex="0"]')?.focus()
 }
 
-function copy(id: string) {
+function copy(id: string, withCtrl = false) {
   chosen.value = id
-  emit('copy', id)
+  emit('copy', id, withCtrl)
 }
 function show(id: string) {
   chosen.value = id
@@ -309,7 +310,7 @@ watch(() => opened, (id) => {
           :website="website && fillable.has(entry.id) ? website : undefined"
           :filling="filling === entry.id"
           :outcome="outcome?.id === entry.id ? outcome : undefined"
-          @copy="copy(entry.id)"
+          @copy="withCtrl => copy(entry.id, withCtrl)"
           @show="show(entry.id)"
           @hide="hide(entry.id)"
           @fill="fill(entry.id)"

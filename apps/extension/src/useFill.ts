@@ -63,9 +63,9 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
   // Filling.
 
   const problem = shallowRef<PopupProblem | null>(null)
-  /** `fills`: a yes fills it too. */
+  /** `fills`: the user wants it filled now, so a yes does that too. */
   const asked = shallowRef<{ number: number, entry: EntryView, website: string, fills?: boolean } | null>(null)
-  /** A click on an entry fills it. */
+  /** The popup was opened to fill the page: a click on an entry is for that. */
   const picks = ref(false)
   const filling = ref<string | null>(null)
   const outcome = shallowRef<Outcome | null>(null)
@@ -84,7 +84,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
       await fillOn(entry, website.value)
   }
 
-  async function fillOn(entry: EntryView, address: string): Promise<void> {
+  async function fillOn(entry: EntryView, address: string, once = false): Promise<void> {
     const { number } = current.value!
     const { id } = entry
     if (filling.value !== null || tab.value?.id === undefined)
@@ -95,7 +95,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     problem.value = null
     say(null)
     try {
-      const result = await fillEntry(tab.value.id, vaults, number, entry, address)
+      const result = await fillEntry(tab.value.id, vaults, number, entry, address, once)
       if (result.state !== 'filled')
         problem.value = problemOf(result)
       else
@@ -119,32 +119,51 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     return vaults.entries(current.value!.number).value.find(entry => entry.id === id)
   }
 
-  // From the right-click menu: the user chooses what to fill.
+  // From the shortcut and the right-click menu: the user chooses what to fill.
 
-  /** Whether a click on an entry was for this. Not one that nothing can fill. */
-  function pick(id: string): boolean {
+  let isSaving = false
+
+  /** Whether the page can take entries of this kind. */
+  const picksKind = (kind: EntryType) => picks.value && !!website.value && kind !== 'token' && (askedFor.value ?? kind) === kind
+
+  /**
+   * What a click on an entry was for: `done` here, or it only `asks`, and the entry is copied too. `null`: only to copy.
+   * The second click on an entry without a website is a yes. `once`: with Ctrl, to fill it without remembering the
+   * website. An entry of another website is filled only with a button of the question: this page can look like the
+   * right one, and two fast clicks read nothing.
+   */
+  function pick(id: string, once = false): 'done' | 'asks' | null {
     const entry = entryOf(id)
-    if (!picks.value || !website.value || !entry || entry.kind === 'token')
-      return false
+    if (!entry?.kind || !picksKind(entry.kind))
+      return null
+    const isAsked = asked.value?.fills && asked.value.entry.id === id
     if (matching.value.includes(id)) {
       void fill(id)
-      return true
     }
-    if (!entry.canEdit)
-      return false
-    // Never at once: the page can look like the right one.
-    asked.value = {
-      number: current.value!.number,
-      entry,
-      website: website.value,
-      fills: true,
+    else if (!entry.websites.length && (once || isAsked)) {
+      void (isAsked && !once && entry.canEdit
+        ? allow()
+        : fillOn(entry, website.value!, true))
     }
-    return true
+    else if (!isAsked) {
+      asked.value = {
+        number: current.value!.number,
+        entry,
+        website: website.value!,
+        fills: true,
+      }
+      return 'asks'
+    }
+    return 'done'
+  }
+
+  /** The other yes to that question: the entry does not get the website. */
+  async function fillOnce(): Promise<void> {
+    if (asked.value?.fills && !isSaving)
+      await fillOn(asked.value.entry, asked.value.website, true)
   }
 
   // Remembering a website.
-
-  let isSaving = false
 
   /** After a code is on the clipboard: asks whether y3p may fill it here, if that is new. */
   async function copied(id: string): Promise<void> {
@@ -219,11 +238,12 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     filling,
     outcome,
     fill,
-    picks,
     /** Everything that fits is known, and this vault has nothing of this kind. */
     hasNoMatch: (kind: EntryType) => found.value.has(current.value?.number ?? 0)
       && !vaults.entries(current.value!.number).value.some(entry => entry.kind === kind && matching.value.includes(entry.id)),
     pick,
+    picksKind,
+    fillOnce,
     asked,
     copied,
     allow,

@@ -51,11 +51,14 @@ function textOf(shown: Shown): string {
     : shown.text
 }
 
-/** For the button of the popup, which names `website`. Throws the errors of `vaults.run`. */
-export async function fillEntry(tabId: number, vaults: Pick<Vaults, 'run'>, number: number, entry: EntryView, website: string): Promise<FillResult> {
+/**
+ * For the buttons of the popup, which name `website`. `once`: the user has just chosen to fill it there although it is
+ * no website of the entry. Throws the errors of `vaults.run`.
+ */
+export async function fillEntry(tabId: number, vaults: Pick<Vaults, 'run'>, number: number, entry: EntryView, website: string, once = false): Promise<FillResult> {
   return await fill(tabId, async (origin, fields) => {
     // The button stood there for another page. Another address of the same entry is one too.
-    if (websiteAddress(origin) !== website || !(await fillable([entry], origin)).length)
+    if (websiteAddress(origin) !== website || !(once || (await fillable([entry], origin)).length))
       throw new LineError('pageChanged')
     return await valuesOf(entry, fields, {
       code: () => vaults.run(number, 'code', entry.id),

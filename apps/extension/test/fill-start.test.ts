@@ -213,7 +213,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
         : addVault({ website }))
       const page = await visit()
       await press(page)
-      expect(await openedFor()).toEqual({ problem: null, kind: 'password', picks: false })
+      expect(await openedFor()).toEqual({ problem: null, kind: 'password', picks: true })
       expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
     })
 
@@ -565,8 +565,8 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
   })
 
   describe('the button of the popup', () => {
-    async function fillEntry(number: number, website: string, index = 0) {
-      return await app.eval(async (number, website, index) => {
+    async function fillEntry(number: number, website: string, index = 0, once = false) {
+      return await app.eval(async (number, website, index, once) => {
         const [tab] = await chrome.tabs.query({ active: true, currentWindow: true })
         const run = vaults.run
         const asked: string[] = []
@@ -577,9 +577,9 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
             return run(number, name, ...args)
           }) as typeof run,
         }
-        const result = await modules.fillEntry(tab!.id!, watched, number, vaults.entries(number).value[index]!, website)
+        const result = await modules.fillEntry(tab!.id!, watched, number, vaults.entries(number).value[index]!, website, once)
         return { result, asked }
-      }, number, website, index)
+      }, number, website, index, once)
     }
 
     async function clickOn(page: Page): Promise<Page> {
@@ -620,6 +620,22 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
         asked: [],
       })
       expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+    })
+
+    it('fills once on a website that the entry does not know, but not on another one than was named', async () => {
+      const { website, visit } = await siteOf(LOGIN)
+      const number = await start({ website: 'https://other.example', account: user })
+      const page = await clickOn(await visit())
+      expect(await fillEntry(number, 'https://other.example', 0, true)).toEqual({
+        result: { state: 'pageChanged' },
+        asked: [],
+      })
+      expect(await valuesIn(page)).toEqual({ user: '', pass: '' })
+      expect(await fillEntry(number, website, 0, true)).toMatchObject({
+        result: { state: 'filled' },
+      })
+      expect(await valuesIn(page)).toEqual({ user, pass })
+      expect(await app.eval(number => vaults.entries(number).value[0]!.websites.map(({ address }) => address), number)).toEqual(['https://other.example'])
     })
 
     it('does not ask for the password if the page wants only the account', async () => {

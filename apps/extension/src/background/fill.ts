@@ -18,7 +18,7 @@ import { openFullPage } from '../open'
 import { readKeys, readPlace } from './read'
 
 // The shortcut and the right-click item. The shortcut fills by itself if it is clear what to fill, and otherwise opens
-// the popup. The item always opens it, for the user to choose. The background worker only reads the vaults, without their locks, and never saves.
+// the popup for the user to choose. The item always opens it. The background worker only reads the vaults, without their locks, and never saves.
 
 /** The command in the manifest, and the item in the menu. */
 const ID = 'fill'
@@ -103,7 +103,7 @@ async function start(tab?: chrome.tabs.Tab, picks = false): Promise<void> {
       await openPopup(tab.windowId, {
         problem,
         kind,
-        picks: picks && !problem,
+        picks: !problem,
       })
     }
   }

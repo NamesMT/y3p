@@ -96,8 +96,8 @@ function turn(id: string) {
   opened.value = opened.value.symmetricDifference(new Set([id]))
 }
 
-function copy(id: string) {
-  note('copy', id)
+function copy(id: string, withCtrl: boolean) {
+  note(withCtrl ? 'copyWithCtrl' : 'copy', id)
   const entry = entries.value.find(entry => entry.id === id)!
   outcome.value = state.refuses
     ? { id, type: 'copyFailed' }
@@ -253,6 +253,7 @@ function act(problem: PopupProblem, how: string) {
           :website="state.website!"
           :fills="state.picks"
           @allow="note('allow'), remember = undefined"
+          @once="note('once'), remember = undefined"
           @refuse="note('refuse'), remember = undefined"
         />
       </template>

@@ -30,7 +30,7 @@ const { ofDevice, isStopped, listed } = problems
 const { state: unlocking, withPassword } = useUnlock(vaults, current, problems.isOnlyHere)
 const kind = ref<EntryType>('code')
 const allCodes = useAllCodes(vaults, current, entries)
-const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, picks, ...filler } = useFill(vaults, current)
+const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, current)
 /** The user goes to another kind, or an entry was saved: from then on, it stays. */
 let isKindChosen = false
 watch(firstKind, (first) => {
@@ -54,12 +54,13 @@ function fill(id: string) {
   sayNothing()
   return filler.fill(id)
 }
-async function copyEntry(id: string) {
+async function copyEntry(id: string, once: boolean) {
   sayNothing()
-  if (filler.pick(id))
+  const picked = filler.pick(id, once)
+  if (picked === 'done')
     return
   const said = await copy(id)
-  if (said?.type === 'copied')
+  if (!picked && said?.type === 'copied')
     await filler.copied(id)
 }
 
@@ -198,9 +199,9 @@ function settle() {
         :website="website"
         :matching="matching"
         :shown="{ ...allCodes, ...shown }"
-        :outcome="outcome ?? filled"
+        :outcome="filled ?? outcome"
         :filling="filling"
-        :picks="picks"
+        :picks="filler.picksKind(kind)"
         @copy="copyEntry"
         @show="show"
         @hide="id => hide('secret', id)"
@@ -210,7 +211,7 @@ function settle() {
           <AddEntry :kind="kind" @add="add(kind)" />
         </template>
         <template #top>
-          <ChooseToFill v-if="picks && website && kind !== 'token'" :website="website" :no-match="filler.hasNoMatch(kind)" />
+          <ChooseToFill v-if="filler.picksKind(kind)" :website="website!" :no-match="filler.hasNoMatch(kind)" />
           <DraftFound v-if="drafts.length" :drafts="drafts" @open="openDraft" @discard="discardDraft" />
           <OtherVault v-if="other && website" :vault="other" :website="website" @switch="use" />
           <Problems
@@ -224,7 +225,7 @@ function settle() {
         </template>
       </EntryList>
       <template v-if="asked" #bottom>
-        <RememberSite :key="asked.entry.id" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @refuse="filler.refuse" />
+        <RememberSite :key="asked.entry.id" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @once="filler.fillOnce" @refuse="filler.refuse" />
       </template>
     </PopupFrame>
   </PageParts>

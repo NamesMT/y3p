@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EntryView } from '../model'
 import { t } from '@local/locales'
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, onUnmounted, useTemplateRef } from 'vue'
 import { address, entryName } from '../entry/texts'
 import { speak } from '../lib/speak'
 import T from '../lib/T.vue'
@@ -9,17 +9,18 @@ import { listParts, listText } from '../lib/texts'
 import { Button, Notice } from '../parts'
 
 /**
- * After a code was copied on a website that the entry does not know, or the entry was chosen to be filled there. Filling is all that a yes allows. If the
- * entry is for another website, this one may be a false one, so no is the main answer then.
+ * After a code was copied on a website that the entry does not know, or the entry was chosen to be filled there. Filling
+ * is all that a yes allows. If the entry is for another website, this one may be a false one, so no is the main answer
+ * then, and nothing that was pressed too fast is a yes.
  */
-const { entry, website } = defineProps<{
-  entry: Pick<EntryView, 'name' | 'websites'>
+const { entry, website, fills } = defineProps<{
+  entry: Pick<EntryView, 'name' | 'websites' | 'canEdit'>
   /** The address of the page that is open */
   website: string
-  /** A yes fills it at once. */
+  /** The user wants it filled now: a yes does that, also without remembering the website. The main answer gets the focus. */
   fills?: boolean
 }>()
-defineEmits<{ allow: [], refuse: [] }>()
+const emit = defineEmits<{ allow: [], once: [], refuse: [] }>()
 
 const question = computed(() => ({
   entry: entryName(entry),
@@ -27,11 +28,51 @@ const question = computed(() => ({
 }))
 const known = computed(() => entry.websites.map(({ address: website }) => address(website)))
 
-onMounted(() => speak(t('popup.allowQuestion', question.value)))
+const isOfAnother = computed(() => entry.websites.length > 0)
+
+const box = useTemplateRef('box')
+let before: Element | null = null
+onMounted(() => {
+  speak(t('popup.allowQuestion', question.value))
+  if (fills) {
+    before = document.activeElement
+    box.value!.querySelector('button')!.focus()
+  }
+})
+onUnmounted(() => {
+  if (before instanceof HTMLElement && document.activeElement === document.body)
+    before.focus()
+})
+
+/** The second click of two fast ones was meant for the list, which stood here before. */
+function answer(event: MouseEvent, yes: 'allow' | 'once') {
+  if (isOfAnother.value && event.detail > 1)
+    return
+  if (yes === 'allow')
+    emit('allow')
+  else
+    emit('once')
+}
+function onKey(event: KeyboardEvent) {
+  if (event.key === 'Escape') {
+    // Otherwise it would close the popup.
+    event.preventDefault()
+    emit('refuse')
+  }
+  else if (event.key === 'Enter' && event.repeat) {
+    // Still held from the list
+    event.preventDefault()
+  }
+  else if (event.key === 'Enter' && (event.ctrlKey || event.metaKey)) {
+    event.preventDefault()
+    if (!isOfAnother.value)
+      emit('once')
+  }
+}
 </script>
 
 <template>
-  <div class="max-h-[50%] shrink-0 overflow-y-auto border-t px-edge py-2">
+  <div ref="box" class="max-h-[50%] shrink-0 overflow-y-auto border-t px-edge py-2" @keydown="fills && onKey($event)">
     <Notice role="group" :aria-label="t('popup.allowFilling')">
       <p class="text-foreground font-650">
         <T k="popup.allowQuestion" :v="question">
@@ -55,22 +96,18 @@ onMounted(() => speak(t('popup.allowQuestion', question.value)))
         </T>
       </p>
       <template #actions>
-        <template v-if="entry.websites.length">
-          <Button @click="$emit('refuse')">
-            {{ t('popup.dontAllow') }}
-          </Button>
-          <Button kind="quiet" @click="$emit('allow')">
-            {{ fills ? t('popup.allowAndFill') : t('popup.allow') }}
-          </Button>
-        </template>
-        <template v-else>
-          <Button @click="$emit('allow')">
-            {{ fills ? t('popup.allowAndFill') : t('popup.allow') }}
-          </Button>
-          <Button kind="quiet" @click="$emit('refuse')">
-            {{ t('common.notNow') }}
-          </Button>
-        </template>
+        <Button v-if="isOfAnother" @click="$emit('refuse')">
+          {{ t('popup.dontAllow') }}
+        </Button>
+        <Button v-if="entry.canEdit" :kind="isOfAnother ? 'quiet' : 'main'" @click="answer($event, 'allow')">
+          {{ fills ? t('popup.allowAndFill') : t('popup.allow') }}
+        </Button>
+        <Button v-if="fills" :kind="isOfAnother || entry.canEdit ? 'quiet' : 'main'" @click="answer($event, 'once')">
+          {{ t('popup.fillOnce') }}
+        </Button>
+        <Button v-if="!isOfAnother" kind="quiet" @click="$emit('refuse')">
+          {{ t('common.notNow') }}
+        </Button>
       </template>
     </Notice>
   </div>

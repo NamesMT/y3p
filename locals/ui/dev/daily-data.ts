@@ -269,6 +269,13 @@ export const states: Record<string, State> = {
     picks: true,
     remember: 'e0',
   },
+  'choose-new': {
+    vaults: both,
+    entries,
+    website: 'https://bank.example',
+    picks: true,
+    remember: 'e7',
+  },
   'remember': {
     vaults: both,
     entries,
