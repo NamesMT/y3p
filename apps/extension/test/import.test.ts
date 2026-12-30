@@ -551,9 +551,10 @@ describe('at the usual density', () => {
 
     it('without a way out', async () => {
       const web = await browser.site({ '/': 'A page' })
-      await page.eval(() => {
-        modules.workers.startWorker('import')
-      })
+      // Chrome may end a worker that nothing holds.
+      await page.eval(() => void Object.assign(globalThis, {
+        worker: modules.workers.startWorker('import'),
+      }))
       const worker = await page.worker('import')
       const ways = await worker.eval(async (url) => {
         const failed = (run: () => unknown) => new Promise(resolve => resolve(run())).then(() => false, () => true)

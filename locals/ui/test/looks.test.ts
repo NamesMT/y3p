@@ -463,6 +463,7 @@ it('has the corners and rows of a theme, until another one has none', async () =
   await page.key('Enter')
   await settle(page)
   await page.key('ArrowDown')
+  await settle(page)
   await page.key('Enter')
   await expect.poll(corners).toBe('4px')
 })

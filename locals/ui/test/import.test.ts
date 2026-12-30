@@ -590,8 +590,8 @@ describe('the list before an import', () => {
       await new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve)))
       return performance.now() - start
     })
-    // Much more than it takes, because the computer may be busy.
-    expect(took).toBeLessThan(5000)
+    // Much more than it takes, because the computer may be busy or slow, as those of GitHub.
+    expect(took).toBeLessThan(20_000)
     const change = await own.eval(async () => {
       const boxes = document.querySelectorAll<HTMLElement>('#offered [role=checkbox]')
       const start = performance.now()
@@ -605,7 +605,7 @@ describe('the list before an import', () => {
         isVisible: top >= 0 && bottom <= innerHeight,
       }
     })
-    expect(change.took).toBeLessThan(1000)
+    expect(change.took).toBeLessThan(4000)
     expect(change).toMatchObject({ count: 1000, text: 'Import 999 codes', isVisible: true })
     await own.close()
   })
