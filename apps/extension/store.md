@@ -76,4 +76,4 @@ Nobody can reset your master password, not even us. So save your recovery kit an
 
 ## Distribution
 
-**Private**, for the trusted testers of the account, until the public release. It is the same listing later, so their vaults stay.
+**Public**, free of charge, in all regions.
