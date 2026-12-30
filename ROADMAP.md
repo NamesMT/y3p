@@ -42,7 +42,7 @@ Nothing here has a date, and the order can change. Do you miss something? [Tell 
 - **Move passkeys and passwords between apps** by the open standard for it (FIDO CXF).
 - **More to import,** by what people miss most: 1Password, KeePass.
 - **More kinds of content:** fields of your own and separate notes.
-- **Desktop apps,** and then **a command line** for scripts and AI agents: off at first, only while you have unlocked the vault, and each tool sees only what you gave it.
+- **Desktop apps,** and then **a command line** for scripts and AI agents: off at first, only while you have unlocked the vault, and each tool sees only what you gave it. [The plan for it](./docs/command-line.md).
 
 ## All the time
 
