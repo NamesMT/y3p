@@ -166,6 +166,8 @@ export default defineConfig({
     default_locale: 'en',
     ...(firefox
       ? {
+          // No vault opens in a private window: Firefox refuses the database there.
+          incognito: 'not_allowed',
           browser_specific_settings: {
             gecko: {
               id: 'y3p@y3p.app',

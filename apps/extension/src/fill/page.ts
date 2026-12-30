@@ -36,6 +36,8 @@ export function page(name: string): void {
   const port = chrome.runtime.connect({ name })
   // Asked for, or Chrome warns in the console of the page.
   port.onDisconnect.addListener(() => void chrome.runtime.lastError)
+  // Firefox leaves it open for a page that it keeps for the back button.
+  addEventListener('pagehide', () => port.disconnect())
 
   const says = (field: HTMLInputElement, token: string) => field.autocomplete.split(' ').includes(token)
   const saysNothing = (field: HTMLInputElement) => ['', 'on', 'off'].includes(field.autocomplete)

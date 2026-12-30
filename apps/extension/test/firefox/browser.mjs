@@ -51,10 +51,10 @@ export async function until(read) {
 }
 
 function checkWorker() {
-  const globals = 'fetch XMLHttpRequest WebSocket EventSource WebTransport Worker SharedWorker importScripts indexedDB caches BroadcastChannel FontFace Notification chrome browser'
+  const globals = 'fetch XMLHttpRequest WebSocket EventSource WebTransport Worker SharedWorker importScripts indexedDB caches BroadcastChannel FontFace fonts Notification chrome browser'
   for (const [target, names] of [
     [globalThis, globals],
-    [navigator, 'storage locks serial serviceWorker sendBeacon'],
+    [navigator, 'storage locks serial serviceWorker sendBeacon permissions'],
   ]) {
     for (const name of names.split(' ')) {
       for (let owner = target; owner; owner = Object.getPrototypeOf(owner)) {
