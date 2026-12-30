@@ -148,6 +148,8 @@ describe('the button of the popup', () => {
     const { number, website, page } = await start(LOGIN, () => [])
     const vault = await browser.page(`vault.html#${number}`)
     opened.push(vault)
+    // The vaults of the tests before come a moment later, and move what is below them.
+    await expect.poll(() => vault.eval(() => Array.from(document.querySelectorAll('nav button')).filter(button => /^(?:Home|Vault)/.test(button.textContent.trim())).length), { timeout: 15_000 }).toBe(number)
     await press(vault, 'Passwords 0')
     await press(vault, 'Add a password')
     await fill(vault, 'Name', 'Shop')

@@ -6,22 +6,25 @@ type Axe = typeof globalThis & { axe: { run: (options: RunOptions) => Promise<Ax
 
 /**
  * What axe finds wrong in what a page shows now: the rules of WCAG 2.2 AA and its advice for good pages. In a line
- * each, with the rule and the element. Let animations end first: it measures the colours as they are.
+ * each, with the rule and the element. Let animations end first: it measures the colours as they are. With `colours`,
+ * only these: that is much faster.
  */
-export async function axe(page: Page): Promise<string[]> {
+export async function axe(page: Page, { colours = false } = {}): Promise<string[]> {
   if (!await page.eval(() => 'axe' in globalThis))
     await page.send('Runtime.evaluate', { expression: `${source};0` })
-  return await page.eval(async () => {
+  return await page.eval(async (colours) => {
     const { violations } = await (globalThis as Axe).axe.run({
       resultTypes: ['violations'],
-      runOnly: [
-        'wcag2a',
-        'wcag2aa',
-        'wcag21a',
-        'wcag21aa',
-        'wcag22aa',
-        'best-practice',
-      ],
+      runOnly: colours
+        ? ['color-contrast']
+        : [
+            'wcag2a',
+            'wcag2aa',
+            'wcag21a',
+            'wcag21aa',
+            'wcag22aa',
+            'best-practice',
+          ],
       // It would load the style sheets again, for a rule about turned screens.
       preload: false,
     })
@@ -52,5 +55,5 @@ export async function axe(page: Page): Promise<string[]> {
           ...all,
           ...none,
         ].map(({ message }) => message).join(' ')}`))
-  })
+  }, colours)
 }

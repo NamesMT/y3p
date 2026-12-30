@@ -33,11 +33,14 @@ async function check(page: Page, name: string, sizes: [number, number][]): Promi
   // Only the colours differ in the dark.
   const isDark = inject('mode') === 'dark'
   const isTranslated = inject('language') !== 'en'
-  for (const [width, height] of isDark || isTranslated
-    ? sizes.slice(0, 1)
-    : sizes) {
+  // Another language has the same roles and colours, and only other texts.
+  for (const [width, height] of isTranslated
+    ? []
+    : isDark
+      ? sizes.slice(0, 1)
+      : sizes) {
     await resize(page, width, height)
-    found.push(...(await axe(page)).map(text => `${name}, ${width} px: ${text}`))
+    found.push(...(await axe(page, { colours: isDark })).map(text => `${name}, ${width} px: ${text}`))
   }
   if (isDark)
     return found

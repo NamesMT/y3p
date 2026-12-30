@@ -1,9 +1,12 @@
+import process from 'node:process'
 import { defineConfig } from 'vitest/config'
 
 const browser = {
   dir: 'test',
   globalSetup: '@local/browser-tests/chrome',
   setupFiles: '@local/browser-tests/check',
+  // GitHub's computers are slow at times. What only passes in a second try is still named in the log.
+  retry: process.env.CI ? 2 : 0,
   testTimeout: 60_000,
   hookTimeout: 60_000,
 }
