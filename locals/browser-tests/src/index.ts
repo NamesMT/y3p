@@ -21,7 +21,7 @@ import { chrome157 } from './chrome'
  */
 
 /** In milliseconds, for everything that is waited for here. */
-const LIMIT = 15_000
+const LIMIT = 30_000
 
 /** What `launch` takes for `current`. In a run with `Y3P_CHROME=157`, all tests get that version. */
 export const tested = process.env.Y3P_CHROME === '157'

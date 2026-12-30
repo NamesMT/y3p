@@ -1,4 +1,5 @@
 import type { Look } from './src/index'
+import { availableParallelism } from 'node:os'
 import { languages } from '@local/locales/languages'
 import { defineConfig } from 'vitest/config'
 
@@ -26,7 +27,7 @@ const looks = '**/looks.test.ts'
 export default defineConfig({
   test: {
     // Each has a Chrome of its own.
-    maxWorkers: 8,
+    maxWorkers: Math.min(8, availableParallelism()),
     projects: [
       {
         test: { name: 'unit', dir: 'src', setupFiles: '@local/locales/english' },

@@ -41,8 +41,9 @@ jobs:
         # The interface and the extension have more of these tests than one job can run in time
         tests:
           - --filter=!@local/extension --filter=!@local/ui
-          - --filter=@local/ui -- --shard=1/2
-          - --filter=@local/ui -- --shard=2/2
+          - --filter=@local/ui -- --shard=1/3
+          - --filter=@local/ui -- --shard=2/3
+          - --filter=@local/ui -- --shard=3/3
           - --filter=@local/extension -- --shard=1/3
           - --filter=@local/extension -- --shard=2/3
           - --filter=@local/extension -- --shard=3/3
