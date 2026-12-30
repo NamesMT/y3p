@@ -1,6 +1,6 @@
 # Codes and passwords
 
-> **Format version `0x0001`.** It is permanent. See [README.md](README.md).
+> **Format version `0x0001`.** [README.md](README.md) says how it can change.
 
 Terms, `P`, `HKDF`, `seal` and the Argon2id settings are defined in [format.md](format.md), sections 1 and 2.
 

@@ -1,6 +1,6 @@
 # Vault format
 
-> **Format version `0x0001`.** It is permanent. See [README.md](README.md).
+> **Format version `0x0001`.** [README.md](README.md) says how it can change.
 
 ## 1. Basic values
 

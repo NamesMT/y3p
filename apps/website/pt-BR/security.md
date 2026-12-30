@@ -64,4 +64,4 @@ QR codes e arquivos de outros apps são lidos separados do resto, sem acesso à 
 
 **O que ainda falta:** uma auditoria feita por especialistas em segurança independentes. [Você pode ajudar](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (em inglês).
 
-O formato é permanente, então seus dados não dependem deste app.
+O formato é público, então seus dados não dependem deste app. É pouco provável que ele mude antes da versão 1.0, e todo y3p mais novo continua abrindo os cofres anteriores.

@@ -64,4 +64,4 @@ QR codes and files of other apps are read apart from the rest, without access to
 
 **Still missing:** an audit by independent security experts. [You can help](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it).
 
-The format is permanent, so your data does not depend on this app.
+The format is public, so your data does not depend on this app. It is unlikely to change before version 1.0, and every newer y3p still opens older vaults.

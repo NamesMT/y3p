@@ -1,6 +1,6 @@
 # y3p specification
 
-> **Format version `0x0001`.** It is permanent: a change that a client for this version could not read gets a new version number.
+> **Format version `0x0001`.** A change that a client for this version could not read gets a new version number. That is unlikely, but possible until y3p 1.0. Every later y3p still opens vaults of this version, and brings them over without losing anything.
 
 y3p is an encrypted vault for one-time codes, passwords and tokens. A vault is shared by several devices without a central authority: each device writes its own complete, encrypted file, and any device can merge the files of the others.
 
