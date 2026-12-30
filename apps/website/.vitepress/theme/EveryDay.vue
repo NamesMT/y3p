@@ -13,12 +13,36 @@ const t = (key: string): string => frontmatter.value.texts[key]
 const scenes = {
   copy: [700, 800, 1100, 900, 1300, 2000],
   fill: [900, 350, 350, 700, 2600],
+  keyboard: [
+    900,
+    300,
+    300,
+    600,
+    1000,
+    1300,
+    1100,
+    700,
+    2400,
+  ],
   scan: [700, 700, 1700, 1100, 500, 2200],
   devices: [800, 1000, 1000, 1000, 2200],
   moveIn: [700, 650, 650, 650, 650, 2400],
   offline: [900, 1300, 1300, 1100, 1300, 2000],
   strong: [700, 450, 450, 900, 1100, 2200],
-  restored: [900, 900, 1000, 900, 2600],
+  // First with a normal kit, then with a strict one
+  restored: [
+    900,
+    900,
+    1000,
+    900,
+    2200,
+    700,
+    700,
+    800,
+    900,
+    900,
+    2600,
+  ],
 }
 type Scene = keyof typeof scenes
 const names = Object.keys(scenes) as Scene[]
@@ -188,10 +212,31 @@ const sources = [
   'CSV',
 ]
 
+/** Where getting a vault back is: `at` counts what is there of the file, the kit and, with a strict kit, the password. */
+const way = computed(() => {
+  const isStrict = step.value >= 5
+  const at = isStrict
+    ? step.value - 5
+    : step.value
+  const needs = isStrict
+    ? 3
+    : 2
+  return {
+    isStrict,
+    at,
+    isOpen: at > needs,
+    isBack: at > needs + 1,
+  }
+})
+
 /** Which entries the list of a scene shows, and which of them has just come. */
 const listed = computed(() => ({
   copy: entries.slice(0, 4),
   fill: [],
+  // Those with a “g”, once it is typed
+  keyboard: entries.filter(({ name }) => step.value >= 5
+    ? /g/i.test(name)
+    : name !== 'Fastmail'),
   scan: step.value >= 5
     ? entries.slice(0, 4)
     : entries.slice(1, 4),
@@ -203,7 +248,7 @@ const listed = computed(() => ({
   strong: step.value >= 5
     ? logins
     : logins.slice(1),
-  restored: step.value >= 4
+  restored: way.value.isBack
     ? entries.slice(0, 4)
     : [],
 }[chosen.value]))
@@ -219,6 +264,7 @@ const mouse = computed(() => ({
     [54, 34],
   ],
   fill: null,
+  keyboard: null,
   scan: [
     [44, 37],
     [56.2, 4.8],
@@ -241,6 +287,42 @@ const mouse = computed(() => ({
   restored: null,
 }[chosen.value]?.[step.value]))
 const isPressed = computed(() => (chosen.value === 'copy' && step.value === 2) || (chosen.value === 'scan' && [2, 4].includes(step.value)) || (chosen.value === 'strong' && step.value === 4))
+
+/** The keys below a scene, and the steps in which each is down */
+const keys = computed(() => ({
+  fill: [
+    { key: 'Alt', from: 1, to: 3 },
+    { key: 'Shift', from: 2, to: 3 },
+    { key: 'F', from: 3, to: 3 },
+  ],
+  keyboard: [
+    { key: 'Alt', from: 1, to: 3 },
+    { key: 'Shift', from: 2, to: 3 },
+    { key: 'F', from: 3, to: 3 },
+    {
+      key: 'G',
+      from: 5,
+      to: 5,
+      isNext: true,
+    },
+    { key: '↓', from: 6, to: 6 },
+    { key: 'Enter', from: 7, to: 7 },
+  ],
+}[chosen.value as string]))
+/** The row that Enter takes, or that was clicked */
+const current = computed(() => {
+  if (chosen.value === 'copy' && step.value >= 1 && step.value < 5)
+    return 'GitHub'
+  if (chosen.value === 'keyboard' && step.value >= 5) {
+    return step.value === 5
+      ? 'GitHub'
+      : 'Google'
+  }
+  return null
+})
+const isCopied = computed(() => chosen.value === 'copy'
+  ? step.value >= 2
+  : chosen.value === 'keyboard' && step.value >= 7)
 
 /** Looks like a QR code, and is none: no reader finds anything in it. */
 const dots = Array.from({ length: 21 * 21 }, (_, index) => index).filter((index) => {
@@ -269,11 +351,14 @@ const corners = [
     <div id="day-scene" ref="stage" class="stage" role="tabpanel" :aria-labelledby="`day-${chosen}`">
       <div :key="chosen" class="scene" :class="chosen" aria-hidden="true">
         <!-- A website -->
-        <div v-if="chosen === 'fill' || chosen === 'scan'" class="window site">
+        <div v-if="chosen === 'fill' || chosen === 'scan' || chosen === 'keyboard'" class="window site">
           <p class="bar">
-            <i /><i /><i /><span>github.com</span>
+            <i /><i /><i /><span>{{ chosen === 'keyboard' ? 'accounts.google.com' : 'github.com' }}</span>
           </p>
-          <div v-if="chosen === 'fill'" class="form">
+          <div v-if="chosen === 'keyboard'" class="digits">
+            <span v-for="digit in 6" :key="digit" />
+          </div>
+          <div v-else-if="chosen === 'fill'" class="form">
             <em class="tile" :style="{ background: entries[0]!.colour }">G</em>
             <label>{{ t('demo.account') }}<span :class="{ full: step >= 4 }">{{ step >= 4 ? 'alex@example.com' : '' }}</span></label>
             <label>{{ t('demo.password') }}<span :class="{ full: step >= 4 }">{{ step >= 4 ? '••••••••••••••' : '' }}</span></label>
@@ -285,7 +370,7 @@ const corners = [
         </div>
 
         <!-- y3p -->
-        <div v-if="chosen !== 'fill'" class="window vault">
+        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= 4 }">
           <p class="head">
             <b>{{ t(chosen === 'strong' ? 'demo.passwords' : 'demo.vault') }}</b>
             <svg v-if="chosen === 'scan'" class="icon" :class="{ hit: step === 2 }" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
@@ -295,18 +380,21 @@ const corners = [
           <p v-if="chosen === 'offline'" class="note" :class="{ on: step >= 1 && step < 5 }">
             {{ t('demo.offline') }}
           </p>
+          <p v-if="chosen === 'keyboard'" class="search">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M10.5 4a6.5 6.5 0 1 0 0 13 6.5 6.5 0 0 0 0-13zM15.5 15.5L20 20" /></svg><b>{{ step >= 5 ? 'g' : '' }}</b><s />
+          </p>
           <div v-if="chosen === 'strong'" class="generator">
             <b>{{ phrase }}</b>
             <strong :class="{ hit: step === 4 }">{{ t('demo.use') }}</strong>
           </div>
-          <p v-if="chosen === 'restored' && step < 4" class="shut">
-            <svg class="icon" viewBox="0 0 24 24"><path :d="step >= 3 ? 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2' : 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'" /></svg>
+          <p v-if="chosen === 'restored' && !way.isBack" class="shut">
+            <svg class="icon" viewBox="0 0 24 24"><path :d="way.isOpen ? 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2' : 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'" /></svg>
           </p>
           <TransitionGroup name="row" tag="div" class="list">
-            <p v-for="(entry, index) in listed" v-show="chosen !== 'devices' || index > 0 || step >= 1" :key="entry.name" class="row" :class="{ chosen: chosen === 'copy' && index === 0 && step >= 1 && step < 5 }">
+            <p v-for="(entry, index) in listed" v-show="chosen !== 'devices' || index > 0 || step >= 1" :key="entry.name" class="row" :class="{ chosen: entry.name === current }">
               <em class="tile" :style="{ background: entry.colour }">{{ entry.tile }}</em>
               <span><b>{{ entry.name }}</b><small>{{ entry.account }}</small></span>
-              <strong v-if="chosen === 'copy' && index === 0 && step >= 2 && step < 5">{{ t('demo.copied') }}</strong>
+              <strong v-if="entry.name === current && isCopied">{{ t('demo.copied') }}</strong>
               <i v-else-if="chosen === 'offline'" class="code">{{ codes[step >= 2 ? 1 : 0]![entries.findIndex(({ name }) => name === entry.name)] }}</i>
               <i v-else class="code">••• •••</i>
             </p>
@@ -338,8 +426,8 @@ const corners = [
           </p>
         </div>
 
-        <p v-if="chosen === 'fill'" class="keys">
-          <kbd v-for="key, index in ['Alt', 'Shift', 'F']" :key="key" :class="{ down: step > index && step < 4 }">{{ key }}</kbd>
+        <p v-if="keys" class="keys">
+          <kbd v-for="{ key, from, to, isNext } in keys" :key="key" :class="{ down: step >= from && step <= to, next: isNext }">{{ key }}</kbd>
         </p>
 
         <template v-if="chosen === 'devices'">
@@ -364,14 +452,17 @@ const corners = [
           <svg class="icon" viewBox="0 0 24 24"><path d="M2.5 9a14 14 0 0 1 19 0M6 12.7a9 9 0 0 1 12 0M9.3 16.3a4 4 0 0 1 5.4 0M12 19.5h.01" /><path class="cut" d="M4 3l16 18" /></svg>
         </div>
 
-        <template v-if="chosen === 'restored'">
-          <div class="thing file" :class="{ in: step >= 1, gone: step >= 3 }">
+        <div v-if="chosen === 'restored'" :key="String(way.isStrict)" class="things" :class="{ strict: way.isStrict }">
+          <div class="thing file" :class="{ in: way.at >= 1, gone: way.isOpen }">
             <svg class="icon" viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6zM14 3v4h4M10 13h4v4h-4zM10.8 13v-1a1.2 1.2 0 0 1 2.4 0v1" /></svg><b>Personal.y3p</b>
           </div>
-          <div class="thing kit" :class="{ in: step >= 2, gone: step >= 3 }">
-            <svg viewBox="-1.5 -1.5 24 24"><path fill-rule="evenodd" :d="dots + corners" /></svg><b>{{ t('demo.kit') }}</b>
+          <div class="thing kit" :class="{ in: way.at >= 2, gone: way.isOpen }">
+            <svg viewBox="-1.5 -1.5 24 24"><path fill-rule="evenodd" :d="dots + corners" /></svg><b>{{ t(way.isStrict ? 'demo.strictKit' : 'demo.normalKit') }}</b>
           </div>
-        </template>
+          <div v-if="way.isStrict" class="thing" :class="{ in: way.at >= 3, gone: way.isOpen }">
+            <svg class="icon" viewBox="0 0 24 24"><path d="M2.5 7h19v10h-19zM7 12h.01M12 12h.01M17 12h.01" /></svg><b>{{ t('demo.masterPassword') }}</b>
+          </div>
+        </div>
 
         <ul v-if="chosen === 'moveIn'" class="sources">
           <li v-for="source, index in sources" :key="source" :class="{ gone: step > index }">
@@ -399,7 +490,7 @@ const corners = [
 .days { display: grid; gap: 20px; }
 h2 { font-size: 1.875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
 /* As high as with the longest hint, so that nothing below moves */
-[role='tablist'] { display: grid; gap: 4px; min-height: 410px; align-content: start; margin-inline: -14px; }
+[role='tablist'] { display: grid; gap: 4px; min-height: 472px; align-content: start; margin-inline: -14px; }
 [role='tab'] {
   padding: 10px 14px;
   border-radius: 14px;
@@ -476,6 +567,16 @@ button:focus-visible { outline: 3px solid var(--vp-c-text-1); outline-offset: 2p
 .keys { position: absolute; inset: auto 0 2.4em; display: flex; justify-content: center; gap: 1em; }
 kbd { padding: 0.35em 0.9em; border: 1px solid var(--vp-c-border); border-bottom-width: 0.25em; border-radius: 0.5em; background: var(--vp-c-bg-elv); font: 650 1.6em var(--vp-font-family-base); transition: transform 0.12s, background 0.12s, color 0.12s; }
 kbd.down { transform: translateY(0.15em); border-bottom-width: 1px; background: var(--rust); color: var(--vp-button-brand-text); }
+kbd.next { margin-inline-start: 1.2em; }
+
+.keyboard .site { inset: 2.4em 3em auto; height: 32em; }
+.keyboard .digits { justify-content: start; margin: 9em 0 0 2.6em; }
+.keyboard .vault { inset: 5.2em 4em auto auto; width: 28em; height: 28em; opacity: 0; translate: 0 -1.2em; transition: opacity 0.2s, translate 0.2s; }
+.keyboard .shown { opacity: 1; translate: 0; }
+.search { display: flex; align-items: center; gap: 0.6em; height: 4em; margin: 1em 1.4em 0 !important; padding: 0 1em; border: 1px solid var(--rust); border-radius: 1em; }
+.search .icon { width: 1.8em; height: 1.8em; color: var(--vp-c-text-3); }
+.search b { font-size: 1.5em; }
+.search s { width: 0.15em; height: 2em; margin-inline-start: -0.35em; background: var(--vp-c-text-1); }
 
 .scan .site { inset: 5em auto auto 3em; width: 28em; height: 31em; }
 .scan .vault { inset: 3em 3em auto auto; width: 27em; height: 36em; }
@@ -530,13 +631,13 @@ kbd.down { transform: translateY(0.15em); border-bottom-width: 1px; background: 
 .restored .vault { inset: 3em 4em auto auto; width: 29em; height: 36em; }
 .shut { position: absolute; inset: 11em 0 auto; display: grid; place-items: center; color: var(--vp-c-text-3); }
 .shut .icon { width: 10em; height: 10em; stroke-width: 1.4; }
-.thing { position: absolute; display: flex; align-items: center; gap: 1.2em; width: 22em; padding: 1.2em 1.4em; border: 1px solid var(--vp-c-border); border-radius: 1.5em; background: var(--vp-c-bg); opacity: 0; translate: -4em; transition: translate 0.5s, opacity 0.4s; }
+.things { position: absolute; inset: 0 auto 0 4em; display: grid; align-content: center; gap: 2.8em; }
+.strict { gap: 1.8em; }
+.thing { display: flex; align-items: center; gap: 1.2em; width: 22em; padding: 1.2em 1.4em; border: 1px solid var(--vp-c-border); border-radius: 1.5em; background: var(--vp-c-bg); opacity: 0; translate: -4em; transition: translate 0.5s, opacity 0.4s; }
 .thing b { font-size: 1.5em; }
 .thing svg { flex: none; width: 5.5em; height: 5.5em; }
 .thing.in { opacity: 1; translate: 0; }
 .thing.gone { translate: 1.2em; border-color: transparent; background: transparent; }
-.file { inset: 10em auto auto 4em; }
-.kit { inset: 21em auto auto 4em; }
 .kit svg { border-radius: 0.6em; background: #fff; fill: #2b1a13; }
 
 .mouse { position: absolute; top: 0; left: 0; width: 3.4em; height: 3.4em; fill: #1d120d; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; transition: translate 0.6s ease-in-out, scale 0.12s; }

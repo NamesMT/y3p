@@ -20,20 +20,30 @@ function textsOf(code: string): Texts {
 /** Words of the app that the scenes of `EveryDay.vue` show, so that they are the same */
 function demoTexts(code: string): Record<`demo.${string}`, string> {
   const texts = JSON.parse(readFileSync(path.join(root, `locals/locales/dist/${code}.json`), 'utf8')) as Record<string, string>
-  return Object.fromEntries(Object.entries({
-    vault: 'start.personal',
-    copied: 'syncSetup.copied',
-    account: 'field.account',
-    password: 'field.password',
-    signIn: 'sync.signIn',
-    save: 'common.save',
-    synced: 'sync.synced',
-    imported: 'import.complete',
-    offline: 'sync.offline',
-    passwords: 'start.passwords',
-    use: 'generator.use',
-    kit: 'common.recoveryKit',
-  }).map(([name, key]) => [`demo.${name}`, texts[key]!]))
+  // Has both kinds in one text
+  const kits = [
+    ...texts['kit.kind']!.matchAll(/(strict|other) \{([^}]*)\}/g),
+  ].map(([, kind, text]) => [`demo.${kind === 'strict'
+    ? 'strictKit'
+    : 'normalKit'}`, text!])
+  return Object.fromEntries([
+    ...kits,
+    ...Object.entries({
+      vault: 'start.personal',
+      copied: 'syncSetup.copied',
+      account: 'field.account',
+      password: 'field.password',
+      signIn: 'sync.signIn',
+      save: 'common.save',
+      synced: 'sync.synced',
+      imported: 'import.complete',
+      offline: 'sync.offline',
+      passwords: 'start.passwords',
+      use: 'generator.use',
+      kit: 'common.recoveryKit',
+      masterPassword: 'common.masterPassword',
+    }).map(([name, key]) => [`demo.${name}`, texts[key]!]),
+  ])
 }
 
 /** English is at the top, and each other language in a folder with its code. */
