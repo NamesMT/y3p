@@ -1,0 +1,87 @@
+name: Publish the server image
+
+# Runs when a person publishes the draft of `release-apps.yml`: `ghcr.io/namesmt/y3p-server` gets the
+# version and `latest`, for Intel, AMD and ARM. By hand, it does the same again for a tag that exists.
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Tag of the release, such as v0.1.0
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-image
+  cancel-in-progress: false
+
+env:
+  IMAGE: ghcr.io/namesmt/y3p-server
+  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+
+jobs:
+  build:
+    # The packages have releases too, with tags such as `@y3p/core@0.1.0`
+    if: startsWith(inputs.tag || github.event.release.tag_name, 'v')
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-latest, arch: amd64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: refs/tags/${{ env.TAG }}
+          persist-credentials: false
+      - run: |
+          docker build -f crates/y3p-server/Dockerfile -t "$IMAGE:${TAG#v}-${{ matrix.arch }}" \
+            --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
+            --label org.opencontainers.image.licenses=MIT .
+      - name: Check its version, and that it answers
+        run: |
+          image="$IMAGE:${TAG#v}-${{ matrix.arch }}"
+          [[ "$(docker run --rm "$image" --version)" == "y3p-server ${TAG#v}" ]]
+          docker run --detach --name server --read-only --volume data:/data "$image"
+          for _ in {1..20}; do
+            if docker exec server /y3p-server health; then exit 0; fi
+            sleep 1
+          done
+          docker logs server
+          exit 1
+      # Only now, so that the image runs before anything can push it
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: docker push "$IMAGE:${TAG#v}-${{ matrix.arch }}"
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      packages: write
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - run: |
+          version=${TAG#v}
+          names=(--tag "$IMAGE:$version")
+          # One such as 0.2.0-rc.1 is not for everybody
+          if [[ "$version" != *-* ]]; then names+=(--tag "$IMAGE:latest"); fi
+          docker buildx imagetools create "${names[@]}" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+          docker buildx imagetools inspect "$IMAGE:$version" >> "$GITHUB_STEP_SUMMARY"

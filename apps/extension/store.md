@@ -1,0 +1,79 @@
+# The page in the Chrome Web Store
+
+What the owner types into the developer dashboard. `pnpm -F @local/extension run pack --store` makes the zip.
+
+**With Google Drive and OneDrive:** build it with their client ids in `WXT_GOOGLE_CLIENT_ID` and `WXT_MICROSOFT_CLIENT_ID`. Without one, y3p does not offer that service, and without both it has no permission `identity`: then leave these out of the texts below.
+
+**Before you submit it for review:** the summary and the description say “open-source”, so the repository must be public by then, and the privacy policy too.
+
+## Store listing
+
+- **Category:** Privacy & Security
+- **Language:** English
+
+**Name:** the store takes it from `chrome.name` in [`chrome.csv`](../../locals/locales/src/sheets/chrome.csv), for each language.
+
+**Summary:** from `chrome.description` there, at most 132 characters.
+
+**Other languages:** the description of each is in [`store`](./store), to be put in beside the English one.
+
+**Small promo tile:** 440×280 px, made from [`icon/promo.svg`](./icon/promo.svg). Its text is outlines of Atkinson Hyperlegible Next, so no font is needed.
+
+**Description:**
+
+```text
+y3p = yep, another authenticator, cross-platform
+
+A free and open-source vault for your two-factor codes (TOTP), passwords and tokens. It is encrypted on your computer, and you choose where it syncs. Use it as a Chrome extension and as a web app. Desktop and mobile apps are planned.
+
+BRING YOUR OWN STORAGE
+• Sync your devices through your own y3p server, S3-compatible storage, Google Drive or OneDrive
+• End-to-end encrypted: whoever runs the storage can't read your vault
+• Sync is optional: y3p also works fully offline
+
+QUICK EVERY DAY
+• Copy a code or password with one click
+• Fill it into the page, only when you ask
+• Add codes from a QR code on the page, a picture or your camera
+• Import from Google Authenticator, 2FAS, authenticator.cc and CSV files with passwords
+
+YOURS ALONE
+• No account, no ads, no analytics by default
+• Recovery kit and encrypted backups
+• No lock-in: export everything as a plain file, whenever you want
+• Keep passwords in a separate vault if you like
+
+GOOD TO KNOW
+Nobody can reset your master password, not even us. So save your recovery kit and export a backup. With the normal kit, that backup opens even if you forget your password or lose this computer. The strict kit also needs your password.
+```
+
+## Privacy
+
+**Single purpose:**
+
+> y3p is a vault: it stores the user's passwords and two-factor codes encrypted, and copies or fills them when the user asks.
+
+**Why each permission is needed:**
+
+| Permission | Text |
+|---|---|
+| `storage` | Keeps the settings, and only in memory (`chrome.storage.session`) the keys and times of open vaults, so that the popup and the full page show the same, and the short login of Google Drive or OneDrive if the user chose one. |
+| `unlimitedStorage` | The encrypted vault is stored on the computer. Without this, Chrome could delete it when the disk gets full, and the user would lose their passwords. |
+| `alarms` | Locks open vaults when their time is over or the computer slept, and clears a copied password or code from the clipboard after a while. |
+| `idle` | Locks the vault when the computer is locked. |
+| `activeTab` | Only after the user opens the popup, or uses the shortcut or right-click item: reads the address of this tab to find entries for it, fills the entry that the user chose, and scans the visible page for a QR code if the user presses that button. |
+| `scripting` | Puts the chosen username, password or one-time code into the fields of the current page, after the user asked for it. |
+| `clipboardWrite` | Copies a password or code when the user clicks it, and clears it later. |
+| `contextMenus` (optional) | The right-click item “Fill with y3p”, which is off until the user turns it on in the settings. |
+| `identity` (optional) | Only if the user chooses Google Drive or OneDrive for sync: opens the sign-in page of Google or Microsoft, so that y3p can keep the encrypted vault in a folder of its own there. It is given back when no vault is there any more. |
+| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. |
+
+**Remote code:** No. All code, also the WebAssembly, is in the package.
+
+**Data usage:** tick **Authentication information** and **Personally identifiable information**, because account names can be email addresses, and **Website content**, because y3p reads the login fields of a page when asked. Then tick all three certifications.
+
+**Privacy policy:** `https://y3p.app/privacy`, which is [`PRIVACY.md`](./PRIVACY.md).
+
+## Distribution
+
+**Private**, for the trusted testers of the account, until the public release. It is the same listing later, so their vaults stay.

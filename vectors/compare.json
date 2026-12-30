@@ -1,0 +1,5660 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "here, live",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "5"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "here, in the trash",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "5"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "trash",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "here, missing",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "5"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "here": "missing", "can_take": true }]
+      }
+    },
+    {
+      "name": "here, erased",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [],
+            "4": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", [["h:a1a1a1a1a1a1a1a1", "5"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "5"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "here": "erased", "can_take": true }]
+      }
+    },
+    {
+      "name": "here, erased and still there",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", [["h:a1a1a1a1a1a1a1a1", "4"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "5"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: nothing",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: nothing",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: a vault name",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": { "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:x"] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: a vault name",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": { "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:x"] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: kits",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": { "3": ["3", []] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: kits",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": { "3": ["3", []] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: settings field 2",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": { "2": ["3", []] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["copy"] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: settings field 2",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": { "2": ["3", []] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["vault"] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: settings field 4",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": { "4": ["2", ["1", "h:0101010101010101", "5"]] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["copy"] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: settings field 4",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": { "4": ["2", ["1", "h:0101010101010101", "5"]] }, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["vault"] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: a removed device",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [["h:c1c1c1c1c1c1c1c1", { "4": ["2", ["1", "h:0101010101010101", "5"]] }]],
+            "3": [],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: a removed device",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [["h:c1c1c1c1c1c1c1c1", { "4": ["2", ["1", "h:0101010101010101", "5"]] }]],
+            "3": [],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: device field 5",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [["h:c1c1c1c1c1c1c1c1", { "5": ["2", ["1", "h:0101010101010101", "5"]] }]],
+            "3": [],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["copy"] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: device field 5",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [["h:c1c1c1c1c1c1c1c1", { "5": ["2", ["1", "h:0101010101010101", "5"]] }]],
+            "3": [],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["vault"] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: an unknown collection, which is empty",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [], "16": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: an unknown collection, which is empty",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [], "16": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: a record in collection 16",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [], "16": [["h:01", {}]] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["copy"] }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: a record in collection 16",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [], "16": [["h:01", {}]] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["vault"] }
+    },
+    {
+      "name": "unknown outside of entries, in the copy: an unknown field of an entry",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "1"]],
+                  "3": { "11": ["2", ["1", "h:0101010101010101", "5"]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "1"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "here": "missing", "can_take": false }]
+      }
+    },
+    {
+      "name": "unknown outside of entries, in the vault: an unknown field of an entry",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "1"]],
+                  "3": { "11": ["2", ["1", "h:0101010101010101", "5"]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [] }
+    },
+    {
+      "name": "unknown outside of entries: the copy needs a newer version",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "min_reader": 2,
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [], []], "differences": [], "unknown_in": ["copy"] }
+    },
+    {
+      "name": "differences, equal values with other stamps",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["9", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "differences, a name",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, a name that is empty in the copy",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "differences, missing, null and empty are equal",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "2", "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], null] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "differences, an account only here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "2": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:me"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "2", "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 2 }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, an account only in the copy",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "2", "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "2": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:me"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 2 }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, the hue 0 is not empty",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "2", "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "4": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "0"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 4 }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, websites, in the order of the encoded address",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "10": [
+                      "3",
+                      [
+                        ["t:https://a.example", ["5", "h:a1a1a1a1a1a1a1a1"], "0"],
+                        ["t:https://b.example", ["5", "h:a1a1a1a1a1a1a1a1"], "0"],
+                        ["t:https://aa.example", ["5", "h:a1a1a1a1a1a1a1a1"], "0"]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "10": [
+                      "3",
+                      [
+                        ["t:https://a.example", ["5", "h:a1a1a1a1a1a1a1a1"], "0"],
+                        ["t:https://b.example", ["5", "h:a1a1a1a1a1a1a1a1"], "1"],
+                        ["t:https://c.example", ["5", "h:a1a1a1a1a1a1a1a1"], "0"],
+                        ["t:https://d.example", ["5", "h:a1a1a1a1a1a1a1a1"], null]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [
+              { "address": "https://b.example" },
+              { "address": "https://c.example" },
+              { "address": "https://aa.example" }
+            ],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, a password",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["6", "h:b1b1b1b1b1b1b1b1"], "t:y", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["6", "h:b1b1b1b1b1b1b1b1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, an empty password in the copy",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["6", "h:b1b1b1b1b1b1b1b1"], "t:", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "differences, a password that is an earlier one here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["6", "h:b1b1b1b1b1b1b1b1"], "t:x", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["6", "h:b1b1b1b1b1b1b1b1"], "earlier": ["5", "h:a1a1a1a1a1a1a1a1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, an earlier password in the copy is not compared",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["6", "h:a1a1a1a1a1a1a1a1"], "t:y", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "differences, a losing value: the newest of equal ones",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:y", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:b1b1b1b1b1b1b1b1"], "t:x", []],
+                        [["7", "h:b1b1b1b1b1b1b1b1"], "t:y", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["6", "h:b1b1b1b1b1b1b1b1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, a losing value that is a version here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:b1b1b1b1b1b1b1b1"], "t:x", []],
+                        [["7", "h:b1b1b1b1b1b1b1b1"], "t:y", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "differences, one-time codes with other digits",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "1",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": {
+                    "6": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          ["h:0101010101010101010101010101010101010101", "1", "6", "30"],
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "1",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": {
+                    "6": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          ["h:0101010101010101010101010101010101010101", "1", "8", "30"],
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 6, "version": ["5", "h:a1a1a1a1a1a1a1a1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, a one-time code beside a password can be taken",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": {
+                    "6": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          ["h:0101010101010101010101010101010101010101", "1", "6", "30"],
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": {
+                    "6": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          ["h:0101010101010101010101010101010101010101", "1", "8", "30"],
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 6, "version": ["5", "h:a1a1a1a1a1a1a1a1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, in the trash of the copy, with a password that is nowhere here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["6", "h:b1b1b1b1b1b1b1b1"], "t:y", []]]] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], []],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["6", "h:b1b1b1b1b1b1b1b1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, in the trash of the copy, with an earlier password",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "7": ["1", [], [[["6", "h:b1b1b1b1b1b1b1b1"], "t:x", []]]] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], []], "differences": [] }
+    },
+    {
+      "name": "differences, in the trash of the copy, a losing password that is nowhere here, and an earlier one",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:blue", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:green", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["6", "h:b1b1b1b1b1b1b1b1"], "t:red", []],
+                        [["7", "h:b1b1b1b1b1b1b1b1"], "t:blue", []]
+                      ]
+                    ]
+                  },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], []],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [
+              { "field": 7, "version": ["6", "h:b1b1b1b1b1b1b1b1"] },
+              { "field": 7, "version": ["7", "h:b1b1b1b1b1b1b1b1"], "earlier": ["5", "h:a1a1a1a1a1a1a1a1"] }
+            ],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "differences, in the trash of the copy, with another name",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": { "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], []], "differences": [] }
+    },
+    {
+      "name": "differences, in the trash here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [], "here": "trash", "can_take": true }]
+      }
+    },
+    {
+      "name": "only shown, an unknown type",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "2", "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "9", "2": [["h:a1a1a1a1a1a1a1a1", "5"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "5"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [], "here": "live", "can_take": false }]
+      }
+    },
+    {
+      "name": "only shown, another type here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "3", "2": [["h:a1a1a1a1a1a1a1a1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "only shown, an unknown field in the copy",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"],
+                    "11": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "only shown, an unknown field here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"],
+                    "11": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "only shown, a field that its type does not have",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "3", "2": [["h:a1a1a1a1a1a1a1a1", "9"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "3",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "7": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": ["1", [["h:a1a1a1a1a1a1a1a1", "9"]], ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["5", "h:a1a1a1a1a1a1a1a1"] }],
+            "here": "live",
+            "can_take": false
+          }
+        ]
+      }
+    },
+    {
+      "name": "only shown, a copy that needs a newer version",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "min_reader": 2,
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 1 }],
+            "here": "live",
+            "can_take": false
+          }
+        ],
+        "unknown_in": ["copy"]
+      }
+    },
+    {
+      "name": "merging.md 12: the example, compared",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "60"]],
+                  "3": { "7": ["1", [], [[["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []],
+                        [["100", "h:d1d1d1d1d1d1d1d1"], "t:blue", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+          ["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e"]
+        ],
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [
+              { "field": 7, "version": ["80", "h:b1b1b1b1b1b1b1b1"] },
+              { "field": 7, "version": ["100", "h:d1d1d1d1d1d1d1d1"] }
+            ],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "merging.md 12: the example, brought back",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "60"]],
+                  "3": { "7": ["1", [], [[["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []],
+                        [["100", "h:d1d1d1d1d1d1d1d1"], "t:blue", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "60"], ["h:f1f1f1f1f1f1f1f1", "102"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:red",
+                        [["h:a1a1a1a1a1a1a1a1", "60"], ["h:b1b1b1b1b1b1b1b1", "80"]]
+                      ],
+                      [
+                        ["102", "h:f1f1f1f1f1f1f1f1"],
+                        "t:blue",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "60"],
+                          ["h:b1b1b1b1b1b1b1b1", "80"],
+                          ["h:d1d1d1d1d1d1d1d1", "100"],
+                          ["h:f1f1f1f1f1f1f1f1", "101"]
+                        ]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "102", "4": "0" }
+      }
+    },
+    {
+      "name": "only the losing value",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "60"]],
+                  "3": { "7": ["1", [], [[["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []],
+                        [["100", "h:d1d1d1d1d1d1d1d1"], "t:blue", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["80", "h:b1b1b1b1b1b1b1b1"] }]
+          }
+        ]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "60"], ["h:f1f1f1f1f1f1f1f1", "101"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:red",
+                        [["h:a1a1a1a1a1a1a1a1", "60"], ["h:b1b1b1b1b1b1b1b1", "80"]]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "101", "4": "0" }
+      }
+    },
+    {
+      "name": "a whole entry: the current value is written once more",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "60"]],
+                  "3": { "7": ["1", [], [[["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []],
+                        [["100", "h:d1d1d1d1d1d1d1d1"], "t:green", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "60"], ["h:f1f1f1f1f1f1f1f1", "102"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:red",
+                        [["h:a1a1a1a1a1a1a1a1", "60"], ["h:b1b1b1b1b1b1b1b1", "80"]]
+                      ],
+                      [
+                        ["102", "h:f1f1f1f1f1f1f1f1"],
+                        "t:green",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "60"],
+                          ["h:b1b1b1b1b1b1b1b1", "80"],
+                          ["h:d1d1d1d1d1d1d1d1", "100"],
+                          ["h:f1f1f1f1f1f1f1f1", "101"]
+                        ]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "102", "4": "0" }
+      }
+    },
+    {
+      "name": "a whole entry: the current value of the copy is empty",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "60"]],
+                  "3": { "7": ["1", [], [[["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [[["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []], [["100", "h:d1d1d1d1d1d1d1d1"], "t:", []]]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "60"], ["h:f1f1f1f1f1f1f1f1", "102"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["60", "h:a1a1a1a1a1a1a1a1"], "t:green", []],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:red",
+                        [["h:a1a1a1a1a1a1a1a1", "60"], ["h:b1b1b1b1b1b1b1b1", "80"]]
+                      ],
+                      [
+                        ["102", "h:f1f1f1f1f1f1f1f1"],
+                        "t:green",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "60"],
+                          ["h:b1b1b1b1b1b1b1b1", "80"],
+                          ["h:f1f1f1f1f1f1f1f1", "101"]
+                        ]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "102", "4": "0" }
+      }
+    },
+    {
+      "name": "a whole entry: the losing value of the copy has the stamp of the current one here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"]],
+                  "3": { "7": ["1", [], [[["80", "h:b1b1b1b1b1b1b1b1"], "t:green", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [[["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []], [["100", "h:d1d1d1d1d1d1d1d1"], "t:", []]]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:f1f1f1f1f1f1f1f1", "102"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["80", "h:b1b1b1b1b1b1b1b1"], "t:green", []],
+                      [["101", "h:f1f1f1f1f1f1f1f1"], "t:red", [["h:b1b1b1b1b1b1b1b1", "80"]]],
+                      [
+                        ["102", "h:f1f1f1f1f1f1f1f1"],
+                        "t:green",
+                        [["h:b1b1b1b1b1b1b1b1", "80"], ["h:f1f1f1f1f1f1f1f1", "101"]]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "102", "4": "0" }
+      }
+    },
+    {
+      "name": "a whole entry: the current value is empty here and in the copy",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "60"]],
+                  "3": { "7": ["1", [], [[["60", "h:a1a1a1a1a1a1a1a1"], "t:", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "80"], ["h:d1d1d1d1d1d1d1d1", "100"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [[["80", "h:b1b1b1b1b1b1b1b1"], "t:red", []], [["100", "h:d1d1d1d1d1d1d1d1"], "t:", []]]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "60"], ["h:f1f1f1f1f1f1f1f1", "102"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["60", "h:a1a1a1a1a1a1a1a1"], "t:", []],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:red",
+                        [["h:a1a1a1a1a1a1a1a1", "60"], ["h:b1b1b1b1b1b1b1b1", "80"]]
+                      ],
+                      [
+                        ["102", "h:f1f1f1f1f1f1f1f1"],
+                        "t:",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "60"],
+                          ["h:b1b1b1b1b1b1b1b1", "80"],
+                          ["h:d1d1d1d1d1d1d1d1", "100"],
+                          ["h:f1f1f1f1f1f1f1f1", "101"]
+                        ]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "102", "4": "0" }
+      }
+    },
+    {
+      "name": "a whole entry: what the copy does not have gets null",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                    "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:d1d1d1d1d1d1d1d1"], "t:Post"],
+                    "3": ["0", ["2", "h:d1d1d1d1d1d1d1d1"], "t:mail"],
+                    "10": ["3", [["t:https://b.example", ["3", "h:d1d1d1d1d1d1d1d1"], "1"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:f1f1f1f1f1f1f1f1", "95"]],
+                "3": {
+                  "1": ["0", ["91", "h:f1f1f1f1f1f1f1f1"], "t:Post"],
+                  "2": ["0", ["92", "h:f1f1f1f1f1f1f1f1"], null],
+                  "3": ["0", ["93", "h:f1f1f1f1f1f1f1f1"], "t:mail"],
+                  "10": [
+                    "3",
+                    [
+                      ["t:https://a.example", ["94", "h:f1f1f1f1f1f1f1f1"], null],
+                      ["t:https://b.example", ["95", "h:f1f1f1f1f1f1f1f1"], "1"]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "95", "4": "0" }
+      }
+    },
+    {
+      "name": "two fields",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                    "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:d1d1d1d1d1d1d1d1"], "t:Post"],
+                    "3": ["0", ["2", "h:d1d1d1d1d1d1d1d1"], "t:mail"],
+                    "10": ["3", [["t:https://b.example", ["3", "h:d1d1d1d1d1d1d1d1"], "1"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "address": "https://b.example" }, { "field": 1 }]
+          }
+        ]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:f1f1f1f1f1f1f1f1", "92"]],
+                "3": {
+                  "1": ["0", ["91", "h:f1f1f1f1f1f1f1f1"], "t:Post"],
+                  "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                  "10": [
+                    "3",
+                    [
+                      ["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"],
+                      ["t:https://b.example", ["92", "h:f1f1f1f1f1f1f1f1"], "1"]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "92", "4": "0" }
+      }
+    },
+    {
+      "name": "an entry in the trash is restored first",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                    "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+                  },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:d1d1d1d1d1d1d1d1"], "t:Post"],
+                    "3": ["0", ["2", "h:d1d1d1d1d1d1d1d1"], "t:mail"],
+                    "10": ["3", [["t:https://b.example", ["3", "h:d1d1d1d1d1d1d1d1"], "1"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [{ "field": 1 }] }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:f1f1f1f1f1f1f1f1", "92"]],
+                "3": {
+                  "1": ["0", ["92", "h:f1f1f1f1f1f1f1f1"], "t:Post"],
+                  "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                  "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+                },
+                "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "92", "4": "0" }
+      }
+    },
+    {
+      "name": "an entry in the trash, without a field",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                    "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+                  },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "5"]],
+                  "3": {
+                    "1": ["0", ["1", "h:d1d1d1d1d1d1d1d1"], "t:Post"],
+                    "3": ["0", ["2", "h:d1d1d1d1d1d1d1d1"], "t:mail"],
+                    "10": ["3", [["t:https://b.example", ["3", "h:d1d1d1d1d1d1d1d1"], "1"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [] }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:f1f1f1f1f1f1f1f1", "91"]],
+                "3": {
+                  "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                  "2": ["0", ["2", "h:a1a1a1a1a1a1a1a1"], "t:me"],
+                  "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+                },
+                "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "91", "4": "0" }
+      }
+    },
+    {
+      "name": "an entry that is missing: all of it, without a trash date",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "7"], ["h:d1d1d1d1d1d1d1d1", "4"]],
+                  "3": {
+                    "1": ["0", ["3", "h:d1d1d1d1d1d1d1d1"], null],
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:d1d1d1d1d1d1d1d1"], "t:a", []],
+                        [["2", "h:d1d1d1d1d1d1d1d1"], "t:b", [["h:d1d1d1d1d1d1d1d1", "1"]]],
+                        [["7", "h:b1b1b1b1b1b1b1b1"], "t:c", []]
+                      ]
+                    ],
+                    "10": ["3", [["t:https://a.example", ["4", "h:d1d1d1d1d1d1d1d1"], null]]]
+                  },
+                  "4": ["9", [["h:b1b1b1b1b1b1b1b1", "7"], ["h:d1d1d1d1d1d1d1d1", "4"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:f1f1f1f1f1f1f1f1", "95"]],
+                "3": {
+                  "1": ["0", ["91", "h:f1f1f1f1f1f1f1f1"], null],
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["92", "h:f1f1f1f1f1f1f1f1"], "t:a", [["h:d1d1d1d1d1d1d1d1", "1"]]],
+                      [
+                        ["93", "h:f1f1f1f1f1f1f1f1"],
+                        "t:b",
+                        [["h:d1d1d1d1d1d1d1d1", "2"], ["h:f1f1f1f1f1f1f1f1", "92"]]
+                      ],
+                      [
+                        ["94", "h:f1f1f1f1f1f1f1f1"],
+                        "t:c",
+                        [
+                          ["h:b1b1b1b1b1b1b1b1", "7"],
+                          ["h:d1d1d1d1d1d1d1d1", "2"],
+                          ["h:f1f1f1f1f1f1f1f1", "93"]
+                        ]
+                      ]
+                    ]
+                  ],
+                  "10": ["3", [["t:https://a.example", ["95", "h:f1f1f1f1f1f1f1f1"], null]]]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "95", "4": "0" }
+      }
+    },
+    {
+      "name": "an entry that was erased",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [],
+            "4": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", [["h:a1a1a1a1a1a1a1a1", "5"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "7"], ["h:d1d1d1d1d1d1d1d1", "4"]],
+                  "3": {
+                    "1": ["0", ["3", "h:d1d1d1d1d1d1d1d1"], null],
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:d1d1d1d1d1d1d1d1"], "t:a", []],
+                        [["2", "h:d1d1d1d1d1d1d1d1"], "t:b", [["h:d1d1d1d1d1d1d1d1", "1"]]],
+                        [["7", "h:b1b1b1b1b1b1b1b1"], "t:c", []]
+                      ]
+                    ],
+                    "10": ["3", [["t:https://a.example", ["4", "h:d1d1d1d1d1d1d1d1"], null]]]
+                  },
+                  "4": ["9", [["h:b1b1b1b1b1b1b1b1", "7"], ["h:d1d1d1d1d1d1d1d1", "4"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:f1f1f1f1f1f1f1f1", "95"]],
+                "3": {
+                  "1": ["0", ["91", "h:f1f1f1f1f1f1f1f1"], null],
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["92", "h:f1f1f1f1f1f1f1f1"], "t:a", [["h:d1d1d1d1d1d1d1d1", "1"]]],
+                      [
+                        ["93", "h:f1f1f1f1f1f1f1f1"],
+                        "t:b",
+                        [["h:d1d1d1d1d1d1d1d1", "2"], ["h:f1f1f1f1f1f1f1f1", "92"]]
+                      ],
+                      [
+                        ["94", "h:f1f1f1f1f1f1f1f1"],
+                        "t:c",
+                        [
+                          ["h:b1b1b1b1b1b1b1b1", "7"],
+                          ["h:d1d1d1d1d1d1d1d1", "2"],
+                          ["h:f1f1f1f1f1f1f1f1", "93"]
+                        ]
+                      ]
+                    ]
+                  ],
+                  "10": ["3", [["t:https://a.example", ["95", "h:f1f1f1f1f1f1f1f1"], null]]]
+                }
+              }
+            ]
+          ],
+          "4": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", [["h:a1a1a1a1a1a1a1a1", "5"]]]]
+        },
+        "notes": { "1": [], "2": [], "3": "95", "4": "0" }
+      }
+    },
+    {
+      "name": "an entry without fields that was erased: a new tick keeps it",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", []]] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", { "1": "2", "2": [], "3": {} }]],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", { "1": "2", "2": [["h:f1f1f1f1f1f1f1f1", "91"]], "3": {} }]],
+          "4": [["h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", []]]
+        },
+        "notes": { "1": [], "2": [], "3": "91", "4": "0" }
+      }
+    },
+    {
+      "name": "an entry that is missing: at most 11 versions, first those that nothing replaced",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "15"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:d1d1d1d1d1d1d1d1"], "t:1", []],
+                        [["2", "h:d1d1d1d1d1d1d1d1"], "t:2", []],
+                        [["3", "h:d1d1d1d1d1d1d1d1"], "t:3", []],
+                        [["4", "h:d1d1d1d1d1d1d1d1"], "t:4", []],
+                        [["5", "h:d1d1d1d1d1d1d1d1"], "t:5", []],
+                        [["6", "h:d1d1d1d1d1d1d1d1"], "t:6", []],
+                        [["7", "h:d1d1d1d1d1d1d1d1"], "t:7", []],
+                        [["8", "h:d1d1d1d1d1d1d1d1"], "t:8", []],
+                        [["9", "h:d1d1d1d1d1d1d1d1"], "t:9", []],
+                        [["10", "h:d1d1d1d1d1d1d1d1"], "t:10", []],
+                        [["11", "h:d1d1d1d1d1d1d1d1"], "t:11", []],
+                        [["12", "h:d1d1d1d1d1d1d1d1"], "t:12", []],
+                        [["13", "h:d1d1d1d1d1d1d1d1"], "t:13", []],
+                        [["14", "h:d1d1d1d1d1d1d1d1"], "t:14", []],
+                        [["15", "h:d1d1d1d1d1d1d1d1"], "t:15", [["h:d1d1d1d1d1d1d1d1", "3"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:f1f1f1f1f1f1f1f1", "101"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["91", "h:f1f1f1f1f1f1f1f1"], "t:5", [["h:d1d1d1d1d1d1d1d1", "5"]]],
+                      [
+                        ["92", "h:f1f1f1f1f1f1f1f1"],
+                        "t:6",
+                        [["h:d1d1d1d1d1d1d1d1", "6"], ["h:f1f1f1f1f1f1f1f1", "91"]]
+                      ],
+                      [
+                        ["93", "h:f1f1f1f1f1f1f1f1"],
+                        "t:7",
+                        [["h:d1d1d1d1d1d1d1d1", "7"], ["h:f1f1f1f1f1f1f1f1", "92"]]
+                      ],
+                      [
+                        ["94", "h:f1f1f1f1f1f1f1f1"],
+                        "t:8",
+                        [["h:d1d1d1d1d1d1d1d1", "8"], ["h:f1f1f1f1f1f1f1f1", "93"]]
+                      ],
+                      [
+                        ["95", "h:f1f1f1f1f1f1f1f1"],
+                        "t:9",
+                        [["h:d1d1d1d1d1d1d1d1", "9"], ["h:f1f1f1f1f1f1f1f1", "94"]]
+                      ],
+                      [
+                        ["96", "h:f1f1f1f1f1f1f1f1"],
+                        "t:10",
+                        [["h:d1d1d1d1d1d1d1d1", "10"], ["h:f1f1f1f1f1f1f1f1", "95"]]
+                      ],
+                      [
+                        ["97", "h:f1f1f1f1f1f1f1f1"],
+                        "t:11",
+                        [["h:d1d1d1d1d1d1d1d1", "11"], ["h:f1f1f1f1f1f1f1f1", "96"]]
+                      ],
+                      [
+                        ["98", "h:f1f1f1f1f1f1f1f1"],
+                        "t:12",
+                        [["h:d1d1d1d1d1d1d1d1", "12"], ["h:f1f1f1f1f1f1f1f1", "97"]]
+                      ],
+                      [
+                        ["99", "h:f1f1f1f1f1f1f1f1"],
+                        "t:13",
+                        [["h:d1d1d1d1d1d1d1d1", "13"], ["h:f1f1f1f1f1f1f1f1", "98"]]
+                      ],
+                      [
+                        ["100", "h:f1f1f1f1f1f1f1f1"],
+                        "t:14",
+                        [["h:d1d1d1d1d1d1d1d1", "14"], ["h:f1f1f1f1f1f1f1f1", "99"]]
+                      ],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:15",
+                        [["h:d1d1d1d1d1d1d1d1", "15"], ["h:f1f1f1f1f1f1f1f1", "100"]]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "101", "4": "0" }
+      }
+    },
+    {
+      "name": "more than 10 versions for one history here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "1"]],
+                  "3": { "7": ["1", [], [[["1", "h:a1a1a1a1a1a1a1a1"], "t:x", []]]] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "15"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:d1d1d1d1d1d1d1d1"], "t:1", []],
+                        [["2", "h:d1d1d1d1d1d1d1d1"], "t:2", []],
+                        [["3", "h:d1d1d1d1d1d1d1d1"], "t:3", []],
+                        [["4", "h:d1d1d1d1d1d1d1d1"], "t:4", []],
+                        [["5", "h:d1d1d1d1d1d1d1d1"], "t:5", []],
+                        [["6", "h:d1d1d1d1d1d1d1d1"], "t:6", []],
+                        [["7", "h:d1d1d1d1d1d1d1d1"], "t:7", []],
+                        [["8", "h:d1d1d1d1d1d1d1d1"], "t:8", []],
+                        [["9", "h:d1d1d1d1d1d1d1d1"], "t:9", []],
+                        [["10", "h:d1d1d1d1d1d1d1d1"], "t:10", []],
+                        [["11", "h:d1d1d1d1d1d1d1d1"], "t:11", []],
+                        [["12", "h:d1d1d1d1d1d1d1d1"], "t:12", []],
+                        [["13", "h:d1d1d1d1d1d1d1d1"], "t:13", []],
+                        [["14", "h:d1d1d1d1d1d1d1d1"], "t:14", []],
+                        [["15", "h:d1d1d1d1d1d1d1d1"], "t:15", [["h:d1d1d1d1d1d1d1d1", "3"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "an entry that is missing: the current version comes along, although it is replaced",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"], ["h:d1d1d1d1d1d1d1d1", "11"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:d1d1d1d1d1d1d1d1"], "t:1", [["h:b1b1b1b1b1b1b1b1", "20"]]],
+                        [["2", "h:d1d1d1d1d1d1d1d1"], "t:2", []],
+                        [["3", "h:d1d1d1d1d1d1d1d1"], "t:3", []],
+                        [["4", "h:d1d1d1d1d1d1d1d1"], "t:4", []],
+                        [["5", "h:d1d1d1d1d1d1d1d1"], "t:5", []],
+                        [["6", "h:d1d1d1d1d1d1d1d1"], "t:6", []],
+                        [["7", "h:d1d1d1d1d1d1d1d1"], "t:7", []],
+                        [["8", "h:d1d1d1d1d1d1d1d1"], "t:8", []],
+                        [["9", "h:d1d1d1d1d1d1d1d1"], "t:9", []],
+                        [["10", "h:d1d1d1d1d1d1d1d1"], "t:10", []],
+                        [["11", "h:d1d1d1d1d1d1d1d1"], "t:11", []],
+                        [["20", "h:b1b1b1b1b1b1b1b1"], "t:now", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:f1f1f1f1f1f1f1f1", "101"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["91", "h:f1f1f1f1f1f1f1f1"], "t:2", [["h:d1d1d1d1d1d1d1d1", "2"]]],
+                      [
+                        ["92", "h:f1f1f1f1f1f1f1f1"],
+                        "t:3",
+                        [["h:d1d1d1d1d1d1d1d1", "3"], ["h:f1f1f1f1f1f1f1f1", "91"]]
+                      ],
+                      [
+                        ["93", "h:f1f1f1f1f1f1f1f1"],
+                        "t:4",
+                        [["h:d1d1d1d1d1d1d1d1", "4"], ["h:f1f1f1f1f1f1f1f1", "92"]]
+                      ],
+                      [
+                        ["94", "h:f1f1f1f1f1f1f1f1"],
+                        "t:5",
+                        [["h:d1d1d1d1d1d1d1d1", "5"], ["h:f1f1f1f1f1f1f1f1", "93"]]
+                      ],
+                      [
+                        ["95", "h:f1f1f1f1f1f1f1f1"],
+                        "t:6",
+                        [["h:d1d1d1d1d1d1d1d1", "6"], ["h:f1f1f1f1f1f1f1f1", "94"]]
+                      ],
+                      [
+                        ["96", "h:f1f1f1f1f1f1f1f1"],
+                        "t:7",
+                        [["h:d1d1d1d1d1d1d1d1", "7"], ["h:f1f1f1f1f1f1f1f1", "95"]]
+                      ],
+                      [
+                        ["97", "h:f1f1f1f1f1f1f1f1"],
+                        "t:8",
+                        [["h:d1d1d1d1d1d1d1d1", "8"], ["h:f1f1f1f1f1f1f1f1", "96"]]
+                      ],
+                      [
+                        ["98", "h:f1f1f1f1f1f1f1f1"],
+                        "t:9",
+                        [["h:d1d1d1d1d1d1d1d1", "9"], ["h:f1f1f1f1f1f1f1f1", "97"]]
+                      ],
+                      [
+                        ["99", "h:f1f1f1f1f1f1f1f1"],
+                        "t:10",
+                        [["h:d1d1d1d1d1d1d1d1", "10"], ["h:f1f1f1f1f1f1f1f1", "98"]]
+                      ],
+                      [
+                        ["100", "h:f1f1f1f1f1f1f1f1"],
+                        "t:11",
+                        [["h:d1d1d1d1d1d1d1d1", "11"], ["h:f1f1f1f1f1f1f1f1", "99"]]
+                      ],
+                      [
+                        ["101", "h:f1f1f1f1f1f1f1f1"],
+                        "t:now",
+                        [
+                          ["h:b1b1b1b1b1b1b1b1", "20"],
+                          ["h:d1d1d1d1d1d1d1d1", "11"],
+                          ["h:f1f1f1f1f1f1f1f1", "100"]
+                        ]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "101", "4": "0" }
+      }
+    },
+    {
+      "name": "10 versions: what was open here stays",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:a1a1a1a1a1a1a1a1"], "t:old 1", []],
+                        [["2", "h:a1a1a1a1a1a1a1a1"], "t:old 2", [["h:a1a1a1a1a1a1a1a1", "1"]]],
+                        [["3", "h:a1a1a1a1a1a1a1a1"], "t:old 3", [["h:a1a1a1a1a1a1a1a1", "2"]]],
+                        [["4", "h:a1a1a1a1a1a1a1a1"], "t:old 4", [["h:a1a1a1a1a1a1a1a1", "3"]]],
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:old 5", [["h:a1a1a1a1a1a1a1a1", "4"]]],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:old 6", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+                        [["7", "h:a1a1a1a1a1a1a1a1"], "t:old 7", [["h:a1a1a1a1a1a1a1a1", "6"]]],
+                        [["8", "h:a1a1a1a1a1a1a1a1"], "t:old 8", [["h:a1a1a1a1a1a1a1a1", "7"]]],
+                        [["9", "h:a1a1a1a1a1a1a1a1"], "t:old 9", [["h:a1a1a1a1a1a1a1a1", "8"]]],
+                        [["9", "h:b1b1b1b1b1b1b1b1"], "t:offline", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:d1d1d1d1d1d1d1d1", "10"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["1", "h:d1d1d1d1d1d1d1d1"], "t:1", []],
+                        [["2", "h:d1d1d1d1d1d1d1d1"], "t:2", []],
+                        [["3", "h:d1d1d1d1d1d1d1d1"], "t:3", []],
+                        [["4", "h:d1d1d1d1d1d1d1d1"], "t:4", []],
+                        [["5", "h:d1d1d1d1d1d1d1d1"], "t:5", []],
+                        [["6", "h:d1d1d1d1d1d1d1d1"], "t:6", []],
+                        [["7", "h:d1d1d1d1d1d1d1d1"], "t:7", []],
+                        [["8", "h:d1d1d1d1d1d1d1d1"], "t:8", []],
+                        [["9", "h:d1d1d1d1d1d1d1d1"], "t:9", []],
+                        [["10", "h:d1d1d1d1d1d1d1d1"], "t:10", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "9"], ["h:f1f1f1f1f1f1f1f1", "100"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [["h:a1a1a1a1a1a1a1a1", "8"]],
+                    [
+                      [["9", "h:a1a1a1a1a1a1a1a1"], "t:old 9", [["h:a1a1a1a1a1a1a1a1", "8"]]],
+                      [["9", "h:b1b1b1b1b1b1b1b1"], "t:offline", []],
+                      [
+                        ["91", "h:f1f1f1f1f1f1f1f1"],
+                        "t:1",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "1"]
+                        ]
+                      ],
+                      [
+                        ["92", "h:f1f1f1f1f1f1f1f1"],
+                        "t:2",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "2"],
+                          ["h:f1f1f1f1f1f1f1f1", "91"]
+                        ]
+                      ],
+                      [
+                        ["93", "h:f1f1f1f1f1f1f1f1"],
+                        "t:3",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "3"],
+                          ["h:f1f1f1f1f1f1f1f1", "92"]
+                        ]
+                      ],
+                      [
+                        ["94", "h:f1f1f1f1f1f1f1f1"],
+                        "t:4",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "4"],
+                          ["h:f1f1f1f1f1f1f1f1", "93"]
+                        ]
+                      ],
+                      [
+                        ["95", "h:f1f1f1f1f1f1f1f1"],
+                        "t:5",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "5"],
+                          ["h:f1f1f1f1f1f1f1f1", "94"]
+                        ]
+                      ],
+                      [
+                        ["96", "h:f1f1f1f1f1f1f1f1"],
+                        "t:6",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "6"],
+                          ["h:f1f1f1f1f1f1f1f1", "95"]
+                        ]
+                      ],
+                      [
+                        ["97", "h:f1f1f1f1f1f1f1f1"],
+                        "t:7",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "7"],
+                          ["h:f1f1f1f1f1f1f1f1", "96"]
+                        ]
+                      ],
+                      [
+                        ["98", "h:f1f1f1f1f1f1f1f1"],
+                        "t:8",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "8"],
+                          ["h:f1f1f1f1f1f1f1f1", "97"]
+                        ]
+                      ],
+                      [
+                        ["99", "h:f1f1f1f1f1f1f1f1"],
+                        "t:9",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "9"],
+                          ["h:f1f1f1f1f1f1f1f1", "98"]
+                        ]
+                      ],
+                      [
+                        ["100", "h:f1f1f1f1f1f1f1f1"],
+                        "t:10",
+                        [
+                          ["h:a1a1a1a1a1a1a1a1", "9"],
+                          ["h:b1b1b1b1b1b1b1b1", "9"],
+                          ["h:d1d1d1d1d1d1d1d1", "10"],
+                          ["h:f1f1f1f1f1f1f1f1", "99"]
+                        ]
+                      ]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "100", "4": "0" }
+      }
+    },
+    {
+      "name": "bringing back, check 1 before 2",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "removed": true,
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "09090909090909090909090909090909" }]
+      },
+      "expect": { "error": "ReadOnly" }
+    },
+    {
+      "name": "bringing back, check 2: not in the comparison",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "09090909090909090909090909090909" }]
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "bringing back, check 2: no difference",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "bringing back, check 3 before 4",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "9", "2": [["h:a1a1a1a1a1a1a1a1", "5"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [{ "field": 2 }] }]
+      },
+      "expect": { "error": "NotAllowedForType" }
+    },
+    {
+      "name": "bringing back, check 4 before 5",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [{ "field": 2 }, { "field": 2 }] }]
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "bringing back, check 5: no pick",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": []
+      },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "bringing back, check 5: no field",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [] }]
+      },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "bringing back, check 5: the same field twice",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [{ "field": 1 }, { "field": 1 }] }]
+      },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "bringing back, check 5: the same entry twice",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }, { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "bringing back, check 7: no tick is left",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "9223372036854775807", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [{ "field": 1 }] }]
+      },
+      "expect": { "error": "ClockExhausted" }
+    },
+    {
+      "name": "bringing back, check 7: the copy has used up the ticks",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:y"] }
+                }
+              ]
+            ],
+            "4": [["h:09090909090909090909090909090909", [["h:d1d1d1d1d1d1d1d1", "9223372036854775807"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "fields": [{ "field": 1 }] }]
+      },
+      "expect": { "error": "ClockExhausted" }
+    },
+    {
+      "name": "bringing back, a file that does not open",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": { "1": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": { "device_id": "d1d1d1d1d1d1d1d1", "file": "00" }
+      },
+      "expect": { "error": "UnknownFormat" }
+    },
+    {
+      "name": "merging.md 14: comparing with the vault with the old keys",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:f1f1f1f1f1f1f1f1", "12"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["11", "h:f1f1f1f1f1f1f1f1"], "t:x", []],
+                        [["12", "h:f1f1f1f1f1f1f1f1"], "t:y", [["h:f1f1f1f1f1f1f1f1", "11"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "vault_id": "09090909090909090909090909090909",
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "6"], ["h:d1d1d1d1d1d1d1d1", "9223372036854775807"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+                        [["9223372036854775807", "h:d1d1d1d1d1d1d1d1"], "t:z", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "differences": [
+          {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "fields": [{ "field": 7, "version": ["9223372036854775807", "h:d1d1d1d1d1d1d1d1"] }],
+            "here": "live",
+            "can_take": true
+          }
+        ]
+      }
+    },
+    {
+      "name": "merging.md 14: its ticks and stamps mean nothing here",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:f1f1f1f1f1f1f1f1", "12"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["11", "h:f1f1f1f1f1f1f1f1"], "t:x", []],
+                        [["12", "h:f1f1f1f1f1f1f1f1"], "t:y", [["h:f1f1f1f1f1f1f1f1", "11"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "vault_id": "09090909090909090909090909090909",
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "6"], ["h:d1d1d1d1d1d1d1d1", "9223372036854775807"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+                        [["9223372036854775807", "h:d1d1d1d1d1d1d1d1"], "t:z", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:f1f1f1f1f1f1f1f1", "91"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["11", "h:f1f1f1f1f1f1f1f1"], "t:x", []],
+                      [["12", "h:f1f1f1f1f1f1f1f1"], "t:y", [["h:f1f1f1f1f1f1f1f1", "11"]]],
+                      [["91", "h:f1f1f1f1f1f1f1f1"], "t:z", [["h:f1f1f1f1f1f1f1f1", "12"]]]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "91", "4": "0" }
+      }
+    },
+    {
+      "name": "merging.md 14: an entry that is only in the old vault",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "vault_id": "09090909090909090909090909090909",
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:f1f1f1f1f1f1f1f1", "12"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["11", "h:f1f1f1f1f1f1f1f1"], "t:x", []],
+                        [["12", "h:f1f1f1f1f1f1f1f1"], "t:y", [["h:f1f1f1f1f1f1f1f1", "11"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        },
+        "picks": [{ "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" }]
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:f1f1f1f1f1f1f1f1", "92"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [["91", "h:f1f1f1f1f1f1f1f1"], "t:x", []],
+                      [["92", "h:f1f1f1f1f1f1f1f1"], "t:y", [["h:f1f1f1f1f1f1f1f1", "91"]]]
+                    ]
+                  ]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "92", "4": "0" }
+      }
+    },
+    {
+      "name": "the mark of a backup",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "clock_wrong": true,
+        "copy": {
+          "device_id": "d1d1d1d1d1d1d1d1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "1", "4": "0" }
+        }
+      },
+      "expect": {
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "differences": []
+      }
+    },
+    {
+      "name": "merging.md 12: what a backup lacks, the example",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "45"], ["h:b1b1b1b1b1b1b1b1", "30"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["30", "h:b1b1b1b1b1b1b1b1"], "t:late", []],
+                        [["45", "h:a1a1a1a1a1a1a1a1"], "t:new", []]
+                      ]
+                    ]
+                  }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "51"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["51", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": ["05050505050505050505050505050505"], "others": 1 }
+    },
+    {
+      "name": "nothing has changed",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": [], "others": 0 }
+    },
+    {
+      "name": "an entry that was in the trash of the backup",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": ["07070707070707070707070707070707"], "others": 0 }
+    },
+    {
+      "name": "what a backup lacks: an unknown field",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "51"]],
+                  "3": {
+                    "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"],
+                    "11": ["0", ["51", "h:a1a1a1a1a1a1a1a1"], "t:x"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": ["05050505050505050505050505050505"], "others": 0 }
+    },
+    {
+      "name": "what a backup lacks: the name beside an unknown field",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "51"]],
+                  "3": {
+                    "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"],
+                    "11": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": ["05050505050505050505050505050505"], "others": 0 }
+    },
+    {
+      "name": "what a backup lacks: an unknown type",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                { "1": "9", "2": [["h:a1a1a1a1a1a1a1a1", "51"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": ["05050505050505050505050505050505"], "others": 0 }
+    },
+    {
+      "name": "what a backup lacks: an unknown field that the backup has",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": {
+                    "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"],
+                    "11": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": [], "others": 0 }
+    },
+    {
+      "name": "what a backup lacks: an unknown type that the backup has",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                { "1": "9", "2": [["h:a1a1a1a1a1a1a1a1", "50"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": [], "others": 0 }
+    },
+    {
+      "name": "an entry in the trash does not count",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:c1c1c1c1c1c1c1c1", "9"]],
+                  "3": { "1": ["0", ["9", "h:c1c1c1c1c1c1c1c1"], "t:x"] },
+                  "4": ["9", [["h:c1c1c1c1c1c1c1c1", "9"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "50"], ["h:b1b1b1b1b1b1b1b1", "20"]],
+          ["h:05050505050505050505050505050505", "h:06060606060606060606060606060606"]
+        ],
+        "clock_wrong": true
+      },
+      "expect": { "important": [], "others": 0 }
+    },
+    {
+      "name": "a mark that is none, another format",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": ["2"],
+        "clock_wrong": true
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "a mark that is none, an id twice",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": ["1", [], ["h:05050505050505050505050505050505", "h:05050505050505050505050505050505"]],
+        "clock_wrong": true
+      },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "a mark that is none, without ids",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": ["1", []],
+        "clock_wrong": true
+      },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "a mark that is none, no array",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:05050505050505050505050505050505",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "50"]],
+                  "3": { "1": ["0", ["50", "h:a1a1a1a1a1a1a1a1"], "t:x"] }
+                }
+              ],
+              [
+                "h:06060606060606060606060606060606",
+                {
+                  "1": "2",
+                  "2": [["h:b1b1b1b1b1b1b1b1", "20"]],
+                  "3": { "1": ["0", ["20", "h:b1b1b1b1b1b1b1b1"], "t:x"] }
+                }
+              ],
+              [
+                "h:07070707070707070707070707070707",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "9"]],
+                  "3": { "1": ["0", ["9", "h:a1a1a1a1a1a1a1a1"], "t:x"] },
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "9"]]]
+                }
+              ]
+            ],
+            "4": [["h:08080808080808080808080808080808", [["h:b1b1b1b1b1b1b1b1", "19"]]]]
+          },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "mark": {},
+        "clock_wrong": true
+      },
+      "expect": { "error": "InvalidValue" }
+    }
+  ]
+}

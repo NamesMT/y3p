@@ -1,0 +1,225 @@
+import type { EntryView, Shown } from '@local/ui'
+import type { Core, HistoryField, Saved, Vault } from '@y3p/core'
+import type { Changes, Store } from '../store/save'
+import type { Row } from '../store/second'
+import type { Source } from './entries'
+import type { drafts, FormAnswer } from './forms'
+import type { SeenOpen, Show } from './protocol'
+import { copies } from '../backup/copies'
+import { finishExport, startExport } from '../backup/export'
+import { partsOf, plainFile } from '../backup/plain'
+import { backupStatus, changesSinceExport, copyAt, copyThere } from '../backup/status'
+import { addEntries, lookFor } from '../import/add'
+import { answerFor, confirmAccess, passwordShown } from '../keys/access'
+import { clearVersions, eraseEntries } from '../keys/erase'
+import { confirmKit, newKit } from '../keys/kit'
+import { isCloud } from '../sync/names'
+import { accountIn, placeOf } from '../sync/place'
+import { entriesOf } from './entries'
+import { saveForm } from './forms'
+import { codeOf, VaultError } from './protocol'
+import { chooseVersion, versionsOf, versionText } from './versions'
+
+// What pages can do with an open vault. Each function runs in the vault worker, and gets and gives plain data.
+
+/** What an operation that changes the vault works on. It runs under the lock of the vault. */
+export interface Saving {
+  core: Core
+  /** Opened from `found`. */
+  vault: Vault
+  /** What is saved now. */
+  found: Row
+  store: Store
+  /** For what goes into the same transaction beside the changed file. */
+  changes: Omit<Changes, 'row'> & { row?: Partial<Changes['row']>, /** In place of what is sealed by itself. */ sealed?: Saved }
+}
+
+const idOf = (id: string): Uint8Array => Uint8Array.fromHex(id)
+
+function codeNow(vault: Vault, id: string): Shown {
+  // Before: then a second that ends in between makes it end too early, never too late.
+  const now = Math.floor(Date.now() / 1000)
+  const { code, validSeconds } = vault.code(idOf(id))
+  return { code, until: (now + validSeconds) * 1000 }
+}
+
+/** These change nothing. */
+export const shows = {
+  lookFor,
+  code: codeNow,
+
+  /** For a list that shows them all: one answer, or a large vault keeps the page busy. Without those that fail. */
+  codes(vault: Vault, ids: string[]): Record<string, Shown> {
+    const codes: Record<string, Shown> = {}
+    for (const id of ids) {
+      try {
+        codes[id] = codeNow(vault, id)
+      }
+      catch (error) {
+        if (codeOf(error) === 'CoreStopped')
+          throw error
+      }
+    }
+    return codes
+  },
+
+  /** The value of a secret field that is in use. */
+  secret(vault: Source, id: string, field: HistoryField): Shown {
+    const version = vault.reveal(idOf(id), field).find(({ current }) => current)
+    if (!version)
+      throw new VaultError('NotFound')
+    return { text: version.value }
+  },
+
+  /** What the vault has now that it lacked at `mark`, without the trash. `others` have smaller changes. */
+  changedSince(vault: Vault, mark: Uint8Array): { entries: EntryView[], others: number, hasUnknown: boolean } {
+    const { important, others } = vault.changedSince(mark)
+    const ids = new Set(important.map(id => id.toHex()))
+    return {
+      entries: entriesOf(vault, vault.list().filter(({ id }) => ids.has(id.toHex())), true),
+      others,
+      hasUnknown: vault.hasUnknownOutsideEntries(),
+    }
+  },
+
+  versions: versionsOf,
+  version: versionText,
+  plainParts: partsOf,
+  plainFile,
+} satisfies Record<Show, unknown>
+
+/**
+ * These are saved. They run again if the database was closed, and always on what is saved now, also if
+ * another page saved first. So they change nothing but the vault and `changes`.
+ */
+export const edits = {
+  ...copies,
+  addEntries,
+  startExport,
+  finishExport,
+  newKit,
+  confirmKit,
+  confirmAccess,
+  passwordShown,
+  eraseEntries,
+  clearVersions,
+
+  /** `null` if it was saved but the answer got lost. */
+  saveForm: saveForm as (...args: Parameters<typeof saveForm>) => Promise<FormAnswer | null>,
+
+  trash({ vault }: Saving, ids: string[]): void {
+    ids.forEach(id => vault.trash(idOf(id)))
+  },
+
+  restore({ vault }: Saving, ids: string[]): void {
+    ids.forEach(id => vault.restore(idOf(id)))
+  },
+
+  chooseVersion({ vault }: Saving, id: string, field: HistoryField, version: string, lost: string[]): void {
+    chooseVersion(vault, id, field, version, lost)
+  },
+
+  /** Also if another page allowed it meanwhile: then its choice about subdomains stays. */
+  addWebsite({ vault }: Saving, id: string, address: string): void {
+    const entry = vault.list().find(entry => entry.id.toHex() === id)
+    if (!entry?.websites.some(website => website.address === address)) {
+      vault.edit(idOf(id), [
+        { type: 'addWebsite', address, subdomains: false },
+      ])
+    }
+  },
+
+  renameVault({ vault }: Saving, name: string): void {
+    vault.renameVault(name)
+  },
+
+  renameDevice({ vault }: Saving, name: string): void {
+    vault.renameDevice(name)
+  },
+
+  /**
+   * No copy on this device opens with the old password afterwards. Gives how many could not be rewritten and
+   * are gone, or `null` if the password was changed but the answer got lost.
+   */
+  async changePassword(saving: Saving, password: Uint8Array, passwordId: string): Promise<number | null> {
+    const { vault, found, changes } = saving
+    vault.changePassword(password, 'standard')
+    changes.row = {
+      passwordSet: found.passwordSet + 1,
+      passwordId,
+    }
+    return await answerFor(saving, ['password'])
+  },
+}
+
+export type Operations = typeof shows & typeof drafts & typeof edits
+
+/** What shows whether a save was done whose answer never came. */
+export type Proof
+  /** The draft of the form is gone. */
+  = | { draft: string }
+  /** Only this change can confirm the save. A later change may have replaced it. */
+    | { passwordSet: number | undefined, passwordId: string }
+
+const DAY = 24 * 3_600_000
+const DUE = 30 * DAY
+
+/** What the lists of a page show, without secrets. */
+export function viewOf(vault: Vault, row: Row): SeenOpen {
+  const kit = vault.kit()
+  const readOnly = vault.isReadOnly() || vault.isRemoved()
+  const list = vault.list()
+  const due = BigInt(Date.now() - DUE)
+  const clock = vault.clock()
+  const there = copyThere(vault, row)
+  const others = vault.devices().filter(({ id, removed }) => !removed && id.toHex() !== row.deviceId.toHex()).map(({ id }) => id.toHex())
+  return {
+    name: vault.name(),
+    readOnly,
+    passwordSet: row.passwordSet,
+    kit: kit && {
+      id: kit.id,
+      kind: kit.kind,
+      createdAt: Number(kit.createdMs),
+    },
+    backup: backupStatus(row, kit, changesSinceExport(vault, row), there),
+    clock,
+    // The core compares only with other devices. The clock is wrong now, or it was then.
+    savedLater: clock === 'fine' && row.savedAt - Date.now() > DAY
+      ? row.savedAt
+      : null,
+    // Either way, a save from later never makes this too many.
+    trashDue: clock === 'fine'
+      ? list.filter(({ inTrash }) => inTrash !== null && inTrash <= due).length
+      : 0,
+    entries: entriesOf(vault, list, readOnly),
+    newAccess: row.oldAccess?.password
+      ? 'password'
+      : row.oldAccess?.kit
+        ? 'kit'
+        : null,
+    sync: row.sync
+      ? {
+          id: row.sync.id,
+          type: row.sync.type,
+          address: row.sync.address,
+          account: isCloud(row.sync.address)
+            ? accountIn(placeOf(vault, row.sync))
+            : null,
+          old: row.sync.old
+            ? { type: row.sync.old.type, address: row.sync.old.address }
+            : null,
+          others,
+          waiting: others.filter(id => row.sync!.waiting?.includes(id)),
+          newPassword: !!row.oldAccess?.password,
+          newKit: !!row.oldAccess?.kit,
+          copyAt: copyAt(row, kit, there),
+          device: row.deviceId.toHex(),
+          devices: Object.fromEntries(vault.devices().map(({ id, name }) => [
+            id.toHex(),
+            name,
+          ])),
+        }
+      : null,
+  }
+}

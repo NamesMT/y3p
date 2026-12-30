@@ -1,0 +1,430 @@
+import type { CopiedVault, DifferenceView, DifferentFieldView, EarlierCopyView, EntryView, PlainParts, RemovedVaultView, StoreProblemView, VaultView } from '../src/index'
+
+// Invented.
+
+const at = (day: number, hour = 12, minute = 0) => new Date(2026, 11, day, hour, minute).getTime()
+export const backupAt = at(25)
+
+function entry(id: string, name: string, more: Partial<EntryView> = {}): EntryView {
+  return {
+    id,
+    kind: 'code',
+    name,
+    account: 'alex@example.com',
+    icon: null,
+    hue: null,
+    websites: [],
+    expiresOn: null,
+    inTrashSince: null,
+    conflicts: [],
+    canEdit: true,
+    period: 30,
+    changed: null,
+    ...more,
+  }
+}
+
+function secret(field: 'password' | 'notes' | 'otp', more: Partial<DifferentFieldView> = {}): DifferentFieldView {
+  return {
+    key: field,
+    field,
+    number: 0,
+    inHistory: false,
+    thereAt: at(24),
+    hereAt: at(26),
+    ...more,
+  }
+}
+
+function plain(field: 'name' | 'account' | 'icon' | 'hue' | 'expiresOn' | 'website', address?: string): DifferentFieldView {
+  return {
+    key: address
+      ? `${field} ${address}`
+      : field,
+    field,
+    number: 0,
+    address,
+    inHistory: false,
+    thereAt: null,
+    hereAt: null,
+  }
+}
+
+const github = entry('01', 'GitHub', { kind: 'password' })
+const forum = entry('02', 'Old forum name', {
+  kind: 'password',
+  account: null,
+  hue: 210,
+  websites: [
+    { address: 'https://forum.example.org', subdomains: false },
+  ],
+})
+const cloudflare = entry('03', 'Cloudflare')
+
+export const differences: DifferenceView[] = [
+  {
+    id: github.id,
+    there: github,
+    here: 'live',
+    now: github,
+    fields: [
+      secret('password'),
+    ],
+    canTake: true,
+  },
+  {
+    id: forum.id,
+    there: forum,
+    here: 'live',
+    now: {
+      ...forum,
+      name: 'Forum',
+      account: 'alex.t',
+      icon: 'chat',
+      hue: 30,
+      websites: [
+        { address: 'https://forum.example.com', subdomains: true },
+      ],
+    },
+    fields: [
+      plain('name'),
+      plain('account'),
+      plain('icon'),
+      plain('hue'),
+      plain('website', 'https://forum.example.org'),
+      plain('website', 'https://forum.example.com'),
+      secret('password', { number: 1, inHistory: true }),
+      secret('password', {
+        number: 2,
+        key: 'password 2',
+        thereAt: at(20),
+      }),
+    ],
+    canTake: true,
+  },
+  {
+    id: cloudflare.id,
+    there: cloudflare,
+    here: 'inTrash',
+    now: {
+      ...cloudflare,
+      inTrashSince: at(26),
+    },
+    fields: [
+      secret('notes'),
+    ],
+    canTake: true,
+  },
+  {
+    id: '04',
+    there: entry('04', 'Mail'),
+    here: 'erased',
+    now: null,
+    fields: [],
+    canTake: true,
+  },
+  {
+    id: '05',
+    there: entry('05', 'Forum', {
+      kind: 'token',
+      inTrashSince: at(3),
+      conflicts: ['token'],
+    }),
+    here: 'missing',
+    now: null,
+    fields: [],
+    canTake: true,
+  },
+  {
+    id: '06',
+    there: entry('06', 'Passkey for the bank', { kind: null, account: null }),
+    here: 'missing',
+    now: null,
+    fields: [],
+    canTake: false,
+  },
+]
+
+/** A password that only the trash of the copy has */
+export const fromTrash: DifferenceView[] = [
+  {
+    ...differences[0]!,
+    there: {
+      ...github,
+      inTrashSince: at(8),
+    },
+  },
+]
+
+/** 12 versions of one password */
+export const manyVersions: DifferenceView[] = [
+  {
+    ...differences[0]!,
+    fields: Array.from({ length: 12 }, (_, i) => secret('password', { key: `password ${i}`, number: i + 1 })),
+  },
+]
+
+export const secrets: Record<string, string> = {
+  '01 password there': 'old-Harbour-57',
+  '01 password here': 'new-Lantern-84',
+  '03 notes there': 'Use the team inbox.\nAsk Minh first.',
+}
+
+export const earlierCopies: EarlierCopyView[] = [
+  {
+    id: '1',
+    savedAt: at(19, 18, 40),
+    before: null,
+    readable: true,
+  },
+  {
+    id: '2',
+    savedAt: at(21, 9, 5),
+    before: 'import',
+    readable: true,
+  },
+  {
+    id: '3',
+    savedAt: at(25, 7, 30),
+    before: null,
+    readable: false,
+  },
+  {
+    id: '4',
+    savedAt: at(26, 10, 15),
+    before: 'restore',
+    readable: true,
+  },
+  {
+    id: '5',
+    savedAt: at(26, 11, 20),
+    before: null,
+    readable: true,
+  },
+]
+
+const [older, newer] = [
+  at(24, 17, 5),
+  at(26, 10, 15),
+]
+const NOTHING_ELSE = { earlier: null, isDamaged: false }
+const NO_DATABASE = {
+  state: 'noDatabase' as const,
+  canRead: false,
+  canReplace: false,
+  notShown: [],
+  lacksLast: [],
+  oldAccess: [],
+}
+export const storeProblems: Record<string, StoreProblemView> = {
+  copyNewer: {
+    state: 'copyNewer',
+    database: older,
+    copy: newer,
+    oldKey: 'password',
+  },
+  copyDifferent: {
+    state: 'copyDifferent',
+    database: older,
+    copy: newer,
+    oldKey: 'password',
+  },
+  sameDate: {
+    state: 'copyDifferent',
+    database: newer,
+    copy: newer,
+    oldKey: null,
+  },
+  olderThanMark: {
+    state: 'olderThanMark',
+    database: older,
+    copy: newer,
+    oldKey: 'both',
+  },
+  onlyDatabase: {
+    state: 'olderThanMark',
+    database: older,
+    copy: null,
+    oldKey: null,
+  },
+  missing: {
+    state: 'missing',
+    copy: { savedAt: newer, isLast: true },
+    exported: { at: backupAt, kitId: '7M2K' },
+    ...NOTHING_ELSE,
+  },
+  missingLast: {
+    state: 'missing',
+    copy: { savedAt: older, isLast: false },
+    exported: null,
+    ...NOTHING_ELSE,
+  },
+  gone: {
+    state: 'missing',
+    copy: null,
+    exported: { at: backupAt, kitId: '7M2K' },
+    ...NOTHING_ELSE,
+  },
+  goneForGood: {
+    state: 'missing',
+    copy: null,
+    exported: null,
+    ...NOTHING_ELSE,
+  },
+  onlyEarlier: {
+    state: 'missing',
+    copy: null,
+    exported: null,
+    ...NOTHING_ELSE,
+    earlier: older,
+  },
+  earlierAndUnreadable: {
+    state: 'missing',
+    copy: null,
+    exported: null,
+    ...NOTHING_ELSE,
+    earlier: older,
+    isDamaged: true,
+  },
+  unreadable: {
+    state: 'missing',
+    copy: null,
+    exported: null,
+    ...NOTHING_ELSE,
+    isDamaged: true,
+  },
+  busy: { state: 'busy' },
+  newerDatabase: { state: 'newerDatabase' },
+  noDatabase: { ...NO_DATABASE, canRead: true },
+  noDatabaseOlder: {
+    ...NO_DATABASE,
+    canRead: true,
+    notShown: ['Work'],
+    lacksLast: ['Personal'],
+  },
+  noDatabaseUnread: {
+    ...NO_DATABASE,
+    notShown: ['Personal'],
+  },
+  stillNoDatabase: {
+    ...NO_DATABASE,
+    canRead: true,
+    canReplace: true,
+  },
+  stillNoDatabaseLost: {
+    ...NO_DATABASE,
+    canRead: true,
+    canReplace: true,
+    notShown: ['Work', 'Team'],
+    lacksLast: ['Personal'],
+    oldAccess: ['Personal'],
+  },
+  stillNoDatabaseUnread: {
+    ...NO_DATABASE,
+    canReplace: true,
+    notShown: ['Personal'],
+  },
+  diskFull: { state: 'diskFull', canRead: true },
+  diskFullOlder: {
+    state: 'diskFull',
+    canRead: true,
+    lacksLast: true,
+  },
+  diskFullUnread: { state: 'diskFull', canRead: false },
+}
+
+function vault(number: number, name: string | null, more: Partial<VaultView> = {}): VaultView {
+  return {
+    number,
+    name,
+    open: name !== null,
+    readOnly: false,
+    removed: false,
+    backup: { state: 'fine', exportedAt: backupAt },
+    trashDue: 0,
+    ...more,
+  }
+}
+export const vaults: VaultView[] = [
+  vault(1, 'Personal'),
+  vault(2, null),
+  vault(4, 'Shared with the whole family and its friends', {
+    readOnly: true,
+    backup: { state: 'none', kitSaved: false },
+  }),
+]
+export const removedVaults: RemovedVaultView[] = [
+  {
+    number: 3,
+    name: 'Old work',
+    removedAt: at(20),
+    changedAt: at(1),
+    lastBackup: {
+      at: at(1),
+      kit: '7M2K',
+      doubt: null,
+    },
+    inUse: false,
+  },
+  {
+    number: 5,
+    name: null,
+    removedAt: at(22),
+    changedAt: null,
+    lastBackup: null,
+    inUse: false,
+  },
+  {
+    number: 6,
+    name: 'Personal',
+    removedAt: at(23),
+    changedAt: at(23),
+    lastBackup: {
+      at: at(2),
+      kit: null,
+      doubt: null,
+    },
+    inUse: true,
+  },
+]
+
+export function copied(isBackedUp: boolean, isWhole: boolean, newer: CopiedVault['newer'] = { entries: [], others: 0 }): CopiedVault {
+  return {
+    name: 'Personal 2',
+    copied: isWhole ? 16 : 15,
+    refused: isWhole
+      ? []
+      : [differences[5]!.there],
+    conflicts: isWhole
+      ? []
+      : [forum],
+    hasUnknown: false,
+    isBackedUp,
+    hasKit: isBackedUp,
+    drafts: 0,
+    trash: isWhole ? 2 : 0,
+    newer,
+    isWhole: isWhole && !!newer && !newer.entries.length && !newer.others,
+  }
+}
+
+export function plainParts(state: string): PlainParts {
+  return {
+    entries: state === 'nothing'
+      ? 0
+      : 16,
+    trash: state === 'nothing'
+      ? 0
+      : 4,
+    codes: state === 'nothing'
+      ? 0
+      : 11,
+    passwords: state === 'nothing'
+      ? 0
+      : 3,
+    leftOut: state === 'newer'
+      ? ['Northwind', '']
+      : [],
+    hasUnknown: state === 'newer' || state === 'unknown',
+  }
+}

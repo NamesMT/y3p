@@ -1,0 +1,6 @@
+export type { Pick as ComparePick } from './choice'
+export { default as CompareCopies, type SecretPlace } from './CompareCopies.vue'
+export { default as EarlierCopies } from './EarlierCopies.vue'
+export { default as OpenAsSeparate } from './OpenAsSeparate.vue'
+export { default as StoreProblem } from './StoreProblem.vue'
+export type { CompareProblem, CopyKind } from './texts'

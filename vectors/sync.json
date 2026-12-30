@@ -1,0 +1,592 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "folder: no folder",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "" },
+      "expect": { "object_key": "000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p" }
+    },
+    {
+      "name": "folder: a folder",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "my/y3p" },
+      "expect": { "object_key": "my/y3p/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p" }
+    },
+    {
+      "name": "folder: every kind of character",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "folder": "A-z_0.9/..."
+      },
+      "expect": { "object_key": "A-z_0.9/.../000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p" }
+    },
+    {
+      "name": "folder: a part of 100 characters",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "folder": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "expect": {
+        "object_key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      }
+    },
+    {
+      "name": "folder: a folder of 500 characters",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "folder": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "expect": {
+        "object_key": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      }
+    },
+    {
+      "name": "folder: a part of 101 characters",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "folder": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: a folder of 501 characters",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "folder": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx/xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxy"
+      },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: a slash at the start",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "/a" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: a slash at the end",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "a/" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: an empty part",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "a//b" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: the part .",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "a/./b" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: the part ..",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "../b" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: a space",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "a b" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: an encoded character",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "a%2fb" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: a letter that is not ASCII",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "\u00e9" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "folder: a line end",
+      "input": { "vault_id": "000102030405060708090a0b0c0d0e0f", "device_id": "a1a2a3a4a5a6a7a8", "folder": "a\n" },
+      "expect": { "object_key": null }
+    },
+    {
+      "name": "listed, not a file: upper case",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/A1A2A3A4A5A6A7A8.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: a digit too many",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a80.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: a digit missing",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/1a2a3a4a5a6a7a8.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: another ending",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p.tmp"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: another vault",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/11111111111111111111111111111111/devices/a1a2a3a4a5a6a7a8.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: another folder",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "your/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: an object",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/objects/a1a2a3a4a5a6a7a8.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: one folder deeper",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/a/a1a2a3a4a5a6a7a8.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed, not a file: a way out",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/../a1a2a3a4a5a6a.y3p"
+      },
+      "expect": { "device_id": null }
+    },
+    {
+      "name": "listed: a file",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "folder": "my",
+        "listed": "my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      },
+      "expect": { "device_id": "a1a2a3a4a5a6a7a8" }
+    },
+    {
+      "name": "address: a host",
+      "input": { "address": "https://sync.example" },
+      "expect": { "address": "https://sync.example" }
+    },
+    {
+      "name": "address: a port and a path",
+      "input": { "address": "https://example.org:8443/a/y3p" },
+      "expect": { "address": "https://example.org:8443/a/y3p" }
+    },
+    {
+      "name": "address: a slash at the end",
+      "input": { "address": "https://example.org/y3p/" },
+      "expect": { "address": "https://example.org/y3p" }
+    },
+    {
+      "name": "address: a host in upper case",
+      "input": { "address": "https://Sync.Example/Y3p" },
+      "expect": { "address": "https://sync.example/Y3p" }
+    },
+    {
+      "name": "address: http on this computer",
+      "input": { "address": "http://localhost:8420" },
+      "expect": { "address": "http://localhost:8420" }
+    },
+    {
+      "name": "address: http on 127.0.0.1",
+      "input": { "address": "http://127.0.0.1:8420" },
+      "expect": { "address": "http://127.0.0.1:8420" }
+    },
+    {
+      "name": "address: http elsewhere",
+      "input": { "address": "http://sync.example" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: http in the home network",
+      "input": { "address": "http://192.168.1.2" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: http on a host that begins like this computer",
+      "input": { "address": "http://localhost.example" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: another protocol",
+      "input": { "address": "ftp://localhost" },
+      "expect": { "address": null }
+    },
+    { "name": "address: no protocol", "input": { "address": "sync.example" }, "expect": { "address": null } },
+    {
+      "name": "address: a user",
+      "input": { "address": "https://me@sync.example" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: a user and a password",
+      "input": { "address": "https://me:word@sync.example" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: a query",
+      "input": { "address": "https://sync.example/?a=b" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: an empty query",
+      "input": { "address": "https://sync.example?" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: a fragment",
+      "input": { "address": "https://sync.example/#a" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: the part ..",
+      "input": { "address": "https://sync.example/a/../b" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: an encoded ..",
+      "input": { "address": "https://sync.example/%2e%2e/b" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: an empty part",
+      "input": { "address": "https://sync.example/a//b" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "address: a backslash",
+      "input": { "address": "https://sync.example\\@evil.example" },
+      "expect": { "address": null }
+    },
+    {
+      "name": "S3 address: a file, path style",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "address": "https://s3.example",
+        "path_style": true,
+        "bucket": "my.bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://s3.example/my.bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      }
+    },
+    {
+      "name": "S3 address: the list, path style",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example",
+        "path_style": true,
+        "bucket": "my.bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://s3.example/my.bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: the next page, path style",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example",
+        "path_style": true,
+        "bucket": "my.bucket",
+        "folder": "my",
+        "continuation": "1/a+b="
+      },
+      "expect": {
+        "url": "https://s3.example/my.bucket?continuation-token=1%2Fa%2Bb%3D&encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: a file, path style below a path",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "address": "https://s3.example:9000/s3",
+        "path_style": true,
+        "bucket": "bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://s3.example:9000/s3/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      }
+    },
+    {
+      "name": "S3 address: the list, path style below a path",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example:9000/s3",
+        "path_style": true,
+        "bucket": "bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://s3.example:9000/s3/bucket?encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: the next page, path style below a path",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example:9000/s3",
+        "path_style": true,
+        "bucket": "bucket",
+        "folder": "my",
+        "continuation": "1/a+b="
+      },
+      "expect": {
+        "url": "https://s3.example:9000/s3/bucket?continuation-token=1%2Fa%2Bb%3D&encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: a file, the bucket in the host",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "address": "https://s3.example:9000",
+        "path_style": false,
+        "bucket": "bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://bucket.s3.example:9000/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      }
+    },
+    {
+      "name": "S3 address: the list, the bucket in the host",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example:9000",
+        "path_style": false,
+        "bucket": "bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://bucket.s3.example:9000/?encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: the next page, the bucket in the host",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example:9000",
+        "path_style": false,
+        "bucket": "bucket",
+        "folder": "my",
+        "continuation": "1/a+b="
+      },
+      "expect": {
+        "url": "https://bucket.s3.example:9000/?continuation-token=1%2Fa%2Bb%3D&encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: a file, the bucket in the host, with a path",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "device_id": "a1a2a3a4a5a6a7a8",
+        "address": "https://s3.example/s3",
+        "path_style": false,
+        "bucket": "bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://bucket.s3.example/s3/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p"
+      }
+    },
+    {
+      "name": "S3 address: the list, the bucket in the host, with a path",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example/s3",
+        "path_style": false,
+        "bucket": "bucket",
+        "folder": "my"
+      },
+      "expect": {
+        "url": "https://bucket.s3.example/s3?encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "S3 address: the next page, the bucket in the host, with a path",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "address": "https://s3.example/s3",
+        "path_style": false,
+        "bucket": "bucket",
+        "folder": "my",
+        "continuation": "1/a+b="
+      },
+      "expect": {
+        "url": "https://bucket.s3.example/s3?continuation-token=1%2Fa%2Bb%3D&encoding-type=url&list-type=2&max-keys=1000&prefix=my%2F000102030405060708090a0b0c0d0e0f%2Fdevices%2F"
+      }
+    },
+    {
+      "name": "signature: an example of AWS, a part of an object",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "us-east-1",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "GET",
+        "url": "https://examplebucket.s3.amazonaws.com/test.txt",
+        "headers": ["range: bytes=0-9"],
+        "body": ""
+      },
+      "expect": {
+        "canonical": "GET\n/test.txt\n\nhost:examplebucket.s3.amazonaws.com\nrange:bytes=0-9\nx-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nx-amz-date:20130524T000000Z\n\nhost;range;x-amz-content-sha256;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/us-east-1/s3/aws4_request\n7344ae5b7ee6c3e7e6b0fe0640412a37625d1fbfff95c48bbb2dc43964946972",
+        "signature": "f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request,SignedHeaders=host;range;x-amz-content-sha256;x-amz-date,Signature=f0e8bdb87c964420e857bd35b5d6ed310bd44f0170aba48dd91039c6036bdb41"
+      }
+    },
+    {
+      "name": "signature: an example of AWS, a query without a value",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "us-east-1",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "GET",
+        "url": "https://examplebucket.s3.amazonaws.com/?lifecycle=",
+        "headers": [],
+        "body": ""
+      },
+      "expect": {
+        "canonical": "GET\n/\nlifecycle=\nhost:examplebucket.s3.amazonaws.com\nx-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nx-amz-date:20130524T000000Z\n\nhost;x-amz-content-sha256;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/us-east-1/s3/aws4_request\n9766c798316ff2757b517bc739a67f6213b4ab36dd5da2f94eaebf79c77395ca",
+        "signature": "fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=fea454ca298b7da1c68078a5d1bdbfbbe0d65c699e0f91ac7a200a0136783543"
+      }
+    },
+    {
+      "name": "signature: an example of AWS, a list",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "us-east-1",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "GET",
+        "url": "https://examplebucket.s3.amazonaws.com/?max-keys=2&prefix=J",
+        "headers": [],
+        "body": ""
+      },
+      "expect": {
+        "canonical": "GET\n/\nmax-keys=2&prefix=J\nhost:examplebucket.s3.amazonaws.com\nx-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nx-amz-date:20130524T000000Z\n\nhost;x-amz-content-sha256;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/us-east-1/s3/aws4_request\ndf57d21db20da04d7fa30298dd4488ba3a2b47ca3a489c74750e0f1e7df1b9b7",
+        "signature": "34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/us-east-1/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=34b48302e7b5fa45bde8084f4b7868a86f0a534bc59db6670ed5711ef69dc6f7"
+      }
+    },
+    {
+      "name": "signature: a file",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "garage",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "PUT",
+        "url": "http://127.0.0.1:3900/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p",
+        "headers": [],
+        "body": "59335056"
+      },
+      "expect": {
+        "canonical": "PUT\n/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p\n\nhost:127.0.0.1:3900\nx-amz-content-sha256:d1211d68fcae6bd04a718963b49eafcf2f0403f13d25989210e22627065ba61c\nx-amz-date:20130524T000000Z\n\nhost;x-amz-content-sha256;x-amz-date\nd1211d68fcae6bd04a718963b49eafcf2f0403f13d25989210e22627065ba61c",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/garage/s3/aws4_request\n9a805486945299c971a6d3e2a2bb01b94bce12185eb0c762f2f063e9846b378b",
+        "signature": "753dbef8a8a32b0af3cea6f1b0b5cf792722d584121ec03602025dac74a221a1",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/garage/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=753dbef8a8a32b0af3cea6f1b0b5cf792722d584121ec03602025dac74a221a1"
+      }
+    },
+    {
+      "name": "signature: a file, if there is none",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "garage",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "PUT",
+        "url": "http://127.0.0.1:3900/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p",
+        "headers": ["if-none-match: *"],
+        "body": "59335056"
+      },
+      "expect": {
+        "canonical": "PUT\n/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p\n\nhost:127.0.0.1:3900\nif-none-match:*\nx-amz-content-sha256:d1211d68fcae6bd04a718963b49eafcf2f0403f13d25989210e22627065ba61c\nx-amz-date:20130524T000000Z\n\nhost;if-none-match;x-amz-content-sha256;x-amz-date\nd1211d68fcae6bd04a718963b49eafcf2f0403f13d25989210e22627065ba61c",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/garage/s3/aws4_request\n2bade02de523edb4b52a991276323302180b37dfa730ca51b294e5e905b571cf",
+        "signature": "40429e21fbc83f5707c2425012e1914b8daf86901266edb38c78a5d991655c8f",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/garage/s3/aws4_request,SignedHeaders=host;if-none-match;x-amz-content-sha256;x-amz-date,Signature=40429e21fbc83f5707c2425012e1914b8daf86901266edb38c78a5d991655c8f"
+      }
+    },
+    {
+      "name": "signature: a file, if it is this one",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "garage",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "PUT",
+        "url": "http://127.0.0.1:3900/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p",
+        "headers": ["if-match: \"0a1b\""],
+        "body": "59335056"
+      },
+      "expect": {
+        "canonical": "PUT\n/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p\n\nhost:127.0.0.1:3900\nif-match:\"0a1b\"\nx-amz-content-sha256:d1211d68fcae6bd04a718963b49eafcf2f0403f13d25989210e22627065ba61c\nx-amz-date:20130524T000000Z\n\nhost;if-match;x-amz-content-sha256;x-amz-date\nd1211d68fcae6bd04a718963b49eafcf2f0403f13d25989210e22627065ba61c",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/garage/s3/aws4_request\n67b61ffd3260f9e3232506eb8a313be41fc2a9e479e5749355c76cda612b5a1a",
+        "signature": "c25d8c3d32dace8a5fa2966560a8006e4675e605e53ad6ffac1ea953557edc39",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/garage/s3/aws4_request,SignedHeaders=host;if-match;x-amz-content-sha256;x-amz-date,Signature=c25d8c3d32dace8a5fa2966560a8006e4675e605e53ad6ffac1ea953557edc39"
+      }
+    },
+    {
+      "name": "signature: deleting, with a port",
+      "input": {
+        "secret": "wJalrXUtnFEMI/K7MDENG/bPxRfiCYEXAMPLEKEY",
+        "time_ms": "1369353600000",
+        "region": "garage",
+        "key_id": "AKIAIOSFODNN7EXAMPLE",
+        "method": "DELETE",
+        "url": "http://127.0.0.1:3900/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p",
+        "headers": [],
+        "body": ""
+      },
+      "expect": {
+        "canonical": "DELETE\n/bucket/my/000102030405060708090a0b0c0d0e0f/devices/a1a2a3a4a5a6a7a8.y3p\n\nhost:127.0.0.1:3900\nx-amz-content-sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855\nx-amz-date:20130524T000000Z\n\nhost;x-amz-content-sha256;x-amz-date\ne3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "to_sign": "AWS4-HMAC-SHA256\n20130524T000000Z\n20130524/garage/s3/aws4_request\n897f193a2485de74f1c7898c2be44fa2b5f989ede0f6ecd76e368f5ec5920d0c",
+        "signature": "9a096be881a9cb0fc162ea70b41970448356d2a24ee6435b1d4056d75d0925ab",
+        "authorization": "AWS4-HMAC-SHA256 Credential=AKIAIOSFODNN7EXAMPLE/20130524/garage/s3/aws4_request,SignedHeaders=host;x-amz-content-sha256;x-amz-date,Signature=9a096be881a9cb0fc162ea70b41970448356d2a24ee6435b1d4056d75d0925ab"
+      }
+    }
+  ]
+}

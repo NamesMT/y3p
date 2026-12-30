@@ -1,0 +1,120 @@
+name: Release the apps
+
+# Manual. Makes a draft release `v<version>` with the extension, the web app and the server, for a person
+# to look at and publish. Packages for npm have their own releases: `release.yml`. The version is that of the
+# extension, and the server must have the same. Publishing the draft makes the tag.
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-apps
+  cancel-in-progress: false
+
+jobs:
+  apps:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          # never cache in a release build
+          package-manager-cache: false
+      - uses: ./.github/actions/setup-rust
+      - id: version
+        run: |
+          version=$(jq -r .version apps/extension/package.json)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "VERSION=$version" >> "$GITHUB_ENV"
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm run check
+      - run: mkdir assets
+      - name: Extension
+        env:
+          WXT_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          WXT_MICROSOFT_CLIENT_ID: ${{ vars.VITE_MICROSOFT_CLIENT_ID }}
+        run: |
+          pnpm -F @local/extension run pack
+          cp "apps/extension/packed/y3p-$VERSION.zip" "assets/y3p-extension-$VERSION.zip"
+      - name: Web app
+        env:
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}
+          VITE_MICROSOFT_CLIENT_ID: ${{ vars.VITE_MICROSOFT_CLIENT_ID }}
+        run: |
+          pnpm -F @local/web build
+          cd apps/web/dist
+          zip -qrX "$GITHUB_WORKSPACE/assets/y3p-web-$VERSION.zip" .
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assets-apps
+          path: assets
+          if-no-files-found: error
+          retention-days: 7
+
+  server:
+    if: github.ref == 'refs/heads/main'
+    strategy:
+      matrix:
+        include:
+          - {runner: ubuntu-latest, arch: x64}
+          - {runner: ubuntu-24.04-arm, arch: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The image has one static program, which runs on any Linux
+      - run: docker build -f crates/y3p-server/Dockerfile -t y3p-server .
+      - run: |
+          version=$(jq -r .version apps/extension/package.json)
+          [[ "$(docker run --rm y3p-server --version)" == "y3p-server $version" ]] ||
+            { echo "::error::The server has another version than the extension"; exit 1; }
+          name="y3p-server-$version-linux-${{ matrix.arch }}"
+          mkdir -p assets "$name"
+          id=$(docker create y3p-server)
+          docker cp "$id:/y3p-server" "$name/"
+          docker cp "$id:/licenses.txt" "$name/"
+          cp LICENSE crates/y3p-server/README.md "$name/"
+          tar --owner=0 --group=0 -czf "assets/$name.tar.gz" "$name"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: assets-server-${{ matrix.arch }}
+          path: assets
+          if-no-files-found: error
+          retention-days: 7
+
+  draft:
+    needs: [apps, server]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    # Only this job can write, and it runs nothing from the repository
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          pattern: assets-*
+          path: assets
+          merge-multiple: true
+      - working-directory: assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.apps.outputs.version }}
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+          gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "y3p $VERSION" --generate-notes -- *

@@ -1,0 +1,5 @@
+export { default as ChangeKit } from './ChangeKit.vue'
+export { default as ChangePassword } from './ChangePassword.vue'
+export type { CopiedVault } from './copied'
+export { default as CopyToNewVault } from './CopyToNewVault.vue'
+export { default as SetPassword } from './SetPassword.vue'

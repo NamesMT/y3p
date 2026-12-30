@@ -1,0 +1,68 @@
+# Primeiros passos
+
+## Escolha um app {#choose-an-app}
+
+| App | Para quem é |
+|---|---|
+| **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Só ela consegue [preencher sites](./fill.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
+| **App web** | Celulares, Firefox e Safari, ou se você não puder instalar a extensão. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
+
+**Já tem um cofre?** Baixe o app primeiro. Depois, na primeira página dele, escolha:
+
+- **Restaurar um backup**, se você tiver um arquivo de backup e o kit dele. [Como restaurar](./backup.md#restore)
+- **Entrar em um cofre sincronizado**, se você o sincroniza. [Com outro dispositivo](./sync.md#another-device), ou [sem nenhum](./sync.md#no-device-left)
+
+## Carregue-a a partir de uma pasta {#load-it-from-a-folder}
+
+A extensão ainda não está na Chrome Web Store. Baixe `y3p-extension-<version>.zip` nas [versões do y3p](https://github.com/NamesMT/y3p/releases), ou [crie-o você mesmo](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (em inglês).
+
+1. Descompacte o zip em um lugar definitivo, como `C:\y3p` no Windows. O Chrome lê os arquivos de lá sempre que é iniciado.
+2. Abra `chrome://extensions` e ative o **Modo do desenvolvedor** no canto superior direito. Deixe-o ativado: sem ele, o Chrome desativa o y3p.
+3. Clique em **Carregar sem compactação** e escolha a pasta que contém `manifest.json`.
+4. Confira o ID abaixo do nome “y3p authenticator - oficial”. Ele precisa ser `jdinbnhdmjdijmhglhphihcplkpapakl`. Ele é o mesmo onde quer que a pasta esteja, e seus cofres pertencem a ele.
+5. Clique na peça de quebra-cabeça na barra de ferramentas e fixe o y3p.
+6. Clique no botão do y3p na barra de ferramentas e depois em **Configurar o y3p**. A primeira página é aberta.
+
+## Crie seu primeiro cofre {#first-run}
+
+Daqui em diante, a extensão e o app web são iguais.
+
+1. Escolha uma aparência e clique em **Criar um cofre**.
+2. Dê um nome ao cofre e a este dispositivo.
+3. Digite uma senha mestra duas vezes. 5 palavras aleatórias são uma boa senha. **Ninguém pode redefini-la.**
+4. Para manter códigos e senhas separados, ative **Criar em seguida um cofre separado para senhas**. Esse cofre precisa de outra senha e do próprio kit e backup.
+5. Clique em **Criar cofre**.
+
+## Salve seu kit {#save-your-kit}
+
+Um kit de recuperação é um código no papel. Sem ele, um backup só abre neste dispositivo, mesmo se você souber sua senha mestra.
+
+1. Escolha **Normal** ou **Estrito** e clique em **Mostrar meu kit**. Um kit normal ajuda se você esquecer sua senha. Um estrito sempre precisa também da senha. [Compare os dois](./backup.md#save-your-kit)
+2. Clique em **Imprimir kit** ou anote o código.
+3. Clique em **Já salvei**, digite o grupo que o y3p pedir e clique em **Confirmar**.
+
+## Adicione seu primeiro item {#first-entry}
+
+1. Clique no botão com o sinal de mais ao lado do campo de pesquisa.
+2. Digite um **Nome** e a **Chave de configuração** que o site mostra.
+3. Clique em **Salvar**.
+
+Você também pode [escanear um QR code](./import.md#qr-code) ou [trazer seus códigos e senhas de outro app](./import.md). Para uma senha, abra **Senhas** primeiro.
+
+Para copiar um item, clique nele no pop-up da extensão ou toque nele na lista no celular. Em uma janela larga, clique nele e depois em **Copiar**.
+
+## Faça um backup {#make-a-backup}
+
+[Exporte um backup](./backup.md#export) agora, antes de depender do y3p. Você concluiu quando aparecer **Backup salvo**. Guarde o arquivo e o kit em lugares diferentes, longe deste dispositivo.
+
+Depois, você pode [configurar a sincronização](./sync.md).
+
+## Atualize a extensão {#update}
+
+::: warning Nunca clique em Remover
+**Remover** no Chrome exclui seus cofres e tudo o mais que o y3p tem neste computador.
+:::
+
+1. [Exporte um backup](./backup.md#export).
+2. Substitua os arquivos na pasta do y3p pelos da nova [versão](https://github.com/NamesMT/y3p/releases).
+3. Abra `chrome://extensions` e clique na seta circular no cartão do y3p.

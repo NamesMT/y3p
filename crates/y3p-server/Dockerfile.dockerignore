@@ -1,0 +1,9 @@
+*
+!Cargo.toml
+!Cargo.lock
+!crates
+!LICENSE
+!scripts/licenses.mjs
+**/target
+**/pkg
+**/node_modules

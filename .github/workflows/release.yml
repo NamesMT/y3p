@@ -1,0 +1,187 @@
+name: Release
+
+# Manual release of one package of this monorepo, for npm or crates.io. Dispatch it with the package:
+#   * resolves the package and checks the requested version against the one on disk
+#   * runs `check` across the workspace
+#   * hands the package to repo-release, which writes its changelog, bumps its package.json (and its
+#     Cargo.toml), commits, tags `<package>@<version>`, pushes, creates the GitHub release and
+#     publishes: to npm unless the package.json is `"private"`, to crates.io if there is a Cargo.toml
+#
+# npm trusts this workflow (OIDC, no stored token), set up once per package: see
+# packages/README.md. Until then publishing fails — uncheck `publish` to ship the changelog,
+# tag and GitHub release on their own.
+
+on:
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Workspace package to release, by the name in its package.json (e.g. @y3p/core)
+        required: true
+        type: string
+      version:
+        description: Version to release, without a leading v. Leave empty to bump automatically from the commits.
+        required: false
+        type: string
+      publish:
+        description: Publish to npm or crates.io, whichever the package is for
+        required: false
+        type: boolean
+        default: true
+      publish-only:
+        description: Retry only the upload, for the current version and its existing GitHub release
+        required: false
+        type: boolean
+        default: false
+      dry-run:
+        description: Show the changelog and every step, and change nothing
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+  id-token: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    env:
+      PACKAGE: ${{ inputs.package }}
+      VERSION: ${{ inputs.version }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The newest commit, not the one of the dispatch: a release that waited for another one
+          # could not push otherwise
+          ref: ${{ github.ref }}
+          # repo-release derives the changelog from the tags and the full history
+          fetch-depth: 0
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Setup Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
+          registry-url: https://registry.npmjs.org
+          # never cache in a release build
+          package-manager-cache: false
+
+      - name: Use a recent npm (trusted publishing needs >= 11.5.1)
+        run: npm install -g npm@12.2.3
+
+      - name: Setup Rust
+        uses: ./.github/actions/setup-rust
+
+      - name: Install
+        run: pnpm install --frozen-lockfile
+
+      - name: Resolve the package
+        id: target
+        run: |
+          args=("$PACKAGE" "$VERSION")
+          if [[ "${{ inputs.publish-only }}" == true ]]; then
+            [[ "${{ inputs.publish }}" == true ]] || { echo "::error::Enable publish for a retry"; exit 1; }
+            args+=(--publish-only)
+          fi
+          node scripts/release-target.mjs "${args[@]}" >> "$GITHUB_OUTPUT"
+
+      - name: Verify existing GitHub release and unpublished version
+        if: inputs.publish-only
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          tag="$PACKAGE@$VERSION"
+          gh release view "$tag" --json isDraft,tagName |
+            jq -e --arg tag "$tag" '.tagName == $tag and (.isDraft | not)'
+          # cargo refuses an existing version itself
+          if [[ "${{ steps.target.outputs.npm }}" == true ]]; then
+            curl -fsSL "https://registry.npmjs.org/$PACKAGE" |
+              jq -e --arg v "$VERSION" '.versions | type == "object" and (has($v) | not)'
+          fi
+
+      - name: Lint, types and tests
+        run: pnpm run check
+
+      - name: Build and validate the npm tarball
+        if: steps.target.outputs.npm == 'true' && (inputs.publish || inputs.dry-run)
+        working-directory: ${{ steps.target.outputs.path }}
+        run: |
+          out=$(mktemp -d)
+          pnpm pack --pack-destination "$out"
+          pnpm exec publint --strict "$out"/*.tgz
+          tar -xOzf "$out"/*.tgz package/package.json |
+            jq -e --arg url "git+https://github.com/$GITHUB_REPOSITORY.git" --arg name "$PACKAGE" '.repository.url == $url and .name == $name'
+
+      - name: Build and validate the crate
+        if: steps.target.outputs.crate == 'true' && (inputs.publish || inputs.dry-run)
+        working-directory: ${{ steps.target.outputs.path }}
+        run: cargo publish --dry-run --locked
+
+      # Fails here, before anything is released, if crates.io does not trust this workflow yet.
+      - name: Get a short-lived token from crates.io
+        id: crates-io
+        if: steps.target.outputs.crate == 'true' && inputs.publish && !inputs.dry-run
+        uses: rust-lang/crates-io-auth-action@3268eb413133e2960fa4ae0e963ca76380c54cd9 # v1.0.6
+
+      - name: Changelog, version bump, commit, tag and release
+        if: ${{ !inputs.publish-only }}
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
+        run: |
+          # repo-release commits and tags with plain git, and a runner has no identity
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          ARGS=(--pkg="$PACKAGE" --release --push)
+          if [ -n "$VERSION" ]; then ARGS+=(-r "$VERSION"); else ARGS+=(--bump); fi
+          if [ "${{ inputs.publish }}" = "true" ]; then ARGS+=(--publish); fi
+          if [ "${{ inputs.dry-run }}" = "true" ]; then ARGS+=(--dry-run); fi
+          pnpm exec repo-release "${ARGS[@]}"
+
+      - name: Retry only the crates.io upload
+        if: ${{ inputs.publish-only && inputs.publish && !inputs.dry-run && steps.target.outputs.crate == 'true' }}
+        working-directory: ${{ steps.target.outputs.path }}
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.crates-io.outputs.token }}
+        # Built above, without the token
+        run: cargo publish --locked --no-verify
+
+      - name: Retry only the npm upload
+        if: ${{ inputs.publish-only && inputs.publish && !inputs.dry-run && steps.target.outputs.npm == 'true' }}
+        working-directory: ${{ steps.target.outputs.path }}
+        run: |
+          tag=latest
+          if [[ "$VERSION" == *-* ]]; then tag=next; fi
+          # pnpm resolves `workspace:` and `catalog:` versions, npm does the trusted upload
+          out=$(mktemp -d)
+          pnpm pack --pack-destination "$out"
+          npm publish "$out"/*.tgz --access public --provenance --tag "$tag"
+
+      - name: Check npm visibility
+        if: ${{ inputs.publish && !inputs.dry-run && steps.target.outputs.npm == 'true' }}
+        working-directory: ${{ steps.target.outputs.path }}
+        run: |
+          version=$(node -p "require('./package.json').version")
+          for _ in {1..12}; do
+            if npm view "$PACKAGE@$version" version --prefer-online; then exit 0; fi
+            sleep 15
+          done
+          echo "::warning::Check npm processing and pending approvals before retrying $PACKAGE@$version"
+
+      - name: Summary
+        run: |
+          {
+            echo "### $PACKAGE$( [ "${{ inputs.dry-run }}" = "true" ] && echo ' (dry run)')"
+            echo
+            echo "\`${{ steps.target.outputs.path }}\` — version \`${VERSION:-auto}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

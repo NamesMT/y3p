@@ -1,0 +1,463 @@
+//! What a text or a file held, in the same form for every source.
+
+use std::fmt;
+
+use zeroize::Zeroizing;
+
+// Our own limit, not one of the core: a hostile file cannot make an endless list.
+const MAX_ENTRIES: usize = 2000;
+// The limits of the core, because a vault takes nothing larger.
+const MAX_SECRET_BYTES: usize = 128;
+const MAX_NAME_BYTES: usize = 1024;
+const MAX_ACCOUNT_BYTES: usize = 1024;
+const MAX_PASSWORD_BYTES: usize = 4 * 1024;
+const MAX_NOTES_BYTES: usize = 64 * 1024;
+const MAX_TOKEN_BYTES: usize = 64 * 1024;
+const MAX_ICON_BYTES: usize = 64;
+pub(crate) const MAX_ADDRESS_BYTES: usize = 2 * 1024;
+pub(crate) const MAX_WEBSITES: usize = 100;
+
+/// Everything that was found. Nothing is left out without a word: what cannot be
+/// imported is in `refused`.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Found {
+    pub entries: Vec<Item>,
+    pub refused: Vec<Refused>,
+    /// Only for an export of Google Authenticator.
+    pub part: Option<Part>,
+    /// The names of columns of a list of passwords that have values and are not read.
+    pub unread: Vec<Zeroizing<String>>,
+}
+
+/// An entry that a vault can take.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Item {
+    /// The issuer, or the account if there is none. Empty if there is neither.
+    pub name: Zeroizing<String>,
+    pub account: Option<Zeroizing<String>>,
+    pub notes: Option<Zeroizing<String>>,
+    pub websites: Vec<Zeroizing<String>>,
+    pub secret: Secret,
+    /// Only from our own export.
+    pub own: Option<Own>,
+}
+
+/// The secret in use, or its kind if the entry has none in use.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Secret {
+    Otp(Otp),
+    /// Exactly as it stands in the file.
+    Password(Zeroizing<String>),
+    Token(Zeroizing<String>),
+    /// An entry of our own export that has none in use.
+    Missing(EntryKind),
+}
+
+/// What an entry holds, even when its secret is missing.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EntryKind {
+    Code,
+    Password,
+    Token,
+}
+
+impl Secret {
+    pub fn kind(&self) -> EntryKind {
+        match self {
+            Self::Otp(_) => EntryKind::Code,
+            Self::Password(_) => EntryKind::Password,
+            Self::Token(_) => EntryKind::Token,
+            Self::Missing(kind) => *kind,
+        }
+    }
+}
+
+/// What only our own export says about an entry.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Own {
+    /// Of each website, whether its subdomains count too.
+    pub subdomains: Vec<bool>,
+    pub icon: Option<Zeroizing<String>>,
+    /// 0 to 359.
+    pub icon_hue: Option<u16>,
+    /// In days since 1970.
+    pub expires_on: Option<u32>,
+    pub in_trash: bool,
+    /// Newest first for each field, and at most as many as a vault keeps. They can be empty.
+    pub earlier: Vec<Earlier>,
+    /// How many more there were.
+    pub left_out: usize,
+}
+
+/// A version that is not in use any more.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Earlier {
+    Notes(Zeroizing<String>),
+    /// Of the kind of the entry.
+    Secret(Secret),
+}
+
+/// What a one-time code is calculated from.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Otp {
+    /// 1 to 128 bytes.
+    pub secret: Zeroizing<Vec<u8>>,
+    pub algorithm: Algorithm,
+    /// 6 to 8.
+    pub digits: u8,
+    /// In seconds, 1 to 300.
+    pub period: u16,
+}
+
+/// The hash function for a one-time code.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Algorithm {
+    Sha1,
+    Sha256,
+    Sha512,
+}
+
+impl Algorithm {
+    /// Reads a name like `SHA1`, in any case.
+    pub(crate) fn named(name: &str) -> Result<Self, Reason> {
+        match &*name.to_ascii_uppercase() {
+            "SHA1" => Ok(Self::Sha1),
+            "SHA256" => Ok(Self::Sha256),
+            "SHA512" => Ok(Self::Sha512),
+            _ => Err(Reason::Algorithm),
+        }
+    }
+}
+
+/// An entry that cannot be imported.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Refused {
+    /// Counts from 1 in the order of the file. In a backup of authenticator.cc the accounts
+    /// have an `index` instead, and that is their order.
+    pub position: usize,
+    /// `None` if it has no name, or none that can be shown.
+    pub name: Option<Zeroizing<String>>,
+    pub reason: Reason,
+}
+
+/// Why one entry was refused while the rest could still be read.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Reason {
+    /// Its codes count uses, not time (HOTP).
+    Counter,
+    Steam,
+    Algorithm,
+    Digits,
+    Period,
+    /// Missing or not readable.
+    Secret,
+    UnknownType,
+    /// An entry of a list of passwords has none.
+    NoPassword,
+    TooLong,
+    Unreadable,
+}
+
+/// One QR code of a Google Authenticator export. The numbers are as they stand in it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Part {
+    /// The same in all parts of one export.
+    pub export: i32,
+    /// Counts from 0, and is below `count`.
+    pub index: u32,
+    pub count: u32,
+}
+
+/// Why nothing at all could be read. No variant carries data.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Error {
+    /// The input matches none of the formats this crate reads.
+    NotRecognised,
+    /// The code belongs to a recovery kit.
+    RecoveryKit,
+    /// The backup is encrypted and no password was supplied.
+    NeedsPassword,
+    /// The supplied password could not open the backup.
+    WrongPassword,
+    /// The export or backup uses a newer version of its format.
+    NeedsNewerVersion,
+    /// The input exceeds a size or count limit.
+    TooLarge,
+    /// The format is recognised but the contents are malformed.
+    Damaged,
+    /// Memory could not be reserved.
+    OutOfMemory,
+}
+
+impl fmt::Display for Error {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str(match self {
+            Self::NotRecognised => "not recognised",
+            Self::RecoveryKit => "code of a recovery kit",
+            Self::NeedsPassword => "needs a password",
+            Self::WrongPassword => "wrong password",
+            Self::NeedsNewerVersion => "needs a newer version of y3p",
+            Self::TooLarge => "too large",
+            Self::Damaged => "damaged",
+            Self::OutOfMemory => "out of memory",
+        })
+    }
+}
+
+impl std::error::Error for Error {}
+
+/// Why one entry cannot be imported, with its name if that is known.
+pub(crate) type Refusal = (Option<Zeroizing<String>>, Reason);
+
+impl Found {
+    /// Takes the next entry of the file, after checking it against the limits.
+    pub(crate) fn add(&mut self, read: Result<Item, Refusal>) -> Result<(), Error> {
+        let before = self.entries.len().saturating_add(self.refused.len());
+        if before >= MAX_ENTRIES {
+            return Err(Error::TooLarge);
+        }
+        match read.and_then(check) {
+            Ok(item) => self.entries.push(item),
+            Err((name, reason)) => self.refused.push(Refused {
+                position: before.saturating_add(1),
+                name: name.filter(|name| (1..=MAX_NAME_BYTES).contains(&name.len())),
+                reason,
+            }),
+        }
+        Ok(())
+    }
+}
+
+/// Gives the entry back if a vault can take it.
+fn check(item: Item) -> Result<Item, Refusal> {
+    let is_over = |text: &Option<Zeroizing<String>>, limit| {
+        text.as_ref().is_some_and(|text| text.len() > limit)
+    };
+    let is_empty = matches!(&item.secret, Secret::Password(password) if password.is_empty());
+    let reason = if is_empty {
+        Reason::NoPassword
+    } else if let Some(reason) = wrong(&item.secret).or_else(|| wrong_own(item.own.as_ref()?)) {
+        reason
+    } else if item.name.len() > MAX_NAME_BYTES
+        || is_over(&item.account, MAX_ACCOUNT_BYTES)
+        || is_over(&item.notes, MAX_NOTES_BYTES)
+        || item.websites.len() > MAX_WEBSITES
+        || item
+            .websites
+            .iter()
+            .any(|website| website.len() > MAX_ADDRESS_BYTES)
+    {
+        Reason::TooLong
+    } else {
+        return Ok(item);
+    };
+    Err((Some(item.name), reason))
+}
+
+fn wrong(secret: &Secret) -> Option<Reason> {
+    match secret {
+        Secret::Otp(otp) if !(6..=8).contains(&otp.digits) => Some(Reason::Digits),
+        Secret::Otp(otp) if !(1..=300).contains(&otp.period) => Some(Reason::Period),
+        Secret::Otp(otp) if otp.secret.is_empty() => Some(Reason::Secret),
+        Secret::Otp(otp) if otp.secret.len() > MAX_SECRET_BYTES => Some(Reason::TooLong),
+        Secret::Password(text) if text.len() > MAX_PASSWORD_BYTES => Some(Reason::TooLong),
+        Secret::Token(text) if text.len() > MAX_TOKEN_BYTES => Some(Reason::TooLong),
+        _ => None,
+    }
+}
+
+fn wrong_own(own: &Own) -> Option<Reason> {
+    let is_over = |text: &Option<Zeroizing<String>>, limit| {
+        text.as_ref().is_some_and(|text| text.len() > limit)
+    };
+    if is_over(&own.icon, MAX_ICON_BYTES) {
+        return Some(Reason::TooLong);
+    }
+    own.earlier.iter().find_map(|version| match version {
+        Earlier::Notes(notes) => (notes.len() > MAX_NOTES_BYTES).then_some(Reason::TooLong),
+        Earlier::Secret(secret) => wrong(secret),
+    })
+}
+
+type Names = (Zeroizing<String>, Option<Zeroizing<String>>);
+
+/// The name and account of an entry, without the spaces around them.
+pub(crate) fn names(issuer: &str, account: &str) -> Names {
+    let (name, account) = match (issuer.trim(), account.trim()) {
+        ("", account) => (account, ""),
+        both => both,
+    };
+    let account = (!account.is_empty()).then(|| account.to_owned().into());
+    (name.to_owned().into(), account)
+}
+
+/// An entry without notes and websites.
+pub(crate) fn entry((name, account): Names, otp: Result<Otp, Reason>) -> Result<Item, Refusal> {
+    match otp {
+        Ok(otp) => Ok(Item {
+            name,
+            account,
+            notes: None,
+            websites: Vec::new(),
+            secret: Secret::Otp(otp),
+            own: None,
+        }),
+        Err(reason) => Err((Some(name), reason)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use zeroize::Zeroizing;
+
+    use super::{Algorithm, Error, Found, Item, Reason, Refusal, names};
+    use crate::testing::{item, otp};
+    #[cfg(target_arch = "wasm32")]
+    use wasm_bindgen_test::wasm_bindgen_test as test;
+
+    fn text(length: usize) -> Zeroizing<String> {
+        "x".repeat(length).into()
+    }
+
+    fn plain() -> Item {
+        item("GitHub", "alex", b"secret", Algorithm::Sha1, 6, 30)
+    }
+
+    /// The reason why this change of a good entry is refused, and its name.
+    fn refusal(change: impl FnOnce(&mut Item)) -> Option<Refusal> {
+        let mut item = plain();
+        change(&mut item);
+        let mut found = Found::default();
+        found.add(Ok(item)).unwrap();
+        assert_eq!(found.entries.len() + found.refused.len(), 1);
+        found.refused.pop().map(|refused| {
+            assert_eq!(refused.position, 1);
+            (refused.name, refused.reason)
+        })
+    }
+
+    #[test]
+    fn limits_are_those_of_the_core() {
+        use y3p_core::limits;
+        assert_eq!(super::MAX_SECRET_BYTES, limits::MAX_OTP_SECRET_BYTES);
+        assert_eq!(super::MAX_NAME_BYTES, limits::MAX_NAME_BYTES);
+        assert_eq!(super::MAX_ACCOUNT_BYTES, limits::MAX_ACCOUNT_BYTES);
+        assert_eq!(super::MAX_PASSWORD_BYTES, limits::MAX_PASSWORD_BYTES);
+        assert_eq!(super::MAX_TOKEN_BYTES, limits::MAX_TOKEN_BYTES);
+        assert_eq!(super::MAX_ICON_BYTES, limits::MAX_ICON_BYTES);
+        assert_eq!(super::MAX_NOTES_BYTES, limits::MAX_NOTES_BYTES);
+        assert_eq!(super::MAX_ADDRESS_BYTES, limits::MAX_ADDRESS_BYTES);
+        assert_eq!(super::MAX_WEBSITES, limits::MAX_WEBSITES);
+    }
+
+    #[test]
+    fn what_a_vault_takes_is_an_entry() {
+        assert_eq!(refusal(|_| {}), None);
+        assert_eq!(refusal(|item| item.name = text(0)), None);
+        assert_eq!(refusal(|item| item.name = text(1024)), None);
+        assert_eq!(refusal(|item| item.account = Some(text(1024))), None);
+        assert_eq!(refusal(|item| item.notes = Some(text(65_536))), None);
+        assert_eq!(refusal(|item| item.websites = vec![text(2048)]), None);
+        assert_eq!(refusal(|item| item.websites = vec![text(1); 100]), None);
+        for length in [1, 128] {
+            assert_eq!(
+                refusal(|item| otp(item).secret = vec![7; length].into()),
+                None
+            );
+        }
+        for digits in 6..=8 {
+            assert_eq!(refusal(|item| otp(item).digits = digits), None);
+        }
+        for period in [1, 300] {
+            assert_eq!(refusal(|item| otp(item).period = period), None);
+        }
+    }
+
+    #[test]
+    fn what_no_vault_takes_is_refused_by_name() {
+        let refused = |reason| Some((Some("GitHub".to_owned().into()), reason));
+        let too_long = refused(Reason::TooLong);
+        assert_eq!(refusal(|item| item.account = Some(text(1025))), too_long);
+        assert_eq!(refusal(|item| item.notes = Some(text(65_537))), too_long);
+        assert_eq!(
+            refusal(|item| item.websites = vec![text(1), text(2049)]),
+            too_long
+        );
+        assert_eq!(refusal(|item| item.websites = vec![text(1); 101]), too_long);
+        assert_eq!(
+            refusal(|item| otp(item).secret = vec![7; 129].into()),
+            too_long
+        );
+        assert_eq!(
+            refusal(|item| otp(item).secret = Vec::new().into()),
+            refused(Reason::Secret)
+        );
+        for digits in [0, 5, 9, 255] {
+            let result = refusal(|item| otp(item).digits = digits);
+            assert_eq!(result, refused(Reason::Digits));
+        }
+        for period in [0, 301, u16::MAX] {
+            let result = refusal(|item| otp(item).period = period);
+            assert_eq!(result, refused(Reason::Period));
+        }
+        // Too long to be shown.
+        assert_eq!(
+            refusal(|item| item.name = text(1025)),
+            Some((None, Reason::TooLong))
+        );
+    }
+
+    #[test]
+    fn positions_count_all_entries() {
+        let mut found = Found::default();
+        found.add(Err((None, Reason::Steam))).unwrap();
+        found.add(Ok(plain())).unwrap();
+        found.add(Err((Some(text(0)), Reason::Counter))).unwrap();
+        let refused = found.refused.iter();
+        let refused: Vec<_> = refused.map(|r| (r.position, &r.name, r.reason)).collect();
+        assert_eq!(
+            refused,
+            [(1, &None, Reason::Steam), (3, &None, Reason::Counter)]
+        );
+    }
+
+    #[test]
+    fn at_most_2000_entries() {
+        let mut found = Found::default();
+        for _ in 0..1000 {
+            found.add(Ok(plain())).unwrap();
+            found.add(Err((None, Reason::Counter))).unwrap();
+        }
+        assert_eq!(found.add(Ok(plain())), Err(Error::TooLarge));
+        assert_eq!(
+            found.add(Err((None, Reason::Counter))),
+            Err(Error::TooLarge)
+        );
+    }
+
+    #[test]
+    fn an_entry_without_an_issuer_is_named_after_its_account() {
+        for (issuer, account, name, rest) in [
+            ("GitHub", "alex", "GitHub", Some("alex")),
+            (" GitHub ", " alex ", "GitHub", Some("alex")),
+            ("GitHub", " ", "GitHub", None),
+            (" ", "alex", "alex", None),
+            ("", "", "", None),
+        ] {
+            let (found_name, found_account) = names(issuer, account);
+            let found_account = found_account.as_ref().map(|account| account.as_str());
+            assert_eq!((found_name.as_str(), found_account), (name, rest));
+        }
+    }
+
+    #[test]
+    fn debug_and_errors_show_nothing() {
+        let mut found = Found::default();
+        found.add(Ok(plain())).unwrap();
+        found.add(Err((Some(text(3)), Reason::Steam))).unwrap();
+        let shown = format!("{found:?} {}", Error::Damaged);
+        for secret in ["GitHub", "alex", "xxx", "115, 101"] {
+            assert!(!shown.contains(secret), "{shown}");
+        }
+    }
+}

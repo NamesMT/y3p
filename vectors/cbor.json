@@ -1,0 +1,366 @@
+{
+  "format": "0001",
+  "cases": [
+    { "name": "0", "input": { "cbor": "00" }, "expect": { "value": "0" } },
+    { "name": "23, the last in 1 byte", "input": { "cbor": "17" }, "expect": { "value": "23" } },
+    { "name": "24, the first in 2 bytes", "input": { "cbor": "1818" }, "expect": { "value": "24" } },
+    { "name": "255", "input": { "cbor": "18ff" }, "expect": { "value": "255" } },
+    { "name": "256", "input": { "cbor": "190100" }, "expect": { "value": "256" } },
+    { "name": "65,535", "input": { "cbor": "19ffff" }, "expect": { "value": "65535" } },
+    { "name": "65,536", "input": { "cbor": "1a00010000" }, "expect": { "value": "65536" } },
+    { "name": "2^32-1", "input": { "cbor": "1affffffff" }, "expect": { "value": "4294967295" } },
+    { "name": "2^32", "input": { "cbor": "1b0000000100000000" }, "expect": { "value": "4294967296" } },
+    {
+      "name": "2^53+1, which no JavaScript number can hold",
+      "input": { "cbor": "1b0020000000000001" },
+      "expect": { "value": "9007199254740993" }
+    },
+    {
+      "name": "2^64-1",
+      "input": { "cbor": "1bffffffffffffffff" },
+      "expect": { "value": "18446744073709551615" }
+    },
+    { "name": "no bytes", "input": { "cbor": "40" }, "expect": { "value": "h:" } },
+    { "name": "2 bytes", "input": { "cbor": "4200ff" }, "expect": { "value": "h:00ff" } },
+    {
+      "name": "24 bytes",
+      "input": { "cbor": "5818070707070707070707070707070707070707070707070707" },
+      "expect": { "value": "h:070707070707070707070707070707070707070707070707" }
+    },
+    { "name": "empty text", "input": { "cbor": "60" }, "expect": { "value": "t:" } },
+    { "name": "text that is not ASCII", "input": { "cbor": "62c3a9" }, "expect": { "value": "t:\u00e9" } },
+    {
+      "name": "text that is not normalised",
+      "input": { "cbor": "6365cc81" },
+      "expect": { "value": "t:e\u0301" }
+    },
+    { "name": "U+0000 in text", "input": { "cbor": "6100" }, "expect": { "value": "t:\u0000" } },
+    { "name": "U+10FFFF", "input": { "cbor": "64f48fbfbf" }, "expect": { "value": "t:\udbff\udfff" } },
+    {
+      "name": "a byte order mark is text like any other",
+      "input": { "cbor": "64efbbbf61" },
+      "expect": { "value": "t:\ufeffa" }
+    },
+    { "name": "empty array", "input": { "cbor": "80" }, "expect": { "value": [] } },
+    { "name": "array in an array", "input": { "cbor": "820180" }, "expect": { "value": ["1", []] } },
+    { "name": "empty map", "input": { "cbor": "a0" }, "expect": { "value": {} } },
+    {
+      "name": "map with keys of 1, 2 and 3 bytes",
+      "input": { "cbor": "a31700181800190100f5" },
+      "expect": { "value": { "23": "0", "24": "0", "256": true } }
+    },
+    {
+      "name": "map with the greatest key",
+      "input": { "cbor": "a11bffffffffffffffff00" },
+      "expect": { "value": { "18446744073709551615": "0" } }
+    },
+    { "name": "false", "input": { "cbor": "f4" }, "expect": { "value": false } },
+    { "name": "true", "input": { "cbor": "f5" }, "expect": { "value": true } },
+    { "name": "null", "input": { "cbor": "f6" }, "expect": { "value": null } },
+    {
+      "name": "arrays 16 deep",
+      "input": { "cbor": "81818181818181818181818181818180" },
+      "expect": { "value": [[[[[[[[[[[[[[[[]]]]]]]]]]]]]]]] }
+    },
+    {
+      "name": "a number inside 16 arrays",
+      "input": { "cbor": "8181818181818181818181818181818100" },
+      "expect": { "value": [[[[[[[[[[[[[[[["0"]]]]]]]]]]]]]]]] }
+    },
+    {
+      "name": "null inside 16 maps",
+      "input": { "cbor": "a100a100a100a100a100a100a100a100a100a100a100a100a100a100a100a100f6" },
+      "expect": {
+        "value": {
+          "0": {
+            "0": {
+              "0": {
+                "0": {
+                  "0": {
+                    "0": {
+                      "0": { "0": { "0": { "0": { "0": { "0": { "0": { "0": { "0": { "0": null } } } } } } } } }
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "4,000,000 items",
+      "input": { "cbor": ["9a003d08ff", { "repeat": "00", "times": 3999999 }, ""] },
+      "expect": {}
+    },
+    { "name": "step 1: empty input", "input": { "cbor": "" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 1: array without its last item",
+      "input": { "cbor": "8200" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 1: map without its last value",
+      "input": { "cbor": "a201000200f5" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 1: map without its last value, and an even count",
+      "input": { "cbor": "a2010002" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "step 3: indefinite bytes", "input": { "cbor": "5fff" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: indefinite text", "input": { "cbor": "7fff" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: indefinite array", "input": { "cbor": "9fff" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: indefinite map", "input": { "cbor": "bfff" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: break", "input": { "cbor": "ff" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: reserved length", "input": { "cbor": "1c" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: negative number", "input": { "cbor": "20" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: tag", "input": { "cbor": "c000" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: undefined", "input": { "cbor": "f7" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: simple value 0", "input": { "cbor": "e0" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: false in 2 bytes", "input": { "cbor": "f814" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: 16-bit float", "input": { "cbor": "f90000" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: 32-bit float", "input": { "cbor": "fa00000000" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 3: 64-bit float",
+      "input": { "cbor": "fb0000000000000000" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "step 3: text as a map key", "input": { "cbor": "a1600000" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 3: bytes as a map key",
+      "input": { "cbor": "a1400000" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "step 3: null as a map key", "input": { "cbor": "a1f600" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: number cut short", "input": { "cbor": "18" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 3: long number cut short",
+      "input": { "cbor": "1b01000000000000" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "step 3: 23 in 2 bytes", "input": { "cbor": "1817" }, "expect": { "error": "Damaged" } },
+    { "name": "step 3: 255 in 3 bytes", "input": { "cbor": "1900ff" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 3: 65,535 in 5 bytes",
+      "input": { "cbor": "1a0000ffff" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 3: 2^32-1 in 9 bytes",
+      "input": { "cbor": "1b00000000ffffffff" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 3: long form of the length of bytes",
+      "input": { "cbor": "580100" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 3: long form of the length of text",
+      "input": { "cbor": "780161" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 3: long form of a count of items",
+      "input": { "cbor": "980100" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 3: long form of a count of pairs",
+      "input": { "cbor": "b8010000" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 3: long form of a map key",
+      "input": { "cbor": "a1180100" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "step 4: bytes cut short", "input": { "cbor": "4200" }, "expect": { "error": "Damaged" } },
+    { "name": "step 4: text cut short", "input": { "cbor": "6261" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 4: 2^64-1 bytes",
+      "input": { "cbor": "5bffffffffffffffff" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 4: 2^32+1 bytes, which is 1 in 32 bits",
+      "input": { "cbor": "5b000000010000000100" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "step 4: not UTF-8", "input": { "cbor": "61ff" }, "expect": { "error": "Damaged" } },
+    { "name": "step 4: UTF-8 cut short", "input": { "cbor": "61c3" }, "expect": { "error": "Damaged" } },
+    { "name": "step 4: overlong UTF-8", "input": { "cbor": "62c080" }, "expect": { "error": "Damaged" } },
+    { "name": "step 4: surrogate", "input": { "cbor": "63eda080" }, "expect": { "error": "Damaged" } },
+    { "name": "step 4: above U+10FFFF", "input": { "cbor": "64f4908080" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 5: arrays 17 deep",
+      "input": { "cbor": "8181818181818181818181818181818180" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 5: maps 17 deep",
+      "input": { "cbor": "a100a100a100a100a100a100a100a100a100a100a100a100a100a100a100a100a0" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 6: more items than bytes",
+      "input": { "cbor": "830000" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 6: 2^32+1 items, which is 1 in 32 bits",
+      "input": { "cbor": "9b000000010000000100" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 6: 2^63+1 pairs, twice that is 2 in 64 bits",
+      "input": { "cbor": "bb80000000000000010000" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 6: 2^31+1 pairs, twice that is 2 in 32 bits",
+      "input": { "cbor": "ba800000010000" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 7: map keys not in order",
+      "input": { "cbor": "a202000100" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 7: repeated map key",
+      "input": { "cbor": "a201000100" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 7: map keys of 2 lengths not in order",
+      "input": { "cbor": "a21818001700" },
+      "expect": { "error": "Damaged" }
+    },
+    { "name": "trailing item", "input": { "cbor": "0000" }, "expect": { "error": "Damaged" } },
+    { "name": "trailing byte that is no item", "input": { "cbor": "80ff" }, "expect": { "error": "Damaged" } },
+    {
+      "name": "step 2: 4,000,001 items",
+      "input": { "cbor": ["9a003d0900", { "repeat": "00", "times": 4000000 }, ""] },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "step 2: 4,000,003 items, of which 1,333,334 are map keys",
+      "input": { "cbor": ["9a00145856", { "repeat": "a10000", "times": 1333334 }] },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "step 1 before 2: no byte left for item 4,000,001",
+      "input": { "cbor": ["9a003d0900", { "repeat": "00", "times": 3999998 }, "1818"] },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 2 before 3: item 4,000,001 is not allowed",
+      "input": { "cbor": ["9a003d0900", { "repeat": "00", "times": 3999999 }, "ff"] },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "step 2 before 6: item 4,000,001 is an impossible array",
+      "input": { "cbor": ["9a003d0900", { "repeat": "00", "times": 3999999 }, "9affffffff"] },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "step 2 before 7: the repeated key is item 4,000,001",
+      "input": { "cbor": ["9a003d08fd", { "repeat": "00", "times": 3999996 }, "a201000100"] },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "step 6 before 2: one item more than bytes left",
+      "input": { "cbor": ["9a003d0901", { "repeat": "00", "times": 4000000 }, ""] },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 6 before 2: item 4,000,000 is a map that declares 2 pairs in 3 bytes",
+      "input": { "cbor": ["9a003d08ff", { "repeat": "00", "times": 3999998 }, "a2010002"] },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "writing, text with a surrogate pair",
+      "input": { "utf16": "0061d83dde00" },
+      "expect": { "cbor": "6561f09f9880" }
+    },
+    {
+      "name": "format.md 8: writing, only a high surrogate",
+      "input": { "utf16": "d83d" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "format.md 8: writing, a low surrogate before a high one",
+      "input": { "utf16": "0061de00d83d0061" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "comparing, format.md 7: longer text is greater",
+      "input": { "a": "t:aa", "b": "t:b" },
+      "expect": { "order": "greater" }
+    },
+    {
+      "name": "comparing, equal values",
+      "input": { "a": ["1", "t:a"], "b": ["1", "t:a"] },
+      "expect": { "order": "equal" }
+    },
+    { "name": "comparing, numbers", "input": { "a": "255", "b": "256" }, "expect": { "order": "less" } },
+    {
+      "name": "comparing, longer bytes are greater",
+      "input": { "a": "h:ff", "b": "h:0000" },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, a number is less than bytes",
+      "input": { "a": "18446744073709551615", "b": "h:" },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, bytes are less than text",
+      "input": { "a": "h:ffff", "b": "t:" },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, text is less than an array",
+      "input": { "a": "t:zz", "b": [] },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, an array is less than a map",
+      "input": { "a": ["1"], "b": {} },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, a map is less than false",
+      "input": { "a": { "1": "1" }, "b": false },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, false is less than true",
+      "input": { "a": false, "b": true },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, true is less than null",
+      "input": { "a": true, "b": null },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, the longer array is greater",
+      "input": { "a": ["1", "0"], "b": ["2"] },
+      "expect": { "order": "greater" }
+    },
+    {
+      "name": "comparing, the first item that differs decides",
+      "input": { "a": ["1", "9"], "b": ["2", "0"] },
+      "expect": { "order": "less" }
+    },
+    {
+      "name": "comparing, map keys decide before the next value",
+      "input": { "a": { "1": "9" }, "b": { "2": "0" } },
+      "expect": { "order": "less" }
+    }
+  ]
+}

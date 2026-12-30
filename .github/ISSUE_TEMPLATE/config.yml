@@ -1,0 +1,8 @@
+blank_issues_enabled: true
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/NamesMT/y3p/security/advisories/new
+    about: Privately, please. Only the maintainers see it.
+  - name: How to use y3p
+    url: https://y3p.app/guide/start
+    about: The guide, in ten languages

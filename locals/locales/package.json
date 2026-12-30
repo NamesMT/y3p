@@ -1,0 +1,29 @@
+{
+  "name": "@local/locales",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./languages": "./src/languages.ts",
+    "./english": "./src/english.ts"
+  },
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "dev": "node --watch-path=src/sheets scripts/build.mjs",
+    "lint": "eslint .",
+    "postinstall": "node scripts/build.mjs",
+    "test": "vitest run",
+    "test:types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "spreadsheet-i18n": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

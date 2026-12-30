@@ -1,0 +1,65 @@
+# Fuzz targets for the readers of other apps' files and of QR codes. `pnpm run fuzz` runs them.
+
+# Never part of the main workspace, and never a dependency.
+[workspace]
+
+[package]
+name = "y3p-import-fuzz"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+publish = false
+
+[package.metadata]
+cargo-fuzz = true
+
+[dependencies]
+base64ct = { version = "=1.8.3", features = [ "alloc" ] }
+libfuzzer-sys = "=0.4.13"
+qrcodegen-no-heap = "=1.8.1"
+# With the version and features that ship: other ones have other code.
+rxing = { version = "=0.9.4", default-features = false, features = [
+  "decoders",
+  "multi_barcode_readers",
+  "no_character_set_support",
+  "qrcode"
+] }
+y3p-import = { path = ".." }
+
+# The tests are too slow without.
+[profile.dev]
+opt-level = 1
+
+[lib]
+name = "y3p_import_fuzz"
+doctest = false
+
+[[bin]]
+name = "text"
+path = "fuzz_targets/text.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "file"
+path = "fuzz_targets/file.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "picture"
+path = "fuzz_targets/picture.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "grid"
+path = "fuzz_targets/grid.rs"
+test = false
+doc = false
+
+[[bin]]
+name = "bits"
+path = "fuzz_targets/bits.rs"
+test = false
+doc = false

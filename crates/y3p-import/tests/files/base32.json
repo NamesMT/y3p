@@ -1,0 +1,183 @@
+{
+  "about": "Base32 as people type it. Every reader of setup keys passes all of these: `read` gives the bytes, `mistakes` have a wrong character or an impossible length, and `wrongSize` has no bytes or more than 128.",
+  "read": [
+    {
+      "case": "the setup key of the Key Uri Format page",
+      "text": "JBSWY3DPEHPK3PXP",
+      "bytes": "48656c6c6f21deadbeef"
+    },
+    {
+      "case": "lower case, spaces and a hyphen",
+      "text": "jbsw y3dp-ehpk 3pxp",
+      "bytes": "48656c6c6f21deadbeef"
+    },
+    {
+      "case": "mixed case",
+      "text": "JbSwY3dPeHpK3pXp",
+      "bytes": "48656c6c6f21deadbeef"
+    },
+    {
+      "case": "padding that is not needed",
+      "text": "JBSWY3DPEHPK3PXP====",
+      "bytes": "48656c6c6f21deadbeef"
+    },
+    {
+      "case": "white space around it and line breaks inside",
+      "text": "\t jbsw\r\ny3dp\nehpk 3pxp ",
+      "bytes": "48656c6c6f21deadbeef"
+    },
+    {
+      "case": "padding and hyphens anywhere",
+      "text": "-=JBSW=Y3DP--EHPK3PXP-",
+      "bytes": "48656c6c6f21deadbeef"
+    },
+    {
+      "case": "RFC 4648: 1 byte",
+      "text": "MY======",
+      "bytes": "66"
+    },
+    {
+      "case": "RFC 4648: 2 bytes",
+      "text": "MZXQ====",
+      "bytes": "666f"
+    },
+    {
+      "case": "RFC 4648: 3 bytes",
+      "text": "MZXW6===",
+      "bytes": "666f6f"
+    },
+    {
+      "case": "RFC 4648: 4 bytes",
+      "text": "MZXW6YQ=",
+      "bytes": "666f6f62"
+    },
+    {
+      "case": "RFC 4648: 5 bytes",
+      "text": "MZXW6YTB",
+      "bytes": "666f6f6261"
+    },
+    {
+      "case": "RFC 4648: 6 bytes, without padding",
+      "text": "MZXW6YTBOI",
+      "bytes": "666f6f626172"
+    },
+    {
+      "case": "left-over bits that are not zero, 2 symbols",
+      "text": "MZ",
+      "bytes": "66"
+    },
+    {
+      "case": "left-over bits that are not zero, 4 symbols",
+      "text": "MZXR",
+      "bytes": "666f"
+    },
+    {
+      "case": "left-over bits that are not zero, 5 symbols",
+      "text": "MZXW7",
+      "bytes": "666f6f"
+    },
+    {
+      "case": "left-over bits that are not zero, 7 symbols",
+      "text": "MZXW6YR",
+      "bytes": "666f6f62"
+    },
+    {
+      "case": "every symbol",
+      "text": "ABCDEFGHIJKLMNOPQRSTUVWXYZ234567",
+      "bytes": "00443214c74254b635cf84653a56d7c675be77df"
+    },
+    {
+      "case": "the longest secret, 128 bytes",
+      "text": "AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYPSAIJCEMSCKJRHFAUSUKZMFUXC6MBRGIZTINJWG44DSOR3HQ6T4P2AIFBEGRCFIZDUQSKKJNGE2TSPKBIVEU2UKVLFOWCZLJNVYXK6L5QGCYTDMRSWMZ3INFVGW3DNNZXXA4LSON2HK5TXPB4XU634PV7H6",
+      "bytes": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+    }
+  ],
+  "mistakes": [
+    {
+      "case": "a digit that is not a symbol: 1",
+      "text": "JBSW1"
+    },
+    {
+      "case": "0",
+      "text": "JBSWY3D0"
+    },
+    {
+      "case": "8",
+      "text": "JBSWY3D8"
+    },
+    {
+      "case": "9",
+      "text": "JBSWY3D9"
+    },
+    {
+      "case": "other characters: +",
+      "text": "JBSW+Y3DP"
+    },
+    {
+      "case": "/",
+      "text": "JBSW/Y3DP"
+    },
+    {
+      "case": "_",
+      "text": "JBSW_Y3DP"
+    },
+    {
+      "case": ".",
+      "text": "JBSWY3DP."
+    },
+    {
+      "case": "a no-break space",
+      "text": "JBSW\u00a0Y3DP"
+    },
+    {
+      "case": "a longer dash",
+      "text": "JBSW\u2013Y3DP"
+    },
+    {
+      "case": "a letter outside ASCII whose upper case is a symbol",
+      "text": "JBSWY3D\u017f"
+    },
+    {
+      "case": "a Cyrillic letter that looks like A",
+      "text": "JBSWY3D\u0410"
+    },
+    {
+      "case": "1 symbol, an impossible length",
+      "text": "A"
+    },
+    {
+      "case": "3 symbols",
+      "text": "MZX"
+    },
+    {
+      "case": "6 symbols",
+      "text": "MZXW6Y"
+    },
+    {
+      "case": "9 symbols",
+      "text": "JBSWY3DPE"
+    },
+    {
+      "case": "11 symbols",
+      "text": "JBSWY3DPEHP"
+    },
+    {
+      "case": "14 symbols",
+      "text": "JBSWY3DPEHPK3P"
+    }
+  ],
+  "wrongSize": [
+    {
+      "case": "nothing",
+      "text": ""
+    },
+    {
+      "case": "only what is left out",
+      "text": " -= "
+    },
+    {
+      "case": "129 bytes",
+      "text": "AAAQEAYEAUDAOCAJBIFQYDIOB4IBCEQTCQKRMFYYDENBWHA5DYPSAIJCEMSCKJRHFAUSUKZMFUXC6MBRGIZTINJWG44DSOR3HQ6T4P2AIFBEGRCFIZDUQSKKJNGE2TSPKBIVEU2UKVLFOWCZLJNVYXK6L5QGCYTDMRSWMZ3INFVGW3DNNZXXA4LSON2HK5TXPB4XU634PV7H7AA"
+    }
+  ]
+}

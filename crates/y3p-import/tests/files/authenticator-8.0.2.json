@@ -1,0 +1,76 @@
+{
+  "31536daf-652b-4eb3-be75-58df6d30e479": {
+    "encrypted": false,
+    "hash": "31536daf-652b-4eb3-be75-58df6d30e479",
+    "index": 0,
+    "type": "battle",
+    "secret": "GEZDGNBVGY3TQOJT",
+    "issuer": "Battle Shop",
+    "account": "an",
+    "dataType": "OTPStorage"
+  },
+  "459260d6-8a13-457a-8e92-c0ab94c1c675": {
+    "encrypted": false,
+    "hash": "459260d6-8a13-457a-8e92-c0ab94c1c675",
+    "index": 0,
+    "type": "steam",
+    "secret": "GEZDGNBVGY3TQOJU",
+    "issuer": "Game Store",
+    "account": "an",
+    "dataType": "OTPStorage"
+  },
+  "64779d1f-ed97-450e-bd23-cd5204b76585": {
+    "encrypted": false,
+    "hash": "64779d1f-ed97-450e-bd23-cd5204b76585",
+    "index": 0,
+    "type": "hex",
+    "secret": "0123456789abcdef0123",
+    "issuer": "Hex Works",
+    "dataType": "OTPStorage"
+  },
+  "66fefc0f-17e1-4e36-8183-8f3186648b10": {
+    "encrypted": false,
+    "hash": "66fefc0f-17e1-4e36-8183-8f3186648b10",
+    "index": 0,
+    "type": "totp",
+    "secret": "GEZDGNBVGY3TQOJQ",
+    "issuer": "Northwind",
+    "account": "alex@example.com",
+    "dataType": "OTPStorage"
+  },
+  "bf8a4ca2-d3ba-4811-86d3-d55a11da643f": {
+    "encrypted": false,
+    "hash": "bf8a4ca2-d3ba-4811-86d3-d55a11da643f",
+    "index": 0,
+    "type": "hotp",
+    "secret": "GEZDGNBVGY3TQOJS",
+    "counter": 0,
+    "issuer": "Counter Shop",
+    "account": "binh",
+    "dataType": "OTPStorage"
+  },
+  "ca61fa05-fb6f-4a28-9637-4533ae7bfe11": {
+    "encrypted": false,
+    "hash": "ca61fa05-fb6f-4a28-9637-4533ae7bfe11",
+    "index": 0,
+    "type": "totp",
+    "secret": "GEZDGNBVGY3TQOJV",
+    "issuer": "Old Bank",
+    "account": "chi",
+    "algorithm": "GOST3411_2012_256",
+    "dataType": "OTPStorage"
+  },
+  "d1d92e39-2ca6-428a-9f3e-4c7d0185a7d3": {
+    "encrypted": false,
+    "hash": "d1d92e39-2ca6-428a-9f3e-4c7d0185a7d3",
+    "index": 0,
+    "type": "totp",
+    "secret": "gezdgnbvgy3tqojr",
+    "period": 60,
+    "issuer": "Tiệm bánh::banh.example",
+    "account": "minh",
+    "digits": 8,
+    "algorithm": "SHA512",
+    "dataType": "OTPStorage"
+  }
+}

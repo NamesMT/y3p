@@ -1,0 +1,11 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    "test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/y3p-import/tests/files/**"]
+    },
+    "test:browser": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/y3p-import/tests/files/**"]
+    }
+  }
+}

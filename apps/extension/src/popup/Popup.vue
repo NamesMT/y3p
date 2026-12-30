@@ -1,0 +1,231 @@
+<script setup lang="ts">
+import type { SavedCode } from '@local/app/useNewCode'
+import type { Vaults } from '@local/app/vault/client'
+import type { EntryType } from '@y3p/core'
+import { openForms, POPUP_DELAY } from '@local/app/drafts'
+import { useAllCodes } from '@local/app/useAllCodes'
+import { useEntries } from '@local/app/useEntries'
+import { useForm } from '@local/app/useForm'
+import { useProblems } from '@local/app/useProblems'
+import { useTrash } from '@local/app/useTrash'
+import { useUnlock } from '@local/app/useUnlock'
+import { useVaults } from '@local/app/useVaults'
+import { entryGone } from '@local/app/vault/texts'
+import { t } from '@local/locales'
+import { AddEntry, ChooseToFill, EmptyVault, EntryList, LockScreen, NoVault, OtherVault, PageParts, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
+import { defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { goToFullPage, openFullPage } from '../open'
+import { useFill } from '../useFill'
+
+const { vaults } = defineProps<{ vaults: Vaults }>()
+
+// Most popups close without them.
+const EntryEditor = defineAsyncComponent(() => import('@local/app/EntryEditor.vue'))
+const DraftFound = defineAsyncComponent(() => import('@local/app/Drafts.vue'))
+const Stopped = defineAsyncComponent(() => import('@local/app/Stopped.vue'))
+
+const { own, current, entries, hasNone, isSlow, use, lock } = useVaults(vaults)
+const problems = useProblems(vaults, current)
+const { ofDevice, isStopped, listed } = problems
+const { state: unlocking, withPassword } = useUnlock(vaults, current, problems.isOnlyHere)
+const kind = ref<EntryType>('code')
+const allCodes = useAllCodes(vaults, current, entries)
+const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, picks, ...filler } = useFill(vaults, current)
+/** The user goes to another kind, or an entry was saved: from then on, it stays. */
+let isKindChosen = false
+watch(firstKind, (first) => {
+  if (first && !isKindChosen)
+    kind.value = first
+}, { immediate: true })
+function choose(chosen: EntryType) {
+  isKindChosen = true
+  kind.value = chosen
+}
+const { shown, outcome, copy, show, hide } = useEntries(vaults, current, entries)
+const forms = openForms(vaults, POPUP_DELAY)
+const { editing, drafts, add, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
+
+/** Of an entry of the current vault. The list has a place for one outcome only: the last. */
+function sayNothing() {
+  outcome.value = null
+  filled.value = null
+}
+function fill(id: string) {
+  sayNothing()
+  return filler.fill(id)
+}
+async function copyEntry(id: string) {
+  sayNothing()
+  if (filler.pick(id))
+    return
+  const said = await copy(id)
+  if (said?.type === 'copied')
+    await filler.copied(id)
+}
+
+// A code on the page behind the popup
+
+const Scan = defineAsyncComponent({
+  loader: () => import('./Scan.vue'),
+  loadingComponent: PopupBox,
+  delay: 0,
+})
+/** The vault for the code, as long as the page is being scanned */
+const scansFor = ref<number | null>(null)
+function scan() {
+  sayNothing()
+  scansFor.value = current.value!.number
+}
+function showSaved({ vault, id }: SavedCode, savedKind: EntryType = 'code') {
+  scansFor.value = null
+  choose(savedKind)
+  use(vault)
+  if (!id)
+    return toast(t('popup.saved'))
+  outcome.value = {
+    id,
+    type: 'saved',
+    vault: vaultName(own.value.find(({ number }) => number === vault)!),
+  }
+}
+
+async function unlock(password: string) {
+  const { number } = current.value!
+  if (await withPassword(password))
+    use(number)
+}
+
+/** Chrome leaves the popup open if the page is in another window. */
+async function leaveFor(page: Promise<void>) {
+  await page
+  close()
+}
+
+function toBackup() {
+  return leaveFor(openFullPage(`backup=${current.value!.number}`))
+}
+
+function toSync() {
+  return leaveFor(openFullPage(`sync=${current.value!.number}`))
+}
+
+/** Chrome asks for the camera in a window that closes the popup. */
+function toCamera(number: number) {
+  return leaveFor(openFullPage(`camera=${number}`))
+}
+
+const trash = useTrash(vaults, current)
+/** From the form of a draft. Earlier versions and moving are on the full page. */
+async function act(what: 'versions' | 'move' | 'trash') {
+  const id = editing.value?.form.entry
+  if (!await leave())
+    return
+  const found = entries.value.find(entry => entry.id === id && entry.inTrashSince === null)
+  if (!found) {
+    if (current.value?.open)
+      toast(entryGone())
+    return
+  }
+  if (what === 'trash')
+    return await trash.put(found)
+  await leaveFor(openFullPage(`${current.value!.number}/${found.id}`))
+}
+
+/** What replaces a vault, or needs a file, is on the full page. */
+function settle() {
+  return leaveFor(openFullPage(current.value
+    ? String(current.value.number)
+    : ''))
+}
+</script>
+
+<!-- Nothing is drawn before it is known what: usually, that is the list. -->
+<template>
+  <PageParts popup>
+    <PopupBox v-if="ofDevice">
+      <Stopped inside :problems="problems" :vault="current" @take="settle" @restore="settle" @earlier="settle" @forget="settle" />
+    </PopupBox>
+    <PopupBox v-else-if="hasNone">
+      <NoVault @open-page="leaveFor(goToFullPage())" />
+    </PopupBox>
+    <PopupBox v-else-if="!current">
+      <p v-if="isSlow" role="status" class="p-5 text-muted-foreground">
+        {{ t('common.opening') }}
+      </p>
+    </PopupBox>
+    <PopupBox v-else-if="isStopped">
+      <header v-if="own.length > 1" class="px-edge pt-2 font-650">
+        <VaultSwitcher :vaults="own" :current="current.number" @switch="use" />
+      </header>
+      <Stopped inside :problems="problems" :vault="current" @take="settle" @restore="settle" @earlier="settle" @forget="settle" />
+    </PopupBox>
+    <Scan v-else-if="scansFor !== null" :key="scansFor" :vaults="vaults" :forms="forms" :number="scansFor" @saved="showSaved" @camera="toCamera(scansFor)" @close="scansFor = null" />
+    <PopupBox v-else-if="!current.open">
+      <LockScreen
+        :key="unlocking.lastLock"
+        v-model:lock-after="unlocking.lockAfter"
+        :vaults="own"
+        :current="current.number"
+        :unlocking="unlocking.working"
+        :wrong="unlocking.wrong"
+        :wait="unlocking.wait"
+        :problem="unlocking.problem"
+        @unlock="unlock"
+        @switch="use"
+        @recover="leaveFor(openFullPage(`recover=${current.number}`))"
+      />
+    </PopupBox>
+    <PopupBox v-else-if="editing">
+      <EntryEditor ref="editor" :key="editing.key" :vaults="vaults" :own="own" :editing="editing" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
+    </PopupBox>
+    <PopupFrame
+      v-else
+      :key="current.number"
+      :kind="kind"
+      :vaults="own"
+      :current="current.number"
+      @update:kind="choose"
+      @switch="use"
+      @scan="scan"
+      @open-page="leaveFor(openFullPage(String(current.number)))"
+      @backup="toBackup"
+      @sync="toSync"
+      @lock="lock"
+    >
+      <EntryList
+        :entries="entries"
+        :kind="kind"
+        :website="website"
+        :matching="matching"
+        :shown="{ ...allCodes, ...shown }"
+        :outcome="outcome ?? filled"
+        :filling="filling"
+        :picks="picks"
+        @copy="copyEntry"
+        @show="show"
+        @hide="id => hide('secret', id)"
+        @fill="fill"
+      >
+        <template v-if="!current.readOnly" #beside>
+          <AddEntry :kind="kind" @add="add(kind)" />
+        </template>
+        <template #top>
+          <ChooseToFill v-if="picks && website && kind !== 'token'" :website="website" :no-match="filler.hasNoMatch(kind)" />
+          <DraftFound v-if="drafts.length" :drafts="drafts" @open="openDraft" @discard="discardDraft" />
+          <OtherVault v-if="other && website" :vault="other" :website="website" @switch="use" />
+          <Problems
+            :problems="problem ? [problem, ...listed] : listed"
+            @act="given => given.type === 'mayBeRemoved' ? toBackup() : given.type === 'sameName' ? toSync() : filler.act(given) || problems.act(given)"
+            @dismiss="given => filler.act(given) || problems.dismiss(given)"
+          />
+        </template>
+        <template #empty>
+          <EmptyVault :kind="kind" :vault="current" @scan="scan" @add="add(kind)" />
+        </template>
+      </EntryList>
+      <template v-if="asked" #bottom>
+        <RememberSite :key="asked.entry.id" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @refuse="filler.refuse" />
+      </template>
+    </PopupFrame>
+  </PageParts>
+</template>

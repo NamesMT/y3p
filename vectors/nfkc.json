@@ -1,0 +1,128 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "codes.md 1: one code point",
+      "input": { "text": "\u00e9abc" },
+      "expect": { "password_bytes": "c3a9616263" }
+    },
+    {
+      "name": "codes.md 1: letter and accent",
+      "input": { "text": "e\u0301abc" },
+      "expect": { "password_bytes": "c3a9616263" }
+    },
+    {
+      "name": "codes.md 1: full width",
+      "input": { "text": "\uff11\uff12\uff13\uff14" },
+      "expect": { "password_bytes": "31323334" }
+    },
+    {
+      "name": "codes.md 1: a space at the end counts",
+      "input": { "text": "1234 " },
+      "expect": { "password_bytes": "3132333420" }
+    },
+    {
+      "name": "codes.md 1: ligature",
+      "input": { "text": "\ufb03a" },
+      "expect": { "password_bytes": "66666961" }
+    },
+    {
+      "name": "a space at the start counts",
+      "input": { "text": " 1234" },
+      "expect": { "password_bytes": "2031323334" }
+    },
+    { "name": "only spaces", "input": { "text": "    " }, "expect": { "password_bytes": "20202020" } },
+    {
+      "name": "a no-break space becomes a space",
+      "input": { "text": "a\u00a0bc" },
+      "expect": { "password_bytes": "61206263" }
+    },
+    {
+      "name": "upper and lower case stay",
+      "input": { "text": "ABcd" },
+      "expect": { "password_bytes": "41426364" }
+    },
+    {
+      "name": "4 code points of 4 bytes",
+      "input": { "text": "\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00" },
+      "expect": { "password_bytes": "f09f9880f09f9880f09f9880f09f9880" }
+    },
+    {
+      "name": "accents are put in order",
+      "input": { "text": "abcq\u0301\u0323" },
+      "expect": { "password_bytes": "61626371cca3cc81" }
+    },
+    {
+      "name": "an accent of the same class blocks the next one",
+      "input": { "text": "bcda\u0305\u0301" },
+      "expect": { "password_bytes": "62636461cc85cc81" }
+    },
+    {
+      "name": "Hangul is composed",
+      "input": { "text": "\u1112\u1161\u11ab123" },
+      "expect": { "password_bytes": "ed959c313233" }
+    },
+    {
+      "name": "Hangul syllable before U+11A7 stays",
+      "input": { "text": "\uac00\u11a712" },
+      "expect": { "password_bytes": "eab080e186a73132" }
+    },
+    {
+      "name": "Hangul letters before U+11A7",
+      "input": { "text": "\u1100\u1161\u11a712" },
+      "expect": { "password_bytes": "eab080e186a73132" }
+    },
+    {
+      "name": "a letter that is never composed again",
+      "input": { "text": "\u0958abc" },
+      "expect": { "password_bytes": "e0a495e0a4bc616263" }
+    },
+    {
+      "name": "unassigned code points stay",
+      "input": { "text": "abc\u0378" },
+      "expect": { "password_bytes": "616263cdb8" }
+    },
+    {
+      "name": "new in Unicode 18, U+0558",
+      "input": { "text": "abc\u0558" },
+      "expect": { "password_bytes": "616263d5a7" }
+    },
+    {
+      "name": "new in Unicode 18, U+209D",
+      "input": { "text": "abc\u209d" },
+      "expect": { "password_bytes": "61626377" }
+    },
+    { "name": "codes.md 1: 3 letters", "input": { "text": "abc" }, "expect": { "error": "PasswordTooShort" } },
+    {
+      "name": "codes.md 1: 1 code point",
+      "input": { "text": "\u00e9" },
+      "expect": { "error": "PasswordTooShort" }
+    },
+    {
+      "name": "codes.md 1: 2 code points that become 1",
+      "input": { "text": "e\u0301" },
+      "expect": { "error": "PasswordTooShort" }
+    },
+    { "name": "empty", "input": { "text": "" }, "expect": { "error": "PasswordTooShort" } },
+    {
+      "name": "4 code points that become 3",
+      "input": { "text": "abe\u0301" },
+      "expect": { "error": "PasswordTooShort" }
+    },
+    {
+      "name": "3 code points of 4 bytes",
+      "input": { "text": "\ud83d\ude00\ud83d\ude00\ud83d\ude00" },
+      "expect": { "error": "PasswordTooShort" }
+    },
+    {
+      "name": "codes.md 1, step 1: unpaired surrogate",
+      "input": { "utf16": "0061006200630064d800" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "step 1 before 3: unpaired surrogate in a short text",
+      "input": { "utf16": "dc00" },
+      "expect": { "error": "InvalidValue" }
+    }
+  ]
+}

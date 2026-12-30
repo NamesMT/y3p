@@ -1,0 +1,21 @@
+# What y3p does not protect against
+
+## On your device {#on-your-device}
+
+- **A computer with malware.** It can read what you type, copy and see, and the vault while it is open.
+- **Somebody at your computer while a vault is open.** They can see everything. They can also change the master password or make a new kit, because y3p doesn’t ask for the old one. Lock the vault or the computer before you leave.
+- **The clipboard.** Other programs can read it. y3p can’t clear it after you close Chrome, or the tab of the web app that you copied from. The web app often clears it only when you come back to its tab. The clipboard history of Windows can keep a copy too.
+- **A browser that deletes your vault.** It can delete everything that the [web app](./web.md#keep-your-vault) saves. Keep a [backup and its kit](./backup.md) away from this device.
+
+## When you sign in {#signing-in}
+
+- **A false website.** The extension doesn’t fill there unless you allow that website for an entry. It can’t stop you from copying a password or code into it.
+- **One vault for both.** If passwords and codes are in the same vault, whoever opens it has both. [Two vaults](./start.md#first-run) with different master passwords are safer.
+
+## If something is lost or stolen {#lost-or-stolen}
+
+- **An easy master password.** Whoever has your device or a copy of its disk can guess without limit. So can whoever has a strict kit, and a backup or a file from your storage. Take a [long one](../security.md#master-password).
+- **A normal kit and a backup in the same hands.** Together they open the vault, without a password. So do the kit and a file from your storage. [Keep them in different places](./backup.md#save-your-kit).
+- **A stolen device that syncs.** It has the whole vault, behind your master password. Whoever opens it can also change or delete what is in your storage. In Google Drive and OneDrive, they can delete the files without opening it, if the browser is signed in there. [What to do after a theft](./sync.md#remove-a-device).
+- **Copies that somebody already has.** A new master password, a new kit or removing a device doesn’t change them. The old password or kit still opens them. [What to do then](./backup.md#someone-may-have-it).
+- **Losing everything.** Nobody can reset your master password. If all your devices are gone, you need your kit, and a [backup](./backup.md#restore) or your [synced files](./sync.md#no-device-left). A strict kit also needs the password.

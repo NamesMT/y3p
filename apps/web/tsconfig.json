@@ -1,0 +1,10 @@
+{
+  "extends": "@local/tsconfig/base.tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM", "DOM.Iterable"],
+    "types": ["node", "trusted-types", "vite/client"],
+    "allowJs": true,
+    "noEmit": true
+  },
+  "include": ["src", "dev", "test", "*.ts"]
+}

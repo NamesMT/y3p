@@ -1,0 +1,163 @@
+<script setup lang="ts">
+import type { EntryView, Shown } from '../model'
+import { t } from '@local/locales'
+import { computed } from 'vue'
+import EntryTile from '../entry/EntryTile.vue'
+import { codeText, entryName } from '../entry/texts'
+import { dateText } from '../lib/texts'
+import { Button, Notice } from '../parts'
+import { useHiding } from './hiding'
+import { expiryText, websiteWithMatch } from './texts'
+
+/**
+ * One entry, beside the list. The app fetches a secret when `show` asks for it, and drops it at `hide`, which
+ * also comes after 30 seconds and before the entry goes from the screen. Give it the id of the entry as `key`.
+ */
+const { entry, shown = null, notes = null, code = null } = defineProps<{
+  entry: EntryView
+  /** The code, password or token. For a code, the app gives the next one when it is due. */
+  shown?: Shown | null
+  /** `null` while they are hidden, and empty if there are none. */
+  notes?: string | null
+  /** The one-time code beside a password */
+  code?: Shown | null
+  /** Of a vault that cannot be changed. */
+  readOnly?: boolean
+  /** There is another vault. */
+  movable?: boolean
+}>()
+const emit = defineEmits<{
+  copy: [what?: 'code']
+  show: [what: 'secret' | 'notes' | 'code']
+  hide: [what: 'secret' | 'notes' | 'code']
+  edit: []
+  versions: []
+  move: []
+  trash: []
+}>()
+
+useHiding(() => !!shown, () => emit('hide', 'secret'))
+useHiding(() => notes !== null, () => emit('hide', 'notes'))
+useHiding(() => !!code, () => emit('hide', 'code'))
+
+const about = computed(() => [
+  entry.account,
+  entry.expiresOn !== null && expiryText(entry.expiresOn),
+].filter(Boolean).join(' · '))
+/** Of something that can't make codes, such as an entry in the trash */
+const setupKey = computed(() => entry.kind === 'code' && !!shown && 'text' in shown)
+const secret = computed(() => {
+  if (!shown) {
+    return entry.kind === 'code'
+      ? '••• •••'
+      : '••••••••'
+  }
+  return 'code' in shown
+    ? codeText(shown.code)
+    : shown.text
+})
+</script>
+
+<template>
+  <article class="grid grid-cols-[minmax(0,1fr)] content-start gap-4 px-5 pb-7 pt-4.5 md:overflow-y-auto look-compact:(gap-3 px-3.5 pt-3)">
+    <div>
+      <div class="flex items-center gap-2.5">
+        <EntryTile :entry="entry" />
+        <h2 tabindex="-1" class="min-w-0 max-md:(shadow-none! outline-none!) text-title font-650 leading-tight wrap-anywhere">
+          <bdi>{{ entryName(entry) }}</bdi>
+        </h2>
+      </div>
+      <p v-if="about" class="mt-2.5 text-muted-foreground wrap-anywhere">
+        {{ about }}
+      </p>
+    </div>
+
+    <Notice v-if="entry.kind === null || !entry.canEdit" :title="t('entry.newer')">
+      {{ entry.kind === null ? t('entry.newerSee') : t('entry.newerEdit') }}
+    </Notice>
+    <Notice v-if="entry.conflicts.length" warning :title="t('versions.conflict')">
+      {{ t('entry.conflictAbout') }}
+      <template #actions>
+        <Button @click="$emit('versions')">
+          {{ t('entry.compare') }}
+        </Button>
+      </template>
+    </Notice>
+
+    <template v-if="entry.kind">
+      <p
+        :aria-hidden="!shown || undefined"
+        data-secret
+        class="leading-[1.1] wrap-anywhere"
+        :class="entry.kind === 'code' ? 'text-[2.25rem] look-large:text-[2.875rem] [font-weight:var(--code-weight)] tracking-[var(--code-tracking)]' : 'text-[calc(var(--text)+0.3125rem)] font-650 whitespace-pre-wrap'"
+      >
+        {{ secret }}
+      </p>
+      <p v-if="setupKey" class="text-small text-muted-foreground">
+        {{ t('field.otp') }}
+      </p>
+      <div class="flex flex-wrap gap-2.5">
+        <Button @click="$emit('copy')">
+          {{ t('common.copy') }}
+        </Button>
+        <Button kind="quiet" @click="shown ? $emit('hide', 'secret') : $emit('show', 'secret')">
+          {{ shown ? t('common.hide') : t('common.show') }}
+        </Button>
+        <Button v-if="entry.canEdit && !readOnly" kind="quiet" data-focus @click="$emit('edit')">
+          {{ t('entry.edit') }}
+        </Button>
+        <Button v-else-if="!readOnly" kind="danger" @click="$emit('trash')">
+          {{ t('entry.toTrash') }}
+        </Button>
+      </div>
+    </template>
+
+    <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 wrap-anywhere [&_dt]:(text-small text-muted-foreground)">
+      <div v-if="entry.codeBeside">
+        <dt>{{ t('field.oneTimeCode') }}</dt>
+        <dd class="mt-0.5 flex flex-wrap items-center gap-2.5">
+          <span v-if="code" data-secret class="font-650 wrap-anywhere">{{ 'code' in code ? codeText(code.code) : code.text }}</span>
+          <Button kind="link" :aria-label="t('entry.copyOneTime')" @click="$emit('copy', 'code')">
+            {{ t('common.copy') }}
+          </Button>
+          <Button kind="link" :aria-label="code ? t('entry.hideOneTime') : t('entry.showOneTime')" @click="code ? $emit('hide', 'code') : $emit('show', 'code')">
+            {{ code ? t('common.hide') : t('common.show') }}
+          </Button>
+        </dd>
+      </div>
+      <div v-if="entry.websites.length">
+        <dt>{{ t('entry.fillsOn') }}</dt>
+        <dd v-for="website in entry.websites" :key="website.address" class="mt-0.5">
+          {{ websiteWithMatch(website) }}
+        </dd>
+      </div>
+      <div v-if="entry.kind">
+        <dt>{{ t('field.notes') }}</dt>
+        <dd class="mt-0.5">
+          <p v-if="notes !== null" class="whitespace-pre-wrap">
+            {{ notes || t('entry.noNotes') }}
+          </p>
+          <Button v-if="notes !== ''" kind="link" :aria-label="notes === null ? t('entry.showNotes') : t('entry.hideNotes')" @click="notes === null ? $emit('show', 'notes') : $emit('hide', 'notes')">
+            {{ notes === null ? t('common.show') : t('common.hide') }}
+          </Button>
+        </dd>
+      </div>
+      <div v-if="entry.changed">
+        <dt>{{ t('entry.lastChanged') }}</dt>
+        <dd class="mt-0.5">
+          {{ entry.changed.device ? t('entry.changedOn', { date: dateText(entry.changed.at), device: entry.changed.device }) : dateText(entry.changed.at) }}
+        </dd>
+        <dd v-if="entry.kind">
+          <Button kind="link" @click="$emit('versions')">
+            {{ t('entry.earlierVersions') }}
+          </Button>
+        </dd>
+      </div>
+    </dl>
+    <div v-if="movable && entry.canEdit && !readOnly">
+      <Button kind="link" @click="$emit('move')">
+        {{ t('entry.toVault') }}
+      </Button>
+    </div>
+  </article>
+</template>

@@ -1,0 +1,240 @@
+import type { Vaults } from '@local/app/vault/client'
+import type { EntryView, Outcome, PopupProblem, VaultView } from '@local/ui'
+import type { EntryType } from '@y3p/core'
+import type { Ref } from 'vue'
+import { deviceSettings } from '@local/app/settings'
+import { codeOf } from '@local/app/vault/protocol'
+import { errorText } from '@local/app/vault/texts'
+import { toast } from '@local/ui'
+import { websiteAddress } from '@y3p/core'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { fillable, fillEntry } from './fill/entry'
+import { problemOf, takeProblem } from './fill/problem'
+import { siteToRemember } from './fill/remember'
+
+/** In milliseconds: how long the list says that something was filled. */
+const SAID = 5000
+
+/** Filling, for the popup: the page that is open, what fits it, and what became of it. */
+export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, current: Readonly<Ref<VaultView | null>>) {
+  const tab = shallowRef<chrome.tabs.Tab>()
+  /** Its address, if Chrome gives it and something may be filled there */
+  const website = computed(() => (tab.value?.url && websiteAddress(tab.value.url)) || null)
+
+  async function look(): Promise<void> {
+    [tab.value] = await chrome.tabs.query({ active: true, currentWindow: true }).catch(() => [])
+  }
+
+  // What fits the page, in all open vaults.
+
+  const open = computed(() => vaults.views.value
+    .filter(({ open, removed }) => open && !removed)
+    .map(vault => ({ vault, entries: vaults.entries(vault.number).value })))
+  const found = shallowRef(new Map<number, string[]>())
+  watch([website, open], async ([website, open], _, onCleanup) => {
+    let isLate = false
+    onCleanup(() => isLate = true)
+    const fitting = website
+      ? await Promise.all(open.map(async ({ vault, entries }) =>
+          [
+            vault.number,
+            (await fillable(entries, website)).map(({ id }) => id),
+          ] as const))
+      : []
+    if (!isLate)
+      found.value = new Map(fitting)
+  }, { immediate: true })
+  const matching = computed(() => found.value.get(current.value?.number ?? 0) ?? [])
+  /** Another open vault that has something for the page, while this one has nothing */
+  const other = computed(() => matching.value.length
+    ? null
+    : open.value.find(({ vault }) => found.value.get(vault.number)?.length)?.vault ?? null)
+
+  /** What the page of the shortcut asks for */
+  const askedFor = ref<EntryType | null>(null)
+  /** What to show first: that, or else a kind that fits the page. `null` if any is as good. */
+  const firstKind = computed(() => {
+    const fitting = current.value
+      ? vaults.entries(current.value.number).value.filter(({ id }) => matching.value.includes(id)).map(({ kind }) => kind)
+      : []
+    return askedFor.value ?? (['code', 'password'] as const).find(kind => fitting.includes(kind)) ?? null
+  })
+
+  // Filling.
+
+  const problem = shallowRef<PopupProblem | null>(null)
+  /** `fills`: a yes fills it too. */
+  const asked = shallowRef<{ number: number, entry: EntryView, website: string, fills?: boolean } | null>(null)
+  /** A click on an entry fills it. */
+  const picks = ref(false)
+  const filling = ref<string | null>(null)
+  const outcome = shallowRef<Outcome | null>(null)
+  let timer: ReturnType<typeof setTimeout> | undefined
+
+  function say(said: Outcome | null): void {
+    clearTimeout(timer)
+    outcome.value = said
+    if (said)
+      timer = setTimeout(() => outcome.value = null, SAID)
+  }
+
+  async function fill(id: string): Promise<void> {
+    const entry = entryOf(id)
+    if (entry && website.value)
+      await fillOn(entry, website.value)
+  }
+
+  async function fillOn(entry: EntryView, address: string): Promise<void> {
+    const { number } = current.value!
+    const { id } = entry
+    if (filling.value !== null || tab.value?.id === undefined)
+      return
+    filling.value = id
+    asked.value = null
+    // Before trying again: only then is it new when it comes back.
+    problem.value = null
+    say(null)
+    try {
+      const result = await fillEntry(tab.value.id, vaults, number, entry, address)
+      if (result.state !== 'filled')
+        problem.value = problemOf(result)
+      else
+        picks.value = false
+      if (result.state === 'filled' && current.value?.number === number)
+        say({ id, type: 'filled', address })
+    }
+    catch (error) {
+      const code = codeOf(error)
+      if (code === 'NotFound' && entry.kind === 'password')
+        problem.value = { type: 'nothingForPage' }
+      else
+        toast(errorText(code))
+    }
+    finally {
+      filling.value = null
+    }
+  }
+
+  function entryOf(id: string): EntryView | undefined {
+    return vaults.entries(current.value!.number).value.find(entry => entry.id === id)
+  }
+
+  // From the right-click menu: the user chooses what to fill.
+
+  /** Whether a click on an entry was for this. Not one that nothing can fill. */
+  function pick(id: string): boolean {
+    const entry = entryOf(id)
+    if (!picks.value || !website.value || !entry || entry.kind === 'token')
+      return false
+    if (matching.value.includes(id)) {
+      void fill(id)
+      return true
+    }
+    if (!entry.canEdit)
+      return false
+    // Never at once: the page can look like the right one.
+    asked.value = {
+      number: current.value!.number,
+      entry,
+      website: website.value,
+      fills: true,
+    }
+    return true
+  }
+
+  // Remembering a website.
+
+  let isSaving = false
+
+  /** After a code is on the clipboard: asks whether y3p may fill it here, if that is new. */
+  async function copied(id: string): Promise<void> {
+    const { number } = current.value!
+    const entry = entryOf(id)
+    asked.value = null
+    if (!entry)
+      return
+    // The page can have changed since the popup opened.
+    await look()
+    const isWanted = await deviceSettings.getValue().then(({ rememberWebsites }) => rememberWebsites, () => false)
+    const address = await siteToRemember(entry, tab.value?.url, isWanted)
+    if (address && current.value?.number === number && current.value.open)
+      asked.value = { number, entry, website: address }
+  }
+
+  async function allow(): Promise<void> {
+    if (!asked.value || isSaving)
+      return
+    const question = asked.value
+    isSaving = true
+    try {
+      await vaults.run(question.number, 'addWebsite', question.entry.id, question.website)
+      if (asked.value !== question)
+        return
+      asked.value = null
+      if (question.fills) {
+        const { entry, website } = question
+        // The vault says it only later.
+        await fillOn({
+          ...entry,
+          websites: [
+            ...entry.websites,
+            { address: website, subdomains: false },
+          ],
+        }, website)
+      }
+    }
+    catch (error) {
+      // The question stays, for another try.
+      toast(errorText(codeOf(error)))
+    }
+    finally {
+      isSaving = false
+    }
+  }
+
+  // It names an entry, so it goes with the vault.
+  watch([
+    () => current.value?.number,
+    () => current.value?.open,
+  ], () => {
+    asked.value = null
+    say(null)
+  }, { flush: 'sync' })
+  onScopeDispose(() => clearTimeout(timer))
+
+  void look()
+  // The background worker opened the popup, and says why.
+  takeProblem().then((kept) => {
+    problem.value ??= kept?.problem ?? null
+    askedFor.value = kept?.kind ?? null
+    picks.value = kept?.picks ?? false
+  }, () => {})
+
+  return {
+    website,
+    matching,
+    firstKind,
+    other,
+    problem,
+    filling,
+    outcome,
+    fill,
+    picks,
+    /** Everything that fits is known, and this vault has nothing of this kind. */
+    hasNoMatch: (kind: EntryType) => found.value.has(current.value?.number ?? 0)
+      && !vaults.entries(current.value!.number).value.some(entry => entry.kind === kind && matching.value.includes(entry.id)),
+    pick,
+    asked,
+    copied,
+    allow,
+    refuse: () => void (asked.value = null),
+    /** The way on of its own problem. `false` if it is not from here. */
+    act(given: PopupProblem): boolean {
+      if (given !== problem.value)
+        return false
+      problem.value = null
+      void look()
+      return true
+    },
+  }
+}

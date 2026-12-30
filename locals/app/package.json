@@ -1,0 +1,35 @@
+{
+  "name": "@local/app",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    "./public-suffixes": "./scripts/public-suffixes.mjs",
+    "./stops": "./scripts/stops.mjs",
+    "./*.vue": "./src/*.vue",
+    "./*": "./src/*.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:services": "vitest run --project services",
+    "test:watch": "vitest --project unit",
+    "test:types": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@local/locales": "workspace:*",
+    "@local/ui": "workspace:*",
+    "@y3p/core": "workspace:*",
+    "@y3p/import": "workspace:*",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@local/sync-lab": "workspace:*",
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}

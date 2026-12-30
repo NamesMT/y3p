@@ -1,0 +1,22 @@
+{
+  "name": "@local/sync-lab",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Storage for the tests of sync: a small S3, Google Drive and OneDrive that can lie, and real services. Never published",
+  "exports": {
+    "./fake-drive": "./src/fake-drive.ts",
+    "./fake-onedrive": "./src/fake-onedrive.ts",
+    "./fake-s3": "./src/fake-s3.ts",
+    "./services": "./src/services.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test:types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}

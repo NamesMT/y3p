@@ -1,0 +1,6 @@
+export { default as ChangedElsewhere } from './ChangedElsewhere.vue'
+export { default as CodeFrom } from './CodeFrom.vue'
+export { default as DraftFound } from './DraftFound.vue'
+export { default as EntryForm } from './EntryForm.vue'
+export { default as EntryGone } from './EntryGone.vue'
+export { newValues } from './values'

@@ -1,0 +1,43 @@
+[package]
+name = "y3p-vectors"
+description = "Writes the test vectors in vectors/, never shipped"
+
+version.workspace = true
+
+edition.workspace = true
+
+rust-version.workspace = true
+
+license.workspace = true
+
+repository.workspace = true
+
+publish = false
+
+# It has no unit tests: `crates/y3p-core/tests/vectors.rs` tests what it writes.
+[[bin]]
+name = "y3p-vectors"
+test = false
+
+[dependencies]
+base64ct.workspace = true
+
+hkdf.workspace = true
+
+hmac.workspace = true
+
+serde_json.workspace = true
+
+sha1.workspace = true
+
+sha2.workspace = true
+
+unicode-normalization.workspace = true
+
+y3p-core.workspace = true
+
+[dev-dependencies]
+proptest.workspace = true
+
+[lints]
+workspace = true

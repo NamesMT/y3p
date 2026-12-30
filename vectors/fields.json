@@ -1,0 +1,464 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "merging.md 1: list, a stamp before the end",
+      "input": {
+        "list": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]],
+        "other": [["h:a1a1a1a1a1a1a1a1", "4"]]
+      },
+      "expect": { "covers": true, "joined": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]] }
+    },
+    {
+      "name": "merging.md 1: list, a shorter list",
+      "input": {
+        "list": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]],
+        "other": [["h:b1b1b1b1b1b1b1b1", "7"]]
+      },
+      "expect": { "covers": true, "joined": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]] }
+    },
+    {
+      "name": "merging.md 1: list, a later stamp",
+      "input": {
+        "list": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]],
+        "other": [["h:a1a1a1a1a1a1a1a1", "6"]]
+      },
+      "expect": { "covers": false, "joined": [["h:a1a1a1a1a1a1a1a1", "6"], ["h:b1b1b1b1b1b1b1b1", "7"]] }
+    },
+    {
+      "name": "merging.md 1: list, another device",
+      "input": {
+        "list": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]],
+        "other": [["h:c1c1c1c1c1c1c1c1", "1"]]
+      },
+      "expect": {
+        "covers": false,
+        "joined": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"], ["h:c1c1c1c1c1c1c1c1", "1"]]
+      }
+    },
+    {
+      "name": "merging.md 1: list, join",
+      "input": {
+        "list": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "7"]],
+        "other": [["h:a1a1a1a1a1a1a1a1", "6"], ["h:c1c1c1c1c1c1c1c1", "1"]]
+      },
+      "expect": {
+        "covers": false,
+        "joined": [["h:a1a1a1a1a1a1a1a1", "6"], ["h:b1b1b1b1b1b1b1b1", "7"], ["h:c1c1c1c1c1c1c1c1", "1"]]
+      }
+    },
+    {
+      "name": "list, the empty list is covered by every list",
+      "input": { "list": [["h:a1a1a1a1a1a1a1a1", "5"]], "other": [] },
+      "expect": { "covers": true, "joined": [["h:a1a1a1a1a1a1a1a1", "5"]] }
+    },
+    {
+      "name": "list, the empty list covers itself",
+      "input": { "list": [], "other": [] },
+      "expect": { "covers": true, "joined": [] }
+    },
+    {
+      "name": "list, the empty list covers nothing else",
+      "input": { "list": [], "other": [["h:a1a1a1a1a1a1a1a1", "1"]] },
+      "expect": { "covers": false, "joined": [["h:a1a1a1a1a1a1a1a1", "1"]] }
+    },
+    {
+      "name": "list, each device by itself",
+      "input": {
+        "list": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "1"]],
+        "other": [["h:a1a1a1a1a1a1a1a1", "1"], ["h:b1b1b1b1b1b1b1b1", "2"]]
+      },
+      "expect": { "covers": false, "joined": [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "2"]] }
+    },
+    {
+      "name": "merging.md 3: single, greater stamp",
+      "input": {
+        "a": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+        "b": ["0", ["7", "h:b1b1b1b1b1b1b1b1"], "t:E-mail"]
+      },
+      "expect": { "joined": ["0", ["7", "h:b1b1b1b1b1b1b1b1"], "t:E-mail"] }
+    },
+    {
+      "name": "merging.md 3: single, equal stamps",
+      "input": { "a": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:b"], "b": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:aa"] },
+      "expect": { "joined": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:aa"] }
+    },
+    {
+      "name": "single, equal ticks of two devices",
+      "input": { "a": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:z"], "b": ["0", ["5", "h:b1b1b1b1b1b1b1b1"], "t:a"] },
+      "expect": { "joined": ["0", ["5", "h:b1b1b1b1b1b1b1b1"], "t:a"] }
+    },
+    {
+      "name": "single, null is the greatest value",
+      "input": { "a": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], null], "b": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "t:z"] },
+      "expect": { "joined": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], null] }
+    },
+    {
+      "name": "single, equal stamps with values of two kinds",
+      "input": { "a": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "300"], "b": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "h:"] },
+      "expect": { "joined": ["0", ["5", "h:a1a1a1a1a1a1a1a1"], "h:"] }
+    },
+    {
+      "name": "merging.md 3: history, step 3",
+      "input": {
+        "a": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+            [["8", "h:a1a1a1a1a1a1a1a1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ],
+        "b": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+            [["9", "h:b1b1b1b1b1b1b1b1"], "t:blue", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ]
+      },
+      "expect": {
+        "joined": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+            [["8", "h:a1a1a1a1a1a1a1a1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+            [["9", "h:b1b1b1b1b1b1b1b1"], "t:blue", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ]
+      }
+    },
+    {
+      "name": "merging.md 3: history, step 3, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+            [["8", "h:a1a1a1a1a1a1a1a1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+            [["9", "h:b1b1b1b1b1b1b1b1"], "t:blue", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ]
+      },
+      "expect": { "current": ["9", "h:b1b1b1b1b1b1b1b1"], "replaced": [["5", "h:a1a1a1a1a1a1a1a1"]], "conflict": true }
+    },
+    {
+      "name": "merging.md 3: history, step 4, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+            [["8", "h:a1a1a1a1a1a1a1a1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+            [["9", "h:b1b1b1b1b1b1b1b1"], "t:blue", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+            [
+              ["12", "h:b1b1b1b1b1b1b1b1"],
+              "t:red",
+              [["h:a1a1a1a1a1a1a1a1", "8"], ["h:b1b1b1b1b1b1b1b1", "9"]]
+            ]
+          ]
+        ]
+      },
+      "expect": {
+        "current": ["12", "h:b1b1b1b1b1b1b1b1"],
+        "replaced": [["5", "h:a1a1a1a1a1a1a1a1"], ["8", "h:a1a1a1a1a1a1a1a1"], ["9", "h:b1b1b1b1b1b1b1b1"]],
+        "conflict": false
+      }
+    },
+    {
+      "name": "merging.md 3: history, step 5",
+      "input": {
+        "a": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "8"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          [
+            [
+              ["12", "h:b1b1b1b1b1b1b1b1"],
+              "t:red",
+              [["h:a1a1a1a1a1a1a1a1", "8"], ["h:b1b1b1b1b1b1b1b1", "9"]]
+            ]
+          ]
+        ],
+        "b": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+            [["8", "h:a1a1a1a1a1a1a1a1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ]
+      },
+      "expect": {
+        "joined": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "8"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+          [
+            [
+              ["12", "h:b1b1b1b1b1b1b1b1"],
+              "t:red",
+              [["h:a1a1a1a1a1a1a1a1", "8"], ["h:b1b1b1b1b1b1b1b1", "9"]]
+            ]
+          ]
+        ]
+      }
+    },
+    {
+      "name": "merging.md 3: history, two times red, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["8", "h:a1a1a1a1a1a1a1a1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+            [["9", "h:b1b1b1b1b1b1b1b1"], "t:red", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ]
+      },
+      "expect": { "current": ["9", "h:b1b1b1b1b1b1b1b1"], "replaced": [], "conflict": false }
+    },
+    {
+      "name": "history, one stamp with two values",
+      "input": {
+        "a": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:b", []]]],
+        "b": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:aa", []]]]
+      },
+      "expect": { "joined": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:aa", []]]] }
+    },
+    {
+      "name": "history, one stamp with two seen lists",
+      "input": {
+        "a": [
+          "1",
+          [],
+          [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:a1a1a1a1a1a1a1a1", "4"], ["h:b1b1b1b1b1b1b1b1", "3"]]]]
+        ],
+        "b": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:a1a1a1a1a1a1a1a1", "4"]]]]]
+      },
+      "expect": {
+        "joined": [
+          "1",
+          [],
+          [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:a1a1a1a1a1a1a1a1", "4"], ["h:b1b1b1b1b1b1b1b1", "3"]]]]
+        ]
+      }
+    },
+    {
+      "name": "history, one stamp: a longer seen list is greater",
+      "input": {
+        "a": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:b1b1b1b1b1b1b1b1", "9"]]]]],
+        "b": [
+          "1",
+          [],
+          [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:a1a1a1a1a1a1a1a1", "4"], ["h:b1b1b1b1b1b1b1b1", "3"]]]]
+        ]
+      },
+      "expect": {
+        "joined": [
+          "1",
+          [],
+          [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:a1a1a1a1a1a1a1a1", "4"], ["h:b1b1b1b1b1b1b1b1", "3"]]]]
+        ]
+      }
+    },
+    {
+      "name": "history, one stamp: the value counts before the seen list",
+      "input": {
+        "a": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:b", []]]],
+        "b": [
+          "1",
+          [],
+          [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:a1a1a1a1a1a1a1a1", "4"], ["h:b1b1b1b1b1b1b1b1", "3"]]]]
+        ]
+      },
+      "expect": { "joined": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:b", []]]] }
+    },
+    {
+      "name": "history, equal ticks of two devices",
+      "input": {
+        "a": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", []]]],
+        "b": ["1", [], [[["5", "h:b1b1b1b1b1b1b1b1"], "t:a", []]]]
+      },
+      "expect": {
+        "joined": ["1", [], [[["5", "h:a1a1a1a1a1a1a1a1"], "t:a", []], [["5", "h:b1b1b1b1b1b1b1b1"], "t:a", []]]]
+      }
+    },
+    {
+      "name": "history, each side has cleared something",
+      "input": {
+        "a": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "2"]],
+          [[["4", "h:b1b1b1b1b1b1b1b1"], "t:b", []]]
+        ],
+        "b": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "3"], ["h:b1b1b1b1b1b1b1b1", "8"]],
+          [[["10", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:b1b1b1b1b1b1b1b1", "4"]]]]
+        ]
+      },
+      "expect": {
+        "joined": [
+          "1",
+          [["h:a1a1a1a1a1a1a1a1", "9"], ["h:b1b1b1b1b1b1b1b1", "8"]],
+          [[["10", "h:a1a1a1a1a1a1a1a1"], "t:a", [["h:b1b1b1b1b1b1b1b1", "4"]]]]
+        ]
+      }
+    },
+    {
+      "name": "history, everything is cleared",
+      "input": {
+        "a": ["1", [["h:a1a1a1a1a1a1a1a1", "9"]], []],
+        "b": ["1", [], [[["9", "h:a1a1a1a1a1a1a1a1"], "t:a", []]]]
+      },
+      "expect": { "joined": ["1", [["h:a1a1a1a1a1a1a1a1", "9"]], []] }
+    },
+    {
+      "name": "history, no version, reading",
+      "input": { "history": ["1", [["h:a1a1a1a1a1a1a1a1", "9"]], []] },
+      "expect": { "current": null, "replaced": [], "conflict": false }
+    },
+    {
+      "name": "history, a version does not replace itself, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", [["h:a1a1a1a1a1a1a1a1", "5"]]],
+            [["6", "h:b1b1b1b1b1b1b1b1"], "t:y", []]
+          ]
+        ]
+      },
+      "expect": { "current": ["6", "h:b1b1b1b1b1b1b1b1"], "replaced": [], "conflict": true }
+    },
+    {
+      "name": "history, the current version is replaced by an older one, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", [["h:b1b1b1b1b1b1b1b1", "6"]]],
+            [["6", "h:b1b1b1b1b1b1b1b1"], "t:y", []]
+          ]
+        ]
+      },
+      "expect": { "current": ["6", "h:b1b1b1b1b1b1b1b1"], "replaced": [["6", "h:b1b1b1b1b1b1b1b1"]], "conflict": false }
+    },
+    {
+      "name": "history, two versions that replace each other are no conflict, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["5", "h:a1a1a1a1a1a1a1a1"], "t:x", [["h:b1b1b1b1b1b1b1b1", "6"]]],
+            [["6", "h:b1b1b1b1b1b1b1b1"], "t:y", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+          ]
+        ]
+      },
+      "expect": {
+        "current": ["6", "h:b1b1b1b1b1b1b1b1"],
+        "replaced": [["5", "h:a1a1a1a1a1a1a1a1"], ["6", "h:b1b1b1b1b1b1b1b1"]],
+        "conflict": false
+      }
+    },
+    {
+      "name": "history, a seen list covers earlier ones, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["1", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+            [["2", "h:a1a1a1a1a1a1a1a1"], "t:y", []],
+            [["3", "h:b1b1b1b1b1b1b1b1"], "t:z", [["h:a1a1a1a1a1a1a1a1", "2"]]]
+          ]
+        ]
+      },
+      "expect": {
+        "current": ["3", "h:b1b1b1b1b1b1b1b1"],
+        "replaced": [["1", "h:a1a1a1a1a1a1a1a1"], ["2", "h:a1a1a1a1a1a1a1a1"]],
+        "conflict": false
+      }
+    },
+    {
+      "name": "history, first and last are equal, reading",
+      "input": {
+        "history": [
+          "1",
+          [],
+          [
+            [["1", "h:a1a1a1a1a1a1a1a1"], "t:x", []],
+            [["2", "h:b1b1b1b1b1b1b1b1"], "t:y", []],
+            [["3", "h:c1c1c1c1c1c1c1c1"], "t:x", []]
+          ]
+        ]
+      },
+      "expect": { "current": ["3", "h:c1c1c1c1c1c1c1c1"], "replaced": [], "conflict": true }
+    },
+    {
+      "name": "merging.md 3: mark",
+      "input": { "a": ["2", ["7", "h:2222222222222222", "900"]], "b": ["2", ["9", "h:1111111111111111", "950"]] },
+      "expect": { "joined": ["2", ["9", "h:1111111111111111", "950"]] }
+    },
+    {
+      "name": "mark, the fingerprint counts before the date",
+      "input": { "a": ["2", ["9", "h:2222222222222222", "900"]], "b": ["2", ["9", "h:1111111111111111", "950"]] },
+      "expect": { "joined": ["2", ["9", "h:2222222222222222", "900"]] }
+    },
+    {
+      "name": "merging.md 3: items, stays removed",
+      "input": {
+        "a": ["3", [["t:https://a.example", ["5", "h:a1a1a1a1a1a1a1a1"], "0"]]],
+        "b": ["3", [["t:https://a.example", ["7", "h:b1b1b1b1b1b1b1b1"], null]]]
+      },
+      "expect": { "joined": ["3", [["t:https://a.example", ["7", "h:b1b1b1b1b1b1b1b1"], null]]] }
+    },
+    {
+      "name": "merging.md 3: items, added again",
+      "input": {
+        "a": ["3", [["t:https://a.example", ["7", "h:b1b1b1b1b1b1b1b1"], null]]],
+        "b": ["3", [["t:https://a.example", ["9", "h:a1a1a1a1a1a1a1a1"], "1"]]]
+      },
+      "expect": { "joined": ["3", [["t:https://a.example", ["9", "h:a1a1a1a1a1a1a1a1"], "1"]]] }
+    },
+    {
+      "name": "items, equal stamps",
+      "input": {
+        "a": ["3", [["t:https://a.example", ["5", "h:a1a1a1a1a1a1a1a1"], "1"]]],
+        "b": ["3", [["t:https://a.example", ["5", "h:a1a1a1a1a1a1a1a1"], null]]]
+      },
+      "expect": { "joined": ["3", [["t:https://a.example", ["5", "h:a1a1a1a1a1a1a1a1"], null]]] }
+    },
+    {
+      "name": "items, in the order of encoded keys",
+      "input": {
+        "a": ["3", [["t:aa", ["1", "h:a1a1a1a1a1a1a1a1"], "0"]]],
+        "b": ["3", [["t:b", ["1", "h:b1b1b1b1b1b1b1b1"], "1"]]]
+      },
+      "expect": {
+        "joined": ["3", [["t:b", ["1", "h:b1b1b1b1b1b1b1b1"], "1"], ["t:aa", ["1", "h:a1a1a1a1a1a1a1a1"], "0"]]]
+      }
+    },
+    {
+      "name": "different kinds, single and history",
+      "input": { "a": ["0", ["9", "h:b1b1b1b1b1b1b1b1"], null], "b": ["1", [], []] },
+      "expect": { "joined": ["1", [], []] }
+    },
+    {
+      "name": "different kinds, history and mark",
+      "input": { "a": ["1", [], []], "b": ["2", "0"] },
+      "expect": { "joined": ["2", "0"] }
+    },
+    {
+      "name": "different kinds, mark and items",
+      "input": { "a": ["2", "0"], "b": ["3", []] },
+      "expect": { "joined": ["3", []] }
+    }
+  ]
+}

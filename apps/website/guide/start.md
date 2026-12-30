@@ -1,0 +1,68 @@
+# Get started
+
+## Choose an app {#choose-an-app}
+
+| App | Who it is for |
+|---|---|
+| **Chrome extension** | Chrome 157 or later on a computer. Only it can [fill in websites](./fill.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
+| **Web app** | Phones, Firefox and Safari, or if you can’t install the extension. On an iPhone or iPad, or in Safari on a Mac, install it **before** you make a vault. [Install the web app](./web.md#install) |
+
+**Do you have a vault already?** Get the app first. Then, on its first page, choose:
+
+- **Restore a backup**, if you have a backup file and its kit. [How to restore](./backup.md#restore)
+- **Join a synced vault**, if you sync it. [With another device](./sync.md#another-device), or [without one](./sync.md#no-device-left)
+
+## Load it from a folder {#load-it-from-a-folder}
+
+The extension isn’t in the Chrome Web Store yet. Download `y3p-extension-<version>.zip` from the [releases](https://github.com/NamesMT/y3p/releases), or [make it yourself](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md).
+
+1. Unpack the zip to a place that stays, such as `C:\y3p` on Windows. Chrome reads the files there at every start.
+2. Open `chrome://extensions`, and turn on **Developer mode** at the top right. Leave it on: without it, Chrome turns y3p off.
+3. Press **Load unpacked**, and choose the folder that has `manifest.json` in it.
+4. Check the id under the name “y3p authenticator - official”. It must be `jdinbnhdmjdijmhglhphihcplkpapakl`. It is the same wherever the folder is, and your vaults belong to it.
+5. Press the puzzle piece in the toolbar, and pin y3p.
+6. Press the y3p button in the toolbar, then **Set up y3p**. The first page opens.
+
+## Create your first vault {#first-run}
+
+From here, the extension and the web app are the same.
+
+1. Choose a look, and press **Create a vault**.
+2. Give the vault and this device a name.
+3. Type a master password twice. 5 random words are a good one. **Nobody can reset it.**
+4. To keep codes and passwords apart, turn on **Set up a separate passwords vault next**. That vault needs another password, and its own kit and backup.
+5. Press **Create vault**.
+
+## Save your kit {#save-your-kit}
+
+A recovery kit is a code on paper. Without it, a backup opens only on this device, even if you know your master password.
+
+1. Choose **Normal** or **Strict**, and press **Show my kit**. A normal kit helps if you forget your password. A strict one always needs the password too. [Compare them](./backup.md#save-your-kit)
+2. Press **Print kit**, or write the code down.
+3. Press **I saved it**, type the group that y3p asks for, and press **Confirm**.
+
+## Add your first entry {#first-entry}
+
+1. Press the plus button beside the search field.
+2. Type a **Name** and the **Setup key** that the website shows.
+3. Press **Save**.
+
+You can also [scan a QR code](./import.md#qr-code) or [bring your codes and passwords from another app](./import.md). For a password, open **Passwords** first.
+
+To copy an entry, click it in the popup of the extension, or tap it in the list on a phone. In a wide window, click it and press **Copy**.
+
+## Make a backup {#make-a-backup}
+
+[Export a backup](./backup.md#export) now, before you rely on y3p. You are done when you see **Backup saved**. Keep the file and the kit in different places, away from this device.
+
+Next, you can [set up sync](./sync.md).
+
+## Update the extension {#update}
+
+::: warning Never press Remove
+**Remove** in Chrome deletes your vaults and everything else that y3p has on this computer.
+:::
+
+1. [Export a backup](./backup.md#export).
+2. Replace the files in the folder of y3p with those of the new [release](https://github.com/NamesMT/y3p/releases).
+3. Open `chrome://extensions`, and press the round arrow on the card of y3p.

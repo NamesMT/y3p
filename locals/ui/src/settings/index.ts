@@ -1,0 +1,6 @@
+export { default as FillingSettings } from './FillingSettings.vue'
+export { themeOf } from './look'
+export { default as LookSettings } from './LookSettings.vue'
+export { default as MovingSettings } from './MovingSettings.vue'
+export { default as Settings } from './Settings.vue'
+export { default as UnlockingSettings } from './UnlockingSettings.vue'

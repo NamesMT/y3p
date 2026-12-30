@@ -1,0 +1,57 @@
+{
+  "name": "y3p--mono",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "packageManager": "pnpm@12.30.1",
+  "description": "Yep, another authenticator, cross-platform: a vault for 2FA codes, passwords and tokens",
+  "license": "MIT",
+  "engines": {
+    "node": ">=26.0.0"
+  },
+  "scripts": {
+    "lint": "turbo run lint lint:root",
+    "lint:root": "eslint . --ignore-pattern \"apps/*/\" --ignore-pattern \"locals/*/\" --ignore-pattern \"packages/*/\"",
+    "lint:fix": "eslint . --fix",
+    "test": "turbo run test",
+    "test:browser": "turbo run test:browser",
+    "test:build": "turbo run test:build",
+    "test:types": "turbo run test:types",
+    "quickcheck": "turbo run lint lint:root test:types --continue",
+    "check": "pnpm run check:js && pnpm run rust:check",
+    "check:js": "node scripts/verify-release.mjs && node scripts/verify-lint.mjs && turbo run lint lint:root test:types test build test:build --continue",
+    "rust:check": "pnpm run \"/^rust:check:/\"",
+    "rust:check:format": "cargo fmt --all --check",
+    "rust:check:deny": "cargo deny check",
+    "rust:check:scripts": "node scripts/verify-require-tests.mjs",
+    "rust:check:build": "node scripts/verify-test-tools.mjs && cargo clippy --workspace --all-targets --locked -- -D warnings && cargo clippy -p y3p-wasm -p y3p-import -p y3p-import-wasm --locked --target wasm32-unknown-unknown -- -D warnings && cargo nextest run --workspace --locked && cargo test --workspace --exclude y3p-wasm --exclude y3p-import-wasm --doc --locked && cargo run --quiet --locked -p y3p-vectors -- --check && node scripts/wasm-bindgen.mjs && node scripts/require-tests.mjs --native \"cargo nextest list --workspace --exclude y3p-vectors --exclude y3p-server --locked --message-format json\" --one-sided \"y3p-core/vectors every_file_has_a_test\" --one-sided \"y3p-core/y3p_core field::tests::writing_over_many_open_versions_is_fast\" cargo test --workspace --exclude y3p-wasm --exclude y3p-import-wasm --exclude y3p-vectors --exclude y3p-server --lib --tests --locked --target wasm32-unknown-unknown --config profile.dev.debug=0 && cargo +1.88 check -p y3p-core -p y3p-wasm -p y3p-import -p y3p-import-wasm --lib --locked && cargo +1.89 check -p y3p-server --locked",
+    "rust:check:fuzz": "pnpm run fuzz:check",
+    "fuzz": "node scripts/fuzz.mjs",
+    "fuzz:check": "pnpm run \"/^fuzz:check:/\"",
+    "fuzz:check:core": "cd crates/y3p-core/fuzz && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked",
+    "fuzz:check:import": "cd crates/y3p-import/fuzz && cargo fmt --check && cargo clippy --all-targets --locked -- -D warnings && cargo test --locked",
+    "build": "turbo run build",
+    "build:core": "turbo run build:wasm",
+    "wasm-bindgen": "node scripts/wasm-bindgen.mjs",
+    "release:check": "node scripts/release-target.mjs",
+    "prepare": "simple-git-hooks"
+  },
+  "devDependencies": {
+    "@antfu/eslint-config": "catalog:",
+    "@types/node": "catalog:",
+    "eslint": "catalog:",
+    "lint-staged": "catalog:",
+    "publint": "catalog:",
+    "repo-release": "catalog:",
+    "semver": "catalog:",
+    "simple-git-hooks": "catalog:",
+    "turbo": "catalog:",
+    "typescript": "catalog:"
+  },
+  "simple-git-hooks": {
+    "pre-commit": "pnpm lint-staged"
+  },
+  "lint-staged": {
+    "*": "eslint --fix"
+  }
+}

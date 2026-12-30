@@ -1,0 +1,661 @@
+//! Random devices with one vault. Every step is a case of vectors/README.md, which the core
+//! does at once, and the second reader afterwards. `saved` in its result is what the device
+//! goes on with, so both must also seal the same bytes.
+
+use std::collections::{BTreeMap, BTreeSet};
+
+use proptest::prelude::*;
+use proptest::strategy::ValueTree;
+use proptest::test_runner::TestRunner;
+use serde_json::{Value as Json, json};
+use y3p_core::crypto::VaultKey;
+use y3p_core::{Entry, Field, Shared, decode_body, fingerprint, open_file};
+
+use crate::bodies::{body, encoded};
+use crate::notation::unhex;
+use crate::run::{VAULT, run};
+use crate::{Source, hex};
+
+const MINUTE: u64 = 60_000;
+const DAY: u64 = 24 * 60 * MINUTE;
+/// 2027-01-01.
+const START: u64 = 1_798_761_600_000;
+
+/// Random numbers that are the same for the same seed (SplitMix64).
+struct Random(u64);
+
+impl Random {
+    fn next(&mut self) -> u64 {
+        self.0 = self.0.wrapping_add(0x9e37_79b9_7f4a_7c15);
+        let z = (self.0 ^ (self.0 >> 30)).wrapping_mul(0xbf58_476d_1ce4_e5b9);
+        let z = (z ^ (z >> 27)).wrapping_mul(0x94d0_49bb_1331_11eb);
+        z ^ (z >> 31)
+    }
+
+    fn below(&mut self, count: usize) -> usize {
+        usize::try_from(self.next() % u64::try_from(count).unwrap()).unwrap()
+    }
+
+    fn percent(&mut self, chance: u64) -> bool {
+        self.next() % 100 < chance
+    }
+
+    fn pick<T: Clone>(&mut self, from: &[T]) -> Option<T> {
+        (!from.is_empty()).then(|| from[self.below(from.len())].clone())
+    }
+
+    fn hex(&mut self, length: usize) -> String {
+        let mut bytes: Vec<u8> = vec![];
+        while bytes.len() < length {
+            bytes.extend(self.next().to_be_bytes());
+        }
+        hex(&bytes[..length])
+    }
+}
+
+fn key() -> Vec<u8> {
+    (0x20..0x40).collect()
+}
+
+/// Shared contents of a file of the vault.
+fn look(file: &str) -> Shared {
+    let key = VaultKey::from_bytes(&key()).unwrap();
+    let (header, contents) = open_file(&unhex(file), &key, None).unwrap();
+    decode_body(&contents, 1, header.device).unwrap().0
+}
+
+struct Device {
+    /// `input.vault` of the next step.
+    saved: Json,
+    /// How far its clock is ahead.
+    ahead_ms: u64,
+    knows_storage_time: bool,
+}
+
+/// One step, for both implementations.
+pub struct Step {
+    pub area: &'static str,
+    pub input: Json,
+    pub result: Json,
+}
+
+pub struct World {
+    random: Random,
+    runner: TestRunner,
+    now_ms: u64,
+    devices: Vec<Device>,
+    storage: BTreeMap<String, String>,
+    /// Every file that was once saved or exported, with the id of its device.
+    old: Vec<(String, String)>,
+    pub steps: Vec<Step>,
+    /// How often each thing happened.
+    pub counts: BTreeMap<String, usize>,
+}
+
+fn text(json: &Json) -> &str {
+    json.as_str().unwrap()
+}
+
+impl World {
+    pub fn new(seed: u64, runner: TestRunner) -> Self {
+        let mut world = Self {
+            random: Random(seed),
+            runner,
+            now_ms: START,
+            devices: vec![],
+            storage: BTreeMap::new(),
+            old: vec![],
+            steps: vec![],
+            counts: BTreeMap::new(),
+        };
+        let shared = json!({ "1": {}, "2": [], "3": [], "4": [] });
+        let notes = json!({ "1": [], "2": [], "3": "0", "4": "0" });
+        let first = json!({
+            "device_id": world.random.hex(8), "sequence": "1", "salt": "01",
+            "shared": shared, "notes": notes,
+        });
+        let name = json!({ "rename_device": "First" });
+        let result = world.run("edit", json!({ "vault": first, "do": name }), 0);
+        world.add(result["saved"].clone());
+        world.act_until(1);
+        world
+    }
+
+    fn count(&mut self, what: impl Into<String>) {
+        *self.counts.entry(what.into()).or_default() += 1;
+    }
+
+    /// Does a step with the core, and keeps it for the second reader.
+    fn run(&mut self, area: &'static str, mut input: Json, now_ms: u64) -> Json {
+        input["time_ms"] = now_ms.to_string().into();
+        input["seal"] = self.random.hex(56).into();
+        let result = run(area, input.clone()).unwrap();
+        match result.get("error") {
+            Some(error) => self.count(format!("{area}: {}", text(error))),
+            None => self.count(area),
+        }
+        if let Some(file) = result["saved"].get("file") {
+            let device = text(&result["saved"]["device_id"]).to_owned();
+            self.old.push((device, text(file).to_owned()));
+        }
+        self.steps.push(Step {
+            area,
+            input,
+            result: result.clone(),
+        });
+        result
+    }
+
+    /// A step of a device, which saves the result.
+    fn step(&mut self, at: usize, area: &'static str, mut input: Json) -> Json {
+        let device = &self.devices[at];
+        input["vault"] = device.saved.clone();
+        if device.knows_storage_time {
+            input["storage_ms"] = self.now_ms.to_string().into();
+        }
+        let result = self.run(area, input, self.now_ms + device.ahead_ms);
+        if let Some(saved) = result.get("saved") {
+            let mut saved = saved.clone();
+            if saved.get("file").is_none() {
+                saved["file"] = self.devices[at].saved["file"].clone();
+            }
+            self.devices[at].saved = cleaned(saved);
+        }
+        result
+    }
+
+    fn add(&mut self, saved: Json) {
+        // Some clocks are a little ahead, and few of them too far.
+        let ahead_ms = match self.random.below(8) {
+            0..=4 => 0,
+            5 | 6 => self.random.next() % DAY,
+            _ => 3 * DAY,
+        };
+        let knows_storage_time = self.random.percent(40);
+        self.devices.push(Device {
+            saved: cleaned(saved),
+            ahead_ms,
+            knows_storage_time,
+        });
+    }
+
+    fn shared(&self, at: usize) -> Shared {
+        look(text(&self.devices[at].saved["file"]))
+    }
+
+    fn id(&self, at: usize) -> String {
+        text(&self.devices[at].saved["device_id"]).to_owned()
+    }
+
+    /// Random things, until there are this many steps.
+    pub fn act_until(&mut self, steps: usize) {
+        while self.steps.len() < steps {
+            self.now_ms += match self.random.below(6) {
+                0..=2 => self.random.next() % MINUTE,
+                3 | 4 => self.random.next() % (60 * MINUTE),
+                _ => self.random.next() % DAY,
+            };
+            let at = self.random.below(self.devices.len());
+            match self.random.below(100) {
+                0..=37 => self.edit(at),
+                38 | 39 => self.clean_up(at),
+                40..=74 => self.sync(at),
+                75..=78 => self.export(at),
+                79..=81 => self.add_device(),
+                82..=83 => self.copy_device(at),
+                84..=85 => self.go_back(at),
+                86..=89 => self.spoil(),
+                90..=93 => self.bring_back(at),
+                94..=95 => self.leave(at),
+                96..=97 => self.remove(at),
+                _ => self.forge(),
+            }
+        }
+    }
+
+    /// One edit. Sometimes it is refused.
+    fn edit(&mut self, at: usize) {
+        let shared = self.shared(at);
+        let entries: Vec<_> = shared.entries.iter().collect();
+        let action = match self.random.pick(&entries) {
+            Some((id, entry)) if !self.random.percent(25) => self.edit_of(&hex(&id.0), entry),
+            _ => self.other_edit(),
+        };
+        self.step(at, "edit", json!({ "do": action }));
+    }
+
+    fn other_edit(&mut self) -> Json {
+        let name = self.word();
+        match self.random.below(13) {
+            12 => self.import(),
+            0 => json!({ "rename_vault": name }),
+            1 => json!({ "rename_device": name }),
+            2 => json!({ "new_kit": { "type": 2, "random": self.random.hex(4) } }),
+            3 => json!({ "new_kit": {
+                "type": 1,
+                "recovery_code": self.random.hex(16),
+                "slot_salt": self.random.hex(32),
+                "nonce": self.random.hex(24),
+                "random": self.random.hex(4),
+            } }),
+            _ => {
+                let kind = 1 + self.random.below(3);
+                let mut changes = vec![json!({ "field": 1, "value": format!("t:{name}") })];
+                let secret = self.change(kind, true);
+                changes.push(secret);
+                json!({ "add": { "id": self.random.hex(16), "type": kind, "changes": changes } })
+            }
+        }
+    }
+
+    /// So many entries that removing them is a large removal.
+    fn import(&mut self) -> Json {
+        let entries: Vec<_> = (0..12)
+            .map(|_| {
+                let changes = [
+                    json!({ "field": 1, "value": format!("t:{}", self.random.hex(4)) }),
+                    self.change(2, true),
+                ];
+                json!({ "id": self.random.hex(16), "type": 2, "changes": changes })
+            })
+            .collect();
+        json!({ "import": entries })
+    }
+
+    /// Puts most entries in the trash, and erases some.
+    fn clean_up(&mut self, at: usize) {
+        let shared = self.shared(at);
+        for (id, entry) in shared.entries.iter().take(20) {
+            if entry.in_trash() || self.random.percent(5) {
+                continue;
+            }
+            self.step(at, "edit", json!({ "do": { "trash": hex(&id.0) } }));
+            if self.random.percent(50) {
+                self.step(at, "edit", json!({ "do": { "erase": hex(&id.0) } }));
+            }
+        }
+    }
+
+    /// One of a few words, so that values are often equal.
+    fn word(&mut self) -> String {
+        ["red", "blue", "green", "black", "white"][self.random.below(5)].to_owned()
+    }
+
+    /// A value for an entry of this type.
+    fn change(&mut self, kind: usize, secret: bool) -> Json {
+        let word = format!("t:{}", self.word());
+        if secret || self.random.percent(50) {
+            return match kind {
+                1 => {
+                    let secret = format!("h:{}", hex(word.as_bytes()));
+                    json!({ "field": 6, "value": [secret, "1", "6", "30"] })
+                }
+                3 => json!({ "field": 8, "value": word }),
+                _ => json!({ "field": 7, "value": word }),
+            };
+        }
+        match self.random.below(6) {
+            0 => json!({ "field": 1, "value": word }),
+            1 => json!({ "field": 2, "value": word }),
+            2 => json!({ "field": 2, "value": null }),
+            3 => json!({ "field": 4, "value": self.random.below(360).to_string() }),
+            4 => json!({ "field": 5, "value": word }),
+            _ => {
+                let address = format!("https://{}.example", self.word());
+                let value = [json!("0"), json!("1"), Json::Null][self.random.below(3)].clone();
+                json!({ "address": address, "value": value })
+            }
+        }
+    }
+
+    fn edit_of(&mut self, id: &str, entry: &Entry) -> Json {
+        if entry.in_trash() {
+            let action = ["restore", "erase", "erase", "trash"][self.random.below(4)];
+            return json!({ action: id });
+        }
+        let histories: Vec<_> = { entry.fields.iter() }
+            .filter_map(|(number, field)| match field {
+                Field::History(history) => Some((*number, history)),
+                _ => None,
+            })
+            .collect();
+        let kind = usize::try_from(entry.kind).unwrap_or(2);
+        match (self.random.below(12), self.random.pick(&histories)) {
+            (0, Some((field, _))) => json!({ "clear": { "id": id, "field": field } }),
+            (1 | 2, Some((field, history))) if (5..=8).contains(&field) => {
+                let stamps: Vec<_> = history
+                    .unreplaced()
+                    .iter()
+                    .map(|(stamp, _)| **stamp)
+                    .collect();
+                let Some(stamp) = self.random.pick(&stamps) else {
+                    return json!({ "trash": id });
+                };
+                let version = json!([
+                    stamp.tick.to_string(),
+                    format!("h:{}", hex(&stamp.device.0))
+                ]);
+                json!({ "pick": { "id": id, "field": field, "version": version } })
+            }
+            (3 | 4, _) => json!({ "trash": id }),
+            _ => {
+                let change = self.change(kind, false);
+                json!({ "change": { "id": id, "changes": [change] } })
+            }
+        }
+    }
+
+    /// The files that a device reads: some are left out, and some are older ones.
+    fn read(&mut self) -> (Vec<Json>, Option<Vec<String>>) {
+        let listed: Vec<_> = self.storage.keys().cloned().collect();
+        let mut files = vec![];
+        for (device, file) in self.storage.clone() {
+            if self.random.percent(5) {
+                continue;
+            }
+            files.push(json!({ "device_id": device, "file": file }));
+        }
+        let is_known = !self.random.percent(10);
+        (files, is_known.then_some(listed))
+    }
+
+    fn round(&mut self, at: usize) -> Option<()> {
+        let (files, listed) = self.read();
+        let mut input = json!({ "files": files, "new_id": self.random.hex(8) });
+        if let Some(listed) = listed {
+            input["listed"] = json!(listed);
+        }
+        if self.random.percent(20) {
+            let removed = self.shared(at).devices.into_iter();
+            let removed = removed.filter(|(_, record)| record.contains_key(&4));
+            input["wanted"] = removed.map(|(id, _)| hex(&id)).collect();
+        }
+        let mut answers = vec![];
+        for _ in 0..4 {
+            input["answers"] = json!(answers);
+            let result = self.step(at, "round", input.clone());
+            for report in result["reports"].as_array().into_iter().flatten() {
+                self.count(text(&report[0]));
+            }
+            let outcome = result
+                .get("outcome")
+                .map_or("error", |outcome| text(outcome));
+            self.count(format!("round: {outcome}"));
+            match outcome {
+                "complete" => return Some(()),
+                "waits" => {
+                    for asked in result["asked"].as_array().unwrap() {
+                        let keep = self.random.percent(50);
+                        answers.push(json!({ "id": asked[0], "shown": asked[1], "keep": keep }));
+                    }
+                }
+                _ => return None,
+            }
+        }
+        None
+    }
+
+    /// A round and an upload, with everything that can go wrong between them.
+    fn sync(&mut self, at: usize) {
+        if self.devices[at].saved["removed"] == true || self.round(at).is_none() {
+            return;
+        }
+        let need = self.step(at, "upload", json!({}));
+        if need["upload"] != "now" && self.random.percent(80) {
+            return;
+        }
+        let device = self.id(at);
+        let stored = self.storage.get(&device).cloned();
+        let stored = stored.map(|file| json!({ "device_id": device, "file": file }));
+        let next = self.step(at, "upload", json!({ "do": "check", "stored": stored }));
+        match next["next"].as_str() {
+            Some("continue") => {}
+            Some("round") if self.round(at).is_some() => {}
+            _ => return,
+        }
+        self.step(at, "upload", json!({ "do": "start" }));
+        if self.random.percent(10) {
+            return;
+        }
+        self.arrive(at);
+        if !self.random.percent(10) {
+            self.step(at, "upload", json!({ "do": "finish" }));
+        }
+    }
+
+    fn arrive(&mut self, at: usize) {
+        let file = text(&self.devices[at].saved["file"]).to_owned();
+        self.storage.insert(self.id(at), file);
+    }
+
+    fn export(&mut self, at: usize) {
+        self.step(at, "upload", json!({ "do": "export" }));
+        let file = text(&self.devices[at].saved["file"]).to_owned();
+        self.old.push((self.id(at), file));
+    }
+
+    /// A new device joins, or restores an old file.
+    fn add_device(&mut self) {
+        if self.devices.len() >= 6 {
+            // It is never seen again.
+            let gone = self.random.below(self.devices.len());
+            self.devices.remove(gone);
+        }
+        let mut input = json!({
+            "vault_key": hex(&key()),
+            "device_id": self.random.hex(8),
+            "device_name": self.word(),
+        });
+        if self.random.percent(50) {
+            let (device, file) = self.random.pick(&self.old).unwrap();
+            input["backup"] = json!({ "device_id": device, "file": file });
+        } else {
+            let (files, listed) = self.read();
+            input["files"] = json!(files);
+            if let Some(listed) = listed {
+                input["listed"] = json!(listed);
+            }
+        }
+        let result = self.run("restore", input, self.now_ms);
+        if let Some(saved) = result.get("saved") {
+            self.add(saved.clone());
+        }
+    }
+
+    fn copy_device(&mut self, at: usize) {
+        self.count("copied device");
+        let saved = self.devices[at].saved.clone();
+        self.add(saved);
+    }
+
+    /// Its disk is that of an older image.
+    fn go_back(&mut self, at: usize) {
+        let device = self.id(at);
+        let own: Vec<_> = { self.old.iter() }
+            .filter(|(of, _)| *of == device)
+            .cloned()
+            .collect();
+        if let Some((_, file)) = self.random.pick(&own) {
+            self.count("older disk");
+            let mark = ["none", "started", "finished"][self.random.below(3)];
+            let saved = json!({ "device_id": device, "file": file, "mark": mark });
+            self.devices[at].saved = cleaned(saved);
+        }
+    }
+
+    /// Storage loses, damages or brings back a file.
+    fn spoil(&mut self) {
+        let places: Vec<_> = self.storage.keys().cloned().collect();
+        let Some(place) = self.random.pick(&places) else {
+            return;
+        };
+        self.count("spoiled file");
+        let old: Vec<_> = { self.old.iter() }
+            .filter(|(of, _)| *of == place)
+            .map(|(_, file)| file.clone())
+            .collect();
+        match (self.random.below(4), self.random.pick(&old)) {
+            (0, _) => {
+                self.storage.remove(&place);
+            }
+            (1, _) => {
+                let file = self.storage.get_mut(&place).unwrap();
+                file.truncate(1000);
+            }
+            (2, _) => {
+                let file = self.storage.get_mut(&place).unwrap();
+                file.replace_range(8..12, "0001");
+            }
+            (_, Some(file)) => {
+                self.storage.insert(place, file);
+            }
+            _ => {}
+        }
+    }
+
+    /// Compares with an old file, and brings back all that can be.
+    fn bring_back(&mut self, at: usize) {
+        let (device, file) = self.random.pick(&self.old).unwrap();
+        let copy = json!({ "device_id": device, "file": file });
+        let found = self.step(at, "compare", json!({ "copy": copy }));
+        let Some(differences) = found["differences"].as_array() else {
+            return;
+        };
+        let mut picks = vec![];
+        for difference in differences {
+            if difference["can_take"] == true && self.random.percent(60) {
+                let mut pick = json!({ "id": difference["id"] });
+                if self.random.percent(30)
+                    && let Some(Json::Array(fields)) = difference.get("fields")
+                    && let Some(mut field) = self.random.pick(fields)
+                {
+                    field.as_object_mut().unwrap().remove("earlier");
+                    pick["fields"] = json!([field]);
+                }
+                picks.push(pick);
+            }
+        }
+        if !picks.is_empty() {
+            self.count("brought back");
+        }
+        self.step(at, "compare", json!({ "copy": copy, "picks": picks }));
+        let mark = found["mark"].clone();
+        self.step(at, "compare", json!({ "mark": mark }));
+    }
+
+    /// The device leaves this storage, with a notice.
+    fn leave(&mut self, at: usize) {
+        let action = ["moved", "fresh keys"][self.random.below(2)];
+        let result = self.step(at, "upload", json!({ "do": action }));
+        if result.get("saved").is_some() {
+            self.step(at, "upload", json!({ "do": "start" }));
+            self.arrive(at);
+        }
+    }
+
+    fn remove(&mut self, at: usize) {
+        let known: Vec<_> = { self.devices.iter() }
+            .map(|device| text(&device.saved["device_id"]).to_owned())
+            .collect();
+        let other = self.random.pick(&known).unwrap();
+        // Nothing changes then, and the spec leaves it open whether that is saved.
+        let record = self.shared(at).devices.remove(&unhex(&other));
+        if record.is_some_and(|record| record.contains_key(&4)) {
+            return;
+        }
+        self.step(at, "edit", json!({ "do": { "remove_device": other } }));
+    }
+
+    /// Whoever has the vault key writes a file with anything in it.
+    fn forge(&mut self) {
+        self.count("forged file");
+        let mut contents = vec![];
+        // The last ticks would end all edits. The vectors have that.
+        while contents.is_empty() || contents.windows(7).any(|bytes| bytes == LAST_TICKS) {
+            contents = encoded(&body().new_tree(&mut self.runner).unwrap().current());
+        }
+        let device = [0x99; 8];
+        let source = Source {
+            vault: VAULT.0,
+            key: key().try_into().unwrap(),
+            device,
+            sequence: 1 + self.random.next() % 100,
+            min_reader: 1,
+            salt: [1; 32],
+            nonce: [2; 24],
+            slots: unhex(SMALL_SLOTS),
+            contents,
+        };
+        self.storage.insert(hex(&device), hex(&source.file()));
+    }
+}
+
+/// The last ticks of all begin with these bytes.
+const LAST_TICKS: [u8; 7] = [0x7f, 0xff, 0xff, 0xff, 0xff, 0xff, 0xff];
+
+/// A password slot that no password opens, and an empty recovery slot, with old stamps.
+const SMALL_SLOTS: &str = concat!(
+    "01",
+    "00000000000000000000000000000000",
+    "0000000000000001",
+    "a1a1a1a1a1a1a1a1",
+    "00000099",
+    "01",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "0000000000000000000000000000000000000000000000000000000000000000",
+    "000000000000000000000000000000000000000000000000",
+    "02",
+    "00000000000000000000000000000000",
+    "0000000000000001",
+    "a1a1a1a1a1a1a1a1",
+    "00000000",
+);
+
+/// What the next step gets: `null` and `none` are left out there.
+fn cleaned(mut saved: Json) -> Json {
+    let fields = saved.as_object_mut().unwrap();
+    fields.retain(|_, value| !value.is_null() && *value != "none" && *value != false);
+    saved
+}
+
+/// The steps for the command: each file is there once, and its name in its place.
+pub fn input_of(steps: &[Step]) -> Json {
+    let mut files = BTreeMap::new();
+    let inputs: Vec<_> = { steps.iter() }
+        .map(|step| {
+            let mut input = step.input.clone();
+            take_files(&mut input, &mut files);
+            json!({ "area": step.area, "input": input })
+        })
+        .collect();
+    json!({ "files": files, "steps": inputs })
+}
+
+fn take_files(json: &mut Json, files: &mut BTreeMap<String, Json>) {
+    match json {
+        Json::Array(items) => items.iter_mut().for_each(|item| take_files(item, files)),
+        Json::Object(fields) => {
+            for (name, value) in fields {
+                if name == "file" {
+                    let digest = hex(&fingerprint(text(value).as_bytes())[..8]);
+                    files.insert(digest.clone(), value.take());
+                    *value = digest.into();
+                } else {
+                    take_files(value, files);
+                }
+            }
+        }
+        _ => {}
+    }
+}
+
+/// The names of the fields in which two results differ.
+pub fn differing(core: &Json, second: &Json) -> BTreeSet<String> {
+    let names =
+        |json: &Json| -> Vec<String> { json.as_object().unwrap().keys().cloned().collect() };
+    let all = names(core).into_iter().chain(names(second));
+    all.filter(|name| core.get(name) != second.get(name))
+        .collect()
+}

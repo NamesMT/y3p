@@ -1,0 +1,811 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "our server",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password_random": "07334377e91d22349c0d",
+        "salt": "0102030405060708090a0b0c0d0e0f10",
+        "nonce": "8182838485868788898a8b8c8d8e8f909192939495969798",
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["1", { "1": "t:https://sync.example", "2": "t:code-1" }]
+        }
+      },
+      "expect": {
+        "password": "7K3Q9-X2MWD",
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31",
+        "header": "59335043000102010102030405060708090a0b0c0d0e0f108182838485868788898a8b8c8d8e8f909192939495969798",
+        "hash": "209c0b0a454f697a88bfb3cc5b64ec7da6d20587a0bd44485bece88ae6fb3c80",
+        "key": "cfeb0ec4ef54fee421e7e3f26a0ca69f2390a990eecad26709679eb005c5bb81",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      }
+    },
+    {
+      "name": "S3 with a folder",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password_random": "ff20416283a4c5e6183b",
+        "salt": "0102030405060708090a0b0c0d0e0f10",
+        "nonce": "a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8",
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:my folder/\u00e9",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": false
+            }
+          ]
+        }
+      },
+      "expect": {
+        "password": "Z0123-456RV",
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046c6d7920666f6c6465722fc3a905656b65792d3106687365637265742d3107f4",
+        "header": "59335043000102010102030405060708090a0b0c0d0e0f10a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8",
+        "hash": "e94664b79f29dd7471dc1db8df8804c1b4f2c03d4d1cf8ba7f2a0604bf1ce4e2",
+        "key": "6b46f9fd400e088907de1722d5f6fb7af7c241a6a043fad160f37fd8b38eadbe",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QoaKjpKWmp6ipqqusra6vsLGys7S1tre4DF1cFxIXGzAjk0Ab2Czp8u2ZG9humNBINZElOHikWyn2Ngyz5kFOfTdm01lDj9LX-h3Wwt9qvSpr5KSsSNwkHKwf1Bv0FfDzykfKr4ouNLzd6SGJHGrXNpqy55URUePUwt_TAcgb04wdsaqyoGtU"
+      }
+    },
+    {
+      "name": "step 2: a pairing code",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-pair:WTNQQwABAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW"
+      },
+      "expect": { "error": "WrongCodeKind" }
+    },
+    {
+      "name": "step 3: without the prefix",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "code": "WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "UnknownFormat" }
+    },
+    {
+      "name": "step 10: a pairing code with the other prefix",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-store:WTNQQwABAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW"
+      },
+      "expect": { "error": "WrongCodeKind" }
+    },
+    {
+      "name": "step 14: a pairing code with the other prefix and purpose",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "step 14: first byte of the contents",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFZmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "step 12 before 13: 9 symbols, and no vault is unlocked",
+      "input": {
+        "vault_key": null,
+        "password": "7K3Q9-X2MW",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 13: no vault is unlocked",
+      "input": {
+        "vault_key": null,
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "step 13 before 14: no vault is unlocked, and a wrong password",
+      "input": {
+        "vault_key": null,
+        "password": "7K3Q9-X2MWE",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "step 14: wrong password",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWE",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "step 14: made for another vault",
+      "input": {
+        "vault_key": "2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40",
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "step 14: made without the vault key",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QkZKTlJWWl5iZmpucnZ6foKGio6SlpqeoeRFqyFSVHzslXrZZc_FChw8_sdqdbwCFqEM0gPutuiYr8Hoiwl6In3NETQjXjXOwA6qvQZi-bznpbkQafjqsLDr5R2HC"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "step 15: map keys not in order",
+      "input": { "cbor": "a203000100" },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "step 16: null",
+      "input": { "contents": null, "cbor": "f6" },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 17: a secret key, which only a pairing code has",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "2": "h:404142434445464748494a4b4c4d4e4f",
+          "3": ["1", { "1": "t:https://sync.example", "2": "t:code-1" }]
+        },
+        "cbor": "a30150000102030405060708090a0b0c0d0e0f0250404142434445464748494a4b4c4d4e4f038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 20: without key 1",
+      "input": {
+        "contents": { "3": ["1", { "1": "t:https://sync.example", "2": "t:code-1" }] },
+        "cbor": "a1038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: without key 3",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f" },
+        "cbor": "a10150000102030405060708090a0b0c0d0e0f"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: vault id as text",
+      "input": {
+        "contents": { "1": "t:0123456789abcdef", "3": ["1", { "1": "t:https://sync.example", "2": "t:code-1" }] },
+        "cbor": "a2017030313233343536373839616263646566038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 18: storage of kind 5",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["5", { "1": "t:a" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038205a1016161"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 18 before 20: storage of kind 0, without settings",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["0", null] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038200f6"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 19: unknown setting of our server",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["1", { "1": "t:https://sync.example", "2": "t:code-1", "3": "t:a" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a3017468747470733a2f2f73796e632e6578616d706c650266636f64652d31036161"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 19: unknown setting of S3",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true,
+              "8": "t:a"
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a8017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005656b65792d3106687365637265742d3107f5086161"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 19: unknown setting of Google Drive",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["3", { "1": "t:1234", "2": "t:ana@mail.example", "3": "t:folder-1", "4": "t:a" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a40164313233340270616e61406d61696c2e6578616d706c650368666f6c6465722d31046161"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 19: unknown setting of OneDrive",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["4", { "1": "t:tenant.1234", "2": "t:alex@mail.example", "3": "t:a" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038204a3016b74656e616e742e313233340271616c6578406d61696c2e6578616d706c65036161"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 19 before 20: only an unknown setting",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["1", { "9": null }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a109f6"
+      },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 20: storage is not an array",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": "3" },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f0303"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: storage of kind 5 with 3 parts",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["5", {}, null] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038305a0f6"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: storage of kind 5 without settings",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["5"] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038105"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: kind of storage as text",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["t:5", {}] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f03826135a0"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: settings are not a map",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["1", null] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201f6"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: device code as bytes",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["1", { "1": "t:https://sync.example", "2": "h:01" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a2017468747470733a2f2f73796e632e6578616d706c65024101"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: path style as a number",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": "1"
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005656b65792d3106687365637265742d310701"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: our server without setting 1",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["1", { "2": "t:code-1" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a10266636f64652d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: our server, setting 1 is null",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["1", { "1": null, "2": "t:code-1" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a201f60266636f64652d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: our server without setting 2",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["1", { "1": "t:https://sync.example" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a1017468747470733a2f2f73796e632e6578616d706c65"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: our server, setting 2 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["1", { "1": "t:https://sync.example", "2": null }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a2017468747470733a2f2f73796e632e6578616d706c6502f6"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 1",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            { "2": "t:eu-west-1", "3": "t:vaults", "4": "t:", "5": "t:key-1", "6": "t:secret-1", "7": true }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6026965752d776573742d3103667661756c7473046005656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 1 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": null,
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a701f6026965752d776573742d3103667661756c7473046005656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 2",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6017268747470733a2f2f73332e6578616d706c6503667661756c7473046005656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 2 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": null,
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c6502f603667661756c7473046005656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 3",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6017268747470733a2f2f73332e6578616d706c65026965752d776573742d31046005656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 3 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": null,
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103f6046005656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 4",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c747305656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 4 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": null,
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c747304f605656b65792d3106687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 5",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046006687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 5 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": null,
+              "6": "t:secret-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005f606687365637265742d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 6",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005656b65792d3107f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 6 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": null,
+              "7": true
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005656b65792d3106f607f5"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3 without setting 7",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1"
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a6017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005656b65792d3106687365637265742d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: S3, setting 7 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": [
+            "2",
+            {
+              "1": "t:https://s3.example",
+              "2": "t:eu-west-1",
+              "3": "t:vaults",
+              "4": "t:",
+              "5": "t:key-1",
+              "6": "t:secret-1",
+              "7": null
+            }
+          ]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046005656b65792d3106687365637265742d3107f6"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: Google Drive without setting 1",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["3", { "2": "t:ana@mail.example", "3": "t:folder-1" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a20270616e61406d61696c2e6578616d706c650368666f6c6465722d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: Google Drive, setting 1 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["3", { "1": null, "2": "t:ana@mail.example", "3": "t:folder-1" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a301f60270616e61406d61696c2e6578616d706c650368666f6c6465722d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: Google Drive without setting 2",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["3", { "1": "t:1234", "3": "t:folder-1" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a20164313233340368666f6c6465722d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: Google Drive, setting 2 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["3", { "1": "t:1234", "2": null, "3": "t:folder-1" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a301643132333402f60368666f6c6465722d31"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: Google Drive without setting 3",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["3", { "1": "t:1234", "2": "t:ana@mail.example" }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a20164313233340270616e61406d61696c2e6578616d706c65"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: Google Drive, setting 3 is null",
+      "input": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["3", { "1": "t:1234", "2": "t:ana@mail.example", "3": null }]
+        },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038203a30164313233340270616e61406d61696c2e6578616d706c6503f6"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: OneDrive without setting 1",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["4", { "2": "t:alex@mail.example" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038204a10271616c6578406d61696c2e6578616d706c65"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: OneDrive, setting 1 is null",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["4", { "1": null, "2": "t:alex@mail.example" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038204a201f60271616c6578406d61696c2e6578616d706c65"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: OneDrive without setting 2",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["4", { "1": "t:tenant.1234" }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038204a1016b74656e616e742e31323334"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 20: OneDrive, setting 2 is null",
+      "input": {
+        "contents": { "1": "h:000102030405060708090a0b0c0d0e0f", "3": ["4", { "1": "t:tenant.1234", "2": null }] },
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038204a2016b74656e616e742e3132333402f6"
+      },
+      "expect": { "error": "InvalidContents" }
+    },
+    {
+      "name": "step 21: another vault is unlocked",
+      "input": {
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31",
+        "unlocked_vault": "0102030405060708090a0b0c0d0e0f10"
+      },
+      "expect": { "error": "WrongPlace" }
+    },
+    {
+      "name": "step 21: the vault has this key, but another id",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "password": "7K3Q9-X2MWD",
+        "unlocked_vault": "0102030405060708090a0b0c0d0e0f10",
+        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+      },
+      "expect": { "error": "WrongPlace" }
+    },
+    {
+      "name": "step 21: this vault is unlocked",
+      "input": {
+        "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31",
+        "unlocked_vault": "000102030405060708090a0b0c0d0e0f"
+      },
+      "expect": {
+        "contents": {
+          "1": "h:000102030405060708090a0b0c0d0e0f",
+          "3": ["1", { "1": "t:https://sync.example", "2": "t:code-1" }]
+        }
+      }
+    }
+  ]
+}

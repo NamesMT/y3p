@@ -1,0 +1,23 @@
+KEY,Description,en,de,es,fr,ja,ko,pt-BR,ru,vi,zh-CN
+field.otp,The secret from which one-time codes are made. Label of a field,Setup key,Einrichtungsschlüssel,Clave de configuración,Clé de configuration,セットアップキー,설정 키,Chave de configuração,Ключ настройки,Khóa thiết lập,设置密钥
+field.password,,Password,Passwort,Contraseña,Mot de passe,パスワード,비밀번호,Senha,Пароль,Mật khẩu,密码
+field.token,,Token,Token,Token,Jeton,トークン,토큰,Token,Токен,Token,令牌
+field.notes,,Notes,Notizen,Notas,Notes,メモ,메모,Notas,Заметки,Ghi chú,备注
+field.digits,The length of a one-time code,"{number, plural, one {# digit} other {# digits}}","{number, plural, one {# Ziffer} other {# Ziffern}}","{number, plural, one {# dígito} other {# dígitos}}","{number, plural, one {# chiffre} other {# chiffres}}","{number, plural, other {# 桁}}","{number, plural, other {#자리}}","{number, plural, one {# dígito} other {# dígitos}}","{number, plural, one {# цифра} few {# цифры} many {# цифр} other {# цифры}}","{number, plural, other {#}} chữ số","{number, plural, other {# 位}}"
+field.seconds,How long a one-time code is valid,"{number, plural, one {# second} other {# seconds}}","{number, plural, one {# Sekunde} other {# Sekunden}}","{number, plural, one {# segundo} other {# segundos}}","{number, plural, one {# seconde} other {# secondes}}","{number, plural, other {# 秒}}","{number, plural, other {#초}}","{number, plural, one {# segundo} other {# segundos}}","{number, plural, one {# секунда} few {# секунды} many {# секунд} other {# секунды}}","{number, plural, other {#}} giây","{number, plural, other {# 秒}}"
+field.noDate,,No date,Kein Datum,Sin fecha,Aucune date,日付なし,날짜 없음,Sem data,Без даты,Không có ngày,无日期
+field.firstLetter,What the picture of an entry shows if the user has chosen no symbol,First letter of the name,Erster Buchstabe des Namens,Primera letra del nombre,Première lettre du nom,名前の最初の文字,이름의 첫 글자,Primeira letra do nome,Первая буква названия,Chữ cái đầu của tên,名称的首字符
+field.none,No websites,None,Keine,Ninguno,Aucun,なし,없음,Nenhum,Нет,Không có,无
+field.empty,A field without a text,Empty,Leer,Vacío,Vide,空,비어 있음,Vazio,Пусто,Trống,空
+field.withSubdomains,,{website} and subdomains,{website} und Subdomains,{website} y subdominios,{website} et ses sous-domaines,{website} とサブドメイン,{website} 및 하위 도메인,{website} e subdomínios,{website} и поддомены,{website} và các miền con,{website} 及其子域名
+field.name,Label of a field: of an entry,Name,Name,Nombre,Nom,名前,이름,Nome,Название,Tên,名称
+field.account,Label of a field: with which one signs in to a website,Account,Konto,Cuenta,Compte,アカウント,계정,Conta,Аккаунт,Tài khoản,账号
+field.usedFor,What a token is used for. Label of a field,Used for,Verwendet für,Se usa para,Utilisé pour,用途,용도,Usado para,Для чего,Dùng cho,用途
+field.oneTimeCode,,One-time code,Einmalcode,Código de un solo uso,Code à usage unique,ワンタイムコード,일회용 코드,Código de uso único,Одноразовый код,Mã dùng một lần,一次性验证码
+field.algorithm,"How one-time codes are made, such as SHA-1. Label of a field",Algorithm,Algorithmus,Algoritmo,Algorithme,アルゴリズム,알고리즘,Algoritmo,Алгоритм,Thuật toán,算法
+field.digitsOfCode,The number of digits of a one-time code. Label of a field,Digits,Ziffern,Dígitos,Chiffres,桁数,자릿수,Dígitos,Число цифр,Số chữ số,位数
+field.period,How long a one-time code is valid. Label of a field,Seconds per code,Sekunden pro Code,Segundos por código,Secondes par code,コードの有効秒数,코드 유효 시간(초),Segundos por código,Период кода в секундах,Số giây mỗi mã,更新间隔（秒）
+field.websites,,Websites,Websites,Sitios web,Sites web,ウェブサイト,웹사이트,Sites,Сайты,Trang web,网站
+field.expiryDate,Of a token,Expiry date,Ablaufdatum,Fecha de caducidad,Date d’expiration,有効期限,만료일,Data de validade,Срок действия,Ngày hết hạn,到期日期
+field.icon,The small picture of an entry,Icon,Symbol,Icono,Icône,アイコン,아이콘,Ícone,Значок,Biểu tượng,图标
+field.colour,The colour of field.icon,Colour,Farbe,Color,Couleur,色,색상,Cor,Цвет,Màu,颜色

@@ -1,0 +1,81 @@
+/*
+ * The numbers of each look, from the drawings. `applyTheme` sets the colours. Where things stand is in the
+ * components, as `look-*:`. Everything is on the element of the look, so that a look can stand inside another.
+ */
+@layer base {
+  [data-look] {
+    /* Of the edges of fields and buttons. `--border` is only for lines that separate. */
+    --input: var(--muted-foreground);
+    /* A theme can change it. */
+    --row-spacing: 1;
+  }
+
+  [data-look='calm'] {
+    --look: calm;
+    --font: 'IBM Plex Sans';
+    --text: 0.9375rem;
+    --text-small: 0.8125rem;
+    --radius: 14px;
+    /* The height of buttons and fields */
+    --ctl: 40px;
+    /* The free space at the sides of a page */
+    --edge: 16px;
+
+    /* The rows of a list, the space between them, and the icon of an entry */
+    --row: calc(60px * var(--row-spacing));
+    --row-gap: calc(4px * var(--row-spacing));
+    --tile: 34px;
+    --code-size: 1.375rem;
+    --code-weight: 560;
+    --code-tracking: 0.01em;
+  }
+
+  [data-look='compact'] {
+    --look: compact;
+    --font: 'Roboto Condensed';
+    --text: 0.875rem;
+    --text-small: 0.8125rem;
+    --radius: 4px;
+    --ctl: 28px;
+    --edge: 10px;
+    --row: calc(30px * var(--row-spacing));
+    --row-gap: 0px;
+    --tile: 22px;
+    --code-size: 1rem;
+    --code-weight: 640;
+    --code-tracking: 0.02em;
+  }
+
+  [data-look='large'] {
+    --look: large;
+    --font: 'Manrope';
+    --text: 1.0625rem;
+    --text-small: 0.9375rem;
+    --radius: 10px;
+    --ctl: 48px;
+    --edge: 16px;
+    --row: calc(80px * var(--row-spacing));
+    --row-gap: calc(8px * var(--row-spacing));
+    --tile: 44px;
+    --code-size: 2.125rem;
+    --code-weight: 700;
+    --code-tracking: 0em;
+  }
+
+  /* For fingers. Safari zooms in on a field with smaller text. */
+  @media (pointer: coarse) {
+    [data-look='calm'],
+    [data-look='compact'] {
+      --ctl: 44px;
+    }
+
+    [data-look='compact'] {
+      --row: max(44px, calc(30px * var(--row-spacing)));
+    }
+
+    input,
+    textarea {
+      font-size: max(16px, var(--text));
+    }
+  }
+}

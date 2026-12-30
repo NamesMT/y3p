@@ -1,0 +1,84 @@
+import type { EntryView } from '@local/ui'
+import type { EntrySummary, EntryType, OtherCopy, Vault } from '@y3p/core'
+
+/** What can be read, but maybe not changed */
+export type Source = Vault | OtherCopy
+
+/** How many entries a vault or a backup has, for the user to read. */
+export interface Contents {
+  /** Without the trash */
+  counts: Record<EntryType, number>
+  trash: number
+}
+
+export function contentsOf(vault: Source): Contents {
+  const counts: Contents['counts'] = { code: 0, token: 0, password: 0 }
+  let trash = 0
+  for (const { kind, inTrash } of vault.list()) {
+    if (inTrash !== null)
+      trash++
+    else if (kind)
+      counts[kind]++
+  }
+  return { counts, trash }
+}
+
+/** By id. A copy doesn't say them. */
+export function deviceNames(source: Source): Map<string, string> {
+  return new Map('devices' in source
+    ? source.devices().map(({ id, name }) => [
+        id.toHex(),
+        name,
+      ])
+    : [])
+}
+
+export function entriesOf(source: Source, list: EntrySummary[], readOnly: boolean): EntryView[] {
+  const devices = deviceNames(source)
+  const vault = 'code' in source
+    ? source
+    : undefined
+  return list.map(entry => entryView(entry, devices, vault, readOnly))
+}
+
+export function entryView(entry: EntrySummary, devices: Map<string, string>, vault?: Vault, readOnly = true): EntryView {
+  return {
+    id: entry.id.toHex(),
+    kind: entry.kind,
+    name: entry.name,
+    account: entry.account,
+    icon: entry.icon,
+    hue: entry.iconHue,
+    websites: entry.websites,
+    expiresOn: numberOf(entry.tokenExpiry),
+    inTrashSince: numberOf(entry.inTrash),
+    conflicts: entry.conflicts,
+    canEdit: entry.kind !== null && !readOnly,
+    codeBeside: entry.kind === 'password' && entry.hasCode,
+    period: vault
+      ? periodOf(vault, entry)
+      : null,
+    changed: entry.lastChange && {
+      at: Number(entry.lastChange.atMs),
+      device: devices.get(entry.lastChange.device.toHex()) ?? '',
+    },
+  }
+}
+
+export function numberOf(value: bigint | null): number | null {
+  return value === null
+    ? null
+    : Number(value)
+}
+
+function periodOf(vault: Vault, { id, kind, inTrash }: EntrySummary): number | null {
+  if (kind !== 'code' || inTrash !== null)
+    return null
+  try {
+    return vault.code(id).period
+  }
+  catch {
+    // It has no secret.
+    return null
+  }
+}

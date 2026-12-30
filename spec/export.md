@@ -1,0 +1,71 @@
+# Unencrypted export
+
+A file that other programs can read, for whoever wants to leave y3p or use their data elsewhere. No vault depends on it, and y3p does not restore a vault from it. It is not encrypted: a client warns before it writes one, asks for the master password, and says that the file has to be deleted afterwards.
+
+There are three kinds. All are UTF-8 without a byte order mark, and lines end with a line feed, or in CSV with a carriage return and a line feed.
+
+## 1. Links
+
+One `otpauth://` link in each line, for every entry that is not in the trash and has a one-time code in use:
+
+```text
+otpauth://totp/GitHub:alex?secret=JBSWY3DPEHPK3PXP&algorithm=SHA1&digits=6&period=30&issuer=GitHub
+```
+
+- The label is the name, a colon and the account, or only the one of the two that is there. A colon inside of them becomes a space in the label. `issuer` has the whole name, and is missing if there is none.
+- `secret` is base32 in capital letters, without `=`. `algorithm` is `SHA1`, `SHA256` or `SHA512`. All four settings are always there.
+- Every value is percent-encoded.
+
+Nothing else of the vault is in this file.
+
+## 2. CSV
+
+The passwords, in the columns that Chrome writes and most password managers read. The first line has their names:
+
+```text
+name,url,username,password,note
+Forum,https://forum.example,alex,"a ""quoted"" one",
+```
+
+- A row for every entry that is not in the trash and has a password in use. An entry with several websites has one row for each of them, and the rest is the same. One without a website has an empty `url`.
+- `username` is the account. What is missing is empty.
+- A value with a comma, a quotation mark or a line break, or with white space at an end, stands in quotation marks, and those inside it are doubled. Nothing else is changed: a spreadsheet can take a value that begins with `=` for a formula.
+
+Codes, tokens, earlier versions and the trash are not in this file, nor whether a website counts with its subdomains.
+
+## 3. JSON
+
+One object with everything that the client understands, also the trash and earlier versions:
+
+| Name | Value |
+|---|---|
+| `format` | `"y3p-export"` |
+| `version` | `1` |
+| `exportedAt` | Date and time |
+| `vault` | The name of the vault, or `""` |
+| `complete` | `false` if an entry is not `complete`, or if the vault holds something unknown outside of its entries (format.md, section 10), as one that needs a newer client and was opened read-only always does |
+| `entries` | A list of entries, in no special order |
+
+Each entry has all of these:
+
+| Name | Value |
+|---|---|
+| `type` | `"code"`, `"password"`, `"token"`: an entry can have secrets of another type too. Or `"unknown"`: then the file has no secrets of it |
+| `complete` | `false` if this entry has something that is missing here |
+| `name` | Text, `""` if there is none |
+| `account` | Text or `null` |
+| `websites` | A list of `{"address", "subdomains"}`. `subdomains` says whether the entry is for those too |
+| `password`, `token`, `notes` | The text in use, or `null` |
+| `expiresOn` | When a token ends, as `YYYY-MM-DD`, or `null` |
+| `code` | `null`, or the one-time code in use: `{"secret", "algorithm", "digits", "period", "link"}`. The first four are as in a link, with `digits` and `period` (in seconds) as numbers. `link` is the whole link |
+| `icon`, `iconHue` | What the client uses for its picture, or `null` |
+| `changedAt` | Date and time of the last change, or `null` |
+| `inTrash` | Whether it is in the trash |
+| `inTrashSince` | Date and time, or `null` if it is not in the trash or nobody knows since when |
+| `earlier` | A list of versions of its secrets that are not in use, newest first for each field: `{"field", "value", "changedAt", "conflicting"}` |
+
+- `field` is `"password"`, `"token"`, `"notes"` or `"code"`. For `"code"`, `value` is an object with `secret`, `algorithm`, `digits` and `period`, and otherwise text. `conflicting` is `true` if it was written on another device at the same time as the one in use, and nobody has chosen between them yet.
+- `null` also stands for a time that no calendar has. Years over 9999 have a `+` and six digits.
+- Dates with a time are in UTC, as `2026-12-29T09:15:00.000Z`.
+
+**Later versions.** A new name can be added at any time, so a reader ignores those that it does not know. Any other change gets a new `version`.

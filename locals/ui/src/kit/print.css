@@ -1,0 +1,15 @@
+/* While a kit is on the screen, the page prints as the kit alone: see `PrintedKit.vue`. */
+
+@media print {
+  :root:has(> body > [data-printed-kit]) {
+    color-scheme: light !important;
+  }
+
+  body:has(> [data-printed-kit]) {
+    background: #fff;
+  }
+
+  body:has(> [data-printed-kit]) > :not([data-printed-kit]) {
+    display: none !important;
+  }
+}

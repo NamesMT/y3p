@@ -1,0 +1,24 @@
+name: Set up Rust
+description: The toolchains and cargo tools that `pnpm run rust:check` needs
+
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        # the first reads rust-toolchain.toml, the second is the minimum version we support
+        rustup toolchain install
+        rustup toolchain install 1.88 1.89 --profile minimal
+    - id: wasm-bindgen
+      shell: bash
+      run: |
+        id=$(cargo pkgid --locked wasm-bindgen)
+        echo "version=${id##*@}" >> "$GITHUB_OUTPUT"
+    - uses: taiki-e/install-action@f3a5dec8ce3745cc672898b7480dc5425573cb87 # v2.91.8
+      with:
+        tool: cargo-nextest@0.9.154,cargo-deny@0.22.3,wasm-bindgen@${{ steps.wasm-bindgen.outputs.version }}
+    # where scripts/wasm-bindgen.mjs would otherwise build them
+    - shell: bash
+      run: |
+        mkdir -p target/tools/bin
+        cp "$(command -v wasm-bindgen)" "$(command -v wasm-bindgen-test-runner)" target/tools/bin/

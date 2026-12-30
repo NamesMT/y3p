@@ -1,0 +1,68 @@
+[package]
+name = "y3p-core"
+description = "The y3p vault core: no I/O, time and randomness come from the caller"
+
+version.workspace = true
+
+edition.workspace = true
+
+rust-version.workspace = true
+
+license.workspace = true
+
+repository.workspace = true
+
+publish.workspace = true
+
+[features]
+# What only tests may use. `scripts/verify-test-tools.mjs` checks that a normal
+# build has none of it.
+test-tools = []
+
+[dependencies]
+argon2.workspace = true
+
+base64ct.workspace = true
+
+# Not used in the code, and neither is poly1305: argon2 and chacha20poly1305 use
+# them, and they only clear their state with their own `zeroize` feature.
+blake2.workspace = true
+
+chacha20poly1305.workspace = true
+
+ctutils.workspace = true
+
+hkdf.workspace = true
+
+hmac.workspace = true
+
+poly1305.workspace = true
+
+# Works in memory that the core gives it, and can wipe.
+qrcodegen-no-heap.workspace = true
+
+sha1.workspace = true
+
+sha2.workspace = true
+
+unicode-normalization.workspace = true
+
+zeroize.workspace = true
+
+[dev-dependencies]
+cbor2.workspace = true
+
+proptest.workspace = true
+
+serde_json.workspace = true
+
+# Turns the feature on for the tests, and only for them.
+y3p-core = { path = ".", features = [ "test-tools" ] }
+
+[target.'cfg(target_arch = "wasm32")'.dev-dependencies]
+getrandom.workspace = true
+
+wasm-bindgen-test.workspace = true
+
+[lints]
+workspace = true

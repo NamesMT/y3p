@@ -1,0 +1,48 @@
+{
+  "name": "@local/ui",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "exports": {
+    ".": "./src/index.ts",
+    "./check-classes": "./scripts/check-classes.mjs",
+    "./main.css": "./src/css/main.css",
+    "./uno.config": "./uno.config.ts",
+    "./vue-policy": "./scripts/vue-policy.mjs"
+  },
+  "scripts": {
+    "dev": "vite dev",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:browser": "vitest run --project \"browser *\"",
+    "test:build": "node scripts/verify-check-classes.mjs && node scripts/check-size.mjs",
+    "test:watch": "vitest --project unit",
+    "test:types": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@local/locales": "workspace:*",
+    "@lucide/vue": "catalog:",
+    "@unocss/reset": "catalog:",
+    "reka-ui": "catalog:",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@local/browser-tests": "workspace:*",
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "@unocss/core": "catalog:",
+    "@unocss/preset-wind4": "catalog:",
+    "@unocss/transformer-variant-group": "catalog:",
+    "@unocss/vite": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "@y3p/core": "workspace:*",
+    "@y3p/import": "workspace:*",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vue-tsc": "catalog:"
+  }
+}

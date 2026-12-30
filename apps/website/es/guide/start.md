@@ -1,0 +1,68 @@
+# Primeros pasos
+
+## Elige una app {#choose-an-app}
+
+| App | Para quién es |
+|---|---|
+| **Extensión de Chrome** | Chrome 157 o posterior en un equipo. Solo ella puede [rellenar sitios web](./fill.md), y es menos probable que Chrome elimine tu bóveda ahí. [Cargarla desde una carpeta](#load-it-from-a-folder) |
+| **App web** | Teléfonos, Firefox y Safari, o si no puedes instalar la extensión. En un iPhone o iPad, o en Safari en un Mac, instálala **antes** de crear una bóveda. [Instalar la app web](./web.md#install) |
+
+**¿Ya tienes una bóveda?** Consigue primero la app. Luego, en su primera página, elige:
+
+- **Restaurar una copia de seguridad**, si tienes un archivo de copia de seguridad y su kit. [Cómo restaurarla](./backup.md#restore)
+- **Unirse a una bóveda sincronizada**, si la sincronizas. [Con otro dispositivo](./sync.md#another-device), o [sin ninguno](./sync.md#no-device-left)
+
+## Cargarla desde una carpeta {#load-it-from-a-folder}
+
+La extensión todavía no está en Chrome Web Store. Descarga `y3p-extension-<version>.zip` de las [versiones](https://github.com/NamesMT/y3p/releases), o [créala tú](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (en inglés).
+
+1. Descomprime el zip en un lugar donde se vaya a quedar, como `C:\y3p` en Windows. Chrome lee los archivos de ahí cada vez que se inicia.
+2. Abre `chrome://extensions` y activa **Modo de desarrollador** (o **Modo Desarrollador**), arriba a la derecha. Déjalo activado: sin él, Chrome desactiva y3p.
+3. Pulsa **Cargar extensión sin empaquetar** (en España, **Cargar descomprimida**) y elige la carpeta que contiene `manifest.json`.
+4. Comprueba el ID que aparece bajo el nombre “y3p authenticator - oficial”. Debe ser `jdinbnhdmjdijmhglhphihcplkpapakl`. Es el mismo esté donde esté la carpeta, y tus bóvedas están ligadas a él.
+5. Pulsa la pieza de rompecabezas de la barra de herramientas y fija y3p.
+6. Pulsa el botón de y3p en la barra de herramientas y después **Configurar y3p**. Se abre la primera página.
+
+## Crea tu primera bóveda {#first-run}
+
+A partir de aquí, la extensión y la app web son iguales.
+
+1. Elige un aspecto y pulsa **Crear una bóveda**.
+2. Ponles nombre a la bóveda y a este dispositivo.
+3. Escribe dos veces una contraseña maestra. 5 palabras al azar son una buena opción. **Nadie puede restablecerla.**
+4. Para mantener separados los códigos y las contraseñas, activa **Configurar después una bóveda aparte para contraseñas**. Esa bóveda necesita otra contraseña, y su propio kit y copia de seguridad.
+5. Pulsa **Crear bóveda**.
+
+## Guarda tu kit {#save-your-kit}
+
+Un kit de recuperación es un código en papel. Sin él, una copia de seguridad se abre solo en este dispositivo, incluso si sabes tu contraseña maestra.
+
+1. Elige **Normal** o **Estricto**, y pulsa **Mostrar mi kit**. Un kit normal ayuda si olvidas tu contraseña. Uno estricto necesita siempre también la contraseña. [Compáralos](./backup.md#save-your-kit)
+2. Pulsa **Imprimir kit** o anota el código.
+3. Pulsa **Ya lo guardé**, escribe el grupo que te pide y3p y pulsa **Confirmar**.
+
+## Añade tu primera entrada {#first-entry}
+
+1. Pulsa el botón con el signo más junto al campo de búsqueda.
+2. Escribe un **Nombre** y la **Clave de configuración** que muestra el sitio web.
+3. Pulsa **Guardar**.
+
+También puedes [escanear un código QR](./import.md#qr-code) o [traer tus códigos y contraseñas desde otra app](./import.md). Para una contraseña, abre primero **Contraseñas**.
+
+Para copiar una entrada, haz clic en ella en la ventana emergente de la extensión, o tócala en la lista en un teléfono. En una ventana ancha, haz clic en ella y pulsa **Copiar**.
+
+## Haz una copia de seguridad {#make-a-backup}
+
+[Exporta una copia de seguridad](./backup.md#export) ahora, antes de depender de y3p. Habrás terminado cuando veas **Copia de seguridad guardada**. Guarda el archivo y el kit en lugares distintos, lejos de este dispositivo.
+
+Después puedes [configurar la sincronización](./sync.md).
+
+## Actualizar la extensión {#update}
+
+::: warning No pulses nunca Quitar
+**Quitar** en Chrome elimina tus bóvedas y todo lo demás que y3p tiene en este equipo.
+:::
+
+1. [Exporta una copia de seguridad](./backup.md#export).
+2. Reemplaza los archivos de la carpeta de y3p por los de la nueva [versión](https://github.com/NamesMT/y3p/releases).
+3. Abre `chrome://extensions` y pulsa la flecha circular en la tarjeta de y3p.

@@ -1,0 +1,30 @@
+{
+  "name": "@local/browser-tests",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "exports": {
+    ".": "./src/index.ts",
+    "./axe": "./src/axe.ts",
+    "./check": "./src/check.ts",
+    "./chrome": "./src/chrome.ts",
+    "./cut-off": "./src/cut-off.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test:browser": "vitest run --dir test",
+    "test:types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "axe-core": "catalog:",
+    "playwright": "catalog:",
+    "vitest": "catalog:"
+  },
+  "devDependencies": {
+    "@local/tsconfig": "workspace:*",
+    "@types/chrome": "catalog:",
+    "@types/node": "catalog:",
+    "@types/trusted-types": "catalog:",
+    "typescript": "catalog:"
+  }
+}

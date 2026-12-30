@@ -1,0 +1,4 @@
+otpauth://totp/Ti%E1%BB%87m%20b%C3%A1nh:minh?secret=gezdgnbvgy3tqojr&issuer=Ti%E1%BB%87m%20b%C3%A1nh&period=60&digits=8&algorithm=SHA512
+otpauth://totp/Hex%20Works:?secret=0123456789abcdef0123&issuer=Hex%20Works
+otpauth://totp/Northwind:alex%40example.com?secret=GEZDGNBVGY3TQOJQ&issuer=Northwind
+otpauth://hotp/Counter%20Shop:binh?secret=GEZDGNBVGY3TQOJS&issuer=Counter%20Shop&counter=0

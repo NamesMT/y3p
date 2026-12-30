@@ -1,0 +1,9 @@
+allow-expect-in-tests = true
+allow-indexing-slicing-in-tests = true
+allow-panic-in-tests = true
+allow-unwrap-in-tests = true
+disallowed-methods = [
+  { path = "slice::copy_from_slice", reason = "panics when the lengths differ" },
+  { path = "slice::split_at", reason = "panics out of range; use split_at_checked" },
+  { path = "std::time::SystemTime::now", reason = "time comes through Env" },
+]

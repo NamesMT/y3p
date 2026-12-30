@@ -1,0 +1,21 @@
+# Những gì y3p không bảo vệ được
+
+## Trên thiết bị của bạn {#on-your-device}
+
+- **Máy tính có phần mềm độc hại.** Phần mềm đó đọc được những gì bạn gõ, sao chép và nhìn thấy, và cả kho khi kho đang mở.
+- **Có người ngồi vào máy tính của bạn khi kho đang mở.** Họ thấy được mọi thứ. Họ còn có thể đổi mật khẩu chính hoặc tạo bộ khôi phục mới, vì y3p không hỏi mật khẩu cũ. Hãy khóa kho hoặc khóa máy tính trước khi rời đi.
+- **Bảng nhớ tạm.** Các chương trình khác đọc được bảng nhớ tạm. y3p không xóa được bảng nhớ tạm sau khi bạn đóng Chrome, hoặc đóng thẻ ứng dụng web nơi bạn đã sao chép. Ứng dụng web thường chỉ xóa bảng nhớ tạm khi bạn quay lại thẻ đó. Lịch sử bảng nhớ tạm của Windows cũng có thể giữ lại một bản sao.
+- **Trình duyệt xóa kho của bạn.** Trình duyệt có thể xóa mọi thứ mà [ứng dụng web](./web.md#keep-your-vault) lưu. Hãy giữ [bản sao lưu và bộ khôi phục của nó](./backup.md) tách khỏi thiết bị này.
+
+## Khi bạn đăng nhập {#signing-in}
+
+- **Trang web giả mạo.** Tiện ích không điền ở đó trừ khi bạn cho phép trang web đó cho một mục. Tiện ích không ngăn được bạn sao chép mật khẩu hoặc mã vào đó.
+- **Một kho cho cả hai.** Nếu mật khẩu và mã ở chung một kho, ai mở được kho đó sẽ có cả hai. [Hai kho](./start.md#first-run) với mật khẩu chính khác nhau thì an toàn hơn.
+
+## Khi bị mất hoặc bị đánh cắp {#lost-or-stolen}
+
+- **Mật khẩu chính dễ đoán.** Ai có thiết bị của bạn hoặc bản sao ổ đĩa của nó đều có thể đoán không giới hạn. Ai có bộ khôi phục nghiêm ngặt cùng với bản sao lưu hoặc một tệp từ nơi lưu trữ của bạn cũng vậy. Hãy chọn [mật khẩu dài](../security.md#master-password).
+- **Bộ khôi phục thường và bản sao lưu cùng ở trong tay một người.** Hai thứ đó cùng nhau mở được kho, không cần mật khẩu. Bộ khôi phục và một tệp từ nơi lưu trữ của bạn cũng vậy. [Hãy cất chúng ở hai nơi khác nhau](./backup.md#save-your-kit).
+- **Thiết bị có đồng bộ bị đánh cắp.** Thiết bị đó có toàn bộ kho, được mật khẩu chính của bạn bảo vệ. Ai mở được kho trên đó cũng có thể sửa hoặc xóa những gì ở nơi lưu trữ. Với Google Drive và OneDrive, họ có thể xóa các tệp mà không cần mở kho, nếu trình duyệt đang đăng nhập ở đó. [Cần làm gì sau khi bị mất cắp](./sync.md#remove-a-device).
+- **Bản sao mà ai đó đã có sẵn.** Mật khẩu chính mới, bộ khôi phục mới hay việc gỡ thiết bị đều không thay đổi được các bản sao đó. Mật khẩu hoặc bộ khôi phục cũ vẫn mở được chúng. [Cần làm gì khi đó](./backup.md#someone-may-have-it).
+- **Mất tất cả.** Không ai đặt lại được mật khẩu chính của bạn. Nếu mất hết mọi thiết bị, bạn cần bộ khôi phục và một [bản sao lưu](./backup.md#restore) hoặc các [tệp đã đồng bộ](./sync.md#no-device-left). Bộ khôi phục nghiêm ngặt còn cần thêm mật khẩu.

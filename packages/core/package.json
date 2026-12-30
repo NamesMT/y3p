@@ -1,0 +1,48 @@
+{
+  "name": "@y3p/core",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "The y3p vault core for JavaScript: opens, edits, merges and seals encrypted vaults in WebAssembly",
+  "license": "MIT",
+  "homepage": "https://y3p.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NamesMT/y3p.git",
+    "directory": "packages/core"
+  },
+  "keywords": ["y3p", "vault", "2fa", "totp", "authenticator", "password-manager", "webassembly"],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./licenses.txt": "./pkg/licenses.txt"
+  },
+  "files": [
+    "dist",
+    "pkg/core_bg.wasm",
+    "pkg/licenses.txt"
+  ],
+  "scripts": {
+    "build:wasm": "node ../../scripts/build-wasm.mjs y3p-wasm core 500000",
+    "build": "tsdown && publint",
+    "lint": "eslint .",
+    "test": "vitest run --dir src",
+    "test:browser": "vitest run --dir test",
+    "test:watch": "vitest --dir src",
+    "test:types": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@local/tsconfig": "workspace:*",
+    "@noble/ciphers": "catalog:",
+    "@types/node": "catalog:",
+    "binaryen": "catalog:",
+    "playwright": "catalog:",
+    "publint": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

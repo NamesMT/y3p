@@ -1,0 +1,23 @@
+KEY,Description,en,de,es,fr,ja,ko,pt-BR,ru,vi,zh-CN
+symbols.code,Name of a symbol for the icon of an entry: programming,Code,Code,Código,Code,コード,코드,Código,Код,Mã lập trình,代码
+symbols.cloud,Name of a symbol for the icon of an entry,Cloud,Cloud,Nube,Nuage,クラウド,클라우드,Nuvem,Облако,Đám mây,云
+symbols.chat,Name of a symbol for the icon of an entry,Chat,Chat,Chat,Discussion,チャット,채팅,Chat,Чат,Trò chuyện,聊天
+symbols.mail,Name of a symbol for the icon of an entry,Mail,E-Mail,Correo,E-mail,メール,메일,E-mail,Почта,Thư,邮件
+symbols.box,Name of a symbol for the icon of an entry: a parcel,Package,Paket,Paquete,Colis,荷物,택배,Pacote,Посылка,Gói hàng,包裹
+symbols.bank,Name of a symbol for the icon of an entry,Bank,Bank,Banco,Banque,銀行,은행,Banco,Банк,Ngân hàng,银行
+symbols.cart,Name of a symbol for the icon of an entry,Shopping,Einkaufen,Compras,Achats,ショッピング,쇼핑,Compras,Покупки,Mua sắm,购物
+symbols.game,Name of a symbol for the icon of an entry,Games,Spiele,Juegos,Jeux,ゲーム,게임,Jogos,Игры,Trò chơi,游戏
+symbols.home,Name of a symbol for the icon of an entry,Home,Zuhause,Casa,Maison,ホーム,집,Casa,Дом,Nhà,家
+symbols.key,Name of a symbol for the icon of an entry,Key,Schlüssel,Llave,Clé,鍵,열쇠,Chave,Ключ,Chìa khóa,钥匙
+symbols.shield,Name of a symbol for the icon of an entry,Shield,Schild,Escudo,Bouclier,盾,방패,Escudo,Щит,Khiên,盾牌
+symbols.globe,Name of a symbol for the icon of an entry,Website,Website,Sitio web,Site web,ウェブサイト,웹사이트,Site,Сайт,Trang web,网站
+symbols.star,Name of a symbol for the icon of an entry,Star,Stern,Estrella,Étoile,星,별,Estrela,Звезда,Ngôi sao,星星
+symbols.blue,Name of a colour,Blue,Blau,Azul,Bleu,青,파란색,Azul,Синий,Xanh dương,蓝色
+symbols.teal,Name of a colour,Teal,Türkis,Turquesa,Bleu canard,青緑,청록색,Verde-azulado,Бирюзовый,Xanh ngọc,青色
+symbols.green,Name of a colour,Green,Grün,Verde,Vert,緑,초록색,Verde,Зелёный,Xanh lá,绿色
+symbols.yellow,Name of a colour,Yellow,Gelb,Amarillo,Jaune,黄色,노란색,Amarelo,Жёлтый,Vàng,黄色
+symbols.orange,Name of a colour,Orange,Orange,Naranja,Orange,オレンジ,주황색,Laranja,Оранжевый,Cam,橙色
+symbols.red,Name of a colour,Red,Rot,Rojo,Rouge,赤,빨간색,Vermelho,Красный,Đỏ,红色
+symbols.purple,Name of a colour,Purple,Lila,Morado,Violet,紫,보라색,Roxo,Фиолетовый,Tím,紫色
+symbols.grey,Name of a colour,Grey,Grau,Gris,Gris,グレー,회색,Cinza,Серый,Xám,灰色
+symbols.close,A colour between two of those that have a name,"{colour, select, blue {Close to blue} teal {Close to teal} green {Close to green} yellow {Close to yellow} orange {Close to orange} red {Close to red} other {Close to purple}}","{colour, select, blue {Ähnlich wie Blau} teal {Ähnlich wie Türkis} green {Ähnlich wie Grün} yellow {Ähnlich wie Gelb} orange {Ähnlich wie Orange} red {Ähnlich wie Rot} other {Ähnlich wie Lila}}","{colour, select, blue {Parecido al azul} teal {Parecido al turquesa} green {Parecido al verde} yellow {Parecido al amarillo} orange {Parecido al naranja} red {Parecido al rojo} other {Parecido al morado}}","{colour, select, blue {Proche du bleu} teal {Proche du bleu canard} green {Proche du vert} yellow {Proche du jaune} orange {Proche de l’orange} red {Proche du rouge} other {Proche du violet}}","{colour, select, blue {青に近い色} teal {青緑に近い色} green {緑に近い色} yellow {黄色に近い色} orange {オレンジに近い色} red {赤に近い色} other {紫に近い色}}","{colour, select, blue {파란색에 가까움} teal {청록색에 가까움} green {초록색에 가까움} yellow {노란색에 가까움} orange {주황색에 가까움} red {빨간색에 가까움} other {보라색에 가까움}}","{colour, select, blue {Próximo do azul} teal {Próximo do verde-azulado} green {Próximo do verde} yellow {Próximo do amarelo} orange {Próximo do laranja} red {Próximo do vermelho} other {Próximo do roxo}}","{colour, select, blue {Близкий к синему} teal {Близкий к бирюзовому} green {Близкий к зелёному} yellow {Близкий к жёлтому} orange {Близкий к оранжевому} red {Близкий к красному} other {Близкий к фиолетовому}}","{colour, select, blue {Gần xanh dương} teal {Gần xanh ngọc} green {Gần xanh lá} yellow {Gần vàng} orange {Gần cam} red {Gần đỏ} other {Gần tím}}","{colour, select, blue {接近蓝色} teal {接近青色} green {接近绿色} yellow {接近黄色} orange {接近橙色} red {接近红色} other {接近紫色}}"

@@ -1,0 +1,50 @@
+{
+  "name": "@y3p/import",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "Reads QR codes, setup links and other apps' backups for a y3p vault, in WebAssembly",
+  "license": "MIT",
+  "homepage": "https://y3p.app",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/NamesMT/y3p.git",
+    "directory": "packages/import"
+  },
+  "keywords": ["y3p", "vault", "2fa", "totp", "authenticator", "password-manager", "webassembly"],
+  "sideEffects": false,
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./licenses.txt": "./pkg/licenses.txt"
+  },
+  "files": [
+    "dist",
+    "pkg/import_bg.wasm",
+    "pkg/licenses.txt"
+  ],
+  "scripts": {
+    "build:wasm": "node ../../scripts/build-wasm.mjs y3p-import-wasm import 172000",
+    "build": "tsdown && publint",
+    "lint": "eslint .",
+    "test": "vitest run --dir src",
+    "test:browser": "vitest run --dir test",
+    "test:watch": "vitest --dir src",
+    "test:types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@y3p/core": "workspace:*"
+  },
+  "devDependencies": {
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "binaryen": "catalog:",
+    "playwright": "catalog:",
+    "publint": "catalog:",
+    "tsdown": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

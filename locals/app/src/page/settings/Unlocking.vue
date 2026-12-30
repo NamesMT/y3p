@@ -1,0 +1,23 @@
+<script setup lang="ts">
+import type { VaultView } from '@local/ui'
+import type { Vaults } from '../../vault/client'
+import { t } from '@local/locales'
+import { SpokenProblem, UnlockingSettings, vaultName } from '@local/ui'
+import { computed } from 'vue'
+import { changesOf, useSaving } from './change'
+
+const { vaults, vault } = defineProps<{ vaults: Vaults, vault: VaultView }>()
+defineEmits<{ unlock: [], lockAll: [] }>()
+
+const { problem, save } = useSaving()
+const saved = computed(() => vaults.settings(vault.number).value)
+const settings = computed({
+  get: () => saved.value,
+  set: changed => save(() => vaults.changeSettings(vault.number, changesOf(saved.value, changed))),
+})
+</script>
+
+<template>
+  <SpokenProblem :title="t('settings.notChanged')" :text="problem" />
+  <UnlockingSettings v-model:settings="settings" :vault="vaultName(vault)" :is-open="vault.open" @unlock="$emit('unlock')" @lock-all="$emit('lockAll')" />
+</template>

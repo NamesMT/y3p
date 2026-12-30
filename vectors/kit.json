@@ -1,0 +1,173 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "codes.md 3: normal",
+      "input": { "type": 1, "key": "000102030405060708090a0b0c0d0e0f" },
+      "expect": {
+        "hashed": "7933702f6b69740101000102030405060708090a0b0c0d0e0f",
+        "checksum": "e31c",
+        "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRRW"
+      }
+    },
+    {
+      "name": "codes.md 3: strict",
+      "input": { "type": 2, "key": "404142434445464748494a4b4c4d4e4f" },
+      "expect": {
+        "hashed": "7933702f6b69740102404142434445464748494a4b4c4d4e4f",
+        "checksum": "5dd6",
+        "code": "340GA-28D24-AHJ79-14MMJ-TC9N7-4YQEP"
+      }
+    },
+    {
+      "name": "the recovery code of format.md 12",
+      "input": { "type": 1, "key": "505152535455565758595a5b5c5d5e5f" },
+      "expect": {
+        "hashed": "7933702f6b69740101505152535455565758595a5b5c5d5e5f",
+        "checksum": "d060",
+        "code": "2N0MA-JADA5-ANJQB-1CNMP-TWBNF-5ZM30"
+      }
+    },
+    {
+      "name": "key of zeros",
+      "input": { "type": 1, "key": "00000000000000000000000000000000" },
+      "expect": {
+        "hashed": "7933702f6b6974010100000000000000000000000000000000",
+        "checksum": "e486",
+        "code": "2G000-00000-00000-00000-00000-01S46"
+      }
+    },
+    {
+      "name": "key of ones",
+      "input": { "type": 2, "key": "ffffffffffffffffffffffffffffffff" },
+      "expect": {
+        "hashed": "7933702f6b69740102ffffffffffffffffffffffffffffffff",
+        "checksum": "bbb0",
+        "code": "3FZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZZZZ-ZZEXG"
+      }
+    },
+    {
+      "name": "writing, type 0",
+      "input": { "type": 0, "key": "000102030405060708090a0b0c0d0e0f" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "writing, type 3",
+      "input": { "type": 3, "key": "000102030405060708090a0b0c0d0e0f" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "writing, key of 15 bytes",
+      "input": { "type": 1, "key": "000102030405060708090a0b0c0d0e" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "writing, key of 17 bytes",
+      "input": { "type": 2, "key": "000102030405060708090a0b0c0d0e0f10" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "codes.md 3: also read",
+      "input": { "code": "2goo8 2oc2o alg7l o4gm2 rclm7 ozrrw" },
+      "expect": { "type": 1, "key": "000102030405060708090a0b0c0d0e0f" }
+    },
+    {
+      "name": "without dashes",
+      "input": { "code": "2G00820C20A1G7104GM2RC1M70ZRRW" },
+      "expect": { "type": 1, "key": "000102030405060708090a0b0c0d0e0f" }
+    },
+    {
+      "name": "I and i for 1",
+      "input": { "code": "2G008-20C20-AIG7I-04GM2-RCiM7-0ZRRW" },
+      "expect": { "type": 1, "key": "000102030405060708090a0b0c0d0e0f" }
+    },
+    {
+      "name": "every space, and dashes anywhere",
+      "input": { "code": "\t--2G008 - 20C20\r\nA1G71-04GM2\n RC1M7-0ZRRW- \n" },
+      "expect": { "type": 1, "key": "000102030405060708090a0b0c0d0e0f" }
+    },
+    { "name": "step 1: empty", "input": { "code": "" }, "expect": { "error": "TypingMistake" } },
+    {
+      "name": "step 1: 29 symbols",
+      "input": { "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRR" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: 31 symbols",
+      "input": { "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRRW0" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: U is no symbol",
+      "input": { "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRRU" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: vertical tab is not removed",
+      "input": { "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRRW\u000b" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: no-break space is not removed",
+      "input": { "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRRW\u00a0" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: another dash is not removed",
+      "input": { "code": "2G008\u201020C20\u2010A1G71\u201004GM2\u2010RC1M7\u20100ZRRW" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: full width digit",
+      "input": { "code": "2G008-20C20-A1G71-04GM2-RC1M7-0ZRR\uff10" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 1: small dotless i",
+      "input": { "code": "2G008-20C20-A\u0131G71-04GM2-RC1M7-0ZRRW" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 2: one wrong symbol",
+      "input": { "code": "2G008-20C20-A1G72-04GM2-RC1M7-0ZRRW" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 2: two symbols swapped",
+      "input": { "code": "2G008-2C020-A1G71-04GM2-RC1M7-0ZRRW" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 2 before 3: wrong checksum of version 2",
+      "input": { "code": "4G008-20C20-A1G72-04GM2-RC1M7-0YDME" },
+      "expect": { "error": "TypingMistake" }
+    },
+    {
+      "name": "step 3: version 0",
+      "input": { "code": "0G008-20C20-A1G71-04GM2-RC1M7-0Y2VX" },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 3: version 2",
+      "input": { "code": "4G008-20C20-A1G71-04GM2-RC1M7-0YDME" },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 3 before 4: version 15 with type 0",
+      "input": { "code": "Y0008-20C20-A1G71-04GM2-RC1M7-0Y60F" },
+      "expect": { "error": "NeedsNewerVersion" }
+    },
+    {
+      "name": "step 4: type 0",
+      "input": { "code": "20008-20C20-A1G71-04GM2-RC1M7-0ZYAP" },
+      "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "step 4: type 3",
+      "input": { "code": "3G008-20C20-A1G71-04GM2-RC1M7-0YWGN" },
+      "expect": { "error": "InvalidValue" }
+    },
+    { "name": "codes.md 3: kit id", "input": { "random": "3a3b3c3d" }, "expect": { "kit_id": "TVWX" } },
+    { "name": "kit id", "input": { "random": "ff208709" }, "expect": { "kit_id": "Z079" } }
+  ]
+}

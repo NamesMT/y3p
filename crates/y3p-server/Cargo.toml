@@ -1,0 +1,51 @@
+[package]
+name = "y3p-server"
+description = "The y3p server: keeps the encrypted files of vaults, and says who may read them"
+version = "0.1.0"
+
+edition.workspace = true
+
+# What SQLite needs. It is a program, so nobody else's build depends on it.
+rust-version = "1.89"
+
+license.workspace = true
+
+repository.workspace = true
+
+publish = false
+
+# Its tests need its library, not a run of their own.
+[[bin]]
+name = "y3p-server"
+test = false
+
+[dependencies]
+axum.workspace = true
+
+base64ct.workspace = true
+
+ctutils.workspace = true
+
+getrandom.workspace = true
+
+http-body-util.workspace = true
+
+hyper.workspace = true
+
+hyper-util.workspace = true
+
+rusqlite.workspace = true
+
+serde.workspace = true
+
+serde_json.workspace = true
+
+sha2.workspace = true
+
+tokio.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = [ "io-util" ] }
+
+[lints]
+workspace = true

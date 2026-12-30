@@ -1,0 +1,687 @@
+import type { CopiedVault, KitView, LastBackupView, NewKitView, RemovedVaultView } from '@local/ui'
+import type { KitKind } from '@y3p/core'
+import type { ShallowRef } from 'vue'
+import type { Comparison } from './backup/copies'
+import type { CopiedEntries } from './keys/copy'
+import type { Backup, ReadOnlyPreview } from './useBackup'
+import type { Vaults } from './vault/client'
+import type { VaultErrorCode } from './vault/protocol'
+import { t } from '@local/locales'
+import { toast, vaultName } from '@local/ui'
+import { toUtf8 } from '@y3p/core'
+import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
+import { attempts } from './attempts'
+import { confirmText, copiedText, kitText, newVaultText, passwordText } from './keys/texts'
+import { deviceName } from './page/device'
+import { onComputerLock } from './session/locking'
+import { toastNamed } from './toast'
+import { vaultText } from './vaults/texts'
+
+/** A vault that must stay open for its page. Its name as it was then: after a lock, no text may say it. */
+interface OfVault {
+  number: number
+  name: string
+}
+
+interface KitStep extends OfVault {
+  type: 'chooseKit' | 'showKit' | 'checkKit' | 'skipKit'
+  /** The new one, for the only time that anybody sees it */
+  kit: NewKitView | null
+  /** The saved one that it replaces */
+  old: KitView | null
+  /** One of the steps for a new vault */
+  isFirst: boolean
+  /** Earlier copies that are gone because of the new kit */
+  deleted: number
+}
+
+interface CopyStep extends OfVault {
+  type: 'copy'
+  /** A backup of the vault, to open as a separate one. Otherwise everything in the vault is copied. */
+  backup: { file?: Blob, at: number | null, contents: NonNullable<Comparison['contents']> } | null
+  drafts: number
+  /** What the vault has got since it was copied: see `CopiedVault` */
+  newer: CopiedVault['newer']
+  isOldPassword: boolean
+  made: OfVault & { trash: number, mark: Uint8Array | null } & CopiedEntries | null
+}
+
+/** One page about keys, or about vaults as a whole, in place of everything else. */
+export type KeysStep
+  = | { type: 'create', kind: 'first' | 'passwords' | 'other', device: string }
+    | KitStep
+  /** `result` is there at the end. */
+    | OfVault & { type: 'changeKit', kit: KitView, result: { deleted: number } | null, isSaved: boolean }
+    | OfVault & { type: 'password', kit: KitView | null, result: { deleted: number | null } | null }
+    | CopyStep
+  /** `next`: the vault to go to afterwards. */
+    | { type: 'remove', number: number, changedAt: number, lastBackup: LastBackupView | null, next: number | null }
+    | { type: 'removed', vaults: RemovedVaultView[] }
+
+const NOTHING = { entries: [], others: 0 }
+
+/** Only a newer version can copy the rest. */
+const lacksNewer = ({ refused, hasUnknown }: CopiedEntries): boolean => refused.length > 0 || hasUnknown
+/** More than entries of the old vault */
+function lacksMore({ backup }: CopyStep, made: CopiedEntries): boolean {
+  return backup
+    ? lacksNewer(made)
+    : made.hasUnknown
+}
+
+/** What the page of a step shows is gone when one of these vaults locks. */
+function vaultsOf(step: KeysStep): number[] {
+  switch (step.type) {
+    case 'create':
+    case 'remove':
+    case 'removed':
+      return []
+    case 'copy':
+      return step.made
+        ? [step.number, step.made.number]
+        : [step.number]
+    default:
+      return [step.number]
+  }
+}
+
+function kitIn(step: KeysStep | null): NewKitView | null {
+  return step && 'old' in step
+    ? step.kit
+    : null
+}
+
+/**
+ * Kits, passwords, new vaults and "Removed vaults" on the full page. `show` goes to a vault, away from the
+ * settings. A new kit is only in `step`: it is wiped as soon as no page shows it.
+ */
+export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backup: Backup, show: (number: number) => void) {
+  const working = ref(false)
+  /** What went wrong. A function, so that it follows the language. */
+  const why = shallowRef<() => string>()
+  const problem = computed(() => why.value?.())
+  const { attempt, giveUp } = attempts(working, () => why.value = undefined)
+
+  const viewOf = (number: number) => vaults.views.value.find(view => view.number === number)
+  const isOpen = (number: number) => !!viewOf(number)?.open
+  const nameOf = (number: number) => vaultName(viewOf(number) ?? { number, name: null })
+  /** Whether the user has confirmed the kit that works now */
+  function hasKit(number: number): boolean {
+    const state = viewOf(number)?.backup
+    return !!state && (state.state !== 'none' || state.kitSaved)
+  }
+  const savedKit = (number: number) => hasKit(number)
+    ? vaults.kit(number).value
+    : null
+  const countOf = (number: number, isInTrash: boolean) => vaults.entries(number).value.filter(({ inTrashSince }) => (inTrashSince !== null) === isInTrash).length
+
+  function set(next: KeysStep | null): void {
+    const before = kitIn(step.value)
+    step.value = next
+    why.value = undefined
+    if (before && kitIn(next) !== before)
+      before.drawing.dark.fill(0)
+  }
+  function leave(): void {
+    giveUp()
+    set(null)
+  }
+
+  // At once: a frozen page may do nothing after the handler that locks.
+  watch(() => !!step.value && vaultsOf(step.value).some(number => !isOpen(number)), (isLost) => {
+    if (!isLost)
+      return
+    const now = step.value!
+    // Otherwise the try says it.
+    if (kitIn(now) && !working.value)
+      sayLost(now as KitStep)
+    if (now.type === 'copy' && now.made)
+      toast(copiedText(now.made.number, now.number, now.made.refused.length + (now.newer?.entries.length ?? 0), now.drafts, lacksMore(now, now.made)))
+    leave()
+    createNext()
+  }, { flush: 'sync' })
+  // Chrome can keep a page for its back button.
+  addEventListener('pagehide', leave)
+  /** New when what was typed for a new vault has to go: no vault that locks clears that page. */
+  const round = ref(0)
+  const stopListening = onComputerLock(() => void round.value++)
+  onScopeDispose(() => {
+    stopListening()
+    removeEventListener('pagehide', leave)
+    leave()
+  })
+
+  // Recovery kits
+
+  let afterKit: (isSaved: boolean) => void = () => {}
+  function sayLost({ number }: OfVault): void {
+    toast(t('keys.kitLocked', {
+      vault: nameOf(number),
+    }))
+  }
+
+  function startKit(number: number, then: typeof afterKit, isFirst = false): void {
+    leave()
+    afterKit = then
+    const now = {
+      number,
+      name: nameOf(number),
+    }
+    const old = savedKit(number)
+    set(old
+      ? {
+          ...now,
+          type: 'changeKit',
+          kit: old,
+          result: null,
+          isSaved: false,
+        }
+      : {
+          ...now,
+          type: 'chooseKit',
+          kit: null,
+          old: null,
+          isFirst,
+          deleted: 0,
+        })
+  }
+
+  async function makeKit(kind: KitKind): Promise<void> {
+    const now = step.value as KitStep | Extract<KeysStep, { type: 'changeKit' }>
+    const { number, name } = now
+    const old = now.type === 'changeKit'
+      ? now.kit
+      : now.old
+    await attempt(() => vaults.run(number, 'newKit', kind), {
+      done: ({ kit, deleted }) => set({
+        type: 'showKit',
+        number,
+        name,
+        kit,
+        old,
+        isFirst: now.type !== 'changeKit' && now.isFirst,
+        deleted,
+      }),
+      failed: code => why.value = () => kitText(code, old?.id),
+      late({ kit }) {
+        kit.drawing.dark.fill(0)
+        sayLost(now)
+      },
+      lost: code => code === 'Locked' || code === 'NotKnown'
+        ? sayLost(now)
+        : toast(kitText(code, old?.id)),
+    })
+  }
+
+  function endKit(isSaved: boolean): void {
+    const { number, name, kit, old, deleted } = step.value as KitStep
+    if (old && kit) {
+      return set({
+        type: 'changeKit',
+        number,
+        name,
+        kit: old,
+        result: { deleted },
+        isSaved,
+      })
+    }
+    set(null)
+    if (isSaved)
+      toast(t('keys.kitSavedShort'))
+    if (deleted)
+      toast(t('keys.copiesDeletedShort', { number: deleted }))
+    afterKit(isSaved)
+  }
+
+  async function confirmKit(): Promise<void> {
+    const now = step.value as KitStep
+    await attempt(() => vaults.run(now.number, 'confirmKit', now.kit!.id), {
+      done: () => endKit(true),
+      failed(code) {
+        if (code !== 'Changed') {
+          why.value = () => confirmText(code)
+          return
+        }
+        set({ ...now, type: 'chooseKit', kit: null })
+        why.value = () => t('keys.kitOutdated')
+      },
+      late: () => toast(t('keys.kitSavedShort')),
+      lost: () => sayLost(now),
+    })
+  }
+
+  // The master password
+
+  function startPassword(number: number): void {
+    leave()
+    set({
+      type: 'password',
+      number,
+      name: nameOf(number),
+      kit: savedKit(number),
+      result: null,
+    })
+  }
+
+  async function changePassword(password: string): Promise<void> {
+    const now = step.value as Extract<KeysStep, { type: 'password' }>
+    await attempt(() => vaults.resetPassword(now.number, toUtf8(password)), {
+      done: ({ deleted }) => set({
+        ...now,
+        result: { deleted },
+      }),
+      failed: code => why.value = () => passwordText(code),
+      late: () => toastNamed(vaults, now.number, name => t('keys.passwordChangedOf', { vault: name })),
+      lost: code => toast(passwordText(code)),
+    })
+  }
+
+  /** After a new password or kit */
+  const oldCopyLeft = computed(() => {
+    const now = step.value
+    return !!now && 'number' in now && vaults.problems.value.some(problem => problem.type === 'oldCopy' && problem.number === now.number)
+  })
+  async function changeOldCopy(): Promise<void> {
+    const { number } = step.value as OfVault
+    const say = () => {
+      if (oldCopyLeft.value)
+        why.value = () => t('keys.closeOthers')
+    }
+    await attempt(() => vaults.rewriteOldCopy(number), { done: say, failed: say })
+  }
+
+  // A vault with new keys
+
+  const draftsOf = async (number: number) => (await vaults.run(number, 'listDrafts')).length
+
+  async function startCopy(number: number): Promise<void> {
+    const name = nameOf(number)
+    await attempt(() => draftsOf(number), {
+      done: drafts => set({
+        type: 'copy',
+        number,
+        name,
+        backup: null,
+        drafts,
+        newer: NOTHING,
+        isOldPassword: false,
+        made: null,
+      }),
+      failed: code => toast(newVaultText(code)),
+    })
+  }
+
+  function startSeparate(number: number, file: Blob, { at, contents }: Comparison): void {
+    leave()
+    set({
+      type: 'copy',
+      number,
+      name: nameOf(number),
+      backup: { file, at, contents: contents! },
+      drafts: 0,
+      newer: NOTHING,
+      isOldPassword: false,
+      made: null,
+    })
+  }
+
+  /** What came of a backup that can only be read */
+  function showCopied({ vault, savedAt, contents }: ReadOnlyPreview, made: NonNullable<CopyStep['made']>): void {
+    show(made.number)
+    set({
+      type: 'copy',
+      number: made.number,
+      name: vault,
+      backup: { at: savedAt, contents },
+      drafts: 0,
+      newer: NOTHING,
+      isOldPassword: false,
+      made,
+    })
+  }
+
+  async function makeCopy({ name, password, withTrash }: { name: string, password: string, withTrash: boolean }): Promise<void> {
+    const now: CopyStep = { ...step.value as CopyStep, isOldPassword: false }
+    const { number, backup } = now
+    const trash = countOf(number, true)
+    step.value = now
+    await attempt(() => vaults.copyToNewVault(number, {
+      name,
+      device: deviceName(),
+      password: toUtf8(password),
+      withTrash,
+    }, backup?.file), {
+      done(made) {
+        // First: the page is about both vaults from now on.
+        show(made.number)
+        set({
+          ...now,
+          made: {
+            ...made,
+            name,
+            trash: withTrash || backup
+              ? 0
+              : trash,
+          },
+        })
+      },
+      failed(code) {
+        if (code === 'OldPassword')
+          step.value = { ...now, isOldPassword: true }
+        else
+          why.value = () => newVaultText(code, !!backup)
+      },
+      late: made => toast(copiedText(made.number, number, made.refused.length, now.drafts, lacksMore(now, made))),
+      lost: code => toast(t('keys.newNotCreated', {
+        why: newVaultText(code, !!backup),
+      })),
+    })
+  }
+
+  /** What is only in the old vault now. First the forms: one that is saved in between then counts twice, not never. */
+  async function lookAtOld({ number, drafts: before, made }: CopyStep): Promise<Pick<CopyStep, 'drafts' | 'newer' | 'made'>> {
+    const drafts = await draftsOf(number).catch(() => before)
+    // The call wipes what it gets.
+    const newer = await vaults.run(number, 'changedSince', made!.mark!.slice()).catch(() => null)
+    return {
+      drafts,
+      newer,
+      // A sync can have brought it since.
+      made: { ...made!, hasUnknown: made!.hasUnknown || !!newer?.hasUnknown },
+    }
+  }
+  const isWhole = ({ made, drafts, newer }: CopyStep) =>
+    !lacksNewer(made!) && !drafts && !!newer && !newer.entries.length && !newer.others
+  let looks = 0
+  // Also when the page comes back after the kit and the backup
+  watch(() => {
+    const now = step.value
+    return now?.type === 'copy' && now.made && !now.backup
+      ? vaults.entries(now.number).value
+      : null
+  }, async (entries) => {
+    const now = step.value
+    if (!entries || now?.type !== 'copy')
+      return
+    const look = ++looks
+    const found = await lookAtOld(now)
+    if (look === looks && step.value?.type === 'copy' && step.value.made?.number === now.made?.number) {
+      step.value = {
+        ...step.value,
+        ...found,
+      }
+    }
+  })
+  /** On to removing the old vault, if it still has nothing that the new one lacks */
+  async function removeCopied(): Promise<void> {
+    const now = step.value as CopyStep
+    await attempt(() => lookAtOld(now), {
+      done(found) {
+        looks++
+        const next = {
+          ...now,
+          ...found,
+        }
+        step.value = next
+        if (isWhole(next))
+          void startRemoving(now.number, now.made!.number)
+      },
+      failed: code => toast(vaultText(code)),
+    })
+  }
+
+  const copied = computed((): CopiedVault | null => {
+    const now = step.value
+    if (now?.type !== 'copy' || !now.made)
+      return null
+    const { number, name, copied, refused, conflicts, hasUnknown, trash } = now.made
+    return {
+      name,
+      copied,
+      refused,
+      conflicts,
+      hasUnknown,
+      trash,
+      drafts: now.drafts,
+      newer: now.newer,
+      isWhole: isWhole(now),
+      hasKit: hasKit(number),
+      isBackedUp: viewOf(number)?.backup.state === 'fine',
+    }
+  })
+
+  /** The page of a copy, while kit and backup of the new vault are made */
+  let paused: CopyStep | null = null
+  function backUpCopy(): void {
+    const now = step.value as CopyStep
+    const { number } = now.made!
+    if (hasKit(number)) {
+      set(null)
+      backup.startExport(number)
+    }
+    else {
+      startKit(number, isSaved => isSaved && backup.startExport(number))
+    }
+    paused = now
+  }
+  watch(() => !step.value && !backup.step.value, (isFree) => {
+    const now = paused
+    if (!isFree || !now)
+      return
+    paused = null
+    if (vaultsOf(now).every(isOpen))
+      set(now)
+  })
+  function endCopy(): void {
+    const { made } = step.value as CopyStep
+    leave()
+    show(made!.number)
+  }
+
+  // Vaults as a whole
+
+  /** For the vault for passwords that the user wants after the first one: the name of the device */
+  let nextDevice: string | null = null
+  function createNext(): void {
+    if (nextDevice !== null)
+      set({ type: 'create', kind: 'passwords', device: nextDevice })
+    nextDevice = null
+  }
+
+  async function create({ name, device, password, separate }: { name: string, device: string, password: string, separate: boolean }): Promise<void> {
+    await attempt(() => vaults.create({
+      name,
+      device,
+      password: toUtf8(password),
+    }), {
+      done(number) {
+        show(number)
+        nextDevice = separate
+          ? device
+          : null
+        startKit(number, createNext, true)
+      },
+      failed: code => why.value = () => newVaultText(code),
+    })
+  }
+
+  async function startRemoving(number: number, next: number | null = null): Promise<void> {
+    await attempt(() => vaults.datesOf(number), {
+      done: dates => set({
+        type: 'remove',
+        number,
+        ...dates,
+        next,
+      }),
+      failed: code => toast(vaultText(code)),
+    })
+  }
+  function endRemoving(): void {
+    const { next } = step.value as Extract<KeysStep, { type: 'remove' }>
+    leave()
+    if (next !== null)
+      show(next)
+  }
+  async function remove(): Promise<void> {
+    const { number } = step.value as Extract<KeysStep, { type: 'remove' }>
+    await attempt(() => vaults.removeVault(number), {
+      done() {
+        endRemoving()
+        toast(t('vaults.nowRemoved', {
+          vault: nameOf(number),
+        }))
+      },
+      failed: code => why.value = () => vaultText(code),
+    })
+  }
+
+  async function showRemoved(): Promise<void> {
+    await attempt(() => vaults.removedVaults(), {
+      done: vaults => set({ type: 'removed', vaults }),
+      failed: code => toast(vaultText(code)),
+    })
+  }
+  /** After a change, also one in another page. `says`: what the page says from now on, even if it stays as it was. */
+  async function lookAgain(says?: () => string): Promise<RemovedVaultView[] | null> {
+    const found = await vaults.removedVaults().catch(() => null)
+    if (step.value?.type !== 'removed')
+      return found
+    if (found)
+      step.value = { type: 'removed', vaults: found }
+    if (says)
+      why.value = says
+    return found
+  }
+  watch(() => vaults.views.value.filter(({ removed }) => removed).map(({ number }) => number).join(), () => {
+    if (step.value?.type === 'removed' && !working.value)
+      void lookAgain()
+  })
+
+  /** `file`: a backup of this vault, to compare with it as soon as it is open. */
+  async function putBack(number: number, file?: Blob): Promise<void> {
+    const failed = (code: VaultErrorCode) => {
+      if (step.value)
+        void lookAgain(() => vaultText(code))
+      else
+        toast(vaultText(code))
+    }
+    await attempt(() => vaults.putBack(number), {
+      done(result) {
+        leave()
+        backup.leave()
+        if (result.type === 'inUse') {
+          show(result.number)
+          return backup.compareWhenOpen(result.number, result.file, 'removed')
+        }
+        show(number)
+        toast(t('vaults.wasPutBack', {
+          vault: nameOf(number),
+        }))
+        if (file)
+          backup.compareWhenOpen(number, file, 'backup')
+      },
+      failed,
+    })
+  }
+
+  async function deleteForGood(number: number): Promise<void> {
+    const name = nameOf(number)
+    await attempt(() => vaults.deleteForGood(number), {
+      done() {
+        toast(t('vaults.wasDeleted', { vault: name }))
+        void lookAgain()
+      },
+      async failed(code) {
+        const left = await lookAgain(() => code === 'Changed'
+          ? t('vaults.putBackElsewhere')
+          : vaultText(code))
+        if (!left && code !== 'Changed' && step.value?.type === 'removed') {
+          why.value = () => t('vaults.maybeDeleting', {
+            why: vaultText(code),
+            vault: name,
+          })
+        }
+        // It began, and nobody can stop it any more.
+        if (left && code !== 'Changed' && !left.some(vault => vault.number === number)) {
+          why.value = undefined
+          toast(t('vaults.restLater', { vault: name }))
+        }
+      },
+      late: () => toast(t('vaults.wasDeleted', { vault: name })),
+      lost: code => toast(vaultText(code)),
+    })
+  }
+
+  return {
+    step,
+    working,
+    problem,
+    leave,
+
+    /** Then on to the backup, which needs the kit. */
+    startKit: (number: number) => startKit(number, isSaved => isSaved && countOf(number, false) && backup.startExport(number)),
+    /** Back to the export in any case */
+    startKitForExport(number: number): void {
+      backup.leave()
+      startKit(number, () => backup.startExport(number))
+    },
+    makeKit,
+    confirmKit,
+    toStep(type: KitStep['type']): void {
+      set({ ...step.value as KitStep, type })
+    },
+    skipKit: () => endKit(false),
+    /** Cancel, or Done after the page that says what a new kit did: that offers the export itself. */
+    endKitChange(): void {
+      set(null)
+      afterKit(false)
+    },
+
+    startPassword,
+    changePassword,
+    oldCopyLeft,
+    changeOldCopy,
+    exportNow(): void {
+      const { number } = step.value as OfVault
+      leave()
+      backup.startExport(number)
+    },
+
+    startCopy,
+    startSeparate,
+    showCopied,
+    /** Back to the comparison */
+    cancelSeparate(): void {
+      const { number, backup: opened } = step.value as CopyStep
+      leave()
+      void backup.compare(number, opened!.file!, 'backup')
+    },
+    countOf,
+    makeCopy,
+    copied,
+    removeCopied,
+    backUpCopy,
+    endCopy,
+
+    startCreating: (kind: 'first' | 'other') => {
+      nextDevice = null
+      leave()
+      set({
+        type: 'create',
+        kind,
+        device: deviceName(),
+      })
+    },
+    create,
+    round,
+    startRemoving,
+    endRemoving,
+    remove,
+    showRemoved,
+    putBack,
+    deleteForGood,
+    nameOf,
+  }
+}
+
+export type Keys = ReturnType<typeof useKeys>

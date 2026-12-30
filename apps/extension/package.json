@@ -1,0 +1,44 @@
+{
+  "name": "@local/extension",
+  "type": "module",
+  "version": "0.1.0",
+  "private": true,
+  "description": "y3p as a Chrome extension",
+  "scripts": {
+    "dev": "wxt",
+    "build": "NODE_ENV=production OUT=dist wxt build && node scripts/check-build.mjs",
+    "build:test": "NODE_ENV=production OUT=dist-test WXT_GOOGLE_CLIENT_ID=invented.apps.googleusercontent.com WXT_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000 wxt build",
+    "pack": "turbo run build build:wasm --filter=@local/extension^... && pnpm run build && node scripts/pack.mjs",
+    "lint": "eslint .",
+    "test": "vitest run --project unit",
+    "test:build": "node scripts/verify-licenses.mjs && node scripts/verify-check-build.mjs && node scripts/check-build.mjs --twice",
+    "test:browser": "vitest run --project \"browser*\"",
+    "test:long": "node scripts/test-long.mjs",
+    "test:watch": "vitest --project unit",
+    "test:types": "vue-tsc --noEmit"
+  },
+  "dependencies": {
+    "@local/app": "workspace:*",
+    "@local/locales": "workspace:*",
+    "@local/ui": "workspace:*",
+    "@y3p/core": "workspace:*",
+    "@y3p/import": "workspace:*",
+    "vue": "catalog:"
+  },
+  "devDependencies": {
+    "@aklinker1/zero-zip": "catalog:",
+    "@local/browser-tests": "workspace:*",
+    "@local/sync-lab": "workspace:*",
+    "@local/tsconfig": "workspace:*",
+    "@types/chrome": "catalog:",
+    "@types/node": "catalog:",
+    "@types/trusted-types": "catalog:",
+    "@unocss/vite": "catalog:",
+    "@vitejs/plugin-vue": "catalog:",
+    "typescript": "catalog:",
+    "vite": "catalog:",
+    "vitest": "catalog:",
+    "vue-tsc": "catalog:",
+    "wxt": "catalog:"
+  }
+}

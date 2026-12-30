@@ -1,0 +1,35 @@
+# Rellenar sitios web
+
+Solo la extensión puede rellenar sitios web. En la app web, copia y pega.
+
+## Permite un sitio web {#allow}
+
+y3p rellena una entrada solo en sus propios sitios web. Hay dos formas de añadir uno:
+
+- **En la entrada:** escribe la dirección en **Sitio web** y guarda. En **Coincidencia**, elige **Y subdominios** si también vale para direcciones como `login.example.com`.
+- **En la ventana emergente:** copia un código mientras estás en el sitio web. Si y3p pregunta si puede rellenar ahí, mira la dirección y pulsa **Permitir**.
+
+## Rellena un inicio de sesión {#fill}
+
+| Con | Haz esto |
+|---|---|
+| **La ventana emergente** | Pulsa **Rellenar en** con el nombre del sitio web. |
+| **El teclado** | Pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. Si encaja exactamente una entrada, se rellena enseguida. Si no, se abre la ventana emergente. |
+| **El botón derecho del ratón** | Haz clic en el campo y elige **Rellenar con y3p**. Se abre la ventana emergente, y un clic en una entrada la rellena. Si la entrada no es para este sitio web, y3p pregunta primero. |
+
+y3p nunca envía un formulario: pulsa tú el botón del sitio web.
+
+**Para el botón derecho del ratón**, activa primero **Configuración → Rellenar → Rellenar desde el menú del clic derecho**.
+
+**En Windows**, Alt+Mayús también puede cambiar el idioma del teclado. Elige otras teclas en `chrome://extensions/shortcuts`.
+
+## ¿Por qué no se rellenó? {#why-not}
+
+- **La dirección no es uno de los sitios web de la entrada.** Compáralas letra por letra. Si no conoces la dirección, puede ser un sitio web falso: no lo permitas.
+- **La página no tiene https.** y3p no rellena ahí, porque otros en la red podrían leerlo.
+- **El recuadro de inicio de sesión pertenece a otro sitio web.** Algunas páginas muestran uno dentro de sí mismas. y3p no lo rellena.
+- **y3p no encontró nada que rellenar.** Deja fuera los campos de los que no está seguro. En ese caso, copia y pega.
+- **Es una página del propio Chrome.** Las extensiones no pueden rellenar ahí.
+- **Encajan varias entradas o la bóveda está bloqueada.** Entonces las teclas abren la ventana emergente, donde desbloqueas y eliges.
+
+Copiar funciona siempre, también en un sitio web falso. **Mira la dirección antes de pegar.**

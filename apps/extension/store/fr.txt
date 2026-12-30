@@ -1,0 +1,24 @@
+y3p = yep, another authenticator, cross-platform
+En français : « yep, encore un authentificateur, multiplateforme ».
+
+Un coffre libre et open source pour vos codes à deux facteurs (TOTP), vos mots de passe et vos jetons. Il est chiffré sur votre ordinateur, et vous choisissez où il se synchronise. Utilisez-le comme extension Chrome et comme application web. Des applications de bureau et mobiles sont prévues.
+
+APPORTEZ VOTRE PROPRE STOCKAGE
+• Synchronisez vos appareils par votre propre serveur y3p, un stockage compatible S3, Google Drive ou OneDrive
+• Chiffré de bout en bout : quiconque gère le stockage ne peut pas lire votre coffre
+• La synchronisation est facultative : y3p fonctionne aussi entièrement hors ligne
+
+RAPIDE AU QUOTIDIEN
+• Copiez un code ou un mot de passe en un clic
+• Remplissez-le dans la page, uniquement à votre demande
+• Ajoutez des codes depuis un code QR sur la page, une image ou votre caméra
+• Importez depuis Google Authenticator, 2FAS, authenticator.cc et des fichiers CSV de mots de passe
+
+RIEN QU’À VOUS
+• Pas de compte, pas de publicité, et par défaut pas de mesure d’audience
+• Kit de récupération et sauvegardes chiffrées
+• Libre de partir : exportez tout dans un fichier lisible, quand vous voulez
+• Gardez les mots de passe dans un coffre séparé si vous le souhaitez
+
+BON À SAVOIR
+Personne ne peut réinitialiser votre mot de passe maître, pas même nous. Enregistrez donc votre kit de récupération et exportez une sauvegarde. Avec le kit normal, cette sauvegarde s’ouvre même si vous oubliez votre mot de passe ou perdez cet ordinateur. Le kit strict demande aussi votre mot de passe.

@@ -1,0 +1,32 @@
+name: Something is wrong
+description: y3p does not do what it should
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **Issues are public.** Use invented entries, and never add a backup, a recovery kit, a setup key or a password. Security problems go [here instead](https://github.com/NamesMT/y3p/security/advisories/new).
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected, and what y3p did instead
+    validations:
+      required: true
+  - type: dropdown
+    id: app
+    attributes:
+      label: Where?
+      options:
+        - Chrome extension
+        - Web app
+        - Sync server
+        - Website or guide
+        - Packages or specification
+    validations:
+      required: true
+  - type: input
+    id: versions
+    attributes:
+      label: Versions
+      description: Of y3p, your browser and your system
+      placeholder: y3p 0.1.0, Chrome 159, Windows 11

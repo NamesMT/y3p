@@ -1,0 +1,135 @@
+// merging.md, sections 1 and 3: lists, and joining fields.
+
+import type { CborMap, Value } from './cbor.ts'
+import type { List, Stamp } from './shapes.ts'
+import { compare, equal, hex } from './bytes.ts'
+import { compareValues, encode } from './cbor.ts'
+
+export type Version = [stamp: Stamp, value: Value, seen: List]
+export type Item = [key: Value, stamp: Stamp, value: Value]
+
+/** Everything of both sides, in order of the encoded key. What has the same key on both sides is joined. */
+export function joinByKey<T>(a: T[], b: T[], keyOf: (item: T) => Value, joinItems: (x: T, y: T) => T): T[] {
+  const all = new Map<string, T>()
+  for (const item of a.concat(b)) {
+    const key = hex(encode(keyOf(item)))
+    const other = all.get(key)
+    all.set(key, other
+      ? joinItems(other, item)
+      : item)
+  }
+  return Array.from(all.keys()).sort().map(key => all.get(key)!)
+}
+
+/** The same for pairs of an id and something else. */
+export function joinPairs<T>(a: [Uint8Array, T][], b: [Uint8Array, T][], joinValues: (x: T, y: T) => T): [Uint8Array, T][] {
+  return joinByKey(a, b, ([id]) => id, ([id, x], [, y]) => [
+    id,
+    joinValues(x, y),
+  ])
+}
+
+export function greaterNumber(a: bigint, b: bigint): bigint {
+  return a > b
+    ? a
+    : b
+}
+
+function greaterValue<T extends Value>(a: T, b: T): T {
+  return compareValues(a, b) > 0
+    ? a
+    : b
+}
+
+export function compareStamps([tickA, idA]: Stamp, [tickB, idB]: Stamp): number {
+  return Number(tickA - tickB) || compare(idA, idB)
+}
+
+// Section 1: words
+
+export function covers(list: List, [tick, deviceId]: Stamp): boolean {
+  return list.some(([id, seen]) => equal(id, deviceId) && seen >= tick)
+}
+
+export function coversList(list: List, other: List): boolean {
+  return other.every(([id, tick]) => covers(list, [tick, id]))
+}
+
+export const joinLists = (a: List, b: List): List => joinPairs(a, b, greaterNumber)
+
+// Section 3: joining fields
+
+/** A stamp and a value: the greater stamp, then the greater value. */
+function isNewer(stamp: Stamp, value: Value, otherStamp: Stamp, otherValue: Value): boolean {
+  return (compareStamps(stamp, otherStamp) || compareValues(value, otherValue)) > 0
+}
+
+function joinSingles(a: Value[], b: Value[]): Value[] {
+  return isNewer(a[1] as Stamp, a[2]!, b[1] as Stamp, b[2]!)
+    ? a
+    : b
+}
+
+function joinHistories(a: Value[], b: Value[]): Value[] {
+  const cleared = joinLists(a[1] as List, b[1] as List)
+  const versions = joinByKey(a[2] as Version[], b[2] as Version[], ([stamp]) => stamp, greaterValue)
+  const kept = versions.filter(([stamp]) => !covers(cleared, stamp))
+  return [1n, cleared, kept]
+}
+
+function joinMarks(a: Value[], b: Value[]): Value[] {
+  const value = greaterValue(a[1]!, b[1]!)
+  return [2n, value]
+}
+
+function joinItems(a: Value[], b: Value[]): Value[] {
+  const items = joinByKey(a[1] as Item[], b[1] as Item[], ([key]) => key, (x, y) => isNewer(x[1], x[2], y[1], y[2])
+    ? x
+    : y)
+  return [3n, items]
+}
+
+export function joinFields(a: Value, b: Value): Value {
+  const [x, y] = [a, b] as [Value[], Value[]]
+  const [kind, otherKind] = [x[0], y[0]] as [bigint, bigint]
+  if (kind !== otherKind) {
+    return kind > otherKind
+      ? x
+      : y
+  }
+  return [
+    joinSingles,
+    joinHistories,
+    joinMarks,
+    joinItems,
+  ][Number(kind)]!(x, y)
+}
+
+/** Section 4: all field numbers of both sides. */
+export function joinRecords(a: CborMap, b: CborMap): CborMap {
+  const joined = new Map(a)
+  for (const [number, field] of b) {
+    const other = joined.get(number)
+    joined.set(number, other === undefined
+      ? field
+      : joinFields(other, field))
+  }
+  return joined
+}
+
+/** The table "Reading a history". */
+export function readHistory(field: Value) {
+  const versions = (field as Value[])[2] as Version[]
+  const isReplaced = (version: Version): boolean =>
+    versions.some(other => other !== version && covers(other[2], version[0]))
+  const replaced = versions.filter(isReplaced).map(([stamp]) => stamp)
+  const open = versions.filter(version => !isReplaced(version))
+  const values = open.map(([, value]) => hex(encode(value)))
+  const current = versions.at(-1)?.[0] ?? null
+  return {
+    current,
+    replaced,
+    open,
+    hasConflict: new Set(values).size > 1,
+  }
+}

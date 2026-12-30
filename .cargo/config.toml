@@ -1,0 +1,3 @@
+[target.wasm32-unknown-unknown]
+# `scripts/wasm-bindgen.mjs` puts it there. The path starts at the root of the repository.
+runner = "target/tools/bin/wasm-bindgen-test-runner"

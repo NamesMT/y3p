@@ -1,0 +1,22 @@
+{
+  "name": "@local/second-reader",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A second implementation of the vault format, made from the spec alone. Only for tests",
+  "scripts": {
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@noble/ciphers": "catalog:",
+    "@noble/hashes": "catalog:"
+  },
+  "devDependencies": {
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}

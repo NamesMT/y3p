@@ -1,0 +1,78 @@
+{
+  "$schema": "https://turbo.build/schema.json",
+  "globalDependencies": ["eslint.config.js"],
+  // Without these, the local cache grows forever.
+  "cacheMaxAge": "14d",
+  "cacheMaxSize": "5GB",
+  "tasks": {
+    // Re-runs a task when a dependency's source changes, without running anything there first.
+    "transit": {
+      "dependsOn": ["^transit"]
+    },
+    // Once, before two packages would install it at the same time.
+    "//#wasm-bindgen": {
+      "inputs": ["scripts/wasm-bindgen.mjs", "Cargo.lock"],
+      "cache": false,
+      "passThroughEnv": ["CARGO_*", "RUSTUP_*"]
+    },
+    // Compiles the Rust crates. The other tasks use what it makes.
+    "build:wasm": {
+      "dependsOn": ["//#wasm-bindgen"],
+      "inputs": [
+        "package.json",
+        "$TURBO_ROOT$/scripts/build-wasm.mjs",
+        "$TURBO_ROOT$/scripts/licenses.mjs",
+        "$TURBO_ROOT$/crates/**",
+        "!$TURBO_ROOT$/crates/*/tests/**",
+        "!$TURBO_ROOT$/crates/*/fuzz/**",
+        "!$TURBO_ROOT$/crates/y3p-server/**",
+        "$TURBO_ROOT$/Cargo.lock",
+        "$TURBO_ROOT$/Cargo.toml",
+        "$TURBO_ROOT$/rust-toolchain.toml"
+      ],
+      "outputs": ["pkg/**"],
+      "passThroughEnv": ["CARGO_*", "RUSTUP_*"]
+    },
+    "build": {
+      "dependsOn": ["^build", "build:wasm"],
+      "outputs": ["dist/**"]
+    },
+    // The extension with a page for its browser tests
+    "build:test": {
+      "dependsOn": ["^build", "build:wasm"],
+      "outputs": ["dist-test/**"]
+    },
+    "lint": {},
+    // The files outside the packages
+    "//#lint:root": {},
+    // Another package is used as its build makes it.
+    "test": {
+      "dependsOn": ["transit", "^build", "build:wasm"]
+    },
+    "@local/web#build": {
+      "dependsOn": ["^build", "transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/extension/package.json", "$TURBO_ROOT$/apps/extension/scripts/licenses.mjs", "$TURBO_ROOT$/apps/extension/licenses/**", "$TURBO_ROOT$/deny.toml", "$TURBO_ROOT$/LICENSE"],
+      "outputs": ["dist/**"]
+    },
+    // One of its tests looks for texts that nothing uses.
+    "@local/locales#test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/locals/ui/src/**", "$TURBO_ROOT$/locals/app/src/**", "$TURBO_ROOT$/apps/extension/src/**", "$TURBO_ROOT$/apps/web/src/**", "$TURBO_ROOT$/apps/web/scripts/build.mjs", "$TURBO_ROOT$/apps/extension/scripts/chrome-texts.mjs", "$TURBO_ROOT$/apps/website/.vitepress/**"]
+    },
+    // Shows that the checks of a build find mistakes, and builds the extension again in another folder.
+    "test:build": {
+      "dependsOn": ["build"]
+    },
+    "test:browser": {
+      "dependsOn": ["transit", "build", "build:test"]
+    },
+    // Its pages have the policy of the extension.
+    "@local/ui#test:browser": {
+      "dependsOn": ["transit"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/extension/test/manifest.expected.json"]
+    },
+    // The types of `@y3p/core` are in what its build makes.
+    "test:types": {
+      "dependsOn": ["transit", "^build", "build:wasm"]
+    }
+  }
+}

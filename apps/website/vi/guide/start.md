@@ -1,0 +1,68 @@
+# Bắt đầu
+
+## Chọn một ứng dụng {#choose-an-app}
+
+| Ứng dụng | Dành cho ai |
+|---|---|
+| **Tiện ích Chrome** | Chrome 157 trở lên trên máy tính. Chỉ tiện ích mới [điền vào trang web](./fill.md) được, và Chrome cũng ít có khả năng xóa kho của bạn ở đó hơn. [Tải từ một thư mục](#load-it-from-a-folder) |
+| **Ứng dụng web** | Điện thoại, Firefox và Safari, hoặc khi bạn không cài được tiện ích. Trên iPhone hoặc iPad, hoặc trong Safari trên Mac, hãy cài đặt **trước** khi tạo kho. [Cài đặt ứng dụng web](./web.md#install) |
+
+**Bạn đã có sẵn một kho?** Hãy tải ứng dụng trước. Sau đó, ở trang đầu tiên của ứng dụng, chọn:
+
+- **Khôi phục bản sao lưu**, nếu bạn có tệp sao lưu và bộ khôi phục của tệp đó. [Cách khôi phục](./backup.md#restore)
+- **Tham gia kho đã đồng bộ**, nếu bạn đồng bộ kho. [Bằng một thiết bị khác](./sync.md#another-device), hoặc [khi không còn thiết bị nào](./sync.md#no-device-left)
+
+## Tải từ một thư mục {#load-it-from-a-folder}
+
+Tiện ích chưa có trên Cửa hàng Chrome trực tuyến. Hãy tải `y3p-extension-<version>.zip` từ [các bản phát hành của y3p](https://github.com/NamesMT/y3p/releases), hoặc [tự tạo tệp đó](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (tiếng Anh).
+
+1. Giải nén tệp zip vào một chỗ cố định, chẳng hạn `C:\y3p` trên Windows. Chrome đọc các tệp ở đó mỗi lần khởi động.
+2. Mở `chrome://extensions`, rồi bật **Chế độ dành cho nhà phát triển** ở trên cùng bên phải. Hãy để chế độ này luôn bật: nếu không, Chrome sẽ tắt y3p.
+3. Nhấn **Tải tiện ích đã giải nén**, rồi chọn thư mục có tệp `manifest.json`.
+4. Kiểm tra ID bên dưới tên “y3p authenticator - bản chính thức”. ID phải là `jdinbnhdmjdijmhglhphihcplkpapakl`. Dù thư mục nằm ở đâu, ID vẫn như vậy, và các kho của bạn gắn với ID này.
+5. Nhấn vào biểu tượng mảnh ghép trên thanh công cụ, rồi ghim y3p.
+6. Nhấn nút y3p trên thanh công cụ, rồi nhấn **Thiết lập y3p**. Trang đầu tiên sẽ mở ra.
+
+## Tạo kho đầu tiên {#first-run}
+
+Từ đây, tiện ích và ứng dụng web giống nhau.
+
+1. Chọn giao diện, rồi nhấn **Tạo kho**.
+2. Đặt tên cho kho và cho thiết bị này.
+3. Nhập mật khẩu chính hai lần. 5 từ ngẫu nhiên là một mật khẩu tốt. **Không ai đặt lại được mật khẩu này.**
+4. Để tách riêng mã và mật khẩu, hãy bật **Tiếp theo, thiết lập một kho riêng cho mật khẩu**. Kho đó cần một mật khẩu khác, cùng bộ khôi phục và bản sao lưu riêng.
+5. Nhấn **Tạo kho**.
+
+## Lưu bộ khôi phục {#save-your-kit}
+
+Bộ khôi phục là một mã trên giấy. Không có nó, bản sao lưu chỉ mở được trên thiết bị này, kể cả khi bạn biết mật khẩu chính.
+
+1. Chọn **Thường** hoặc **Nghiêm ngặt**, rồi nhấn **Hiện bộ khôi phục của tôi**. Bộ khôi phục thường giúp được khi bạn quên mật khẩu. Bộ khôi phục nghiêm ngặt luôn cần có thêm mật khẩu. [So sánh hai loại](./backup.md#save-your-kit)
+2. Nhấn **In bộ khôi phục**, hoặc chép mã ra giấy.
+3. Nhấn **Tôi đã lưu**, nhập nhóm ký tự mà y3p hỏi, rồi nhấn **Xác nhận**.
+
+## Thêm mục đầu tiên {#first-entry}
+
+1. Nhấn nút có dấu cộng bên cạnh ô tìm kiếm.
+2. Nhập **Tên** và **Khóa thiết lập** mà trang web hiển thị.
+3. Nhấn **Lưu**.
+
+Bạn cũng có thể [quét mã QR](./import.md#qr-code) hoặc [chuyển mã và mật khẩu từ ứng dụng khác sang](./import.md). Với mật khẩu, hãy mở **Mật khẩu** trước.
+
+Để sao chép một mục, hãy nhấp vào mục đó trong cửa sổ bật lên của tiện ích, hoặc chạm vào mục đó trong danh sách trên điện thoại. Ở cửa sổ rộng, hãy nhấp vào mục đó rồi nhấn **Sao chép**.
+
+## Tạo bản sao lưu {#make-a-backup}
+
+Hãy [xuất bản sao lưu](./backup.md#export) ngay bây giờ, trước khi bạn dựa vào y3p. Bạn làm xong khi thấy **Đã lưu bản sao lưu**. Hãy cất tệp và bộ khôi phục ở hai nơi khác nhau, tách khỏi thiết bị này.
+
+Tiếp theo, bạn có thể [thiết lập đồng bộ](./sync.md).
+
+## Cập nhật tiện ích {#update}
+
+::: warning Đừng bao giờ nhấn Xóa
+Nút **Xóa** trong Chrome sẽ xóa các kho của bạn và mọi thứ khác mà y3p có trên máy tính này.
+:::
+
+1. [Xuất bản sao lưu](./backup.md#export).
+2. Thay các tệp trong thư mục của y3p bằng các tệp của [bản phát hành](https://github.com/NamesMT/y3p/releases) mới.
+3. Mở `chrome://extensions`, rồi nhấn mũi tên tròn trên thẻ của y3p.

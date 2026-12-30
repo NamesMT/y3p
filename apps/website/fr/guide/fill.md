@@ -1,0 +1,35 @@
+# Remplir les sites web
+
+Seule l’extension peut remplir les sites web. Dans l’application web, copiez plutôt.
+
+## Autoriser un site web {#allow}
+
+y3p ne remplit une entrée que sur les sites web de cette entrée. Il y a deux façons d’en ajouter un :
+
+- **Dans l’entrée :** saisissez l’adresse sous **Site web** et enregistrez. Sous **Correspondance**, choisissez **Et les sous-domaines** si elle vaut aussi pour des adresses comme `login.example.com`.
+- **Dans le pop-up :** copiez un code pendant que vous êtes sur le site web. Si y3p demande s’il peut y remplir l’entrée, vérifiez l’adresse et cliquez sur **Autoriser**.
+
+## Remplir une connexion {#fill}
+
+| Avec | Faites ceci |
+|---|---|
+| **Le pop-up** | Cliquez sur **Remplir sur** suivi du nom du site web. |
+| **Le clavier** | Appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>. La page est remplie aussitôt si une seule entrée convient. Sinon, le pop-up s’ouvre. |
+| **Le bouton droit de la souris** | Cliquez dans le champ et choisissez **Remplir avec y3p**. Le pop-up s’ouvre, et un clic sur une entrée la remplit. Si l’entrée n’est pas pour ce site web, y3p demande d’abord. |
+
+y3p n’envoie jamais de formulaire : cliquez vous-même sur le bouton du site web.
+
+**Pour le bouton droit de la souris**, activez d’abord **Paramètres → Remplissage → Remplir depuis le menu du clic droit**.
+
+**Sous Windows**, Alt+Maj peut aussi changer la langue du clavier. Choisissez d’autres touches sur `chrome://extensions/shortcuts`.
+
+## Pourquoi rien n’a-t-il été rempli ? {#why-not}
+
+- **L’adresse n’est pas l’un des sites web de l’entrée.** Comparez-les lettre par lettre. Si vous ne connaissez pas l’adresse, c’est peut-être un faux site web : ne l’autorisez pas.
+- **La page n’utilise pas https.** y3p n’y remplit rien, car d’autres personnes sur le réseau pourraient le lire.
+- **Le champ de connexion appartient à un autre site web.** Certaines pages en affichent un en leur sein. y3p ne le remplit pas.
+- **y3p n’a rien trouvé à remplir.** Il laisse de côté les champs dont il n’est pas sûr. Copiez plutôt.
+- **C’est une page de Chrome lui-même.** Les extensions ne peuvent pas y remplir.
+- **Plusieurs entrées conviennent, ou le coffre est verrouillé.** Le raccourci ouvre alors le pop-up, où vous déverrouillez et choisissez.
+
+La copie fonctionne toujours, y compris sur un faux site web. **Regardez l’adresse avant de coller.**

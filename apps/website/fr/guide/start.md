@@ -1,0 +1,68 @@
+# Premiers pas
+
+## Quelle application ? {#choose-an-app}
+
+| Application | À qui elle s’adresse |
+|---|---|
+| **Extension Chrome** | Chrome 157 ou une version plus récente sur un ordinateur. Elle seule peut [remplir les sites web](./fill.md), et Chrome risque moins d’y supprimer votre coffre. [La charger depuis un dossier](#load-it-from-a-folder) |
+| **Application web** | Téléphones, Firefox et Safari, ou si vous ne pouvez pas installer l’extension. Sur un iPhone ou un iPad, ou dans Safari sur un Mac, installez-la **avant** de créer un coffre. [Installer l’application web](./web.md#install) |
+
+**Vous avez déjà un coffre ?** Installez d’abord l’application. Puis, sur sa première page, choisissez :
+
+- **Restaurer une sauvegarde**, si vous avez un fichier de sauvegarde et son kit. [Comment restaurer](./backup.md#restore)
+- **Rejoindre un coffre synchronisé**, si vous le synchronisez. [Avec un autre appareil](./sync.md#another-device), ou [sans autre appareil](./sync.md#no-device-left)
+
+## La charger depuis un dossier {#load-it-from-a-folder}
+
+L’extension n’est pas encore dans le Chrome Web Store. Téléchargez `y3p-extension-<version>.zip` depuis les [versions](https://github.com/NamesMT/y3p/releases), ou [créez-la vous-même](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (page en anglais).
+
+1. Décompressez le fichier zip à un endroit qui ne bougera pas, comme `C:\y3p` sous Windows. Chrome y lit les fichiers à chaque démarrage.
+2. Ouvrez `chrome://extensions`, et activez le **Mode développeur** en haut à droite. Laissez-le activé : sans lui, Chrome désactive y3p.
+3. Cliquez sur **Charger l’extension non empaquetée**, et choisissez le dossier qui contient `manifest.json`.
+4. Vérifiez l’ID sous le nom « y3p authenticator - officiel ». Il doit être `jdinbnhdmjdijmhglhphihcplkpapakl`. Il est le même quel que soit l’emplacement du dossier, et vos coffres y sont rattachés.
+5. Cliquez sur la pièce de puzzle dans la barre d’outils, et épinglez y3p.
+6. Cliquez sur le bouton y3p dans la barre d’outils, puis sur **Configurer y3p**. La première page s’ouvre.
+
+## Créer votre premier coffre {#first-run}
+
+À partir de là, l’extension et l’application web sont identiques.
+
+1. Choisissez une apparence, et cliquez sur **Créer un coffre**.
+2. Donnez un nom au coffre et à cet appareil.
+3. Saisissez deux fois un mot de passe maître. 5 mots au hasard en font un bon. **Personne ne peut le réinitialiser.**
+4. Pour séparer les codes et les mots de passe, activez **Configurer ensuite un coffre séparé pour les mots de passe**. Ce coffre a besoin d’un autre mot de passe, ainsi que de son propre kit et de sa propre sauvegarde.
+5. Cliquez sur **Créer le coffre**.
+
+## Enregistrer votre kit {#save-your-kit}
+
+Un kit de récupération est un code sur papier. Sans lui, une sauvegarde ne s’ouvre que sur cet appareil, même si vous connaissez votre mot de passe maître.
+
+1. Choisissez **Normal** ou **Strict**, et cliquez sur **Afficher mon kit**. Un kit normal aide si vous oubliez votre mot de passe. Un kit strict demande toujours aussi le mot de passe. [Les comparer](./backup.md#save-your-kit)
+2. Cliquez sur **Imprimer le kit**, ou notez le code.
+3. Cliquez sur **Je l’ai enregistré**, saisissez le groupe que y3p demande, et cliquez sur **Confirmer**.
+
+## Ajouter votre première entrée {#first-entry}
+
+1. Cliquez sur le bouton plus à côté du champ de recherche.
+2. Saisissez un **Nom** et la **Clé de configuration** que le site web affiche.
+3. Cliquez sur **Enregistrer**.
+
+Vous pouvez aussi [scanner un code QR](./import.md#qr-code) ou [importer vos codes et vos mots de passe depuis une autre application](./import.md). Pour un mot de passe, ouvrez d’abord **Mots de passe**.
+
+Pour copier une entrée, cliquez dessus dans le pop-up de l’extension, ou touchez-la dans la liste sur un téléphone. Dans une fenêtre large, cliquez dessus, puis sur **Copier**.
+
+## Faire une sauvegarde {#make-a-backup}
+
+[Exportez une sauvegarde](./backup.md#export) maintenant, avant de vous fier à y3p. Vous avez terminé lorsque vous voyez **Sauvegarde enregistrée**. Gardez le fichier et le kit à des endroits différents, loin de cet appareil.
+
+Ensuite, vous pouvez [configurer la synchronisation](./sync.md).
+
+## Mettre à jour l’extension {#update}
+
+::: warning Ne cliquez jamais sur Supprimer
+**Supprimer** dans Chrome efface vos coffres et toutes les autres données de y3p sur cet ordinateur.
+:::
+
+1. [Exportez une sauvegarde](./backup.md#export).
+2. Remplacez les fichiers du dossier de y3p par ceux de la nouvelle [version](https://github.com/NamesMT/y3p/releases).
+3. Ouvrez `chrome://extensions`, et cliquez sur la flèche circulaire sur la carte de y3p.

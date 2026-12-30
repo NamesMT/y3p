@@ -1,0 +1,9 @@
+{
+  "extends": "@local/tsconfig/base.tsconfig.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "types": ["chrome", "node", "trusted-types"],
+    "noEmit": true
+  },
+  "include": ["src", "test", "*.ts"]
+}

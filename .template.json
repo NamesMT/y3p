@@ -1,0 +1,20 @@
+{
+  "template": "https://github.com/NamesMT/starter-monorepo",
+  "version": "6.2.0",
+  "commit": "02bb7da4eae8177cda0abc96cb575d666873bef2",
+  "preset": "packages",
+  "name": "y3p",
+  "scope": "@y3p",
+  "repo": "https://github.com/NamesMT/y3p",
+  "skip": [
+    "packages/sample-npm",
+    "packages/sample-npm-depends",
+    "packages/sample-rust",
+    "packages/sample-rust-depends",
+    ".devcontainer",
+    "Cargo.toml",
+    "Cargo.lock",
+    "rust-toolchain.toml",
+    "scripts/with-rust.mjs"
+  ]
+}

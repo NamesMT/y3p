@@ -1,0 +1,19 @@
+{
+  "extends": ["//"],
+  "tasks": {
+    // Both are in its `licenses.txt`, or decide what may be.
+    "build": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/LICENSE", "$TURBO_ROOT$/deny.toml"]
+    },
+    "build:test": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/LICENSE", "$TURBO_ROOT$/deny.toml"]
+    },
+    // What it imports of `@y3p/core` is in what the build of that makes.
+    "test": {
+      "dependsOn": ["$TURBO_EXTENDS$", "^build"]
+    },
+    "test:browser": {
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/crates/y3p-import/tests/files/**"]
+    }
+  }
+}

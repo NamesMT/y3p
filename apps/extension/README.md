@@ -1,0 +1,41 @@
+# y3p for Chrome
+
+Yep, another authenticator, cross-platform: a vault for 2FA codes, passwords and tokens, encrypted on your computer. No account, and nothing is sent anywhere unless you [set up sync](../website/guide/sync.md): see the [privacy policy](./PRIVACY.md).
+
+The format is permanent: later versions will read today's vaults and backups.
+
+**How to use it** is in the guide, which is also at [y3p.app](https://y3p.app/guide/start):
+
+- [Get started](../website/guide/start.md)
+- [Kit and backup](../website/guide/backup.md)
+- [Sync](../website/guide/sync.md)
+- [Import and export](../website/guide/import.md)
+- [Fill in websites](../website/guide/fill.md)
+- [What y3p does not protect against](../website/guide/limits.md)
+
+## Get it
+
+It runs in Chrome 157 or newer. Each [release](https://github.com/NamesMT/y3p/releases) has it as `y3p-extension-<version>.zip`, and [Get started](../website/guide/start.md) says how to load it.
+
+## Make it
+
+You need [Node.js](https://nodejs.org/) 26, [pnpm](https://pnpm.io/) and [rustup](https://rustup.rs/). In a copy of the repository:
+
+```sh
+pnpm install
+pnpm -F @local/extension run pack
+```
+
+It has Google Drive and OneDrive only if you give it client ids: see [store.md](./store.md). The word `run` matters: `pack` alone is a command of pnpm. This writes to `apps/extension/packed`:
+
+- `y3p`, the folder for Chrome
+- `y3p-<version>.zip`, the same as one file
+- `SHA256SUMS`, the SHA-256 of the zip and of each file
+
+[Get started](../website/guide/start.md) says how to load it, and which id it must have.
+
+## For developers
+
+The key in the manifest gives the fixed id. It is the public key of y3p in the Chrome Web Store, so a folder that you load yourself has the same id as the extension from the store, and your vaults stay when you change from one to the other. The store refuses a zip with a key: `pnpm -F @local/extension run pack --store` makes one without it.
+
+The same source always gives the same files. [`docs/hand-checks.md`](../../docs/hand-checks.md) has what only a person can check, and [`AGENTS.md`](../../AGENTS.md) how the code is built.
