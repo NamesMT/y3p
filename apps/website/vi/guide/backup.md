@@ -68,7 +68,9 @@ Trong **Cài đặt → Sao lưu và khôi phục**, nhấn **Tạo bộ khôi p
 
 1. Trong **Cài đặt → Sao lưu và khôi phục**, nhấn **Tạo bộ khôi phục mới** hoặc **Đổi mật khẩu**. Chọn **Có thể ai đó đã có bộ khôi phục** hoặc **Có thể ai đó đã biết mật khẩu**, rồi nhấn **Tiếp tục**.
 2. Nhấn **Sao chép mọi thứ sang kho mới**. Kho mới cần một mật khẩu chính khác. Kho cũ vẫn giữ nguyên như trước.
-3. Lưu bộ khôi phục của kho mới và xuất bản sao lưu của kho đó. Nếu bạn có đồng bộ, hãy thiết lập lại cho kho mới.
-4. Đổi các mật khẩu quan trọng trên những trang web tương ứng, và thiết lập lại mã xác thực hai yếu tố ở đó: các khóa thiết lập cũ vẫn tạo ra cùng những mã đó.
+3. Lưu bộ khôi phục của kho mới và xuất bản sao lưu của kho đó.
+4. Sau đó y3p sẽ hiện **Những việc còn lại**: đồng bộ cho kho mới, các thiết bị khác của bạn và danh sách các mật khẩu cùng mã cần đổi trên các trang web. Hãy đổi những mục quan trọng trước. Với mã xác thực hai yếu tố, hãy thiết lập lại ở đó: các khóa thiết lập cũ vẫn tạo ra cùng những mã đó. Một mục sẽ được đánh dấu khi bạn lưu mật khẩu hoặc mã mới của mục đó trên thiết bị này, hoặc bạn có thể tự đánh dấu.
+
+Bạn không cần làm hết cùng lúc: một thông báo phía trên danh sách mục sẽ đưa bạn quay lại **Những việc còn lại**. Cuối cùng, ở đó có tùy chọn ngừng đồng bộ kho cũ, xóa tệp của kho đó trên nơi lưu trữ và gỡ kho cũ khỏi thiết bị này.
 
 Nếu một thiết bị bị đánh cắp, hãy [gỡ thiết bị đó khỏi đồng bộ](./sync.md#remove-a-device) nữa.

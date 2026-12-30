@@ -68,7 +68,9 @@ In **Settings → Backup and recovery**, press **Make a new kit** or **Change pa
 
 1. In **Settings → Backup and recovery**, press **Make a new kit** or **Change password**. Choose **Someone may have it** or **Someone may know it**, and press **Continue**.
 2. Press **Copy everything to a new vault**. The new one needs another master password. The old vault stays as it was.
-3. Save the kit of the new vault, and export its backup. If you sync, set that up again for the new vault.
-4. Change the important passwords on their websites, and set up the two-factor codes there again: the old setup keys still make the same codes.
+3. Save the kit of the new vault, and export its backup.
+4. y3p then shows **What is left to do**: sync for the new vault, your other devices, and a list of the passwords and codes to change on the websites. Change the important ones first. For two-factor codes, set them up there again: the old setup keys still make the same codes. An entry is ticked when you save its new password or code on this device, or you tick it yourself.
+
+You don’t have to do it all at once: a notice above your entries leads back to the page. At the end, it offers to stop syncing the old vault, to delete its files in the storage and to remove it from this device.
 
 If a device was stolen, also [remove it from sync](./sync.md#remove-a-device).

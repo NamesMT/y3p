@@ -68,7 +68,9 @@ Klicke unter **Einstellungen → Backup und Wiederherstellung** auf **Neues Kit 
 
 1. Klicke unter **Einstellungen → Backup und Wiederherstellung** auf **Neues Kit erstellen** oder **Passwort ändern**. Wähle **Jemand hat es vielleicht** oder **Jemand kennt es vielleicht** und klicke auf **Weiter**.
 2. Klicke auf **Alles in einen neuen Tresor kopieren**. Der neue braucht ein anderes Master-Passwort. Der alte Tresor bleibt, wie er war.
-3. Sichere das Kit des neuen Tresors und exportiere sein Backup. Wenn du synchronisierst, richte das für den neuen Tresor neu ein.
-4. Ändere die wichtigen Passwörter auf ihren Websites und richte dort die Zwei-Faktor-Codes neu ein: Die alten Einrichtungsschlüssel erzeugen weiterhin dieselben Codes.
+3. Sichere das Kit des neuen Tresors und exportiere sein Backup.
+4. y3p zeigt dann **Was noch zu tun ist**: die Synchronisierung für den neuen Tresor, deine anderen Geräte und eine Liste der Passwörter und Codes, die du auf den Websites ändern musst. Ändere zuerst die wichtigen. Richte Zwei-Faktor-Codes dort neu ein: Die alten Einrichtungsschlüssel erzeugen weiterhin dieselben Codes. Ein Eintrag wird abgehakt, wenn du das neue Passwort oder den neuen Code auf diesem Gerät speicherst, oder du hakst ihn selbst ab.
+
+Du musst nicht alles auf einmal erledigen: Ein Hinweis über deinen Einträgen führt zurück zur Seite. Am Ende bietet sie an, die Synchronisierung des alten Tresors zu beenden, seine Dateien im Speicher zu löschen und ihn von diesem Gerät zu entfernen.
 
 Wenn ein Gerät gestohlen wurde, [entferne es außerdem aus der Synchronisierung](./sync.md#remove-a-device).

@@ -14,13 +14,12 @@ defineEmits<{ entry: [id: string] }>()
 const { step, working, problem, oldCopyLeft, copied, fresh, round } = keys
 
 function endOld() {
-  const old = keys.oldNumber()
-  keys.fromGuide(() => sync.startStop(old, 'delete'))
+  keys.fromGuide((_, old) => sync.startStop(old, 'delete'))
 }
 /** On S3, a new key does it, and on our server the end of its access. */
 function lockOut() {
-  const old = keys.oldNumber()
-  keys.fromGuide(() => fresh.value?.old?.storage === 's3'
+  const isKey = fresh.value?.old?.storage === 's3'
+  keys.fromGuide((_, old) => isKey
     ? sync.startMove(old)
     : void sync.showDevices(old))
 }
@@ -168,8 +167,8 @@ const kitChange = computed((): KeysChanged | null => step.value?.type === 'chang
     :problem="problem"
     @kit="keys.backUpFresh"
     @export="keys.backUpFresh"
-    @connect="keys.fromGuide(() => sync.startConnect(keys.freshNumber()))"
-    @add-device="keys.fromGuide(() => sync.addDevice(keys.freshNumber()))"
+    @connect="keys.fromGuide(number => sync.startConnect(number))"
+    @add-device="keys.fromGuide(number => sync.addDevice(number))"
     @websites="keys.showFresh('list')"
     @lock-out="lockOut"
     @end-old="endOld"

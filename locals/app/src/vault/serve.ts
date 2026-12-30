@@ -426,7 +426,8 @@ async function save<T>(number: number, change: (saving: Saving) => T | Promise<T
   const { mark } = result
   say({ type: 'mark', number, mark })
   if (mark.id !== current.row.save.id)
-    channel.postMessage({ saved: number, id: mark.id, isSync } satisfies Announced)
+    // What is only in the row is never uploaded.
+    channel.postMessage({ saved: number, id: mark.id, isSync: isSync || !sealed } satisfies Announced)
   try {
     if (sealed)
       current.vault.confirmSaved(sealed)

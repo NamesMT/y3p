@@ -54,7 +54,10 @@ const beforeStopping = computed(() => {
         </p>
         <template v-else>
           <p>{{ old.storage === 'server' ? t('fresh.server', { old: old.name }) : t('fresh.s3') }}</p>
-          <Button kind="quiet" :disabled="working" @click="$emit('lockOut')">
+          <Button v-if="!old.isOpen" kind="quiet" :disabled="working" @click="$emit('unlockOld')">
+            {{ t('fresh.unlock', { old: old.name }) }}
+          </Button>
+          <Button v-else kind="quiet" :disabled="working" @click="$emit('lockOut')">
             {{ old.storage === 'server' ? t('fresh.devices', { old: old.name }) : t('fresh.key') }}
           </Button>
         </template>
@@ -118,14 +121,17 @@ const beforeStopping = computed(() => {
         <Notice v-if="hasUnknown" warning :title="t('keys.unknown')">
           {{ t('keys.unknownInVault', { vault: old.name }) }}
         </Notice>
-        <CopyLeft v-if="old.isOpen && left" :old-vault="old.name" :name="vault" :drafts="left.drafts" :newer="left" />
+        <CopyLeft v-if="old.isOpen" :old-vault="old.name" :name="vault" :drafts="left?.drafts ?? 0" :newer="left" />
         <p v-if="needsCare">
           {{ sentences(t('keys.keepUntil', { left: refused || left?.entries.length ? 'entries' : 'other', vault: old.name }), t('fresh.thenRemove')) }}
         </p>
         <p v-if="old.storage">
           {{ t('fresh.stopFirst') }}
         </p>
-        <template v-else-if="!old.isOpen || !left">
+        <p v-else-if="old.isOpen && !left">
+          {{ t('fresh.thenRemove') }}
+        </p>
+        <template v-else-if="!old.isOpen">
           <p>{{ t('fresh.unchecked', { old: old.name }) }}</p>
           <Button kind="quiet" :disabled="working" @click="$emit('unlockOld')">
             {{ t('fresh.unlock', { old: old.name }) }}

@@ -275,6 +275,8 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await press(other, 'Save')
     await shows(other, 'Codes 3')
     await shows(page, 'Personal has changed since it was copied')
+    // Behind another tab, each click takes seconds.
+    await other.close()
     await press(page, 'Save a recovery kit')
     await press(page, 'Show my kit')
     await confirm(page, await readKit(page))

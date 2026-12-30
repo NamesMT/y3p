@@ -632,7 +632,18 @@ it('says what is left to do for a vault with new keys', async () => {
   })
   expect(page.keys.fresh.value).toMatchObject({ backup: 'fine', sync: 'synced' })
 
+  // With nothing left there, the guide comes back from the page that removes it.
+  page.calls.run.mockImplementation(async (_, name) => name === 'listDrafts'
+    ? []
+    : { entries: [], others: 0, hasUnknown: false })
+  await page.keys.removeOld()
+  await vi.waitFor(() => expect(page.step.value).toMatchObject({ type: 'remove', number: 1 }))
+  page.keys.endRemoving()
+  await nextTick()
+  expect(page.step.value).toMatchObject({ type: 'fresh', number: 2 })
+
   // Nobody can look into a locked one, and it may still be synced.
+  page.calls.run.mockRejectedValue(new Error('locked'))
   page.change(1, { open: false, sync: null })
   await nextTick()
   expect(page.keys.fresh.value).toMatchObject({
@@ -643,6 +654,7 @@ it('says what is left to do for a vault with new keys', async () => {
   page.change(1, { removed: true })
   expect(page.keys.fresh.value).toMatchObject({ old: null })
 
+  page.calls.run.mockResolvedValue(undefined)
   await page.keys.tick('aa', true)
   expect(page.calls.run).toHaveBeenLastCalledWith(2, 'tickFresh', ['aa'], true)
   await page.keys.hideFresh()

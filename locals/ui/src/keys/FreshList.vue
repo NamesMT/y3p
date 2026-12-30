@@ -65,14 +65,13 @@ async function more() {
           :label="nameOf(entry)"
           :hint="entry.kind ? kindName(entry.kind) : t('entry.newer')"
           :model-value="done.has(entry.id)"
-          :disabled="working"
           @update:model-value="isDone => $emit('tick', entry.id, isDone)"
         />
         <Button kind="quiet" :aria-label="spokenName('open', entry)" :disabled="working" @click="$emit('open', entry.id)">
           {{ t('import.open') }}
         </Button>
         <div v-if="entry.websites.length" class="w-full flex flex-wrap gap-x-3 pl-7">
-          <Button v-for="site in entry.websites" :key="site.address" kind="link" :disabled="working" @click="$emit('visit', site.address)">
+          <Button v-for="site in entry.websites" :key="site.address" kind="link" :aria-label="`${address(site.address)}, ${nameOf(entry)}`" :disabled="working" @click="$emit('visit', site.address)">
             <bdi>{{ address(site.address) }}</bdi>
           </Button>
         </div>

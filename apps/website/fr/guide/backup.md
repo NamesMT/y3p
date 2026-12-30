@@ -68,7 +68,9 @@ Dans **Paramètres → Sauvegarde et récupération**, cliquez sur **Créer un n
 
 1. Dans **Paramètres → Sauvegarde et récupération**, cliquez sur **Créer un nouveau kit** ou **Changer le mot de passe**. Choisissez **Quelqu’un l’a peut-être** ou **Quelqu’un le connaît peut-être**, et cliquez sur **Continuer**.
 2. Cliquez sur **Tout copier dans un nouveau coffre**. Le nouveau a besoin d’un autre mot de passe maître. L’ancien coffre reste tel qu’il était.
-3. Enregistrez le kit du nouveau coffre, et exportez sa sauvegarde. Si vous synchronisez, configurez cela à nouveau pour le nouveau coffre.
-4. Changez les mots de passe importants sur leurs sites web, et configurez-y à nouveau les codes à deux facteurs : les anciennes clés de configuration génèrent toujours les mêmes codes.
+3. Enregistrez le kit du nouveau coffre, et exportez sa sauvegarde.
+4. y3p affiche alors **Ce qu’il reste à faire** : la synchronisation pour le nouveau coffre, vos autres appareils et une liste des mots de passe et des codes à changer sur les sites web. Changez d’abord les plus importants. Pour les codes à deux facteurs, configurez-les à nouveau sur ces sites : les anciennes clés de configuration génèrent toujours les mêmes codes. Une entrée est cochée lorsque vous enregistrez son nouveau mot de passe ou code sur cet appareil, ou vous pouvez la cocher vous-même.
+
+Vous n’avez pas à tout faire d’un coup : un message au-dessus de vos entrées ramène à **Ce qu’il reste à faire**. À la fin, cette page propose d’arrêter la synchronisation de l’ancien coffre, de supprimer ses fichiers du stockage et de le retirer de cet appareil.
 
 Si un appareil a été volé, [retirez-le aussi de la synchronisation](./sync.md#remove-a-device).

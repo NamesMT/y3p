@@ -4,8 +4,9 @@ import type { Proxy } from './proxy'
 import { launch } from '@local/browser-tests'
 import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { closePopup, fill, goToSettings, hasTitle, isOwner, nav, openPopup, placeOf, press, shows, text, unlockWith } from './daily-help'
+import { closePopup, confirm, exportTo, fill, goToSettings, hasTitle, isOwner, nav, openPopup, placeOf, press, readKit, setPassword, shows, text, unlockWith } from './daily-help'
 import { startProxy } from './proxy'
+import { profileFolder } from './store-help'
 import { add, changePassword, create, openApp, PASSWORD } from './vault-help'
 
 // Sync as two people see it at two computers: only by what stands on the pages, against our real server.
@@ -356,6 +357,66 @@ it('stops on this device only, and still asks for a new password', async () => {
   await press(desktop, 'Confirm')
   await expect.poll(() => text(desktop)).not.toContain('The master password was changed')
   await shows(laptop, 'Synced')
+})
+
+it('comes back to the guide after new keys from each page that it opens', async () => {
+  const guide = () => hasTitle(laptop, 'What is left to do')
+  await goToSettings(laptop, 'Backup and recovery')
+  await press(laptop, 'Change password')
+  await isOwner(laptop)
+  await press(laptop, 'Someone may know it')
+  await press(laptop, 'Continue')
+  await press(laptop, 'Copy everything to a new vault')
+  await setPassword(laptop, 'five fresh words for this')
+  await press(laptop, 'Create and copy')
+  await press(laptop, 'Save a recovery kit')
+  await press(laptop, 'Show my kit')
+  await confirm(laptop, await readKit(laptop))
+  await exportTo(laptop, profileFolder())
+  await press(laptop, 'Done')
+  await guide()
+  await shows(laptop, 'First make sure Home 2 has synced.')
+
+  await press(laptop, 'Manage devices for Home')
+  await hasTitle(laptop, 'Devices')
+  await shows(laptop, 'Home')
+  await press(laptop, 'Done')
+  await guide()
+  await press(laptop, 'Set up sync')
+  await hasTitle(laptop, 'Is it you?')
+  await press(laptop, 'Cancel')
+  await guide()
+
+  await press(laptop, 'Set up sync')
+  await isOwner(laptop, 'five fresh words for this')
+  await hasTitle(laptop, 'Sync this vault')
+  await shows(laptop, 'The same server as another vault')
+  await press(laptop, 'Connect')
+  await hasTitle(laptop, 'Connected')
+  await press(laptop, 'Done')
+  await guide()
+  await press(laptop, 'Add a device')
+  await isOwner(laptop, 'five fresh words for this')
+  await pairingOn(laptop)
+  await press(laptop, 'Done')
+  await guide()
+
+  // It is about the old vault, and nothing ends before the answer.
+  await press(laptop, 'Stop and delete')
+  await hasTitle(laptop, 'Stop syncing')
+  await press(laptop, 'Cancel')
+  await guide()
+  // A tick is only on this device, so nothing waits for an upload.
+  await press(laptop, 'See the list')
+  await press(laptop, 'GitHub')
+  await shows(laptop, '1 of')
+  await press(laptop, 'Back')
+  await guide()
+  expect(await text(laptop)).not.toContain('Not uploaded yet')
+  await press(laptop, 'Close')
+  expect(await app.eval(() => [vaults.sync(1).value, vaults.sync(2).value].every(Boolean))).toBe(true)
+  laptop = await first.page('vault.html#1')
+  await shows(laptop, 'New keys for Home 2')
 })
 
 it('stops everywhere, and deletes what is stored', async () => {

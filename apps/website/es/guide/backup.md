@@ -68,7 +68,9 @@ En **Configuración → Copia de seguridad y recuperación**, pulsa **Crear un k
 
 1. En **Configuración → Copia de seguridad y recuperación**, pulsa **Crear un kit nuevo** o **Cambiar contraseña**. Elige **Puede que alguien lo tenga** o **Puede que alguien la sepa**, y pulsa **Continuar**.
 2. Pulsa **Copiar todo a una nueva bóveda**. La nueva necesita otra contraseña maestra. La bóveda anterior queda como estaba.
-3. Guarda el kit de la nueva bóveda y exporta su copia de seguridad. Si sincronizas, configúralo de nuevo para la nueva bóveda.
-4. Cambia las contraseñas importantes en sus sitios web y vuelve a configurar ahí los códigos de dos factores: las claves de configuración anteriores siguen generando los mismos códigos.
+3. Guarda el kit de la nueva bóveda y exporta su copia de seguridad.
+4. y3p te muestra entonces **Lo que queda por hacer**: la sincronización para la nueva bóveda, tus otros dispositivos y una lista de las contraseñas y los códigos que tienes que cambiar en los sitios web. Cambia primero los importantes. Para los códigos de dos factores, vuelve a configurarlos ahí: las claves de configuración anteriores siguen generando los mismos códigos. Una entrada se marca cuando guardas su nueva contraseña o código en este dispositivo, o cuando la marcas tú.
+
+No tienes que hacerlo todo de una vez: un aviso encima de tus entradas te lleva de vuelta a la página. Al final, ofrece dejar de sincronizar la bóveda antigua, eliminar sus archivos del almacenamiento y quitarla de este dispositivo.
 
 Si te robaron un dispositivo, también [quítalo de la sincronización](./sync.md#remove-a-device).

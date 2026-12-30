@@ -759,7 +759,6 @@ describe('the guide after a theft', () => {
     ['half', 'Add a device', 'addDevice'],
     ['locked', 'Unlock Personal', 'unlockOld'],
     ['lockedHere', 'Unlock Personal', 'unlockOld'],
-    ['unchecked', 'Unlock Personal', 'unlockOld'],
     ['ready', 'Stop and delete', 'endOld'],
     ['local', 'Remove Personal', 'remove'],
     ['start', 'Close', 'close'],
@@ -777,7 +776,7 @@ describe('the guide after a theft', () => {
     ['waiting', 'First make sure Personal 2 has synced.'],
     ['locked', 'Unlock Personal'],
     ['lockedHere', 'Unlock Personal'],
-    ['unchecked', 'Unlock Personal'],
+    ['unchecked', 'Personal may have changed since it was copied'],
     ['noBackup', 'First export a new backup of Personal 2.'],
     ['left', 'GitHub · alex@example.com'],
     ['unknown', '2 entries were not copied'],
@@ -789,6 +788,8 @@ describe('the guide after a theft', () => {
     expect(text).toContain('You can’t take back a copy someone already has.')
     expect(await buttons(page)).not.toContain('Stop and delete')
     expect(await buttons(page)).not.toContain('Remove Personal')
+    // Nobody can manage a locked vault.
+    expect(state === 'locked' && (await buttons(page)).includes('Manage devices for Personal')).toBe(false)
     await page.close()
   })
 
@@ -855,7 +856,7 @@ describe('the guide after a theft', () => {
     ])
     await press(page, 'Open Mail, alex@example.com')
     await expect.poll(() => done(page)).toBe('open 04')
-    await press(page, 'mail.example.org')
+    await press(page, 'mail.example.org, Mail · alex@example.com')
     await expect.poll(() => done(page)).toBe('visit https://mail.example.org')
     await page.close()
   })
