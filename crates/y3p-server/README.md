@@ -4,15 +4,56 @@ An optional sync server for [y3p](https://y3p.app), for you and people you trust
 
 It keeps encrypted vaults and cannot open them. Whoever runs it can see [connections and details of the files](#what-it-can-see), and can delete them. So everybody still needs a recovery kit and an encrypted backup of their own.
 
-[Install](#install) · [With home-hosted](#with-home-hosted) · [If it is down](#if-it-is-down) · [Commands](#commands) · [Back up](#back-up) · [Restore](#restore) · [Update](#update)
+[Install](#install) · [Connect](#connect-your-first-device) · [If it is down](#if-it-is-down) · [Commands](#commands) · [Back up](#back-up) · [Restore](#restore) · [Update](#update)
 
 ## Install
 
 You need:
 
-- Docker with Compose
-- a name such as `sync.example.org` that leads to your computer
-- ports 80 and 443 of that computer, open to your devices and to the internet, so that Caddy can get a certificate
+- **A computer that stays on**, with Linux on an Intel, AMD or ARM processor.
+- **A name for it, such as `sync.example.org`** (optional, but recommended). Your devices connect only with HTTPS, and a certificate needs a name. Without one, only the apps on the same computer can use the server, at `http://127.0.0.1:8420`: take home-hosted or the direct binary for that.
+- **With a name, ports 80 and 443**, open to the internet. At home, your router forwards them to the computer.
+
+> [!TIP]
+> Does your internet address change now and then? [home-hosted](https://github.com/NamesMT/home-hosted) can keep your name pointed at it, with [dynamic DNS](https://github.com/NamesMT/home-hosted/blob/main/docs/DDNS.md) for Cloudflare, DuckDNS and others. That works with each of the ways below.
+
+Then choose one way:
+
+| | What it does for you |
+|---|---|
+| **[With home-hosted](#with-home-hosted)** | Runs the server and gives it HTTPS, with a control panel in the browser. Needs Node.js |
+| **[With Docker Compose](#with-docker-compose)** | Runs the server and gives it HTTPS, from two small files. Needs Docker |
+| **[Direct binary](#direct-binary)** | Only the program: you start it, and set up HTTPS yourself |
+
+## With home-hosted
+
+[home-hosted](https://github.com/NamesMT/home-hosted) is our control panel for what you run at home. It keeps the server running, shows its log, and gives it a name with HTTPS. It needs [Node.js](https://nodejs.org/) 24 or later.
+
+1. Unpack the program for Linux from a [release](https://github.com/NamesMT/y3p/releases) and put `y3p-server` into a folder, here `~/y3p`.
+2. Start home-hosted, and add the server:
+
+   ```sh
+   npx home-hosted up
+   npx home-hosted add y3p --port 8420 --autostart --cwd ~/y3p --set health.mode=http --set health.http.path=/v1/info -- ~/y3p/y3p-server serve --data ~/y3p/data --proxy 127.0.0.1
+   npx home-hosted start y3p
+   ```
+
+3. Give it its name, with your own name and e-mail address. Without a name, skip this step:
+
+   ```sh
+   npx home-hosted proxy install
+   npx home-hosted proxy on --email you@example.org --http-port 4480 --https-port 4443
+   npx home-hosted proxy add y3p --host sync.example.org --server y3p
+   ```
+
+   On your router, forward port 80 to 4480 and port 443 to 4443 of this computer. **Do not add `--sign-in` to this route:** the apps cannot sign in there, and the server checks each device itself.
+4. Make an invite with `~/y3p/y3p-server invite --data ~/y3p/data`, and [connect your first device](#connect-your-first-device).
+
+`npx home-hosted service install` starts it with the computer. To update, [make a backup](#back-up), run `npx home-hosted stop y3p`, put the new program in place of the old one, and start it again. This proxy does not limit one client either: see [Limits](#limits).
+
+## With Docker Compose
+
+You need Docker with Compose. Caddy gets the certificate by itself, and the server runs without root.
 
 **1. Make a folder with a file `compose.yaml`:**
 
@@ -77,54 +118,30 @@ docker compose up -d
 docker compose exec y3p /y3p-server invite
 ```
 
-The invite is a code for one new person. It works once, and for 7 days. Send it in a way that nobody else can read.
-
-**4. Connect your first device.** On the device [with your vault](https://y3p.app/guide/start), open **Settings → Sync → Set up sync**. Choose **A y3p server** and press **Continue**. Type `https://sync.example.org` and the invite, then press **Connect**. If Chrome asks, allow the address. It worked when you see **Connected**.
-
-Then [add your other devices](https://y3p.app/guide/sync#another-device) in the app. They need no invite.
+Then [connect your first device](#connect-your-first-device).
 
 > [!WARNING]
 > - **Never open port 8420 to a network.** The server speaks only HTTP, so others could read tokens on the way. With these files, only Caddy can reach it.
 > - **These files do not limit the connections and requests of one client.** Somebody can stop sync for everybody that way, but cannot read or delete anything by it. [Limits](#limits) says how to add more.
 
-Caddy gets the certificate by itself. The server runs without root.
-
-## With home-hosted
-
-[home-hosted](https://github.com/NamesMT/home-hosted) is our control panel for what you run at home. It keeps the server running, shows its log, and gives it a name with HTTPS. You need neither Docker nor a proxy of your own, but [Node.js](https://nodejs.org/) 24 or later, and a name such as `sync.example.org` that leads to your computer.
-
-1. Unpack the program for Linux from a [release](https://github.com/NamesMT/y3p/releases) and put `y3p-server` into a folder, here `~/y3p`.
-2. Start home-hosted, and add the server:
-
-   ```sh
-   npx home-hosted up
-   npx home-hosted add y3p --port 8420 --autostart --cwd ~/y3p --set health.mode=http --set health.http.path=/v1/info -- ~/y3p/y3p-server serve --data ~/y3p/data --proxy 127.0.0.1
-   npx home-hosted start y3p
-   ```
-
-3. Give it its name, with your own name and e-mail address:
-
-   ```sh
-   npx home-hosted proxy install
-   npx home-hosted proxy on --email you@example.org --http-port 4480 --https-port 4443
-   npx home-hosted proxy add y3p --host sync.example.org --server y3p
-   ```
-
-   On your router, forward port 80 to 4480 and port 443 to 4443 of this computer. **Do not add `--sign-in` to this route:** the apps cannot sign in there, and the server checks each device itself.
-4. Make an invite with `~/y3p/y3p-server invite --data ~/y3p/data`, and connect as in step 4 of [Install](#install).
-
-`npx home-hosted service install` starts it with the computer. To update, [make a backup](#back-up), run `npx home-hosted stop y3p`, put the new program in place of the old one, and start it again. This proxy does not limit one client either: see [Limits](#limits).
-
-## Without Docker
+## Direct binary
 
 Each [release](https://github.com/NamesMT/y3p/releases) has the program for Linux. Or make it from the source with `cargo build --release --locked -p y3p-server`.
 
 1. Make a user of its own for the server.
 2. As that user, start `y3p-server serve --data <folder> --proxy 127.0.0.1`. It listens on `127.0.0.1:8420`, for a proxy on the same computer.
-3. Set up [the proxy](#the-proxy) with HTTPS.
-4. Make an invite with `y3p-server invite --data <folder>`, and connect as in step 4 above.
+3. Set up [a proxy](#the-proxy) with HTTPS. Without a name, leave out this step and `--proxy 127.0.0.1`.
+4. Make an invite with `y3p-server invite --data <folder>`, and [connect your first device](#connect-your-first-device).
 
 The server makes a missing folder itself. One that exists must be for this user only (`chmod 700`), or the server refuses it.
+
+## Connect your first device
+
+The invite is a code for one new person. It works once, and for 7 days. Send it in a way that nobody else can read.
+
+On the device [with your vault](https://y3p.app/guide/start), open **Settings → Sync → Set up sync**. Choose **A y3p server** and press **Continue**. Type the address, such as `https://sync.example.org`, and the invite, then press **Connect**. If Chrome asks, allow the address. It worked when you see **Connected**.
+
+Then [add your other devices](https://y3p.app/guide/sync#another-device) in the app. They need no invite.
 
 ## What it can see
 
@@ -184,7 +201,7 @@ The extension and the commands work with every setting. A program outside the br
 
 ## The proxy
 
-The Caddy of [Install](#install) needs nothing from here, except for [more limits](#limits). For another proxy:
+The Caddy of [Docker Compose](#with-docker-compose) needs nothing from here, except for [more limits](#limits). For another proxy:
 
 - **It must speak HTTPS** and pass requests on to port 8420, which no network may reach.
 - Pass `OPTIONS` through without a login.
@@ -210,7 +227,7 @@ Behind a proxy, all requests come from one address. With `--proxy <address or ne
 
 **The proxy should limit the rest.** The server cannot tell the connections of one client behind the proxy from those of another.
 
-| What | Good value | Caddy, as in Install |
+| What | Good value | Caddy, as with Docker Compose |
 |---|---|---|
 | Body of a request | 5 MiB. **Not less than 4 MiB**, or large vaults cannot be saved: nginx allows only 1 MiB if nothing is said, and answers 413 with a page that is not from this server | yes |
 | Time for the headers | 10 seconds | yes |
@@ -219,7 +236,7 @@ Behind a proxy, all requests come from one address. With `--proxy <address or ne
 | Connections of one client | 64 | **no** |
 | Requests of one client | 10 a second, and some more for a moment | **no** |
 
-**The Caddy of Install does not limit how many connections one client has, or how many requests it sends without a token.** One client can take all 512 connections of the server, and then sync stops for everybody until it ends. Nothing is lost or readable by that. To add more:
+**That Caddy does not limit how many connections one client has, or how many requests it sends without a token.** One client can take all 512 connections of the server, and then sync stops for everybody until it ends. Nothing is lost or readable by that. To add more:
 
 - Caddy can limit requests with an additional module, such as [caddy-ratelimit](https://github.com/mholt/caddy-ratelimit), for which you build Caddy yourself.
 - The firewall of the computer can limit the connections of each address to port 443.
@@ -325,7 +342,7 @@ Keep a backup as safe as the server: it has everything that the server knows. **
 > [!WARNING]
 > This replaces everything on the server by the backup. **On a new computer, or if the old database cannot be read, the access of all devices ends**, because nobody can know which one had ended before.
 
-On a new computer, first make the two files of [Install](#install), and let the name of the server lead there. Put the backup into the folder with `compose.yaml`. Then, in that folder and with the name of your backup:
+On a new computer, first make the two files of [Docker Compose](#with-docker-compose), and let the name of the server lead there. Put the backup into the folder with `compose.yaml`. Then, in that folder and with the name of your backup:
 
 ```sh
 docker compose stop y3p
