@@ -177,6 +177,8 @@ it('renames this device, also when another one has its name', async () => {
   await page.key('Enter')
   await expect.poll(() => done(page)).toBe('rename Laptop')
   await page.key('Escape')
+  // It keeps the focus until it has faded out.
+  await expect.poll(() => page.eval(() => document.querySelector('[role=dialog]'))).toBeNull()
   await press(page, 'Look at your devices')
   await arrive(page, 'Devices')
 })
