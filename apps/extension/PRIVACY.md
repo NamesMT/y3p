@@ -1,6 +1,6 @@
 # Privacy policy of y3p
 
-Last changed on 30 December 2026.
+Last changed on 31 December 2026.
 
 y3p is a vault for passwords and two-factor codes. **We get none of your data.** There is no account and no advertising, and y3p has no server that all users share. By default there are no analytics and no crash reports: this version can’t send any.
 
@@ -8,7 +8,7 @@ y3p is a vault for passwords and two-factor codes. **We get none of your data.**
 
 - **Your vault:** passwords, setup keys of two-factor codes, tokens, account names, websites, notes, and the names of your vault and devices. It is always encrypted, with a key that your master password or recovery kit opens. We have neither, so nobody can get your vault back without them.
 - **What is not encrypted:** your settings, a secret key of each vault, which opens nothing without your master password, technical details such as random ids, counts and the times of the last save, export and sync, the address of your storage, and the name of a vault if you choose to show it while it is locked.
-- **While a vault is open,** its key is in the memory of Chrome, until the vault locks.
+- **While a vault is open,** its key is in the memory of the browser, until the vault locks.
 
 ## What leaves your computer
 
@@ -17,6 +17,12 @@ y3p is a vault for passwords and two-factor codes. **We get none of your data.**
 With sync, y3p sends the encrypted vault to the one place that you choose: a y3p server, S3-compatible storage, your Google Drive, or your OneDrive. Whoever runs that place can't read the vault. They can see your internet (IP) address, when you sync, how many devices you have, and how large the files are. The start of each file is not encrypted: it has random ids, how often each device has saved, whether there is a normal recovery kit, and about when the password or kit last changed. Their own privacy policy applies to that.
 
 Files that you export are saved where you choose. A backup is encrypted. An **export without encryption** is not: y3p makes one only after a warning and your master password, and anybody who gets the file can read everything in it. Keep your recovery kit safe: a normal one opens your vault without your password. Pairing and update codes for S3-compatible storage contain the key of that storage, protected by the password that y3p shows with them.
+
+## Firefox
+
+In Firefox, you can sync with a y3p server or S3. Google Drive and OneDrive are unavailable. Firefox keeps downloaded backups in your downloads unless you move or delete them.
+
+Chrome isolates the reader for imported files and pictures in a sandbox. Firefox ignores that sandbox. The reader disables its own access to the network, browser storage and other workers before reading your input. This gives less protection if the reader is compromised.
 
 ## Google Drive
 

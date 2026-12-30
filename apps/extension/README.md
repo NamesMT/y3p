@@ -1,4 +1,4 @@
-# y3p for Chrome
+# y3p for Chrome and Firefox
 
 Yep, another authenticator, cross-platform: a vault for 2FA codes, passwords and tokens, encrypted on your computer. No account, and nothing is sent anywhere unless you [set up sync](../website/guide/sync.md): see the [privacy policy](./PRIVACY.md).
 
@@ -34,8 +34,22 @@ It has Google Drive and OneDrive only if you give it client ids: see [store.md](
 
 [Get started](../website/guide/start.md) says how to load it, and which id it must have.
 
+## Firefox 153 and newer
+
+Build from source with the same tools. After `pnpm install`, run these from the repository root.
+
+```sh
+pnpm exec turbo run build --filter=@local/extension^...
+pnpm -F @local/extension run build:firefox
+pnpm -F @local/extension run test:firefox
+```
+
+The last command needs Linux x64, OpenSSL and tar with xz. It downloads two pinned Firefox releases. To try the unsigned build, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `apps/extension/dist-firefox/manifest.json`. Use a test profile and invented data. Temporary extensions disappear at restart.
+
+Firefox offers a y3p server and S3. Use a server version that accepts Firefox extension origins. For backups, choose the downloaded file again so y3p can verify it. See [Firefox differences and checks](../../docs/firefox.md).
+
 ## For developers
 
-The key in the manifest gives the fixed id. It is the public key of y3p in the Chrome Web Store, so a folder that you load yourself has the same id as the extension from the store, and your vaults stay when you change from one to the other. The store refuses a zip with a key: `pnpm -F @local/extension run pack --store` makes one without it.
+The key in the Chrome manifest gives the fixed id. It is the public key of y3p in the Chrome Web Store, so a folder that you load yourself has the same id as the extension from the store, and your vaults stay when you change from one to the other. The store refuses a zip with a key: `pnpm -F @local/extension run pack --store` makes one without it.
 
 The same source always gives the same files. [`docs/hand-checks.md`](../../docs/hand-checks.md) has what only a person can check, and [`AGENTS.md`](../../AGENTS.md) how the code is built.

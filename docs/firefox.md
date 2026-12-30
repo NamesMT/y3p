@@ -1,6 +1,6 @@
-# Firefox: a plan
+# Firefox
 
-Nothing of this is built. It says how y3p comes to Firefox, together with a key that scripts can't copy, and what we measured for it in December 2026 with small extensions in Firefox 162 and 153 and Chrome 157 and 161.
+The desktop extension builds for Firefox 153 and newer. See the [build and test commands](../apps/extension/README.md#firefox-153-and-newer). It is unsigned. The work on the key below is still planned. Both builds keep the open vault key as bytes in `storage.session`.
 
 ## The key of an open vault
 
@@ -20,24 +20,18 @@ A key of the browser itself (`CryptoKey`, not extractable) can be used but not r
 - **If the hidden page ends,** for example after a crash, the vaults lock. Nothing is lost.
 - **The format** needs one small change: the key of an update code for another storage is made from the bytes of the vault key today.
 
-## What Firefox does in another way
+## What differs from Chrome
 
-| | What we do |
-|---|---|
-| It ignores the manifest's `sandbox`, so the worker that reads pictures and files could use the network | That worker removes everything for network, storage and other workers before it reads anything. This is weaker than Chrome's rule, and the page about limits says so |
-| No window for choosing where a file is saved | It downloads, and y3p asks for the file again to check it: the web app does that already |
-| The background page is stopped after a short time, as in Chrome | Nothing: ours keeps nothing in memory |
-| The right-click menu, `menus` in Firefox | One name for both |
-| Another address for signing in to Google and Microsoft | Their settings need it too. Until then, Firefox has our server and S3 |
+- Firefox runs the background scripts in an event page. The browser can stop it between events. It has no `storage.local.setAccessLevel`, so injected extension scripts have access to local storage. The fill script does not use it. The vault key stays in session storage.
+- Firefox ignores the manifest sandbox. Its import worker starts loading its own Wasm, removes network, storage and worker APIs from the global object, navigator and their prototypes, then accepts jobs. This is weaker than Chrome’s separate origin and network policy. A new API may escape the list.
+- Firefox gives a sender’s document ID and origin but no document lifecycle. Filling requires the active tab and a matching document ID from script injection. The direct port and the origin checks still apply.
+- Firefox downloads backups. Choose the downloaded file again to verify it. Sync supports a y3p server that accepts Firefox origins and S3. Google Drive and OneDrive still need sign-in support.
+- Firefox uses `contextMenus` as an optional permission. The build has no Chrome key or identity permission.
 
-The oldest version is Firefox 153, the one with long support.
+## Automated checks
 
-## Steps
+The manual full-check workflow runs Firefox 153 ESR and 162 headless on Linux x64. The tests install a temporary copy with loopback permissions, open the vault page from the extension and check the import worker after startup. They create a vault and kit, read a QR picture, save entries, reload, lock and unlock, fill a local HTTPS form through the popup, verify a download, let the background page stop before a lock alarm, restore in a fresh profile and connect to the real y3p server.
 
-1. **The key,** in Chrome first: the core opens a vault from what the browser derives. The tests check that no page, message or storage has the bytes.
-2. **A build for Firefox** from the same source, with a manifest of its own and the same checks as Chrome's.
-3. **Tests in Firefox:** the everyday ones of the extension, here and in the full checks.
-4. **By hand:** the popup, asking for a permission from it, the shortcut, filling, and the window of a real computer that sleeps.
-5. **Mozilla's store.** It wants the source and a build that it can repeat.
+## Still to check by hand
 
-Firefox on Android comes later: its popup and permissions work in another way.
+Use a clean profile with the unmodified build. Check toolbar sizing and focus, the shortcut and right-click menu, granting and revoking host access, filling after navigation, clipboard clearing, camera permission, downloads and sleep or screen lock on a real computer. Check S3 with a real service. Signing and Mozilla store submission are pending. Firefox on Android comes later.
