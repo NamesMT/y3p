@@ -47,7 +47,7 @@ export interface Platform {
     /** While waiting for a window whose closing the browser cannot report. */
     readonly cancel?: () => void
     /** Where they send their answer. */
-    returnAddress: () => string
+    returnAddress: (type: CloudType) => string
     /**
      * Shows their page, and gives the address with the answer. `null`: the user closed it, or it needs the user and
      * was not `interactive`. It throws if the page could not be loaded.

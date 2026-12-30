@@ -59,6 +59,7 @@ const developmentPolicy = {
 /** The folder of the build, from the script in `package.json`. The development server has none. */
 const { OUT = '.output' } = process.env
 const firefox = OUT === 'dist-firefox'
+const hasClouds = !!(process.env.WXT_GOOGLE_CLIENT_ID || process.env.WXT_MICROSOFT_CLIENT_ID)
 
 /**
  * WXT puts a hash into the name of each script. For chunks that load each other it depends on the folder of the
@@ -192,11 +193,15 @@ export default defineConfig({
       'activeTab',
       'scripting',
       'clipboardWrite',
+      // Firefox can't ask for it later.
+      ...(firefox && hasClouds
+        ? ['identity']
+        : []),
     ],
     optional_permissions: [
       'contextMenus',
       // Only a build that can use Google Drive or OneDrive: see `src/platform.ts`.
-      ...(!firefox && (process.env.WXT_GOOGLE_CLIENT_ID || process.env.WXT_MICROSOFT_CLIENT_ID)
+      ...(!firefox && hasClouds
         ? ['identity']
         : []),
     ],

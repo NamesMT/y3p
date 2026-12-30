@@ -20,7 +20,7 @@ Files that you export are saved where you choose. A backup is encrypted. An **ex
 
 ## Firefox
 
-In Firefox, you can sync with a y3p server or S3. Google Drive and OneDrive are unavailable. Firefox keeps downloaded backups in your downloads unless you move or delete them.
+Firefox keeps downloaded backups in your downloads unless you move or delete them.
 
 Chrome isolates the reader for imported files and pictures in a sandbox. Firefox ignores that sandbox. The reader disables its own access to the network, browser storage and other workers before reading your input. This gives less protection if the reader is compromised.
 

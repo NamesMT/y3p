@@ -20,20 +20,25 @@ export const platform: Platform = {
 
   signIn: {
     // Of the build, never in the repository.
-    clients: import.meta.env.FIREFOX
-      ? {}
-      : {
-          googleDrive: import.meta.env.WXT_GOOGLE_CLIENT_ID,
-          oneDrive: import.meta.env.WXT_MICROSOFT_CLIENT_ID,
-        },
-    // Without the permission, there is no `chrome.identity`.
-    returnAddress: () => chrome.identity?.getRedirectURL() ?? '',
+    clients: {
+      googleDrive: import.meta.env.WXT_GOOGLE_CLIENT_ID,
+      oneDrive: import.meta.env.WXT_MICROSOFT_CLIENT_ID,
+    },
+    returnAddress(type) {
+      // Without the permission, there is no `chrome.identity`.
+      const address = chrome.identity?.getRedirectURL() ?? ''
+      // Google takes only domains whose owner is known, and this one is Mozilla's. Firefox catches both.
+      return import.meta.env.FIREFOX && type === 'googleDrive'
+        ? `http://127.0.0.1/mozoauth2/${new URL(address).hostname.split('.')[0]}`
+        : address
+    },
     async visit(url, interactive) {
       try {
         return await chrome.identity.launchWebAuthFlow({
           url,
           interactive,
-          ...(!interactive && {
+          // Firefox refuses what it doesn't know.
+          ...(!interactive && !import.meta.env.FIREFOX && {
             abortOnLoadForNonInteractive: false,
             timeoutMsForNonInteractive: SILENT_LIMIT,
           }),

@@ -98,8 +98,8 @@ function ofManifest(app, out) {
   const firefox = path.basename(out) === 'dist-firefox'
   const manifest = read(path.join(app, firefox ? 'test/manifest-firefox.expected.json' : 'test/manifest.expected.json'))
   // Only with a client id of Google or Microsoft, which is never in the repository.
-  if (!firefox && (process.env.WXT_GOOGLE_CLIENT_ID || process.env.WXT_MICROSOFT_CLIENT_ID))
-    manifest.optional_permissions.push('identity')
+  if (process.env.WXT_GOOGLE_CLIENT_ID || process.env.WXT_MICROSOFT_CLIENT_ID)
+    (firefox ? manifest.permissions : manifest.optional_permissions).push('identity')
   const expected = {
     ...manifest,
     version: read(path.join(app, 'package.json')).version,

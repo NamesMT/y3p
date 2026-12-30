@@ -67,11 +67,11 @@ function hasScope(scopes: string | null | undefined, scope: string): boolean {
 }
 
 /** What came back in the address, or `null`: the user closed the window, or without one, somebody has to be asked. */
-async function visit(page: string, query: Record<string, string>, interactive: boolean, name: string | null): Promise<URLSearchParams | null> {
+async function visit(type: CloudType, page: string, query: Record<string, string>, interactive: boolean, name: string | null): Promise<URLSearchParams | null> {
   const state = crypto.getRandomValues(new Uint8Array(16)).toHex()
   const address = `${page}?${new URLSearchParams({
     ...query,
-    redirect_uri: platform.signIn.returnAddress(),
+    redirect_uri: platform.signIn.returnAddress(type),
     state,
     ...(name && { login_hint: name }),
     ...(!interactive
@@ -96,7 +96,7 @@ type Ask = (client: string, interactive: boolean, name: string | null) => Promis
 
 const askGoogle: Ask = async (client, interactive, name) => {
   const asked = Date.now()
-  const given = await visit(GOOGLE_PAGE, { client_id: client, response_type: 'token', scope: SCOPE }, interactive, name)
+  const given = await visit('googleDrive', GOOGLE_PAGE, { client_id: client, response_type: 'token', scope: SCOPE }, interactive, name)
   const token = given?.get('access_token')
   if (!token)
     return null
@@ -117,7 +117,7 @@ const askMicrosoft: Ask = async (client, interactive, name) => {
   const verifier = crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url', omitPadding: true })
   const challenge = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
   const scope = `openid profile ${ONEDRIVE_SCOPE}`
-  const given = await visit(`${MICROSOFT}/authorize`, {
+  const given = await visit('oneDrive', `${MICROSOFT}/authorize`, {
     client_id: client,
     response_type: 'code',
     response_mode: 'fragment',
@@ -136,7 +136,7 @@ const askMicrosoft: Ask = async (client, interactive, name) => {
       client_id: client,
       grant_type: 'authorization_code',
       code,
-      redirect_uri: platform.signIn.returnAddress(),
+      redirect_uri: platform.signIn.returnAddress('oneDrive'),
       code_verifier: verifier,
       scope,
     })}`,

@@ -25,6 +25,6 @@ it('tells a page that was not loaded from a user who has to do something', async
   await expect(visit()).rejects.toThrow()
   // Without the permission
   vi.stubGlobal('chrome', {})
-  expect(platform.signIn.returnAddress()).toBe('')
+  expect(platform.signIn.returnAddress('googleDrive')).toBe('')
   expect(await visit()).toBeNull()
 })
