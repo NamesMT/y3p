@@ -95,6 +95,18 @@ impl Running {
         self.output()
     }
 
+    /// Ends it as a system does, so that its log is whole.
+    pub fn stop(mut self) -> String {
+        self.tell_to_end();
+        self.output()
+    }
+
+    fn tell_to_end(&self) {
+        let id = self.child.id().to_string();
+        let told = Command::new("sh").args(["-c", "kill \"$0\"", &id]).status();
+        assert!(told.unwrap().success());
+    }
+
     /// Everything that it wrote and nobody read, after its end.
     fn output(&mut self) -> String {
         self.child.wait().unwrap();
@@ -286,7 +298,7 @@ async fn the_log_has_no_secret_and_no_id() {
     let database = Connection::open(folder.database()).unwrap();
     database.execute_batch("DROP TABLE files").unwrap();
     server.list().await.is("unavailable");
-    let output = server.kill();
+    let output = server.stop();
 
     let lines: Vec<&str> = output.lines().collect();
     assert_eq!(lines.len(), 8, "{output}");
@@ -317,7 +329,7 @@ async fn the_log_says_who_asked_if_the_owner_wants_it() {
     let server = Running::with(&folder, "", "--log-ids");
     server.first(&folder).await;
     server.list().await.ok();
-    let output = server.kill();
+    let output = server.stop();
     let line = output.lines().nth(1).unwrap();
     let who = format!(" vault {:.4} device {:.4}", vault("home"), device("one"));
     assert!(line.ends_with(&who), "{output}");
@@ -335,9 +347,7 @@ async fn a_full_log_does_not_hold_up_the_end() {
         server.ask("GET", "/v1/info").send().await.ok();
     }
     let start = Instant::now();
-    let id = server.child.id().to_string();
-    let told = Command::new("sh").args(["-c", "kill \"$0\"", &id]).status();
-    assert!(told.unwrap().success());
+    server.tell_to_end();
     while server.child.try_wait().unwrap().is_none() {
         assert!(start.elapsed() < Duration::from_secs(8), "it still runs");
         sleep(Duration::from_millis(20)).await;
