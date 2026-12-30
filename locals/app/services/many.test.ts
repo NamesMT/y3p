@@ -12,7 +12,7 @@ import process from 'node:process'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { FakeS3 } from '@local/sync-lab/fake-s3'
 import { startServer } from '@local/sync-lab/services'
-import { loadCore, toUtf8 } from '@y3p/core'
+import { loadCore, toUtf8, Y3pError } from '@y3p/core'
 import { expect, it } from 'vitest'
 import { Dice } from '../../../apps/extension/test/long/dice'
 import { removeDevices } from '../src/sync/devices'
@@ -302,7 +302,11 @@ class World {
     // Somebody types while it runs.
     const isTyping = this.network.isRough && this.dice.chance(0.15)
     const typed = isTyping
-      ? sleep(this.dice.below(30)).then(() => this.add(device))
+      ? sleep(this.dice.below(30)).then(() => this.add(device)).catch((error) => {
+          // This sync may have just told the device that it was removed: then it takes no more edits.
+          if (!(this.#removed.has(device) && error instanceof Y3pError && error.code === 'ReadOnly'))
+            throw error
+        })
       : null
     try {
       result = await this.#answered(device, stop.signal)
