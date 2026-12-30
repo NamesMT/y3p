@@ -4,7 +4,7 @@ Solo la extensión puede rellenar sitios web. En la app web, copia y pega.
 
 ## Permite un sitio web {#allow}
 
-y3p rellena una entrada solo en sus propios sitios web. Hay dos formas de añadir uno:
+Cada entrada tiene sus propios sitios web, y ahí la rellena y3p. En cualquier otro, [pregunta primero](#new-website). Hay dos formas más de añadir uno:
 
 - **En la entrada:** escribe la dirección en **Sitio web** y guarda. En **Coincidencia**, elige **Y subdominios** si también vale para direcciones como `login.example.com`.
 - **En la ventana emergente:** copia un código mientras estás en el sitio web. Si y3p pregunta si puede rellenar ahí, mira la dirección y pulsa **Permitir**.
@@ -14,14 +14,23 @@ y3p rellena una entrada solo en sus propios sitios web. Hay dos formas de añadi
 | Con | Haz esto |
 |---|---|
 | **La ventana emergente** | Pulsa **Rellenar en** con el nombre del sitio web. |
-| **El teclado** | Pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. Si encaja exactamente una entrada, se rellena enseguida. Si no, se abre la ventana emergente. |
-| **El botón derecho del ratón** | Haz clic en el campo y elige **Rellenar con y3p**. Se abre la ventana emergente, y un clic en una entrada la rellena. Si la entrada no es para este sitio web, y3p pregunta primero. |
+| **El teclado** | Pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. Si encaja exactamente una entrada, se rellena enseguida. Si no, se abre la ventana emergente: escribe para buscar, elige con las flechas y pulsa Intro. |
+| **El botón derecho del ratón** | Haz clic en el campo y elige **Rellenar con y3p**. Se abre la ventana emergente: haz clic en una entrada. |
 
 y3p nunca envía un formulario: pulsa tú el botón del sitio web.
 
 **Para el botón derecho del ratón**, activa primero **Configuración → Rellenar → Rellenar desde el menú del clic derecho**.
 
 **En Windows**, Alt+Mayús también puede cambiar el idioma del teclado. Elige otras teclas en `chrome://extensions/shortcuts`.
+
+### En un sitio web nuevo {#new-website}
+
+Abriste la ventana emergente con el teclado o el botón derecho y eliges una entrada que todavía no es para este sitio web. Entonces y3p la copia y pregunta:
+
+- **Permitir y rellenar** añade el sitio web a la entrada. Intro, o un segundo clic en la entrada, hace lo mismo.
+- **Rellenar una vez** no lo añade. <kbd>Ctrl</kbd>+clic en la entrada, o <kbd>Ctrl</kbd>+<kbd>Intro</kbd>, lo hace enseguida.
+
+**Si la entrada ya es de otro sitio web, fíjate bien en la dirección:** este puede ser falso. En ese caso, y3p solo rellena con uno de estos dos botones.
 
 ## ¿Por qué no se rellenó? {#why-not}
 

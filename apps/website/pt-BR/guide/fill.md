@@ -4,7 +4,7 @@ Só a extensão consegue preencher sites. No app web, você precisa copiar.
 
 ## Permita um site {#allow}
 
-O y3p só preenche um item nos sites dele. Há duas formas de adicionar um:
+Cada item tem os próprios sites, e é neles que o y3p preenche. Em qualquer outro, [ele pergunta antes](#new-website). Há mais duas formas de adicionar um:
 
 - **No item:** digite o endereço em **Site** e salve. Em **Correspondência**, escolha **E subdomínios** se ele também valer para endereços como `login.example.com`.
 - **No pop-up:** copie um código enquanto estiver no site. Se o y3p perguntar se pode preencher ali, confira o endereço e clique em **Permitir**.
@@ -14,14 +14,23 @@ O y3p só preenche um item nos sites dele. Há duas formas de adicionar um:
 | Com | Faça isto |
 |---|---|
 | **O pop-up** | Clique no botão **Preencher em**, que mostra o nome do site. |
-| **O teclado** | Pressione <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Isso preenche na hora se exatamente um item servir. Caso contrário, o pop-up é aberto. |
-| **O botão direito do mouse** | Clique no campo e escolha **Preencher com o y3p**. O pop-up é aberto, e um clique em um item o preenche. Se o item não for deste site, o y3p pergunta antes. |
+| **O teclado** | Pressione <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Isso preenche na hora se exatamente um item servir. Caso contrário, o pop-up é aberto: digite para pesquisar, escolha com as setas e pressione Enter. |
+| **O botão direito do mouse** | Clique no campo e escolha **Preencher com o y3p**. O pop-up é aberto: clique em um item. |
 
 O y3p nunca envia um formulário: clique você mesmo no botão do site.
 
 **Para o botão direito do mouse**, ative primeiro **Configurações → Preenchimento → Preencher pelo menu do botão direito**.
 
 **No Windows**, Alt+Shift também pode mudar o idioma do teclado. Escolha outras teclas em `chrome://extensions/shortcuts`.
+
+### Em um site novo {#new-website}
+
+Você abriu o pop-up com o teclado ou o botão direito e escolhe um item que ainda não é deste site. O y3p então o copia e pergunta:
+
+- **Permitir e preencher** adiciona o site ao item. Enter, ou um segundo clique no item, faz o mesmo.
+- **Preencher uma vez** não adiciona. <kbd>Ctrl</kbd>+clique no item, ou <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, faz isso na hora.
+
+**Se o item já é de outro site, olhe bem o endereço:** este pode ser falso. Nesse caso, o y3p só preenche com um destes dois botões.
 
 ## Por que não preencheu? {#why-not}
 

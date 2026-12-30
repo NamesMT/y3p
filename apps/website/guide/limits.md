@@ -9,7 +9,7 @@
 
 ## When you sign in {#signing-in}
 
-- **A false website.** The extension doesn’t fill there unless you allow that website for an entry. It can’t stop you from copying a password or code into it.
+- **A false website.** The extension doesn’t fill there unless you allow it yourself. It can’t stop you from copying a password or code into it.
 - **One vault for both.** If passwords and codes are in the same vault, whoever opens it has both. [Two vaults](./start.md#first-run) with different master passwords are safer.
 
 ## If something is lost or stolen {#lost-or-stolen}

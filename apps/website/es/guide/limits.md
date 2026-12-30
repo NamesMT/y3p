@@ -9,7 +9,7 @@
 
 ## Cuando inicias sesión {#signing-in}
 
-- **Un sitio web falso.** La extensión no rellena ahí a menos que permitas ese sitio web para una entrada. No puede impedir que copies una contraseña o un código en él.
+- **Un sitio web falso.** La extensión no rellena ahí a menos que lo permitas tú. No puede impedir que copies una contraseña o un código en él.
 - **Una sola bóveda para ambas cosas.** Si las contraseñas y los códigos están en la misma bóveda, quien la abra tiene las dos cosas. [Dos bóvedas](./start.md#first-run) con contraseñas maestras distintas son más seguras.
 
 ## Si algo se pierde o lo roban {#lost-or-stolen}

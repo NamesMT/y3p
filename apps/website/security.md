@@ -50,7 +50,7 @@ A device that you remove can’t come back by itself, and y3p takes over what it
 
 ## Websites, QR codes and imports {#websites}
 
-The extension [fills](./guide/fill.md) only when you ask, only on websites that you allowed for that entry, and never into a box that a page shows from another website.
+The extension [fills](./guide/fill.md) only when you ask, only on websites that you allowed for that entry, for good or once, and never into a box that a page shows from another website.
 
 QR codes and files of other apps are read apart from the rest, without access to the network. That part never gets your master password or an open vault, and it sees your kit only if you scan it or open a picture of it.
 

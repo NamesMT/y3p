@@ -9,7 +9,7 @@
 
 ## Khi bạn đăng nhập {#signing-in}
 
-- **Trang web giả mạo.** Tiện ích không điền ở đó trừ khi bạn cho phép trang web đó cho một mục. Tiện ích không ngăn được bạn sao chép mật khẩu hoặc mã vào đó.
+- **Trang web giả mạo.** Tiện ích không điền ở đó trừ khi chính bạn cho phép. Tiện ích không ngăn được bạn sao chép mật khẩu hoặc mã vào đó.
 - **Một kho cho cả hai.** Nếu mật khẩu và mã ở chung một kho, ai mở được kho đó sẽ có cả hai. [Hai kho](./start.md#first-run) với mật khẩu chính khác nhau thì an toàn hơn.
 
 ## Khi bị mất hoặc bị đánh cắp {#lost-or-stolen}

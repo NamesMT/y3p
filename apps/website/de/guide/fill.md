@@ -4,7 +4,7 @@ Nur die Erweiterung kann Websites ausfüllen. In der Web-App kopierst du stattde
 
 ## Eine Website erlauben {#allow}
 
-y3p füllt einen Eintrag nur auf den Websites aus, die zu diesem Eintrag gehören. Es gibt zwei Wege, eine hinzuzufügen:
+Zu einem Eintrag gehören Websites, und dort füllt y3p ihn aus. Auf jeder anderen [fragt es zuerst](#new-website). Es gibt zwei weitere Wege, eine hinzuzufügen:
 
 - **Im Eintrag:** Gib die Adresse unter **Website** ein und speichere. Wähle unter **Gilt für** die Option **Auch Subdomains**, wenn sie auch für Adressen wie `login.example.com` gilt.
 - **Im Popup:** Kopiere einen Code, während du auf der Website bist. Wenn y3p fragt, ob es dort ausfüllen darf, prüfe die Adresse und klicke auf **Erlauben**.
@@ -14,14 +14,23 @@ y3p füllt einen Eintrag nur auf den Websites aus, die zu diesem Eintrag gehöre
 | Womit | Tu dies |
 |---|---|
 | **Mit dem Popup** | Klicke auf **Auf … ausfüllen** mit dem Namen der Website. |
-| **Mit der Tastatur** | Drücke <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>. Das füllt sofort aus, wenn genau ein Eintrag passt. Sonst öffnet sich das Popup. |
-| **Mit der rechten Maustaste** | Klicke in das Feld und wähle **Mit y3p ausfüllen**. Das Popup öffnet sich, und ein Klick auf einen Eintrag füllt ihn aus. Wenn der Eintrag nicht für diese Website ist, fragt y3p zuerst. |
+| **Mit der Tastatur** | Drücke <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>. Das füllt sofort aus, wenn genau ein Eintrag passt. Sonst öffnet sich das Popup: Tippe, um zu suchen, wähle mit den Pfeiltasten und drücke die Eingabetaste. |
+| **Mit der rechten Maustaste** | Klicke in das Feld und wähle **Mit y3p ausfüllen**. Das Popup öffnet sich: Klicke auf einen Eintrag. |
 
 y3p sendet nie ein Formular ab: Klicke selbst auf die Schaltfläche der Website.
 
 **Für die rechte Maustaste** schalte zuerst **Einstellungen → Ausfüllen → Über das Kontextmenü ausfüllen** ein.
 
 **Unter Windows** kann Alt+Umschalt auch die Tastatursprache wechseln. Wähle unter `chrome://extensions/shortcuts` andere Tasten.
+
+### Auf einer neuen Website {#new-website}
+
+Du hast das Popup mit der Tastatur oder der rechten Maustaste geöffnet und wählst einen Eintrag, der noch nicht für diese Website ist. Dann kopiert y3p ihn und fragt:
+
+- **Erlauben und ausfüllen** fügt die Website zum Eintrag hinzu. Die Eingabetaste oder ein zweiter Klick auf den Eintrag tut dasselbe.
+- **Einmal ausfüllen** fügt sie nicht hinzu. <kbd>Strg</kbd>+Klick auf den Eintrag oder <kbd>Strg</kbd>+<kbd>Eingabe</kbd> tut das sofort.
+
+**Wenn der Eintrag schon zu einer anderen Website gehört, sieh dir die Adresse genau an:** Diese hier kann gefälscht sein. y3p füllt dann nur mit einer dieser beiden Schaltflächen aus.
 
 ## Warum hat es nicht ausgefüllt? {#why-not}
 

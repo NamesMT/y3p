@@ -42,6 +42,7 @@ function demoTexts(code: string): Record<`demo.${string}`, string> {
       use: 'generator.use',
       kit: 'common.recoveryKit',
       masterPassword: 'common.masterPassword',
+      allowAndFill: 'popup.allowAndFill',
     }).map(([name, key]) => [`demo.${name}`, texts[key]!]),
   ])
 }

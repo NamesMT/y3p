@@ -21,8 +21,9 @@ const scenes = {
     1000,
     1300,
     1100,
-    700,
-    2400,
+    1500,
+    500,
+    2600,
   ],
   scan: [700, 700, 1700, 1100, 500, 2200],
   devices: [800, 1000, 1000, 1000, 2200],
@@ -307,6 +308,7 @@ const keys = computed(() => ({
     },
     { key: '↓', from: 6, to: 6 },
     { key: 'Enter', from: 7, to: 7 },
+    { key: 'Enter', from: 8, to: 8 },
   ],
 }[chosen.value as string]))
 /** The row that Enter takes, or that was clicked */
@@ -322,7 +324,7 @@ const current = computed(() => {
 })
 const isCopied = computed(() => chosen.value === 'copy'
   ? step.value >= 2
-  : chosen.value === 'keyboard' && step.value >= 7)
+  : chosen.value === 'keyboard' && [7, 8].includes(step.value))
 
 /** Looks like a QR code, and is none: no reader finds anything in it. */
 const dots = Array.from({ length: 21 * 21 }, (_, index) => index).filter((index) => {
@@ -356,7 +358,7 @@ const corners = [
             <i /><i /><i /><span>{{ chosen === 'keyboard' ? 'accounts.google.com' : 'github.com' }}</span>
           </p>
           <div v-if="chosen === 'keyboard'" class="digits">
-            <span v-for="digit in 6" :key="digit" />
+            <span v-for="digit, index in '731046'" :key="index" :class="{ full: step >= 9 }">{{ step >= 9 ? digit : '' }}</span>
           </div>
           <div v-else-if="chosen === 'fill'" class="form">
             <em class="tile" :style="{ background: entries[0]!.colour }">G</em>
@@ -370,7 +372,7 @@ const corners = [
         </div>
 
         <!-- y3p -->
-        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= 4 }">
+        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= 4, swapped: chosen === 'restored' && way.isStrict }">
           <p class="head">
             <b>{{ t(chosen === 'strong' ? 'demo.passwords' : 'demo.vault') }}</b>
             <svg v-if="chosen === 'scan'" class="icon" :class="{ hit: step === 2 }" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
@@ -400,6 +402,12 @@ const corners = [
             </p>
           </TransitionGroup>
           <Transition name="card">
+            <div v-if="chosen === 'keyboard' && (step === 7 || step === 8)" class="card">
+              <b>accounts.google.com</b>
+              <strong :class="{ hit: step === 8 }">{{ t('demo.allowAndFill') }}</strong>
+            </div>
+          </Transition>
+          <Transition name="card">
             <div v-if="chosen === 'scan' && (step === 3 || step === 4)" class="card">
               <p class="row">
                 <em class="tile" :style="{ background: entries[0]!.colour }">G</em>
@@ -427,7 +435,7 @@ const corners = [
         </div>
 
         <p v-if="keys" class="keys">
-          <kbd v-for="{ key, from, to, isNext } in keys" :key="key" :class="{ down: step >= from && step <= to, next: isNext }">{{ key }}</kbd>
+          <kbd v-for="{ key, from, to, isNext }, index in keys" :key="index" :class="{ down: step >= from && step <= to, next: isNext }">{{ key }}</kbd>
         </p>
 
         <template v-if="chosen === 'devices'">
@@ -490,7 +498,7 @@ const corners = [
 .days { display: grid; gap: 20px; }
 h2 { font-size: 1.875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
 /* As high as with the longest hint, so that nothing below moves */
-[role='tablist'] { display: grid; gap: 4px; min-height: 472px; align-content: start; margin-inline: -14px; }
+[role='tablist'] { display: grid; gap: 4px; min-height: 492px; align-content: start; margin-inline: -14px; }
 [role='tab'] {
   padding: 10px 14px;
   border-radius: 14px;
@@ -543,6 +551,8 @@ button:focus-visible { outline: 3px solid var(--vp-c-text-1); outline-offset: 2p
 .tile { display: grid; flex: none; place-items: center; width: 2.1em; height: 2.1em; border-radius: 0.6em; font-size: 1.6em; font-weight: 700; color: #fff; }
 .row-enter-active { transition: opacity 0.5s, transform 0.5s; }
 .row-enter-from { opacity: 0; transform: translateY(-1.6em) scale(0.96); }
+/* Not over the lock */
+.restored .row-leave-active { display: none; }
 .row-move { transition: transform 0.5s; }
 
 .copy .vault { inset: 4em auto auto 4em; width: 30em; height: 34em; }
@@ -571,9 +581,11 @@ kbd.next { margin-inline-start: 1.2em; }
 
 .keyboard .site { inset: 2.4em 3em auto; height: 32em; }
 .keyboard .digits { justify-content: start; margin: 9em 0 0 2.6em; }
-.keyboard .vault { inset: 5.2em 4em auto auto; width: 28em; height: 28em; opacity: 0; translate: 0 -1.2em; transition: opacity 0.2s, translate 0.2s; }
+.keyboard .vault { inset: 3.4em 4em auto auto; width: 28em; height: 31em; opacity: 0; translate: 0 -1.2em; transition: opacity 0.2s, translate 0.2s; }
 .keyboard .shown { opacity: 1; translate: 0; }
-.search { display: flex; align-items: center; gap: 0.6em; height: 4em; margin: 1em 1.4em 0 !important; padding: 0 1em; border: 1px solid var(--rust); border-radius: 1em; }
+.keyboard .card { bottom: 1em; }
+.keyboard .card b { font-size: 1.4em; text-align: center; }
+.search { display: flex; align-items: center; gap: 0.6em; height: 3.6em; margin: 0.8em 1.4em 0 !important; padding: 0 1em; border: 1px solid var(--rust); border-radius: 1em; }
 .search .icon { width: 1.8em; height: 1.8em; color: var(--vp-c-text-3); }
 .search b { font-size: 1.5em; }
 .search s { width: 0.15em; height: 2em; margin-inline-start: -0.35em; background: var(--vp-c-text-1); }
@@ -628,16 +640,20 @@ kbd.next { margin-inline-start: 1.2em; }
 .generator strong { padding: 0.55em; border-radius: 0.7em; background: var(--rust); font-size: 1.4em; color: var(--vp-button-brand-text); transition: transform 0.15s; }
 .generator .hit { transform: scale(0.96); }
 
-.restored .vault { inset: 3em 4em auto auto; width: 29em; height: 36em; }
+.restored .vault { inset: 3em 4em auto auto; width: 29em; height: 36em; transition: translate 0.6s ease-in-out; }
+/* The other kit from the other side: another way, and not the same one again */
+.restored .swapped { translate: -27em; }
 .shut { position: absolute; inset: 11em 0 auto; display: grid; place-items: center; color: var(--vp-c-text-3); }
 .shut .icon { width: 10em; height: 10em; stroke-width: 1.4; }
 .things { position: absolute; inset: 0 auto 0 4em; display: grid; align-content: center; gap: 2.8em; }
-.strict { gap: 1.8em; }
+.strict { inset: 0 4em 0 auto; gap: 1.8em; }
 .thing { display: flex; align-items: center; gap: 1.2em; width: 22em; padding: 1.2em 1.4em; border: 1px solid var(--vp-c-border); border-radius: 1.5em; background: var(--vp-c-bg); opacity: 0; translate: -4em; transition: translate 0.5s, opacity 0.4s; }
 .thing b { font-size: 1.5em; }
 .thing svg { flex: none; width: 5.5em; height: 5.5em; }
-.thing.in { opacity: 1; translate: 0; }
-.thing.gone { translate: 1.2em; border-color: transparent; background: transparent; }
+.strict .thing { translate: 4em; }
+.things .in { opacity: 1; translate: 0; }
+.things .gone { translate: 1.2em; border-color: transparent; background: transparent; }
+.strict .gone { translate: -1.2em; }
 .kit svg { border-radius: 0.6em; background: #fff; fill: #2b1a13; }
 
 .mouse { position: absolute; top: 0; left: 0; width: 3.4em; height: 3.4em; fill: #1d120d; stroke: #fff; stroke-width: 1.5; stroke-linejoin: round; transition: translate 0.6s ease-in-out, scale 0.12s; }

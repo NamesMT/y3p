@@ -4,7 +4,7 @@ Chỉ tiện ích mới điền vào trang web được. Trong ứng dụng web,
 
 ## Cho phép một trang web {#allow}
 
-y3p chỉ điền một mục trên các trang web của riêng mục đó. Có hai cách để thêm trang web:
+Mỗi mục có các trang web riêng, và y3p điền ở đó. Trên trang web khác, [y3p hỏi trước](#new-website). Còn hai cách khác để thêm trang web:
 
 - **Trong mục:** nhập địa chỉ ở phần **Trang web** rồi lưu. Ở mục **Phạm vi**, chọn **Cả các miền con** nếu mục đó cũng dùng cho những địa chỉ như `login.example.com`.
 - **Trong cửa sổ bật lên:** sao chép một mã khi bạn đang ở trên trang web. Nếu y3p hỏi có được phép điền ở đó không, hãy xem kỹ địa chỉ rồi nhấn **Cho phép**.
@@ -14,14 +14,23 @@ y3p chỉ điền một mục trên các trang web của riêng mục đó. Có 
 | Bằng | Làm thế này |
 |---|---|
 | **Cửa sổ bật lên** | Nhấn **Điền trên** kèm tên trang web. |
-| **Bàn phím** | Nhấn <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Nếu có đúng một mục phù hợp, y3p điền ngay. Nếu không, cửa sổ bật lên sẽ mở. |
-| **Nút chuột phải** | Nhấp vào ô rồi chọn **Điền bằng y3p**. Cửa sổ bật lên sẽ mở, và nhấp vào một mục sẽ điền mục đó. Nếu mục không dành cho trang web này, y3p sẽ hỏi trước. |
+| **Bàn phím** | Nhấn <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Nếu có đúng một mục phù hợp, y3p điền ngay. Nếu không, cửa sổ bật lên sẽ mở: gõ để tìm, chọn bằng phím mũi tên rồi nhấn Enter. |
+| **Nút chuột phải** | Nhấp vào ô rồi chọn **Điền bằng y3p**. Cửa sổ bật lên sẽ mở: nhấp vào một mục. |
 
 y3p không bao giờ gửi biểu mẫu: hãy tự nhấn nút trên trang web.
 
 **Với nút chuột phải**, trước tiên hãy bật **Cài đặt → Điền vào trang web → Điền từ trình đơn chuột phải**.
 
 **Trên Windows**, Alt+Shift cũng có thể đổi ngôn ngữ bàn phím. Hãy chọn phím khác tại `chrome://extensions/shortcuts`.
+
+### Trên trang web mới {#new-website}
+
+Bạn mở cửa sổ bật lên bằng bàn phím hoặc nút chuột phải, rồi chọn một mục chưa dành cho trang web này. Khi đó y3p sao chép mục đó và hỏi:
+
+- **Cho phép và điền** thêm trang web vào mục. Nhấn Enter, hoặc nhấp vào mục lần nữa, cũng vậy.
+- **Chỉ điền lần này** không thêm trang web. <kbd>Ctrl</kbd>+nhấp vào mục, hoặc <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, sẽ làm việc này ngay.
+
+**Nếu mục đã thuộc về một trang web khác, hãy xem kỹ địa chỉ:** trang này có thể là giả mạo. Khi đó y3p chỉ điền khi bạn nhấn một trong hai nút này.
 
 ## Tại sao không điền được? {#why-not}
 

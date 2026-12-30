@@ -50,7 +50,7 @@ Ein Gerät, das du entfernst, kann nicht von selbst zurückkommen, und was es sp
 
 ## Websites, QR-Codes und Importe {#websites}
 
-Die Erweiterung [füllt](./guide/fill.md) nur aus, wenn du es verlangst, nur auf Websites, die du für diesen Eintrag erlaubt hast, und nie in ein Feld, das eine Seite von einer anderen Website anzeigt.
+Die Erweiterung [füllt](./guide/fill.md) nur aus, wenn du es verlangst, nur auf Websites, die du für diesen Eintrag dauerhaft oder einmal erlaubt hast, und nie in ein Feld, das eine Seite von einer anderen Website anzeigt.
 
 QR-Codes und Dateien anderer Apps werden getrennt vom Rest gelesen, ohne Zugriff auf das Netzwerk. Dieser Teil bekommt nie dein Master-Passwort oder einen offenen Tresor, und er sieht dein Kit nur, wenn du es scannst oder ein Bild davon öffnest.
 

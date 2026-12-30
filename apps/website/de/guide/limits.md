@@ -9,7 +9,7 @@
 
 ## Wenn du dich anmeldest {#signing-in}
 
-- **Eine gefälschte Website.** Die Erweiterung füllt dort nichts aus, außer du erlaubst diese Website für einen Eintrag. Sie kann dich nicht daran hindern, ein Passwort oder einen Code hineinzukopieren.
+- **Eine gefälschte Website.** Die Erweiterung füllt dort nichts aus, außer du erlaubst es selbst. Sie kann dich nicht daran hindern, ein Passwort oder einen Code hineinzukopieren.
 - **Ein Tresor für beides.** Wenn Passwörter und Codes im selben Tresor sind, hat jeder, der ihn öffnet, beides. [Zwei Tresore](./start.md#first-run) mit verschiedenen Master-Passwörtern sind sicherer.
 
 ## Wenn etwas verloren geht oder gestohlen wird {#lost-or-stolen}

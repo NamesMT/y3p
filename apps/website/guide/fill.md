@@ -4,7 +4,7 @@ Only the extension can fill in websites. In the web app, copy instead.
 
 ## Allow a website {#allow}
 
-y3p fills an entry only on its own websites. There are two ways to add one:
+An entry has its own websites, and y3p fills it there. On any other website, [it asks first](#new-website). There are two more ways to add one:
 
 - **In the entry:** type the address under **Website** and save. Under **Match**, choose **And subdomains** if it also counts for addresses such as `login.example.com`.
 - **In the popup:** copy a code while you are on the website. If y3p asks whether it may fill there, look at the address and press **Allow**.
@@ -14,14 +14,23 @@ y3p fills an entry only on its own websites. There are two ways to add one:
 | With | Do this |
 |---|---|
 | **The popup** | Press **Fill on** with the name of the website. |
-| **The keyboard** | Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. This fills at once if exactly one entry fits. Otherwise the popup opens. |
-| **The right mouse button** | Click into the field and choose **Fill with y3p**. The popup opens, and a click on an entry fills it. If the entry is not for this website, y3p asks first. |
+| **The keyboard** | Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. This fills at once if exactly one entry fits. Otherwise the popup opens: type to search, choose with the arrow keys and press Enter. |
+| **The right mouse button** | Click into the field and choose **Fill with y3p**. The popup opens: click an entry. |
 
 y3p never sends a form: press the button of the website yourself.
 
 **For the right mouse button**, first turn on **Settings → Filling → Fill from the right-click menu**.
 
 **On Windows**, Alt+Shift can also change the keyboard language. Choose other keys at `chrome://extensions/shortcuts`.
+
+### On a new website {#new-website}
+
+You opened the popup with the keyboard or the right mouse button, and choose an entry that is not for this website yet. Then y3p copies it and asks:
+
+- **Allow and fill** adds the website to the entry. Enter, or a second click on the entry, does the same.
+- **Fill once** does not add it. <kbd>Ctrl</kbd>+click on the entry, or <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, does this at once.
+
+**If the entry already belongs to another website, look closely at the address:** this one may be false. y3p then fills only with one of these two buttons.
 
 ## Why didn’t it fill? {#why-not}
 

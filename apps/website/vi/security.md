@@ -50,7 +50,7 @@ Thiết bị mà bạn đã gỡ không thể tự quay lại, và những gì n
 
 ## Trang web, mã QR và việc nhập dữ liệu {#websites}
 
-Tiện ích chỉ [điền](./guide/fill.md) khi bạn yêu cầu, chỉ trên các trang web bạn đã cho phép cho mục đó, và không bao giờ điền vào ô mà một trang hiển thị từ trang web khác.
+Tiện ích chỉ [điền](./guide/fill.md) khi bạn yêu cầu, chỉ trên các trang web bạn đã cho phép cho mục đó, luôn luôn hoặc một lần, và không bao giờ điền vào ô mà một trang hiển thị từ trang web khác.
 
 Mã QR và tệp của ứng dụng khác được đọc tách biệt với phần còn lại, không có quyền truy cập mạng. Phần này không bao giờ nhận được mật khẩu chính hay một kho đang mở, và chỉ thấy bộ khôi phục của bạn nếu bạn quét nó hoặc mở ảnh của nó.
 

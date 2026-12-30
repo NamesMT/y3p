@@ -50,7 +50,7 @@ Un appareil que vous retirez ne peut pas revenir de lui-même, et y3p ne reprend
 
 ## Sites web, codes QR et importations {#websites}
 
-L’extension ne [remplit](./guide/fill.md) qu’à votre demande, uniquement sur les sites web que vous avez autorisés pour cette entrée, et jamais dans un champ qu’une page affiche depuis un autre site web.
+L’extension ne [remplit](./guide/fill.md) qu’à votre demande, uniquement sur les sites web que vous avez autorisés pour cette entrée, pour toujours ou une fois, et jamais dans un champ qu’une page affiche depuis un autre site web.
 
 Les codes QR et les fichiers d’autres applications sont lus à part du reste, sans accès au réseau. Cette partie ne reçoit jamais votre mot de passe maître ni un coffre ouvert, et elle ne voit votre kit que si vous le scannez ou ouvrez une image de celui-ci.
 

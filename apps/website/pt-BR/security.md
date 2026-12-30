@@ -50,7 +50,7 @@ Um dispositivo que você remove não consegue voltar por conta própria, e o y3p
 
 ## Sites, QR codes e importações {#websites}
 
-A extensão [preenche](./guide/fill.md) só quando você pede, só nos sites que você permitiu para aquele item e nunca em uma caixa de outro site que uma página exibe.
+A extensão [preenche](./guide/fill.md) só quando você pede, só nos sites que você permitiu para aquele item, para sempre ou uma vez, e nunca em uma caixa de outro site que uma página exibe.
 
 QR codes e arquivos de outros apps são lidos separados do resto, sem acesso à rede. Essa parte nunca recebe sua senha mestra nem um cofre aberto, e só vê seu kit se você o escanear ou abrir uma imagem dele.
 

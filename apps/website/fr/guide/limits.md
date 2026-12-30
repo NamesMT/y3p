@@ -9,7 +9,7 @@
 
 ## Quand vous vous connectez {#signing-in}
 
-- **Un faux site web.** L’extension n’y remplit rien, sauf si vous autorisez ce site web pour une entrée. Elle ne peut pas vous empêcher d’y copier un mot de passe ou un code.
+- **Un faux site web.** L’extension n’y remplit rien, sauf si vous l’autorisez vous-même. Elle ne peut pas vous empêcher d’y copier un mot de passe ou un code.
 - **Un seul coffre pour les deux.** Si les mots de passe et les codes sont dans le même coffre, quiconque l’ouvre a les deux. [Deux coffres](./start.md#first-run) avec des mots de passe maîtres différents sont plus sûrs.
 
 ## En cas de perte ou de vol {#lost-or-stolen}

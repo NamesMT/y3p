@@ -34,7 +34,7 @@ y3p keeps your sign-in codes and passwords on your own devices, and syncs them t
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="./.github/readme/tour-dark.webp">
-  <img src="./.github/readme/tour-light.webp" width="720" alt="An animated tour: a click copies a code, a shortcut fills in a login, the keyboard alone finds and copies a code, y3p finds a QR code on a page, a new entry appears on a phone, codes move in from other apps, y3p works offline, makes a strong password, and gets everything back from a backup with a normal or a strict recovery kit">
+  <img src="./.github/readme/tour-light.webp" width="720" alt="An animated tour: a click copies a code, a shortcut fills in a login, the keyboard alone finds a code, copies it and fills it in, y3p finds a QR code on a page, a new entry appears on a phone, codes move in from other apps, y3p works offline, makes a strong password, and gets everything back from a backup with a normal or a strict recovery kit">
 </picture>
 </p>
 

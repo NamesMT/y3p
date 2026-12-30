@@ -9,7 +9,7 @@
 
 ## Quando você faz login {#signing-in}
 
-- **Um site falso.** A extensão não preenche ali, a menos que você permita esse site para um item. Ela não consegue impedir você de copiar uma senha ou código para lá.
+- **Um site falso.** A extensão não preenche ali, a menos que você mesmo permita. Ela não consegue impedir você de copiar uma senha ou código para lá.
 - **Um só cofre para as duas coisas.** Se senhas e códigos estão no mesmo cofre, quem o abrir terá os dois. [Dois cofres](./start.md#first-run) com senhas mestras diferentes são mais seguros.
 
 ## Se algo for perdido ou roubado {#lost-or-stolen}
