@@ -138,6 +138,7 @@ describe.each(['the popup', 'a page'])('in %s', (place) => {
 
   it.each(['its X', 'a click beside it'])('lets a dialog ask when it is closed with %s', async (how) => {
     await page.click('#add')
+    await opened('[role=dialog]')
     await page.click('#name')
     await page.type('My bank')
     if (how === 'its X') {
