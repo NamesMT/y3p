@@ -94,6 +94,7 @@ pnpm -F <name> test   # one package; also build, lint, test:types, test:watch. U
 - `exports` in `package.json` names the files that tsdown writes to `dist`. publint checks them after each build.
 - Tests are Vitest, next to the source. Assert public types with `expectTypeOf`: `test:types` checks them.
 - Releases are manual, through the `release` workflow: never add a `push` trigger to it.
+- A push runs only `quickcheck.yml`. The tests in browsers, the Rust checks and the fuzzing are in `fullcheck.yml`, which is started by hand: before a release, and after a change to the crates, vaults, sync or filling.
 - Shipped crates have exact versions, in `[workspace.dependencies]`, and `Cargo.lock` is committed. The minimum Rust version is 1.88, and 1.89 for the server.
 - The core does no I/O and must not panic: the lints in `Cargo.toml` and `clippy.toml` enforce much of this. Test code allows them with an attribute.
 - A test module or file starts with `#[cfg(target_arch = "wasm32")] use wasm_bindgen_test::wasm_bindgen_test as test;`: a plain `#[test]` is silently skipped on wasm32. `rust:check` compares both sides; a test meant for one side only is named there with `--one-sided`.
