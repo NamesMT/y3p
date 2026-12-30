@@ -2,6 +2,34 @@
 
 Thank you for helping. Bug reports, ideas, code and better translations are all welcome. Please report security problems [privately](./SECURITY.md).
 
+## Try to break it
+
+No independent security expert has audited y3p yet, so every honest attempt helps, also one that finds nothing. Use invented passwords, and only your own vaults, storage and server: never attack y3p.app, web.y3p.app or anybody else's server.
+
+**As a user:** import, sync, fill, restore from your kit, or pull the plug in the middle of it. Tell us what broke, got lost or confused you.
+
+**As a security expert:** begin with [what y3p promises](https://y3p.app/security), [its known limits](https://y3p.app/guide/limits) and the [specification](./spec/README.md). [SECURITY.md](./SECURITY.md) says what matters most.
+
+**With your AI agent:** clone this repository, open your agent in it, and give it this:
+
+```text
+Try to break y3p, the password and 2FA vault in this repository. Read AGENTS.md, SECURITY.md,
+spec/README.md, apps/website/security.md and apps/website/guide/limits.md first. Then pick one area,
+such as the vault format, merging and sync, the sync server, filling in websites, or imports, and look
+for a way to:
+- read, change or forge a vault without its keys
+- lose an entry without a word
+- get a secret into the wrong website, a log or a request
+- get access at a sync server that somebody shouldn't have
+
+Work only on this computer, with invented data. Never touch y3p.app, web.y3p.app or another server.
+Prove each finding with a failing test or exact steps, and try to refute it before you report it.
+Leave out what the limits already say. For each finding, write what somebody could do, how to repeat
+it, the version or commit, and how sure you are. Send nothing yourself: I decide what to report.
+```
+
+Check what it says before you send it. Report security problems [privately](./SECURITY.md), and all else as an [issue](https://github.com/NamesMT/y3p/issues/new/choose).
+
 ## Set up
 
 Needs [Node.js](https://nodejs.org/) 26 or newer and [pnpm](https://pnpm.io/).

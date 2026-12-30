@@ -62,4 +62,6 @@ QR codes and files of other apps are read apart from the rest, without access to
 - [A second program](../../tools/second-reader/README.md), written only from the [public format](../../spec/README.md), must read and write the same bytes. There are [test files](../../vectors/README.md) for your own.
 - AI models from several providers review the code, separately from each other.
 
+**Still missing:** an audit by independent security experts. [You can help](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it).
+
 The format is permanent, so your data does not depend on this app.

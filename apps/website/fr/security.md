@@ -62,4 +62,6 @@ Les codes QR et les fichiers d’autres applications sont lus à part du reste, 
 - [Un second programme](../../../tools/second-reader/README.md) (en anglais), écrit uniquement à partir du [format public](../../../spec/README.md) (en anglais), doit lire et écrire les mêmes octets. Il existe des [fichiers de test](../../../vectors/README.md) (en anglais) pour votre propre programme.
 - Des modèles d’IA de plusieurs fournisseurs relisent le code, séparément les uns des autres.
 
+**Ce qui manque encore :** un audit par des experts en sécurité indépendants. [Vous pouvez aider](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (en anglais).
+
 Le format est permanent, donc vos données ne dépendent pas de cette application.

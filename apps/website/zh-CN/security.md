@@ -62,4 +62,6 @@
 - [另一个程序](../../../tools/second-reader/README.md)（英文），仅根据[公开格式](../../../spec/README.md)（英文）编写，必须能读取和写入完全相同的字节。还有[测试文件](../../../vectors/README.md)（英文），可用来检验你自己编写的程序。
 - 来自多家提供商的 AI 模型彼此独立地审查代码。
 
+**仍然缺少：** 由独立安全专家进行的审计。[你可以帮忙](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it)（英文）。
+
 格式是永久性的，因此你的数据不依赖于这个应用。

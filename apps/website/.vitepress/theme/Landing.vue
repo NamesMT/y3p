@@ -231,6 +231,23 @@ const questions = ['stops', 'together', 'leave']
       </div>
     </section>
 
+    <section>
+      <div class="help">
+        <h2>{{ t('help') }}</h2>
+        <p class="lead">
+          {{ t('helpAbout') }}
+        </p>
+        <p class="lead">
+          {{ t('helpYou') }}
+        </p>
+        <p class="actions">
+          <a class="main" href="https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it">{{ t('helpStart') }}</a>
+          <a href="https://github.com/NamesMT/y3p/issues/new/choose">{{ t('helpTell') }}</a>
+          <a href="https://github.com/NamesMT/y3p/security/advisories/new">{{ t('helpReport') }}</a>
+        </p>
+      </div>
+    </section>
+
     <footer>
       <p>{{ t('footer') }}</p>
       <p>
@@ -344,6 +361,9 @@ h3 { font-size: 1.125rem; font-weight: 650; }
 .way .shut svg { stroke: var(--vp-c-brand-1); }
 .way em { margin-top: 10px; font-style: normal; font-size: 1.5rem; }
 .way i { flex: 0 1 clamp(14px, 5vw, 48px); border-top: 2px dashed var(--vp-c-brand-1); margin-top: 20px; }
+
+.help { padding: clamp(28px, 5vw, 56px); border-radius: 28px; background: var(--shade); }
+.help .lead { max-width: 46em; }
 
 details { border-bottom: 1px solid var(--line); }
 h2 + details { margin-top: 16px; }

@@ -72,6 +72,17 @@ Your passwords should outlive any app, this one too. So the vault, its merging a
 
 Build your own client on it, or use our core: [`y3p-core`](./crates/y3p-core) for Rust, and [`@y3p/core`](./packages/core/README.md) for JavaScript.
 
+## Help us break it
+
+Leading AI models from several providers have reviewed y3p in depth, and they call it a serious, solid project. But two big things are missing, and neither is something a small open-source project can buy or build by itself:
+
+- **An audit by independent security experts.** We can't afford one.
+- **Feedback from real use,** by people with other devices, websites and habits than ours.
+
+You don't have to trust y3p with your real passwords yet: invented ones are enough. [Try to break it](./CONTRIBUTING.md#try-to-break-it), alone or with your AI agent, and [tell us](https://github.com/NamesMT/y3p/issues/new/choose) what you find, also what was only confusing. Security problems go [here, privately](./SECURITY.md).
+
+And if you are a security expert, that would be amazing!
+
 ## Questions
 
 <details>

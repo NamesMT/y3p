@@ -62,4 +62,6 @@ QR 코드와 다른 앱의 파일은 나머지와 분리된 곳에서 네트워�
 - [공개 형식(영어)](../../../spec/README.md)만 보고 만든 [두 번째 프로그램(영어)](../../../tools/second-reader/README.md)이 똑같은 바이트를 읽고 써야 해요. 직접 만들 때 쓸 [테스트 파일(영어)](../../../vectors/README.md)도 있어요.
 - 여러 제공업체의 AI 모델이 서로 독립적으로 코드를 검토해요.
 
+**아직 없는 것:** 독립적인 보안 전문가의 감사. [도와주실 수 있어요(영어)](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it).
+
 형식은 영구적이라 데이터가 이 앱에 의존하지 않아요.

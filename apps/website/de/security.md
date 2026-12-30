@@ -62,4 +62,6 @@ QR-Codes und Dateien anderer Apps werden getrennt vom Rest gelesen, ohne Zugriff
 - [Ein zweites Programm](../../../tools/second-reader/README.md) (auf Englisch), das nur nach dem [öffentlichen Format](../../../spec/README.md) (auf Englisch) geschrieben wurde, muss dieselben Bytes lesen und schreiben. Für dein eigenes Programm gibt es [Testdateien](../../../vectors/README.md) (auf Englisch).
 - KI-Modelle mehrerer Anbieter prüfen den Code, getrennt voneinander.
 
+**Was noch fehlt:** eine Prüfung durch unabhängige Sicherheitsexperten. [Du kannst helfen](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (auf Englisch).
+
 Das Format ist dauerhaft, sodass deine Daten nicht von dieser App abhängen.

@@ -62,4 +62,6 @@ Mã QR và tệp của ứng dụng khác được đọc tách biệt với ph�
 - [Một chương trình thứ hai](../../../tools/second-reader/README.md) (tiếng Anh), chỉ được viết dựa trên [định dạng công khai](../../../spec/README.md) (tiếng Anh), phải đọc và ghi ra đúng các byte giống hệt. Có sẵn [các tệp kiểm thử](../../../vectors/README.md) (tiếng Anh) cho chương trình của riêng bạn.
 - Các mô hình AI từ nhiều nhà cung cấp xem xét mã nguồn độc lập với nhau.
 
+**Còn thiếu:** một cuộc kiểm định bởi các chuyên gia bảo mật độc lập. [Bạn có thể giúp](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (tiếng Anh).
+
 Định dạng này được giữ vĩnh viễn, nên dữ liệu của bạn không phụ thuộc vào ứng dụng này.
