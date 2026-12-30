@@ -23,3 +23,5 @@ Security problems don't belong here. Please [report them privately](./SECURITY.m
 ## To look into
 
 Ideas and suggestions from reviews that nobody has checked yet. Each one moves up, or goes with a reason.
+
+- **The same bytes on every computer.** Two builds on one computer are the same, but the WebAssembly that GitHub builds differs from one built elsewhere. If it didn't, anybody could check that a release comes from this code.
