@@ -302,6 +302,10 @@ The client chooses at first all that can be added, except for those that are the
 
 ### Vault-wide edits
 
+A client asks for the master password or the recovery kit before it changes the password, makes a kit, writes a pairing or storage update code, chooses where the vault is stored, or ends sync for all devices. It checks that against the slots of the open vault, and never takes the vault key for it: whoever finds an open vault has that. As long as an earlier file is kept after `PasswordChanged` or `KitChanged` (section 7), what opens that file is enough too. A user who has neither can still copy everything to a new vault (section 13).
+
+This stops somebody who uses the client, and not somebody who reads the vault key from its memory (section 11, "Storage and forged files").
+
 | Edit | Effect, in order |
 |---|---|
 | Vault name | Settings field 1 |
@@ -379,7 +383,7 @@ The last three are given only by a round that completes, because no other one ch
 
 `EntryCameBack` is not given for an entry that is visible again because somebody took it out of the trash or edited it. The client sees that by comparing the list of entries before and after the round.
 
-**After `PasswordChanged` or `KitChanged`,** the user can be locked out: two devices can have changed the password before they synced, and then the later change wins, also if that is the password that the user has forgotten. A removed device that still has the vault key can change both on purpose. So the client shows these reports while the vault is still unlocked. It asks for the password or kit that opens the new slot, or offers to set a new one, which does not need the old one. Until one of these has worked, it keeps the saved file from before the round, which the old password or kit still opens. It keeps it in the transaction that saves the new file, so that a crash loses neither the file nor the report. If the new slot of type 2 is empty, no recovery code opens it, and it is enough that the user has read that. If the new slot of type 1 is one of a later version (format.md, section 4), the client says that y3p needs an update for the new password. The kept file stays until the updated client has opened the new slot, or the user has set another password.
+**After `PasswordChanged` or `KitChanged`,** the user can be locked out: two devices can have changed the password before they synced, and then the later change wins, also if that is the password that the user has forgotten. A removed device that still has the vault key can change both on purpose. So the client shows these reports while the vault is still unlocked. It asks for the password or kit that opens the new slot, or offers to set a new one, which needs one that still unlocks the vault here (section 6, "Vault-wide edits"). Until one of these has worked, it keeps the saved file from before the round, which the old password or kit still opens. It keeps it in the transaction that saves the new file, so that a crash loses neither the file nor the report. If the new slot of type 2 is empty, no recovery code opens it, and it is enough that the user has read that. If the new slot of type 1 is one of a later version (format.md, section 4), the client says that y3p needs an update for the new password. The kept file stays until the updated client has opened the new slot, or the user has set another password.
 
 Only then does the client write every earlier copy again that it keeps on this device (format.md, section 5), in one transaction. Otherwise they would still open with the old password or kit. The kept file is deleted in that transaction, or written again like the others if it stays as an earlier copy.
 
@@ -729,7 +733,7 @@ None of these needs a copied or restored device, or a wrong clock.
 - Storage can keep a new device from joining, by hiding files or adding forged headers. The error can then be `TooLarge`.
 - Storage that gives very old files again can make every device keep a small record of each, for good.
 - Anyone who holds the vault key can forge files, including removal marks and their dates. Forged files can also make a merge, and a comparison (section 12), very slow. One forged file is enough to do each of these:
-  - replace the master password and the kit. That is reported (section 7), and a user whose vault is still unlocked can set new ones, unless the same file has used up the ticks
+  - replace the master password and the kit. That is reported (section 7), and a user who knows the old ones can set new ones, unless the same file has used up the ticks
   - use up the ticks, so that nobody can edit any more (`ClockExhausted`)
   - fill the notes of every device with files that never existed, until no vault fits into an upload any more
 

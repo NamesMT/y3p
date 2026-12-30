@@ -4,7 +4,7 @@
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use super::{DEVICE_NAME, KITS, Ticks, VAULT_NAME, Vault, name_value};
+use super::{Approval, DEVICE_NAME, KITS, Ticks, VAULT_NAME, Vault, name_value};
 use crate::cbor::Value;
 use crate::crypto::{HashSetting, MasterPassword, RecoveryCode, VaultKey};
 use crate::{
@@ -150,7 +150,7 @@ impl Vault {
         Ok(())
     }
 
-    /// Changes the master password. The secret key and the vault key stay.
+    /// Changes the master password. The secret key and the vault key stay. Needs an [`Approval`].
     ///
     /// Runs Argon2id twice: the new password must open the vault before it
     /// replaces the old one.
@@ -160,9 +160,11 @@ impl Vault {
     pub fn change_password(
         &mut self,
         env: &mut dyn Env,
+        approval: Approval,
         password: &str,
         setting: HashSetting,
     ) -> Result<(), Error> {
+        approval.check(self.id)?;
         self.check_writable()?;
         let password = MasterPassword::new(password)?;
         let mut ticks = self.ticks(env.now_ms());
@@ -173,7 +175,7 @@ impl Vault {
     }
 
     /// Makes a new recovery kit. The normal kit before it stops working. A strict
-    /// kit holds the secret key, which stays the same.
+    /// kit holds the secret key, which stays the same. Needs an [`Approval`].
     ///
     /// The client shows the kit only after it has confirmed that the vault is saved:
     /// before that, the kit opens nothing and the one before it still works. If the user
@@ -184,7 +186,13 @@ impl Vault {
     ///
     /// A normal kit takes random bytes in this order: recovery code (16), slot
     /// salt (32), nonce (24), kit id (4). A strict one takes only the kit id.
-    pub fn new_kit(&mut self, env: &mut dyn Env, kind: KitKind) -> Result<NewKit, Error> {
+    pub fn new_kit(
+        &mut self,
+        env: &mut dyn Env,
+        approval: Approval,
+        kind: KitKind,
+    ) -> Result<NewKit, Error> {
+        approval.check(self.id)?;
         self.check_writable()?;
         if kind == KitKind::Strict && self.slots.needs_newer_for_password() {
             return Err(Error::NeedsNewerVersion);
@@ -292,7 +300,7 @@ impl Vault {
         Ok(NewKit { id, kit })
     }
 
-    fn check_key(&self, key: &VaultKey) -> Result<(), Error> {
+    pub(super) fn check_key(&self, key: &VaultKey) -> Result<(), Error> {
         if key.as_bytes() == self.key.as_bytes() {
             Ok(())
         } else {
@@ -318,8 +326,8 @@ mod tests {
         place, saved, secret, single, snapshot, text,
     };
     use crate::{
-        ClockCheck, ClockReport, Credential, DeviceId, Edit, EntryId, EntryType, Error, Field,
-        HistoryField, Kit, Known, Vault, decode_body, encode_body,
+        Approval, ClockCheck, ClockReport, Credential, DeviceId, Edit, EntryId, EntryType, Error,
+        Field, HistoryField, Kit, Known, NewVault, Vault, decode_body, encode_body,
     };
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -464,7 +472,12 @@ mod tests {
             vault.rename_vault(env, &"x".repeat(1025)).err(),
             vault.rename_device(env, &"x".repeat(1025)).err(),
             vault
-                .change_password(env, "abc", HashSetting::Standard)
+                .change_password(
+                    env,
+                    Approval::for_tests(&vault),
+                    "abc",
+                    HashSetting::Standard,
+                )
                 .err(),
         ];
         let expected = [
@@ -654,7 +667,9 @@ mod tests {
         ] {
             let old = slot(&vault);
             let runs = argon2id_runs();
-            vault.change_password(env, new, setting).unwrap();
+            vault
+                .change_password(env, Approval::for_tests(&vault), new, setting)
+                .unwrap();
             // One to make it, one to try it.
             assert_eq!(argon2id_runs() - runs, 2);
             assert!(vault.needs_saving());
@@ -671,6 +686,54 @@ mod tests {
         assert!(vault.shared == example().shared);
     }
 
+    /// The key of an open vault is what an attacker has there. It must approve nothing.
+    #[test]
+    fn only_a_password_or_kit_approves() {
+        let env = &mut Machine::at(NOW);
+        let mut vault = example();
+        let (secret, code, key) = (secret(), code(), key());
+        let old = vault.save(env).unwrap().file;
+        let right = by_password(PASSWORD, &secret);
+        let recovery = Credential::Recovery(&code);
+        let approve = |vault: &Vault, credential, file| vault.approve(credential, file).err();
+
+        let wrong = Some(Error::WrongCredential);
+        for file in [None, Some(&old[..])] {
+            assert_eq!(approve(&vault, right, file), None);
+            assert_eq!(approve(&vault, recovery, file), None);
+            assert_eq!(approve(&vault, Credential::Key(&key), file), wrong);
+            let other = by_password("horse-batterz", &secret);
+            assert_eq!(approve(&vault, other, file), wrong);
+        }
+
+        // Another password and kit: the old ones count only with the file that they open.
+        let approval = vault.approve(right, None).unwrap();
+        let low = HashSetting::LowMemory;
+        vault.change_password(env, approval, "newer", low).unwrap();
+        let approval = vault.approve(by_password("newer", &secret), None).unwrap();
+        vault.new_kit(env, approval, KitKind::Strict).unwrap();
+        for credential in [right, recovery] {
+            assert_eq!(approve(&vault, credential, None), wrong);
+            assert_eq!(approve(&vault, credential, Some(&old)), None);
+        }
+
+        // Nothing of another vault.
+        let clock = ClockReport::default();
+        let new = NewVault {
+            password: PASSWORD,
+            setting: low,
+            vault_name: "",
+            device_name: "",
+            kit: None,
+        };
+        let (mut other, _) = Vault::create(env, &new, clock).unwrap();
+        assert_eq!(approve(&other, right, Some(&old)), Some(Error::WrongPlace));
+        assert_eq!(approve(&other, right, None), wrong);
+        let approval = vault.approve(right, Some(&old)).unwrap();
+        let refused = other.new_kit(env, approval, KitKind::Normal).err();
+        assert_eq!(refused, Some(Error::WrongPlace));
+    }
+
     #[test]
     fn password_change_that_fails_keeps_the_old_one() {
         let mut vault = example();
@@ -678,7 +741,12 @@ mod tests {
         for fills in 0..3 {
             let mut env = Machine::at(NOW);
             env.fills = fills;
-            let error = vault.change_password(&mut env, "new password", HashSetting::LowMemory);
+            let error = vault.change_password(
+                &mut env,
+                Approval::for_tests(&vault),
+                "new password",
+                HashSetting::LowMemory,
+            );
             assert_eq!(error, Err(Error::RandomFailed));
             assert_eq!(snapshot(&vault), before);
         }
@@ -715,8 +783,13 @@ mod tests {
             assert_eq!(vault.shared.settings[&2], forged);
 
             let (env, setting) = (&mut world.env, HashSetting::LowMemory);
-            vault.change_password(env, "new password", setting).unwrap();
-            let kit = vault.new_kit(env, KitKind::Strict).unwrap().kit;
+            vault
+                .change_password(env, Approval::for_tests(&vault), "new password", setting)
+                .unwrap();
+            let kit = vault
+                .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+                .unwrap()
+                .kit;
             assert!(matches!(kit, Kit::Strict(key) if key.as_bytes() == stored.as_bytes()));
             let opened = unlock(&mut vault, by_password("new password", &stored));
             assert_eq!(opened, Ok(()), "{replaces_slots}");
@@ -741,7 +814,9 @@ mod tests {
         };
         assert_eq!(vault.kit(), Some(example_kit));
 
-        let new = vault.new_kit(env, KitKind::Normal).unwrap();
+        let new = vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+            .unwrap();
         assert!(vault.needs_saving());
         let Kit::Normal(new_code) = &new.kit else {
             panic!("a strict kit");
@@ -766,7 +841,9 @@ mod tests {
 
         // Two strict kits in a row have the same key, so they share an item.
         for _ in 0..2 {
-            let strict = vault.new_kit(env, KitKind::Strict).unwrap();
+            let strict = vault
+                .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+                .unwrap();
             let Kit::Strict(key) = &strict.kit else {
                 panic!("a normal kit");
             };
@@ -789,7 +866,9 @@ mod tests {
             for fills in 0..needed {
                 let mut env = Machine::at(NOW);
                 env.fills = fills;
-                let error = vault.new_kit(&mut env, kind).err();
+                let error = vault
+                    .new_kit(&mut env, Approval::for_tests(&vault), kind)
+                    .err();
                 assert_eq!(error, Some(Error::RandomFailed), "{kind:?}, {fills}");
                 assert_eq!(snapshot(&vault), before);
             }
@@ -801,7 +880,9 @@ mod tests {
     fn kit_is_the_one_of_the_recovery_slot() {
         let env = &mut Machine::at(NOW);
         let mut vault = example();
-        vault.new_kit(env, KitKind::Normal).unwrap();
+        vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+            .unwrap();
         vault.slots = example_slots();
         assert_eq!(*vault.kit().unwrap().id, "7K3Q");
 
@@ -816,7 +897,9 @@ mod tests {
         vault.shared.settings.remove(&3);
         assert_eq!(vault.kit(), None);
         // The first kit of such a vault.
-        let new = vault.new_kit(env, KitKind::Normal).unwrap();
+        let new = vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+            .unwrap();
         assert_eq!(vault.kit().unwrap().id, new.id);
         assert!(vault.save(env).is_ok());
     }
@@ -834,7 +917,9 @@ mod tests {
         let body = encode_body(&shared, &notes, place().1).unwrap();
         let env = &mut Machine::at(NOW);
         let mut vault = open(env, &saved(file(1, 1, slots, &body))).unwrap();
-        let new = vault.new_kit(env, KitKind::Normal).unwrap();
+        let new = vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+            .unwrap();
         let Kit::Normal(code) = &new.kit else {
             panic!("a strict kit");
         };

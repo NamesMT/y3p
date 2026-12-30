@@ -3,7 +3,7 @@
 ## Auf deinem Gerät {#on-your-device}
 
 - **Ein Computer mit Schadsoftware.** Sie kann lesen, was du tippst, kopierst und siehst, und den Tresor, solange er offen ist.
-- **Jemand an deinem Computer, während ein Tresor offen ist.** Diese Person kann alles sehen. Sie kann auch das Master-Passwort ändern oder ein neues Kit erstellen, weil y3p nicht nach dem alten fragt. Sperre den Tresor oder den Computer, bevor du gehst.
+- **Jemand an deinem Computer, während ein Tresor offen ist.** Diese Person kann alles sehen. Vor einem neuen Passwort oder Kit, einem weiteren Gerät und Änderungen am Sync fragt y3p nach dem Master-Passwort. Das hält jemanden mit wenig Zeit auf, aber niemanden, der den Schlüssel aus dem Speicher des Browsers liest. Sperre den Tresor oder den Computer, bevor du gehst.
 - **Die Zwischenablage.** Andere Programme können sie lesen. y3p kann sie nicht mehr leeren, nachdem du Chrome oder den Tab der Web-App geschlossen hast, aus dem du kopiert hast. Die Web-App leert sie oft erst, wenn du zu ihrem Tab zurückkehrst. Auch der Zwischenablageverlauf von Windows kann eine Kopie behalten.
 - **Ein Browser, der deinen Tresor löscht.** Er kann alles löschen, was die [Web-App](./web.md#keep-your-vault) speichert. Bewahre ein [Backup und sein Kit](./backup.md) entfernt von diesem Gerät auf.
 

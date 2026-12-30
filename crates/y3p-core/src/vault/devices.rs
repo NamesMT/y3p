@@ -361,8 +361,8 @@ mod tests {
         text,
     };
     use crate::{
-        Answers, ClockCheck, ClockReport, Credential, DeviceId, Edit, EntryType, Error, Field,
-        HistoryField, Kit, KitKind, Known, NewVault, OtherCopy, Pairing, Record, Report,
+        Answers, Approval, ClockCheck, ClockReport, Credential, DeviceId, Edit, EntryType, Error,
+        Field, HistoryField, Kit, KitKind, Known, NewVault, OtherCopy, Pairing, Record, Report,
         RoundOutcome, Shared, Slots, Storage, StoredFile, ToSave, UploadMark, UploadNeed, Vault,
         VaultId, encode_body, read_header,
     };
@@ -458,7 +458,9 @@ mod tests {
             device_code: String::new().into(),
         };
         let file = &world.stored[&own()];
-        let pairing = a.pairing(&world.env, file, storage).unwrap();
+        let pairing = a
+            .pairing(&world.env, Approval::for_tests(&a), file, storage)
+            .unwrap();
 
         world.env.now += DAY;
         world.env.reads.set(0);
@@ -581,9 +583,16 @@ mod tests {
         let mut b = world.join();
         let env = &mut world.env;
         env.now += 1;
-        a.change_password(env, "new password", HashSetting::LowMemory)
+        a.change_password(
+            env,
+            Approval::for_tests(&a),
+            "new password",
+            HashSetting::LowMemory,
+        )
+        .unwrap();
+        let kit = b
+            .new_kit(env, Approval::for_tests(&b), KitKind::Normal)
             .unwrap();
-        let kit = b.new_kit(env, KitKind::Normal).unwrap();
         let Kit::Normal(new_code) = kit.kit else {
             panic!("another kind");
         };
@@ -814,14 +823,21 @@ mod tests {
         let old = world.stored[&own()].clone();
         let env = &mut world.env;
         env.now += 1;
-        a.change_password(env, "new password", HashSetting::LowMemory)
-            .unwrap();
+        a.change_password(
+            env,
+            Approval::for_tests(&a),
+            "new password",
+            HashSetting::LowMemory,
+        )
+        .unwrap();
         let new = world.upload(&mut a).file;
         let storage = Storage::Server {
             address: String::new().into(),
             device_code: String::new().into(),
         };
-        let pairing = a.pairing(&world.env, &new, storage).unwrap();
+        let pairing = a
+            .pairing(&world.env, Approval::for_tests(&a), &new, storage)
+            .unwrap();
         let files = [(own(), old)];
         let secret = secret();
         for (password, code, result) in [
@@ -1384,10 +1400,18 @@ mod tests {
             assert_eq!(vault.erase(env, entry()).err(), refused);
             assert_eq!(vault.rename_vault(env, "x").err(), refused);
             assert_eq!(vault.rename_device(env, "x").err(), refused);
-            let changed = vault.change_password(env, "another one", HashSetting::LowMemory);
+            let changed = vault.change_password(
+                env,
+                Approval::for_tests(&vault),
+                "another one",
+                HashSetting::LowMemory,
+            );
             assert_eq!(changed.err(), refused);
             for kind in [KitKind::Normal, KitKind::Strict] {
-                assert_eq!(vault.new_kit(env, kind).err(), refused);
+                assert_eq!(
+                    vault.new_kit(env, Approval::for_tests(&vault), kind).err(),
+                    refused
+                );
             }
             assert_eq!(vault.remove_device(env, B, None).err(), refused);
             assert_eq!(snapshot(&vault), before, "{what}");

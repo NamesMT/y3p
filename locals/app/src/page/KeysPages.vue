@@ -2,7 +2,7 @@
 import type { KeysChanged } from '@local/ui'
 import type { Keys } from '../useKeys'
 import { t } from '@local/locales'
-import { ChangeKit, ChangePassword, CheckKit, ChooseKit, CopyToNewVault, CreateVault, OpenAsSeparate, RemovedVaults, RemoveVault, ShowKit, SkipKit } from '@local/ui'
+import { AskPassword, ChangeKit, ChangePassword, CheckKit, ChooseKit, CopyToNewVault, CreateVault, OpenAsSeparate, RemovedVaults, RemoveVault, ShowKit, SkipKit } from '@local/ui'
 import { computed } from 'vue'
 
 /** The page of `keys.step`. */
@@ -33,6 +33,16 @@ const kitChange = computed((): KeysChanged | null => step.value?.type === 'chang
     @back="keys.leave"
   />
 
+  <AskPassword
+    v-else-if="step?.type === 'ask'"
+    :vault="vault"
+    can-copy
+    :working="working"
+    :problem="problem"
+    @check="keys.checkOwner"
+    @new-vault="keys.startCopy(step.number)"
+    @cancel="keys.endAsking"
+  />
   <ChooseKit v-else-if="step?.type === 'chooseKit'" :vault="vault" :first-run="step.isFirst" :can-cancel="!step.isFirst && !step.old" :working="working" :problem="problem" @make="keys.makeKit" @skip="keys.toStep('skipKit')" @cancel="keys.endKitChange" />
   <ShowKit v-else-if="step?.type === 'showKit'" :vault="vault" :kit="step.kit!" @saved="keys.toStep('checkKit')" @skip="keys.toStep('skipKit')" />
   <CheckKit

@@ -7,6 +7,7 @@ import { fail, FakeS3 } from '@local/sync-lab/fake-s3'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyThere } from '../backup/status'
+import { ownerOf } from '../store/testing'
 import { CLOCK } from '../vault/unlock'
 import { syncCalls } from './calls'
 import { devicesOf, removeDevices, stopEverywhere } from './devices'
@@ -323,7 +324,7 @@ it('gives what it merged also if the upload fails', async () => {
   const b = await joined(a)
   await b.sync()
   await a.sync()
-  await a.edit(vault => vault.changePassword(toUtf8('other words'), 'lowMemory'))
+  await a.edit(vault => vault.changePassword(ownerOf(vault), toUtf8('other words'), 'lowMemory'))
   await a.sync()
   await b.add('Shop')
   s3.lie = ({ method }, response) => {
@@ -573,7 +574,7 @@ it('keeps the earlier copy that opens with the old password', async () => {
   await b.sync()
   await a.sync()
   const { save, passwordSet } = b.row
-  await a.edit(vault => vault.changePassword(toUtf8('other words'), 'lowMemory'))
+  await a.edit(vault => vault.changePassword(ownerOf(vault), toUtf8('other words'), 'lowMemory'))
   await a.sync()
   expect(await b.sync()).toMatchObject({
     reports: [
@@ -585,7 +586,7 @@ it('keeps the earlier copy that opens with the old password', async () => {
     oldAccess: { password: copy },
     passwordSet: passwordSet + 1,
   })
-  await a.edit(vault => vault.changePassword(toUtf8('third words'), 'lowMemory'))
+  await a.edit(vault => vault.changePassword(ownerOf(vault, 'other words'), toUtf8('third words'), 'lowMemory'))
   await a.sync()
   await b.sync()
   expect(b.row.oldAccess!.password).toBe(copy)
@@ -825,7 +826,7 @@ async function pair(): Promise<[Device, Device]> {
 
 it('lists who has the vault, and whose file opens with an old password', async () => {
   const [a, b] = await pair()
-  await a.edit(vault => vault.changePassword(toUtf8('other words'), 'lowMemory'))
+  await a.edit(vault => vault.changePassword(ownerOf(vault), toUtf8('other words'), 'lowMemory'))
   const found = await devicesOf(syncing(a))
   if (found.type !== 'devices')
     throw new Error(found.type)

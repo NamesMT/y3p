@@ -15,6 +15,8 @@ import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { attempts } from './attempts'
 import { copy } from './clipboard'
 import { download } from './download'
+import { asked } from './keys/ask'
+import { triesText } from './page/backup/texts'
 import { deviceName } from './page/device'
 import { platform } from './platform'
 import { onComputerLock } from './session/locking'
@@ -49,7 +51,9 @@ export type SyncStep
     | { type: 'join', device: string, joining: PreparedJoin | null, isStrict: boolean, code: string, /** Another one empties the form. */ round: number }
     | OfVault & { type: 'going', going: GoingView[], removals: Map<string, 'trashed' | 'erased'>, /** To earlier questions about the same */ given: GivenAnswer[], tooLarge: boolean }
     | OfVault & { type: 'devices', storage: StorageType, old: StorageType | null, devices: DeviceView[] | null, removed: RemovedDevicesView | null, changed: string[] }
-    | OfVault & { type: 'stop', storage: StorageType }
+    | OfVault & { type: 'stop', storage: StorageType, how: 'here' | 'everywhere' | 'delete' }
+  /** For the master password, before `go` */
+    | OfVault & { type: 'ask', go: () => void }
     | OfVault & { type: 'access', what: 'password' | 'kit' }
 
 type ConnectProblem = SyncFailure | 'denied' | 'failed' | 'same' | Said | { wrong: 'server' | keyof S3Values }
@@ -100,6 +104,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     wrongMove.value = null
   }
   const { attempt, giveUp } = attempts(working, clearProblems)
+  const owner = asked(vaults)
 
   const viewOf = (number: number) => vaults.views.value.find(view => view.number === number)
   const ofVault = (number: number): OfVault => ({
@@ -126,7 +131,8 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     step.value = next
     clearProblems()
   }
-  function leave(): void {
+  /** To the next page of the same task: the password that was typed for it stays. */
+  function goOn(): void {
     platform.signIn.cancel?.()
     giveUp()
     tried = null
@@ -135,6 +141,58 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       vaults.release()
     set(null)
   }
+  function leave(): void {
+    goOn()
+    owner.forget()
+  }
+
+  /** Before what somebody else at this computer could use to get or to end the sync of a vault. */
+  function ask(number: number, go: () => void): void {
+    goOn()
+    if (owner.has(number))
+      return go()
+    set({
+      ...ofVault(number),
+      type: 'ask',
+      go,
+    })
+  }
+  async function checkOwner(password: string): Promise<void> {
+    const { number, go } = step.value as Extract<SyncStep, { type: 'ask' }>
+    await attempt(() => owner.check(number, password), {
+      done(refused) {
+        if (refused) {
+          problem.value = {
+            title: '',
+            text: refused(),
+          }
+        }
+        else {
+          owner.hold(number, password)
+          go()
+        }
+      },
+      failed: code => problem.value = {
+        title: '',
+        text: errorText(code),
+      },
+    })
+  }
+
+  /** Another page changed the password after it was typed here: asks for the new one, and then goes back to the page. */
+  function asksAgain(code: VaultErrorCode, go?: () => void): boolean {
+    if (code !== 'WrongCredential')
+      return false
+    const now = step.value as Extract<SyncStep, OfVault>
+    owner.forget()
+    ask(now.number, go ?? (() => set(now)))
+    problem.value = {
+      title: '',
+      text: t('plainExport.wrongPassword'),
+    }
+    return true
+  }
+
   // At once: a frozen page may do nothing after the handler that locks.
   watch(() => !!step.value && 'number' in step.value && !viewOf(step.value.number)?.open, isLost => isLost && leave(), { flush: 'sync' })
   addEventListener('pagehide', leave)
@@ -179,13 +237,12 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
   // Connecting
 
   function startConnect(number: number, from: string | null = null): void {
-    leave()
-    set({
+    ask(number, () => set({
       ...ofVault(number),
       type: 'connect',
       isDone: false,
       from,
-    })
+    }))
   }
 
   async function connect(choice: ConnectChoice): Promise<void> {
@@ -246,8 +303,8 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         attempt: crypto.randomUUID(),
       }
       return choice.type === 'like'
-        ? await vaults.connectLike(number, choice.vault, tried.attempt)
-        : await vaults.connect(number, to, tried.attempt)
+        ? await vaults.connectLike(number, choice.vault, tried.attempt, owner.typed(number))
+        : await vaults.connect(number, to, tried.attempt, owner.typed(number))
     }), {
       done(result) {
         if (!result) {
@@ -269,7 +326,10 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         }
         tellConnect(result)
       },
-      failed: () => connectProblem.value = 'failed',
+      failed(code) {
+        if (!asksAgain(code))
+          connectProblem.value = 'failed'
+      },
     })
   }
 
@@ -298,7 +358,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     if (!sync)
       return
     leave()
-    set({
+    const go = () => set({
       ...ofVault(number),
       type: 'move',
       storage: sync.type,
@@ -307,6 +367,11 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       isFollowing,
       found: null,
     })
+    // An update code has a password of its own, and this page leads to nothing else.
+    if (isFollowing)
+      go()
+    else
+      ask(number, go)
   }
   const moving = () => step.value as Extract<SyncStep, { type: 'move' }>
 
@@ -315,7 +380,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       const place = await placeOf()
       return 'said' in place
         ? place
-        : await vaults.moveTo(number, place)
+        : await vaults.moveTo(number, place, owner.typed(number))
     }), {
       done(result) {
         if (!result)
@@ -334,7 +399,10 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         else
           tellConnect(result)
       },
-      failed: () => connectProblem.value = 'failed',
+      failed(code) {
+        if (!asksAgain(code))
+          connectProblem.value = 'failed'
+      },
     })
   }
   function tellConnect(result: SyncResult): void {
@@ -356,7 +424,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     }
     await attempt(() => withPermission(read, () => vaults.changeLogin(number, login.type === 'server'
       ? { ...login, address: read }
-      : login)), {
+      : login, owner.typed(number))), {
       done(result) {
         if (!result) {
           problem.value = deniedText()
@@ -370,7 +438,10 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         else
           leave()
       },
-      failed: code => problem.value = updateText(code),
+      failed(code) {
+        if (!asksAgain(code))
+          problem.value = updateText(code)
+      },
     })
   }
 
@@ -433,8 +504,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     const sync = vaults.sync(number).value
     if (!sync)
       return
-    leave()
-    set({
+    ask(number, () => set({
       ...ofVault(number),
       type: 'updates',
       storage: sync.type,
@@ -445,11 +515,11 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         isWaiting: sync.waiting.includes(id),
       })),
       given: null,
-    })
+    }))
   }
   async function makeUpdate(device: string | null): Promise<void> {
     const now = step.value as Extract<SyncStep, { type: 'updates' }>
-    await attempt(() => vaults.updateCode(now.number, device), {
+    await attempt(() => vaults.updateCode(now.number, device, owner.typed(now.number)), {
       done(made) {
         if (made.type === 'code') {
           const { code, password, ends } = made
@@ -460,7 +530,10 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         }
         problem.value = pairingText(failureOf(made), now.storage)
       },
-      failed: () => problem.value = pairingText(null, now.storage),
+      failed(code) {
+        if (!asksAgain(code))
+          problem.value = pairingText(null, now.storage)
+      },
     })
   }
 
@@ -494,13 +567,21 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       ...ofVault(number),
       type: 'stop',
       storage,
+      how: 'here',
     })
   }
   async function stop(how: 'here' | 'everywhere' | 'delete'): Promise<void> {
-    const { number, storage } = step.value as Extract<SyncStep, { type: 'stop' }>
+    const now = step.value as Extract<SyncStep, { type: 'stop' }>
+    const { number, storage } = now
+    if (how !== 'here' && !owner.has(number)) {
+      return ask(number, () => {
+        set({ ...now, how })
+        void stop(how)
+      })
+    }
     await attempt(async () => how === 'here'
       ? await vaults.disconnect(number)
-      : await vaults.stopEverywhere(number, how === 'delete'), {
+      : await vaults.stopEverywhere(number, how === 'delete', owner.typed(number)), {
       done(result) {
         if (!result || result.type === 'stoppedAll') {
           leave()
@@ -515,9 +596,13 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
           return void review(number)
         problem.value = stopText(notDeleted(result), storage)
       },
-      failed: code => problem.value = {
-        title: t('syncSetup.stillOn'),
-        text: errorText(code),
+      failed(code) {
+        if (asksAgain(code, () => set({ ...now, how })))
+          return
+        problem.value = {
+          title: t('syncSetup.stillOn'),
+          text: errorText(code),
+        }
       },
     })
   }
@@ -610,18 +695,20 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
 
   // Another device
 
-  async function addDevice(number: number): Promise<void> {
+  function addDevice(number: number): void {
+    ask(number, () => void makePairing(number))
+  }
+  async function makePairing(number: number): Promise<void> {
     const storage = vaults.sync(number).value?.type
     if (!storage)
-      return
-    leave()
+      return leave()
     const page = {
       ...ofVault(number),
       type: 'addDevice' as const,
       storage,
     }
     set({ ...page, pairing: null })
-    await attempt(() => vaults.pairing(number), {
+    await attempt(() => vaults.pairing(number, owner.typed(number)), {
       done(made) {
         if (made.type === 'code') {
           const { code, password, ends } = made
@@ -632,7 +719,10 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
         }
         problem.value = pairingText(failureOf(made), storage)
       },
-      failed: () => problem.value = pairingText(null, storage),
+      failed(code) {
+        if (!asksAgain(code, () => void makePairing(number)))
+          problem.value = pairingText(null, storage)
+      },
     })
   }
   function madeCode(): string {
@@ -961,19 +1051,36 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
   /** `null`: the user has read that there is no kit any more. */
   async function confirmAccess(typed: string | null, password: string | null = null): Promise<void> {
     const { number, what } = step.value as Extract<SyncStep, { type: 'access' }>
-    await attempt(() => vaults.run(number, 'confirmAccess', typed === null
-      ? null
-      : what === 'kit'
-        ? {
-            kit: toUtf8(typed),
-            ...password !== null && {
-              password: toUtf8(password),
-            },
-          }
-        : {
-            password: toUtf8(typed),
-          }), {
+    await attempt(async () => {
+      if (typed !== null && what === 'password') {
+        // Slower after each wrong one, for whoever guesses at an open vault
+        const answer = await vaults.checkPassword(number, toUtf8(typed))
+        if (answer.type !== 'right')
+          return answer
+      }
+      return await vaults.run(number, 'confirmAccess', typed === null
+        ? null
+        : what === 'kit'
+          ? {
+              kit: toUtf8(typed),
+              ...password !== null && {
+                password: toUtf8(password),
+              },
+            }
+          : {
+              password: toUtf8(typed),
+            })
+    }, {
       done(deleted) {
+        if (deleted && typeof deleted === 'object') {
+          problem.value = {
+            title: '',
+            text: deleted.wait
+              ? triesText(deleted)
+              : accessText('WrongCredential', what, false),
+          }
+          return
+        }
         leave()
         toast(deleted
           ? t('sync.confirmedDeleted', { number: deleted })
@@ -1006,6 +1113,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     wrongJoin,
     wrongMove,
     leave,
+    checkOwner,
     startMove,
     changeLogin,
     openUpdate,

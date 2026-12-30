@@ -5,6 +5,7 @@ import { Buffer } from 'node:buffer'
 import { FakeS3 } from '@local/sync-lab/fake-s3'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterEach, beforeEach, expect, it } from 'vitest'
+import { ownerOf } from '../store/testing'
 import { codeOf } from '../vault/protocol'
 import { CLOCK } from '../vault/unlock'
 import { Joining, UnreadFile } from './join'
@@ -63,7 +64,7 @@ const namesOf = (vault: Vault) => vault.list().map(({ name }) => name)
 
 it('joins with a pairing code, also after a wrong master password', async () => {
   const { vault, file } = await stored('Home')
-  const { code, password } = vault.pairing(file, { type: 's3', ...settings })
+  const { code, password } = vault.pairing(ownerOf(vault), file, { type: 's3', ...settings })
   const joining = new Joining(core, {
     type: 'pairing',
     code: toUtf8(code),

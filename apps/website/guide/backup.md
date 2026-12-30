@@ -47,7 +47,7 @@ If y3p already has a vault on that device, **Restore a backup** is in **Settings
 
 Nobody can reset it for you. These can still help:
 
-- **The vault is still open on one of your devices:** press **Change password** there, in **Settings → Backup and recovery**. It does not ask for the old one.
+- **The vault is still open on one of your devices:** press **Change password** there, in **Settings → Backup and recovery**. When it asks for the old one, press **Copy everything to a new vault**.
 - **The vault is locked, and you have its newest kit, a normal one:** press **Use a recovery kit code** on the lock screen.
 - **You have a backup and its normal kit:** [restore it](#restore) on another device or in another browser profile. Where the vault still is, y3p asks for its password first.
 

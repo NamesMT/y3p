@@ -11,6 +11,7 @@ import { toast, vaultName } from '@local/ui'
 import { toUtf8 } from '@y3p/core'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { attempts } from './attempts'
+import { asked } from './keys/ask'
 import { confirmText, copiedText, kitText, newVaultText, passwordText } from './keys/texts'
 import { deviceName } from './page/device'
 import { onComputerLock } from './session/locking'
@@ -49,6 +50,8 @@ interface CopyStep extends OfVault {
 /** One page about keys, or about vaults as a whole, in place of everything else. */
 export type KeysStep
   = | { type: 'create', kind: 'first' | 'passwords' | 'other', device: string }
+  /** For the master password, before `next` */
+    | OfVault & { type: 'ask', next: 'kit' | 'password' }
     | KitStep
   /** `result` is there at the end. */
     | OfVault & { type: 'changeKit', kit: KitView, result: { deleted: number } | null, isSaved: boolean }
@@ -57,6 +60,17 @@ export type KeysStep
   /** `next`: the vault to go to afterwards. */
     | { type: 'remove', number: number, changedAt: number, lastBackup: LastBackupView | null, next: number | null }
     | { type: 'removed', vaults: RemovedVaultView[] }
+
+/** The steps that need the master password that was typed for them */
+const NEEDS_PASSWORD = new Set<KeysStep['type'] | undefined>([
+  'ask',
+  'chooseKit',
+  'showKit',
+  'checkKit',
+  'skipKit',
+  'changeKit',
+  'password',
+])
 
 const NOTHING = { entries: [], others: 0 }
 
@@ -101,6 +115,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
   const why = shallowRef<() => string>()
   const problem = computed(() => why.value?.())
   const { attempt, giveUp } = attempts(working, () => why.value = undefined)
+  const owner = asked(vaults)
 
   const viewOf = (number: number) => vaults.views.value.find(view => view.number === number)
   const isOpen = (number: number) => !!viewOf(number)?.open
@@ -119,6 +134,9 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     const before = kitIn(step.value)
     step.value = next
     why.value = undefined
+    const isOver = !!next && 'result' in next && !!next.result
+    if ((isOver || !NEEDS_PASSWORD.has(next?.type)) && !(next?.type === 'copy' && next.made))
+      owner.forget()
     if (before && kitIn(next) !== before)
       before.drawing.dark.fill(0)
   }
@@ -160,9 +178,23 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     }))
   }
 
-  function startKit(number: number, then: typeof afterKit, isFirst = false): void {
+  /** `password`: of a vault that was made just now. */
+  function startKit(number: number, then: typeof afterKit, password: string | null = null): void {
     leave()
     afterKit = then
+    if (password === null) {
+      return set({
+        type: 'ask',
+        number,
+        name: nameOf(number),
+        next: 'kit',
+      })
+    }
+    owner.hold(number, password)
+    chooseKit(number, true)
+  }
+
+  function chooseKit(number: number, isFirst: boolean): void {
     const now = {
       number,
       name: nameOf(number),
@@ -192,7 +224,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     const old = now.type === 'changeKit'
       ? now.kit
       : now.old
-    await attempt(() => vaults.run(number, 'newKit', kind), {
+    await attempt(() => vaults.run(number, 'newKit', owner.typed(number), kind), {
       done: ({ kit, deleted }) => set({
         type: 'showKit',
         number,
@@ -202,7 +234,10 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
         isFirst: now.type !== 'changeKit' && now.isFirst,
         deleted,
       }),
-      failed: code => why.value = () => kitText(code, old?.id),
+      failed(code) {
+        if (!asksAgain(code, 'kit'))
+          why.value = () => kitText(code, old?.id)
+      },
       late({ kit }) {
         kit.drawing.dark.fill(0)
         sayLost(now)
@@ -255,22 +290,61 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
   function startPassword(number: number): void {
     leave()
     set({
-      type: 'password',
+      type: 'ask',
       number,
       name: nameOf(number),
-      kit: savedKit(number),
-      result: null,
+      next: 'password',
+    })
+  }
+
+  /** Another page changed the password after it was typed here. */
+  function asksAgain(code: VaultErrorCode, next: 'kit' | 'password'): boolean {
+    if (code !== 'WrongCredential')
+      return false
+    const { number, name } = step.value as OfVault
+    owner.forget()
+    set({ type: 'ask', number, name, next })
+    why.value = () => t('plainExport.wrongPassword')
+    return true
+  }
+
+  async function checkOwner(password: string): Promise<void> {
+    const { number, name, next } = step.value as Extract<KeysStep, { type: 'ask' }>
+    await attempt(() => owner.check(number, password), {
+      done(refused) {
+        if (refused) {
+          why.value = refused
+          return
+        }
+        owner.hold(number, password)
+        if (next === 'kit') {
+          chooseKit(number, false)
+        }
+        else {
+          set({
+            type: 'password',
+            number,
+            name,
+            kit: savedKit(number),
+            result: null,
+          })
+        }
+      },
+      failed: code => why.value = () => passwordText(code),
     })
   }
 
   async function changePassword(password: string): Promise<void> {
     const now = step.value as Extract<KeysStep, { type: 'password' }>
-    await attempt(() => vaults.resetPassword(now.number, toUtf8(password)), {
+    await attempt(() => vaults.resetPassword(now.number, toUtf8(password), owner.typed(now.number)), {
       done: ({ deleted }) => set({
         ...now,
         result: { deleted },
       }),
-      failed: code => why.value = () => passwordText(code),
+      failed(code) {
+        if (!asksAgain(code, 'password'))
+          why.value = () => passwordText(code)
+      },
       late: () => toastNamed(vaults, now.number, name => t('keys.passwordChangedOf', { vault: name })),
       lost: code => toast(passwordText(code)),
     })
@@ -364,6 +438,8 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
               : trash,
           },
         })
+        // Its kit is next.
+        owner.hold(made.number, password)
       },
       failed(code) {
         if (code === 'OldPassword')
@@ -460,7 +536,17 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
       backup.startExport(number)
     }
     else {
-      startKit(number, isSaved => isSaved && backup.startExport(number))
+      // Typed for it a moment ago, if it was made here.
+      const isKnown = owner.has(number)
+      const then = (isSaved: boolean) => void (isSaved && backup.startExport(number))
+      if (isKnown) {
+        giveUp()
+        afterKit = then
+        chooseKit(number, false)
+      }
+      else {
+        startKit(number, then)
+      }
     }
     paused = now
   }
@@ -499,7 +585,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
         nextDevice = separate
           ? device
           : null
-        startKit(number, createNext, true)
+        startKit(number, createNext, password)
       },
       failed: code => why.value = () => newVaultText(code),
     })
@@ -631,6 +717,14 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
       set({ ...step.value as KitStep, type })
     },
     skipKit: () => endKit(false),
+    checkOwner,
+    /** For the page that asks for the password */
+    endAsking(): void {
+      const { next } = step.value as Extract<KeysStep, { type: 'ask' }>
+      set(null)
+      if (next === 'kit')
+        afterKit(false)
+    },
     /** Cancel, or Done after the page that says what a new kit did: that offers the export itself. */
     endKitChange(): void {
       set(null)

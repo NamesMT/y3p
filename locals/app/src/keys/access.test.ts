@@ -1,4 +1,4 @@
-import type { Bytes, Core } from '@y3p/core'
+import type { Approval, Bytes, Core } from '@y3p/core'
 import type { Store } from '../store/save'
 import type { Row } from '../store/second'
 import type { Saving } from '../vault/operations'
@@ -7,7 +7,7 @@ import { loadCore, toUtf8 } from '@y3p/core'
 import { beforeEach, expect, it } from 'vitest'
 import { fullVault, withLaterPassword } from '../backup/testing'
 import { copyId } from '../store/second'
-import { rowOf } from '../store/testing'
+import { ownerOf, rowOf } from '../store/testing'
 import { edits } from '../vault/operations'
 import { codeOf } from '../vault/protocol'
 import { CLOCK, unlock } from '../vault/unlock'
@@ -20,6 +20,7 @@ let row: Row
 let key: Uint8Array
 let copies: Map<string, Bytes>
 let firstKit: string
+let firstFile: Bytes
 
 function words(text: string): Typed {
   return {
@@ -52,6 +53,7 @@ beforeEach(async () => {
     secretKey: vault.secretKey(),
     kitSaved: vault.kit()!.id,
   })
+  firstFile = row.file
 })
 
 /** Like the store: what is replaced becomes an earlier copy, and those that were rewritten change. */
@@ -93,10 +95,15 @@ function elsewhere(slot: 'password' | 'kit', to: string) {
         ...found.oldAccess,
       },
     }
+    // Whatever the password is by now
+    const approval: Approval = {
+      ...ownerOf(vault, 'first words'),
+      old: firstFile,
+    }
     if (slot === 'password')
-      vault.changePassword(toUtf8(to), 'lowMemory')
+      vault.changePassword(approval, toUtf8(to), 'lowMemory')
     else
-      vault.newKit('normal')
+      vault.newKit(approval, 'normal')
   })
 }
 
@@ -105,7 +112,7 @@ function opens(typed: Typed) {
     .then(found => found.key.toHex() === key.toHex(), codeOf)
 }
 
-const setPassword = (to: string) => save(saving => edits.changePassword(saving, toUtf8(to), 'id'))
+const setPassword = (to: string, by = words('first words')) => save(saving => edits.changePassword(saving, by, toUtf8(to), 'id'))
 
 it('opens with the old password until the new one was shown', async () => {
   await elsewhere('password', 'other words')
@@ -127,6 +134,7 @@ it('opens with the old password also if the vault has no room for another device
     deviceId: vault.device(),
     secretKey: vault.secretKey(),
   })
+  firstFile = row.file
   await elsewhere('password', 'other words')
   expect(await opens(words('first words'))).toBe(true)
   expect(await opens(words('third words'))).toBe('WrongCredential')
@@ -162,7 +170,7 @@ it('keeps the last password that this device set, also while the kit is open', a
 
 it('opens with the old kit until the user has the new one', async () => {
   await elsewhere('kit', '')
-  const made = await save(saving => edits.newKit(saving, 'normal'))
+  const made = await save(saving => edits.newKit(saving, words('first words'), 'normal'))
   // Chrome could have ended before anybody saw it.
   expect(await opens(kit(firstKit))).toBe(true)
   await save(saving => edits.confirmKit(saving, made.kit.id))
@@ -172,10 +180,10 @@ it('opens with the old kit until the user has the new one', async () => {
 })
 
 it('opens with the old kit until the user has one that was made here', async () => {
-  const first = await save(saving => edits.newKit(saving, 'normal'))
+  const first = await save(saving => edits.newKit(saving, words('first words'), 'normal'))
   // Nobody has seen the first one. Making another keeps the one that the user has.
   expect(await opens(kit(firstKit))).toBe(true)
-  const made = await save(saving => edits.newKit(saving, 'normal'))
+  const made = await save(saving => edits.newKit(saving, words('first words'), 'normal'))
   expect(await opens(kit(firstKit))).toBe(true)
   expect(await opens(kit(first.kit.code))).toBe('WrongCredential')
   expect(await save(saving => edits.eraseEntries(saving, [], true)).catch(codeOf)).toBe('ConfirmAccess')
@@ -187,7 +195,7 @@ it('opens with the old kit until the user has one that was made here', async () 
 
 it('is answered as a whole by the new kit', async () => {
   await elsewhere('password', 'other words')
-  const made = await save(saving => edits.newKit(saving, 'normal'))
+  const made = await save(saving => edits.newKit(saving, words('first words'), 'normal'))
   expect(await opens(words('first words'))).toBe(true)
   expect(await save(saving => edits.eraseEntries(saving, [], true)).catch(codeOf)).toBe('ConfirmAccess')
   await save(saving => edits.confirmAccess(saving, kit(made.kit.code)))
@@ -209,7 +217,7 @@ it('opens with the old password if a later version changed it, and otherwise say
   expect(await opens(words('third words'))).toBe('NeedsNewerVersion')
   expect(await opens(kit(firstKit))).toBe(true)
   expect(await save(saving => edits.confirmAccess(saving, words('first words'))).catch(codeOf)).toBe('NeedsNewerVersion')
-  expect(await save(saving => edits.newKit(saving, 'strict')).catch(codeOf)).toBe('NeedsNewerVersion')
+  expect(await save(saving => edits.newKit(saving, words('first words'), 'strict')).catch(codeOf)).toBe('NeedsNewerVersion')
   await setPassword('mine')
   expect(await opens(words('mine'))).toBe(true)
 })

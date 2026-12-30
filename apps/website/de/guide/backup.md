@@ -47,7 +47,7 @@ Wenn y3p auf diesem Gerät schon einen Tresor hat, findest du **Backup wiederher
 
 Niemand kann es für dich zurücksetzen. Diese Wege können noch helfen:
 
-- **Der Tresor ist auf einem deiner Geräte noch offen:** Klicke dort unter **Einstellungen → Backup und Wiederherstellung** auf **Passwort ändern**. Es fragt nicht nach dem alten.
+- **Der Tresor ist auf einem deiner Geräte noch offen:** Klicke dort unter **Einstellungen → Backup und Wiederherstellung** auf **Passwort ändern**. Wenn es nach dem alten fragt, klicke auf **Alles in einen neuen Tresor kopieren**.
 - **Der Tresor ist gesperrt, und du hast sein neuestes Kit, ein normales:** Klicke auf dem Sperrbildschirm auf **Wiederherstellungs-Kit-Code verwenden**.
 - **Du hast ein Backup und sein normales Kit:** [Stelle es](#restore) auf einem anderen Gerät oder in einem anderen Browserprofil wieder her. Wo der Tresor noch ist, fragt y3p zuerst nach seinem Passwort.
 

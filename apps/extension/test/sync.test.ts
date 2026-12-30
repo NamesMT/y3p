@@ -5,7 +5,7 @@ import { createServer, request } from 'node:http'
 import { launch } from '@local/browser-tests'
 import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { add, codeOf, create, lock, names, openApp, openPopup, PASSWORD, unlock } from './vault-help'
+import { add, changePassword, codeOf, create, lock, names, openApp, openPopup, PASSWORD, unlock } from './vault-help'
 
 // Two computers with one vault, in the test build, against our real server.
 
@@ -52,11 +52,13 @@ it('connects a vault', async () => {
   await add(laptop, home, 'GitHub')
   expect(await lineOf(laptop, home)).toBe(null)
   const invite = await server.invite()
-  expect(await laptop.eval((number, address, invite) => vaults.connect(number, {
+  expect(await laptop.eval((number, address, invite, password) => vaults.connect(number, {
     type: 'server',
     address,
     invite,
-  }, 'first'), home, server.address, invite)).toMatchObject({ type: 'synced', isUploaded: true })
+  }, 'first', {
+    password: modules.toUtf8(password),
+  }), home, server.address, invite, PASSWORD)).toMatchObject({ type: 'synced', isUploaded: true })
   await isSynced(laptop, home)
   expect(await lineOf(laptop, home)).toMatchObject({ type: 'server', address: server.address, newPassword: false })
 })
@@ -65,18 +67,22 @@ it('takes back only a try that did not work', async () => {
   const before = await lineOf(laptop, home)
   await laptop.eval(number => vaults.giveUp(number, 'first'), home)
   // Another page tries another server.
-  expect(await codeOf(laptop.eval(number => vaults.connect(number, {
+  expect(await codeOf(laptop.eval((number, password) => vaults.connect(number, {
     type: 'server',
     address: 'http://127.0.0.1:9',
     invite: 'invented',
-  }, 'second'), home))).toBe('Changed')
+  }, 'second', {
+    password: modules.toUtf8(password),
+  }), home, PASSWORD))).toBe('Changed')
   await laptop.eval(number => vaults.giveUp(number, 'second'), home)
   expect(await lineOf(laptop, home)).toMatchObject({ id: before!.id })
 })
 
 it('joins on another computer', async () => {
   desktop = await openApp(second)
-  const made = await laptop.eval(number => vaults.pairing(number), home)
+  const made = await laptop.eval((number, password) => vaults.pairing(number, {
+    password: modules.toUtf8(password),
+  }), home, PASSWORD)
   if (made.type !== 'code')
     throw new Error(made.type)
   // Its timer stands still while the computer sleeps.
@@ -163,12 +169,10 @@ it('stops when the vault locks, and goes on when it opens', async () => {
 })
 
 it('opens with the old password until the user has shown the new one', async () => {
-  const change = (page: Page, number: number, password: string) =>
-    page.eval((number, password) => vaults.run(number, 'changePassword', modules.toUtf8(password)), number, password)
   const confirm = (password: string) => codeOf(desktop.eval((number, password) => vaults.run(number, 'confirmAccess', {
     password: modules.toUtf8(password),
   }), joined, password))
-  await change(laptop, home, 'changed on the laptop')
+  await changePassword(laptop, home, 'changed on the laptop')
   await expect.poll(async () => (await lineOf(desktop, joined))?.newPassword, { timeout: 10_000 }).toBe(true)
   await lock(desktop, joined)
   expect(await unlock(desktop, joined, 'neither of them')).toMatchObject({ type: 'wrong' })
@@ -176,7 +180,9 @@ it('opens with the old password until the user has shown the new one', async () 
   // Nothing that is done meanwhile takes the old one away.
   await add(desktop, joined, 'Opened with the old one')
   expect(await codeOf(desktop.eval(number => vaults.run(number, 'eraseEntries', [], true), joined))).toBe('ConfirmAccess')
-  await desktop.eval(number => vaults.run(number, 'newKit', 'strict'), joined)
+  await desktop.eval((number, password) => vaults.run(number, 'newKit', {
+    password: modules.toUtf8(password),
+  }, 'strict'), joined, PASSWORD)
   await lock(desktop, joined)
   expect(await unlock(desktop, joined)).toEqual({ type: 'open' })
 
@@ -188,7 +194,7 @@ it('opens with the old password until the user has shown the new one', async () 
   expect(await unlock(desktop, joined, 'changed on the laptop')).toEqual({ type: 'open' })
 
   // Unlocking with the new one shows it too.
-  await change(laptop, home, 'changed again')
+  await changePassword(laptop, home, 'changed again', 'changed on the laptop')
   await expect.poll(async () => (await lineOf(desktop, joined))?.newPassword, { timeout: 10_000 }).toBe(true)
   await lock(desktop, joined)
   expect(await unlock(desktop, joined, 'changed again')).toEqual({ type: 'open' })
@@ -258,11 +264,13 @@ it('goes on after answers that got lost', async () => {
   try {
     const { port } = between.address() as AddressInfo
     const number = await create(laptop, 'Lost')
-    const connect = async (invite: string) => laptop.eval((number, address, invite) => vaults.connect(number, {
+    const connect = async (invite: string) => laptop.eval((number, address, invite, password) => vaults.connect(number, {
       type: 'server',
       address,
       invite,
-    }, 'third'), number, `http://127.0.0.1:${port}`, invite)
+    }, 'third', {
+      password: modules.toUtf8(password),
+    }), number, `http://127.0.0.1:${port}`, invite, PASSWORD)
     const invite = await server.invite()
     // It is uploaded, and only reading it back fails.
     let isUploaded = false
@@ -279,7 +287,9 @@ it('goes on after answers that got lost', async () => {
     expect(await connect(invite)).toMatchObject({ type: 'synced', isUploaded: true })
 
     isLost = (method, path) => method === 'DELETE' && !path.includes('/devices')
-    const stop = () => laptop.eval(number => vaults.stopEverywhere(number, true), number)
+    const stop = () => laptop.eval((number, password) => vaults.stopEverywhere(number, true, {
+      password: modules.toUtf8(password),
+    }), number, PASSWORD)
     expect(await stop()).toMatchObject({ type: 'failed' })
     isLost = () => false
     expect(await stop()).toEqual({ type: 'stoppedAll', left: 0 })

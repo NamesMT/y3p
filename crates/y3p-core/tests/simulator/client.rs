@@ -10,7 +10,7 @@ use std::rc::Rc;
 use y3p_core::crypto::RecoveryCode;
 use y3p_core::test_tools::test_snapshot;
 use y3p_core::{
-    Answer, Answers, Credential, DeviceId, EntryId, Error, Join, NewDevice, Pairing,
+    Answer, Answers, Approval, Credential, DeviceId, EntryId, Error, Join, NewDevice, Pairing,
     RemovedEntries, Report, Restored, RoundOutcome, Saved, Storage, StoredFile, ToSave,
     UploadCheck, UploadNeed, UploadStart, Vault, read_header,
 };
@@ -808,7 +808,10 @@ impl World {
             address: "https://sync.example".to_owned().into(),
             device_code: "code".to_owned().into(),
         };
-        self.vault(at).pairing(&env, &stored, server).ok()
+        let vault = self.vault(at);
+        vault
+            .pairing(&env, Approval::for_tests(vault), &stored, server)
+            .ok()
     }
 }
 

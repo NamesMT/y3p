@@ -56,6 +56,20 @@ export type Credential
     | { type: 'sessionKey', key: Uint8Array }
 
 /**
+ * What the user has just typed, for a change that would help an attacker at an open vault. Never a
+ * `sessionKey`: whoever has the vault open has that.
+ *
+ * `old`: a file of this vault that is kept because another device changed the password or the kit
+ * since. Then what opened that file is enough. Otherwise only what opens this vault. The core takes
+ * any earlier file: give only the one that you kept yourself, and none once the user has shown the
+ * new password or kit.
+ */
+export interface Approval {
+  credential: Exclude<Credential, { type: 'sessionKey' }>
+  old?: Uint8Array | null
+}
+
+/**
  * What a device saves, always all of it in one transaction. It can be stored in IndexedDB as it is.
  *
  * Several tabs can have the same vault open. So every call that gives something to save takes what
@@ -441,8 +455,8 @@ export type Report
    * any more, unless they are the same. The date is about right, not exact.
    *
    * The client shows this while the vault is still unlocked. It asks for the new password, or offers
-   * to set another one: `Vault.changePassword` does not need the old one. Until one of these has
-   * worked, it keeps the saved file from before the round. Then it writes its earlier copies again:
+   * to set another one: `Vault.changePassword` takes the old one too, with the saved file from before
+   * the round. The client keeps that file until one of these has worked. Then it writes its earlier copies again:
    * see `Vault.rewriteCopy`.
    */
     | { type: 'passwordChanged', device: Bytes, dateMs: bigint }

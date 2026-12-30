@@ -1,12 +1,14 @@
 import type { StorageType } from '@local/ui'
 import type { Storage, Vault } from '@y3p/core'
 import type { Saving } from '../vault/operations'
+import type { Typed } from '../vault/protocol'
 import type { NewPlace } from './calls'
 import type { Syncing } from './devices'
 import type { Account } from './login'
 import type { Place } from './place'
 import type { Synced } from './run'
 import type { StorageProblem } from './storage'
+import { approved } from '../keys/access'
 import { VaultError } from '../vault/protocol'
 import { emptied, hasMore, NEWER, whole } from './devices'
 import { setPlace, startSync, syncNow } from './merge'
@@ -242,7 +244,7 @@ async function sameFiles({ number, save, signal, sync }: Moving, id: string, pla
   return await sync()
 }
 
-export async function updateCode(moving: Moving, device: string | null): Promise<{ type: 'code', code: string, password: string, ends: number | null } | Synced> {
+export async function updateCode(moving: Moving, device: string | null, typed: Typed): Promise<{ type: 'code', code: string, password: string, ends: number | null } | Synced> {
   const { save, sync, signal } = moving
   // The others find there what this device has.
   const synced = await whole(sync)
@@ -254,7 +256,7 @@ export async function updateCode(moving: Moving, device: string | null): Promise
   const { storage, ends } = await wayTo(place, vault, device, signal)
   return {
     type: 'code',
-    ...await save(({ vault }) => vault.writeStorageUpdate(storage)),
+    ...await save(saving => approved(saving, typed, approval => saving.vault.writeStorageUpdate(approval, storage))),
     ends,
   }
 }

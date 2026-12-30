@@ -3,6 +3,7 @@ import type { Instance } from './instance'
 import type {
   Already,
   Answer,
+  Approval,
   Bytes,
   ChangedSince,
   ClockCheck,
@@ -58,6 +59,7 @@ import {
   rawStorage,
   storedFile,
   uint64,
+  withCredential,
 } from './input'
 import { toUtf8 } from './text'
 
@@ -82,6 +84,16 @@ export class Vault extends Handle<raw.Vault> {
   #call<T>(run: (vault: raw.Vault) => T): T {
     const vault = use(this)
     return instanceOf(this).call(() => run(vault))
+  }
+
+  /** `login`: what `run` consumes. It is made last, because nobody frees it if something before `run` fails. */
+  #approved<T, L = undefined>({ credential, old }: Approval, run: (vault: raw.Vault, credential: raw.Credential, old: Uint8Array | undefined, login: L) => T, login?: () => L): T {
+    const file = optional(old, bytes)
+    return withCredential(instanceOf(this), credential, (made) => {
+      use(this)
+      const given = login?.() as L
+      return this.#call(vault => run(vault, made, file, given))
+    })
   }
 
   // The vault as a whole.
@@ -204,25 +216,35 @@ export class Vault extends Handle<raw.Vault> {
   }
 
   /**
-   * Changes the master password. The secret key stays. Hashes twice: the new password is tried.
-   *
-   * Earlier copies on this device still open with the old one: see `rewriteCopy`.
+   * Only checks what the user typed, before something that the core has no part in, such as another
+   * storage. `WrongCredential` if it is wrong.
    */
-  changePassword(password: Uint8Array, setting: HashSetting): void {
-    bytes(password)
-    this.#call(vault => vault.changePassword(password, setting))
+  approve(approval: Approval): void {
+    this.#approved(approval, (vault, credential, old) => vault.approve(credential, old))
   }
 
   /**
-   * Makes a new recovery kit. The normal kit before it stops working.
+   * Changes the master password. The secret key stays. `WrongCredential` if the approval is wrong.
+   * Hashes twice, because the new password is tried, and once more if a password approves it.
+   *
+   * Earlier copies on this device still open with the old one: see `rewriteCopy`.
+   */
+  changePassword(approval: Approval, password: Uint8Array, setting: HashSetting): void {
+    bytes(password)
+    this.#approved(approval, (vault, credential, old) => vault.changePassword(credential, old, password, setting))
+  }
+
+  /**
+   * Makes a new recovery kit. The normal kit before it stops working. `WrongCredential` if the
+   * approval is wrong.
    *
    * The client shows it only after it has confirmed that the vault is saved: before that, it opens
    * nothing. If the user did not confirm having it, the client makes a new one.
    *
    * Earlier copies on this device still open with the old one: see `rewriteCopy`.
    */
-  newKit(kind: KitKind): NewKit {
-    return this.#call(vault => vault.newKit(kind))
+  newKit(approval: Approval, kind: KitKind): NewKit {
+    return this.#approved(approval, (vault, credential, old) => vault.newKit(credential, old, kind))
   }
 
   /** The kit that works now, or `null` if there is none. */
@@ -688,25 +710,22 @@ export class Vault extends Handle<raw.Vault> {
   /**
    * Makes a pairing code, with which a new device can join, and the password for it. The client
    * uploads first if that is needed, then reads the file of this device from storage again:
-   * `stored`. `StorageChanged` if that is not the file whose upload finished last.
+   * `stored`. `StorageChanged` if that is not the file whose upload finished last, and
+   * `WrongCredential` if the approval is wrong.
    */
-  pairing(stored: Uint8Array, storage: Storage): CodeWithPassword {
-    const vault = use(this)
+  pairing(approval: Approval, stored: Uint8Array, storage: Storage): CodeWithPassword {
     const instance = instanceOf(this)
     bytes(stored)
-    const login = rawStorage(instance, storage)
-    return instance.call(() => vault.pairing(stored, login))
+    return this.#approved(approval, (vault, credential, old, login) => vault.pairing(credential, old, stored, login), () => rawStorage(instance, storage))
   }
 
   /**
    * Makes a code that tells the other devices of the user about a new login for the storage. Only
-   * this vault can read it.
+   * this vault can read it. `WrongCredential` if the approval is wrong.
    */
-  writeStorageUpdate(storage: Storage): CodeWithPassword {
-    const vault = use(this)
+  writeStorageUpdate(approval: Approval, storage: Storage): CodeWithPassword {
     const instance = instanceOf(this)
-    const login = rawStorage(instance, storage)
-    return instance.call(() => vault.writeStorageUpdate(login))
+    return this.#approved(approval, (vault, credential, old, login) => vault.writeStorageUpdate(credential, old, login), () => rawStorage(instance, storage))
   }
 
   /**

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
- * Shows that a normal build of the Rust workspace has nothing of the feature `test-tools`: it is off,
- * and what it adds is not in the libraries. The same search must find it in a build with the feature.
+ * Shows that a normal build of all that is shipped has nothing of the feature `test-tools`: it is off,
+ * and what it adds is not in the libraries. `y3p-vectors` is never shipped and uses it. The same search must find it in a build with the feature.
  */
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
@@ -41,4 +41,4 @@ assert.deepEqual(build('-p', 'y3p-core', '--features', 'test-tools'), {
   features: ['test-tools'],
   found: tools,
 })
-assert.deepEqual(build('--workspace'), { features: [], found: [] })
+assert.deepEqual(build('--workspace', '--exclude', 'y3p-vectors'), { features: [], found: [] })

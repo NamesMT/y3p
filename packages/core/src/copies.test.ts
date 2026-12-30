@@ -2,7 +2,7 @@ import type { Core } from './core'
 import type { Credential, Edit } from './types'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadCore, toUtf8 } from './index'
-import { CLOCK, codeOf, Device, forge, NOW, PASSWORD } from './testing'
+import { CLOCK, codeOf, Device, forge, NOW, ownerOf, PASSWORD } from './testing'
 
 let core: Core
 beforeAll(async () => {
@@ -52,7 +52,7 @@ describe('an earlier copy on this device', () => {
       type: 'kit',
       code: toUtf8(code),
     })
-    const oldKit = vault.newKit('normal')
+    const oldKit = vault.newKit(ownerOf(vault), 'normal')
     const { file } = device.save().saved!
     const open = (file: Uint8Array, credential: Credential) => codeOf(() => core.restoreBackup({
       file,
@@ -63,8 +63,8 @@ describe('an earlier copy on this device', () => {
     expect(open(file, typed(PASSWORD))).toBeUndefined()
     expect(open(file, kitOf(oldKit.code))).toBeUndefined()
 
-    vault.changePassword(toUtf8('brisk-magpie'), 'lowMemory')
-    const newKit = vault.newKit('normal')
+    vault.changePassword(ownerOf(vault), toUtf8('brisk-magpie'), 'lowMemory')
+    const newKit = vault.newKit(ownerOf(vault, 'brisk-magpie'), 'normal')
     vault.edit(id, [
       passwordOf('new-pineapple'),
     ])

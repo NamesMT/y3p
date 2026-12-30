@@ -68,7 +68,7 @@ You need the **newest recovery kit** of the vault. A normal kit opens it alone. 
 2. [Install y3p](./start.md) on a new device. On the first page, press **Join a synced vault**.
 3. Choose **With the recovery kit** and press **Continue**. Choose where the vault is, fill in what y3p asks for or sign in, and press **Continue** again.
 4. Type the **Kit code** and press **Join**. With a strict kit, y3p then asks for the master password too.
-5. If you forgot the master password, set a new one in **Settings → Backup and recovery → Change password**.
+5. If you forgot the master password, lock the vault and press **Use a recovery kit code** on the lock screen. After a normal kit, y3p asks for a new password.
 6. [Remove the lost device](#remove-a-device).
 
 You can also [restore a backup](./backup.md#restore), with the kit from its time.

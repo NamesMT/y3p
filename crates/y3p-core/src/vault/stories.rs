@@ -10,8 +10,8 @@ use crate::crypto::HashSetting;
 use crate::test_tools::argon2id_runs;
 use crate::testing::{B, at};
 use crate::{
-    ClockCheck, ClockReport, Credential, DeviceId, EntryId, Error, Field, Join, KitKind, OldSlots,
-    Report, RoundOutcome, Saved, StoredFile, ToSave, UploadCheck, UploadStart, Vault,
+    Approval, ClockCheck, ClockReport, Credential, DeviceId, EntryId, Error, Field, Join, KitKind,
+    OldSlots, Report, RoundOutcome, Saved, StoredFile, ToSave, UploadCheck, UploadStart, Vault,
 };
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -472,13 +472,25 @@ fn password_slot_of_a_later_version_is_merged() {
 
         // Nothing that this version opens would be left.
         let before = snapshot(&vault);
-        let strict = vault.new_kit(env, KitKind::Strict).err();
+        let strict = vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+            .err();
         assert_eq!(strict, Some(Error::NeedsNewerVersion));
         assert_eq!(snapshot(&vault), before);
-        assert!(vault.new_kit(env, KitKind::Normal).is_ok());
+        assert!(
+            vault
+                .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+                .is_ok()
+        );
         let setting = HashSetting::LowMemory;
-        vault.change_password(env, "new password", setting).unwrap();
-        assert!(vault.new_kit(env, KitKind::Strict).is_ok());
+        vault
+            .change_password(env, Approval::for_tests(&vault), "new password", setting)
+            .unwrap();
+        assert!(
+            vault
+                .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+                .is_ok()
+        );
         assert_eq!(world.sync(&mut vault), []);
         let saved = vault.save(&mut world.env).unwrap();
         assert_eq!(
@@ -498,7 +510,12 @@ fn empty_password_slot_is_no_old_password() {
     world.stored.insert(B, b.file());
     assert_eq!(world.sync(&mut vault), []);
     vault
-        .change_password(&mut world.env, "new password", HashSetting::LowMemory)
+        .change_password(
+            &mut world.env,
+            Approval::for_tests(&vault),
+            "new password",
+            HashSetting::LowMemory,
+        )
         .unwrap();
     assert_eq!(vault.old_slots(&b.file()), Ok(OldSlots::default()));
 }

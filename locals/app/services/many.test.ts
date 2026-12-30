@@ -15,6 +15,7 @@ import { startServer } from '@local/sync-lab/services'
 import { loadCore, toUtf8, Y3pError } from '@y3p/core'
 import { expect, it } from 'vitest'
 import { Dice } from '../../../apps/extension/test/long/dice'
+import { ownerOf } from '../src/store/testing'
 import { removeDevices } from '../src/sync/devices'
 import { Joining, UnreadFile } from '../src/sync/join'
 import { isReadBack, setPlace, startSync } from '../src/sync/merge'
@@ -437,12 +438,12 @@ class World {
     if (!own)
       throw new StorageError('conflict')
     if (place.type === 's3')
-      return await from.edit(vault => vault.pairing(own.bytes, { type: 's3', ...place.settings }))
+      return await from.edit(vault => vault.pairing(ownerOf(vault, PASSWORD), own.bytes, { type: 's3', ...place.settings }))
     if (place.type !== 'server')
       throw new Error('Not in this test')
     const deviceCode = newSecret()
     await addCode(place, vault, deviceCode, null)
-    return await from.edit(vault => vault.pairing(own.bytes, { type: 'server', address: place.address, deviceCode }))
+    return await from.edit(vault => vault.pairing(ownerOf(vault, PASSWORD), own.bytes, { type: 'server', address: place.address, deviceCode }))
   }
 
   async remove(): Promise<string | null> {
@@ -606,7 +607,9 @@ class World {
         if (this.dice.chance(0.5))
           await this.add(device)
         const made = await this.#untilDone(async () => {
-          const made = await updateCode(this.#moving(mover), null)
+          const made = await updateCode(this.#moving(mover), null, {
+            password: toUtf8(PASSWORD),
+          })
           if (made.type !== 'code')
             throw new Error(`No code: ${JSON.stringify(made)}`)
           return made

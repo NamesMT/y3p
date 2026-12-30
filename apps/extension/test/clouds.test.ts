@@ -5,7 +5,7 @@ import { FakeDrive } from '@local/sync-lab/fake-drive'
 import { FakeOneDrive } from '@local/sync-lab/fake-onedrive'
 import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { fill, goToSettings, hasTitle, nav, press, shows, text } from './daily-help'
+import { fill, goToSettings, hasTitle, isOwner, nav, press, shows, text } from './daily-help'
 import { add, create, openApp, openPopup, PASSWORD } from './vault-help'
 
 // Sync through Google Drive and OneDrive, as people see it at three computers. For these browsers, Google and Microsoft
@@ -97,11 +97,13 @@ describe.each(services)('$name', ({ name, owner, scope, says, start: startFake }
     app = await openApp(first)
     await create(app, 'Home')
     await add(app, 1, 'GitHub')
-    kitCode = await app.eval(async () => {
-      const { kit } = await vaults.run(1, 'newKit', 'normal')
+    kitCode = await app.eval(async (password) => {
+      const { kit } = await vaults.run(1, 'newKit', {
+        password: modules.toUtf8(password),
+      }, 'normal')
       await vaults.run(1, 'confirmKit', kit.id)
       return kit.code
-    })
+    }, PASSWORD)
     // As in `sync-screens.test.ts`: nobody can answer Chrome here.
     for (const page of [app, await openApp(second)])
       await page.eval(() => void navigator.locks.request('permissions', { mode: 'shared' }, () => new Promise(() => {})))
@@ -124,6 +126,7 @@ describe.each(services)('$name', ({ name, owner, scope, says, start: startFake }
     await shows(laptop, 'GitHub')
     await goToSettings(laptop, 'Sync')
     await press(laptop, 'Set up sync')
+    await isOwner(laptop)
     await hasTitle(laptop, 'Sync this vault')
     await press(laptop, name)
     await press(laptop, 'Continue')
@@ -157,6 +160,7 @@ describe.each(services)('$name', ({ name, owner, scope, says, start: startFake }
 
   it('joins on another computer, only with the same account', async () => {
     await press(laptop, 'Add a device')
+    await isOwner(laptop)
     await shows(laptop, `The other device then signs in to the same ${owner} account.`)
     const { code, password } = await laptop.eval(() => ({
       code: document.querySelector('textarea')!.value,
@@ -267,6 +271,7 @@ describe.each(services)('$name', ({ name, owner, scope, says, start: startFake }
   it('moves away to a server, and says so if it can’t read the old place before', async () => {
     await goToSettings(laptop, 'Sync')
     await press(laptop, 'Move or change access')
+    await isOwner(laptop)
     await shows(laptop, `Home is at ${name} (${NAME}) now.`)
     await press(laptop, 'Continue')
     await hasTitle(laptop, 'Where to move')

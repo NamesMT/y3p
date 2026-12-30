@@ -7,9 +7,9 @@ use std::sync::OnceLock;
 use y3p_core::crypto::{HashSetting, SecretKey};
 use y3p_core::test_tools::skip_argon2id;
 use y3p_core::{
-    Algorithm, Answers, ClockReport, Credential, DeviceId, Edit, EntryId, EntryType, HistoryField,
-    Join, KitKind, NewVault, OtpSettings, Saved, StoredFile, ToSave, UploadCheck, UploadStart,
-    Vault, VaultId,
+    Algorithm, Answers, Approval, ClockReport, Credential, DeviceId, Edit, EntryId, EntryType,
+    HistoryField, Join, KitKind, NewVault, OtpSettings, Saved, StoredFile, ToSave, UploadCheck,
+    UploadStart, Vault, VaultId,
 };
 
 use crate::Machine;
@@ -280,8 +280,12 @@ fn make_world() -> World {
     let (_, mut two, mut stored) = start();
     let changed = &mut Machine::new(b"change");
     let low = HashSetting::LowMemory;
-    two.vault.change_password(changed, "another", low).unwrap();
-    two.vault.new_kit(changed, KitKind::Strict).unwrap();
+    two.vault
+        .change_password(changed, Approval::for_tests(&two.vault), "another", low)
+        .unwrap();
+    two.vault
+        .new_kit(changed, Approval::for_tests(&two.vault), KitKind::Strict)
+        .unwrap();
     two.upload(&mut stored);
     let file = y3p_core::read_header(&stored[&b]);
     let newer_slots = file.unwrap().slots.to_bytes();

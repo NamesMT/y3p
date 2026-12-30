@@ -3,7 +3,7 @@
 ## En tu dispositivo {#on-your-device}
 
 - **Un equipo con malware.** Puede leer lo que escribes, copias y ves, y también la bóveda mientras está abierta.
-- **Alguien en tu equipo mientras una bóveda está abierta.** Puede verlo todo. También puede cambiar la contraseña maestra o crear un kit nuevo, porque y3p no pide los anteriores. Bloquea la bóveda o el equipo antes de irte.
+- **Alguien en tu equipo mientras una bóveda está abierta.** Puede verlo todo. y3p pide la contraseña maestra antes de una nueva contraseña o kit, de otro dispositivo y de cambios en la sincronización. Eso frena a quien tiene poco tiempo, pero no a quien lea la clave de la memoria del navegador. Bloquea la bóveda o el equipo antes de irte.
 - **El portapapeles.** Otros programas pueden leerlo. y3p no puede vaciarlo después de que cierres Chrome o la pestaña de la app web desde la que copiaste. La app web a menudo lo vacía solo cuando vuelves a su pestaña. El historial del portapapeles de Windows también puede guardar una copia.
 - **Un navegador que elimina tu bóveda.** Puede eliminar todo lo que guarda la [app web](./web.md#keep-your-vault). Guarda una [copia de seguridad y su kit](./backup.md) lejos de este dispositivo.
 

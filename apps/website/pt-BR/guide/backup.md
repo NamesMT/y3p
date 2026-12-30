@@ -47,7 +47,7 @@ Se o y3p já tiver um cofre nesse dispositivo, **Restaurar um backup** fica em *
 
 Ninguém pode redefini-la para você. Isto ainda pode ajudar:
 
-- **O cofre ainda está aberto em um dos seus dispositivos:** clique em **Mudar senha** lá, em **Configurações → Backup e recuperação**. O y3p não pede a senha antiga.
+- **O cofre ainda está aberto em um dos seus dispositivos:** clique em **Mudar senha** lá, em **Configurações → Backup e recuperação**. Quando ele pedir a senha antiga, clique em **Copiar tudo para um novo cofre**.
 - **O cofre está bloqueado e você tem o kit mais recente dele, que é um kit normal:** clique em **Usar o código do kit de recuperação** na tela de bloqueio.
 - **Você tem um backup e o kit normal dele:** [restaure-o](#restore) em outro dispositivo ou em outro perfil do navegador. Onde o cofre ainda está, o y3p pede a senha dele primeiro.
 

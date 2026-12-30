@@ -19,7 +19,7 @@ import type { Calls } from './serve'
 
 /** What an operation gets after the vault, or after what it saves. */
 type Args<K extends Name> = K extends 'changePassword'
-  ? [password: Uint8Array]
+  ? [typed: Typed, password: Uint8Array]
   : Operations[K] extends (vault: any, ...args: infer A) => unknown ? A : never
 export type Name = keyof Operations
 
@@ -141,8 +141,8 @@ export interface Vaults {
    * starts, or for a normal kit until `resetPassword` saves the password.
    */
   unlock: (number: number, credential: Typed, lockAfter: LockAfter, signal?: AbortSignal, onlyNow?: boolean) => Promise<UnlockResult>
-  /** A normal kit stays page-local until the password is saved. */
-  resetPassword: (number: number, password: Uint8Array) => Promise<{ deleted: number | null, onlyHere: boolean }>
+  /** `typed`: the old password. Without it, only after a normal kit, which stays page-local until the password is saved. */
+  resetPassword: (number: number, password: Uint8Array, typed?: Typed) => Promise<{ deleted: number | null, onlyHere: boolean }>
   /** For the lock screen when it opens: how long the next try has to wait, in milliseconds. */
   waitFor: (number: number) => Promise<number>
   /** Asks again for the password of an open vault. Wrong ones count as they do on the lock screen. */
@@ -189,9 +189,9 @@ export interface Vaults {
   /** The user has read what sync found out about this. */
   dismissNote: (number: number, type: SyncNote['type']) => void
   /** Only in `withPermission`. Whatever a storage refuses is a result, not an error. */
-  connect: (number: number, place: NewPlace, attempt: string) => Promise<SyncResult>
+  connect: (number: number, place: NewPlace, attempt: string, typed: Typed) => Promise<SyncResult>
   /** With the server of another open vault. */
-  connectLike: (number: number, other: number, attempt: string) => Promise<SyncResult>
+  connectLike: (number: number, other: number, attempt: string, typed: Typed) => Promise<SyncResult>
   /** Takes back only this try, and only if it has not worked. `attempt` is random. */
   giveUp: (number: number, attempt: string) => Promise<void>
   /** Gives permissions back that no vault uses. */
@@ -206,16 +206,16 @@ export interface Vaults {
   /** Takes over what these removed devices saved after they were removed. */
   trust: (number: number, ids: string[]) => Promise<SyncResult>
   /** For all devices, and with `files` also what is stored. This vault stays. */
-  stopEverywhere: (number: number, files: boolean) => Promise<Awaited<ReturnType<Calls['stopEverywhere']>>>
+  stopEverywhere: (number: number, files: boolean, typed: Typed) => Promise<Awaited<ReturnType<Calls['stopEverywhere']>>>
   /** The user has left the question of the last result. */
   forgetQuestion: (number: number) => void
   /** To another storage: only in `withPermission`. The other devices follow with codes from `updateCode`. */
-  moveTo: (number: number, place: Parameters<Calls['moveTo']>[1]) => Promise<Awaited<ReturnType<Calls['moveTo']>>>
+  moveTo: (number: number, place: Parameters<Calls['moveTo']>[1], typed: Typed) => Promise<Awaited<ReturnType<Calls['moveTo']>>>
   /** Ends a try to move that has not worked. */
   stayHere: (number: number) => Promise<void>
   /** The same files with another key, or at another address of the same server. */
-  changeLogin: (number: number, login: NewLogin) => Promise<SyncResult>
-  updateCode: (number: number, device: string | null) => Promise<Awaited<ReturnType<Calls['updateCode']>>>
+  changeLogin: (number: number, login: NewLogin, typed: Typed) => Promise<SyncResult>
+  updateCode: (number: number, device: string | null, typed: Typed) => Promise<Awaited<ReturnType<Calls['updateCode']>>>
   /** Where a code from another device leads. */
   readUpdate: (number: number, code: Uint8Array, password: Uint8Array) => Promise<UpdatePreview>
   /** Goes there: only in `withPermission`. */
@@ -225,7 +225,7 @@ export interface Vaults {
   /** Only on this device: the files stay in the storage. */
   disconnect: (number: number) => Promise<void>
   /** Uploads first, and then gives a code with which another device can join. */
-  pairing: (number: number) => Promise<Awaited<ReturnType<Calls['pairing']>>>
+  pairing: (number: number, typed: Typed) => Promise<Awaited<ReturnType<Calls['pairing']>>>
   /** Ends by itself after 5 minutes, and when the computer is locked. */
   prepareJoin: (from: JoinFrom) => Promise<PreparedJoin>
 }

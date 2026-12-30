@@ -4,7 +4,7 @@ import path from 'node:path'
 import { hasSmallDisks } from '@local/browser-tests'
 import { describe, expect, it } from 'vitest'
 import { profileFolder, start } from './store-help'
-import { add, codeOf, create, names, openApp, PASSWORD, problems, putDraft, reached, saveForm, STEPS, stopAt, unlock, views } from './vault-help'
+import { add, changePassword, codeOf, create, names, openApp, PASSWORD, problems, putDraft, reached, saveForm, STEPS, stopAt, unlock, views } from './vault-help'
 
 // What a page knows and says after a save whose worker was ended, and with a damaged database or a full disk.
 
@@ -65,7 +65,7 @@ describe.each(['SQLite', 'LevelDB'] as const)('with %s', (kind) => {
       for (const step of STEPS) {
         const next = `password until ${step}`
         const result = await lockAt(page, locked, step, () =>
-          page.eval((number, next) => vaults.run(number, 'changePassword', modules.toUtf8(next)), number, next))
+          changePassword(page, number, next, password))
         expect([null, 'NotSaved'], step).toContain(result)
         if (!result)
           password = next

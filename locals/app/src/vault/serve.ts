@@ -807,7 +807,9 @@ const calls = {
       if (preview.needsPassword) {
         if (!password)
           throw new VaultError('PasswordRequired')
-        vault.changePassword(password, 'standard')
+        vault.changePassword({
+          credential: { type: 'kit', code: prepared.kit! },
+        }, password, 'standard')
       }
       return {
         ...await saveNew(vault, { kitSaved: prepared.kitSaved ?? null }, target),

@@ -3,7 +3,7 @@
 ## On your device {#on-your-device}
 
 - **A computer with malware.** It can read what you type, copy and see, and the vault while it is open.
-- **Somebody at your computer while a vault is open.** They can see everything. They can also change the master password or make a new kit, because y3p doesn’t ask for the old one. Lock the vault or the computer before you leave.
+- **Somebody at your computer while a vault is open.** They can see everything. y3p asks for the master password before a new password or kit, another device, or changes to sync. That stops a quick attacker, but not one who reads the key from the browser’s memory. Lock the vault or the computer before you leave.
 - **The clipboard.** Other programs can read it. y3p can’t clear it after you close Chrome, or the tab of the web app that you copied from. The web app often clears it only when you come back to its tab. The clipboard history of Windows can keep a copy too.
 - **A browser that deletes your vault.** It can delete everything that the [web app](./web.md#keep-your-vault) saves. Keep a [backup and its kit](./backup.md) away from this device.
 

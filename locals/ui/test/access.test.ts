@@ -173,6 +173,7 @@ const vaults = {
   ],
   RecoverVault: ['', 'strict', 'waits', 'failed'],
   SetPassword: ['', 'done', 'left', 'stuck', 'failed'],
+  AskPassword: ['', 'wrong', 'failed'],
   ChangePassword: ['', 'done', 'left', 'stuck', 'failed'],
   ChangeKit: ['', 'strict', 'skipped', 'done'],
   CopyToNewVault: [

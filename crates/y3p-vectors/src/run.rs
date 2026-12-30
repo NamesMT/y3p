@@ -14,12 +14,12 @@ use serde_json::{Map, Value as Json, json};
 use y3p_core::cbor::{Value, decode, encode};
 use y3p_core::crypto::{HashSetting, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::{
-    Algorithm, Already, Answer, Answers, ClockCheck, ClockReport, Credential, DeviceId, Edit,
-    EntryId, EntryRemoval, EntryType, Env, Error, FieldName, FinishedUpload, Here, HistoryField,
-    Join, KitKind, NewEntry, NewHeader, NewVault, Notice, OtherCopy, OtpSettings, Pairing, Pick,
-    Report, Restored, RoundOutcome, Saved, SavedState, Slots, Stamp, Storage, StoredFile, ToSave,
-    UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, VaultId, check_clock, decode_body,
-    fingerprint, next_tick, open_file, seal_file,
+    Algorithm, Already, Answer, Answers, Approval, ClockCheck, ClockReport, Credential, DeviceId,
+    Edit, EntryId, EntryRemoval, EntryType, Env, Error, FieldName, FinishedUpload, Here,
+    HistoryField, Join, KitKind, NewEntry, NewHeader, NewVault, Notice, OtherCopy, OtpSettings,
+    Pairing, Pick, Report, Restored, RoundOutcome, Saved, SavedState, Slots, Stamp, Storage,
+    StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, VaultId,
+    check_clock, decode_body, fingerprint, next_tick, open_file, seal_file,
 };
 
 use crate::notation::{bytes, value};
@@ -741,11 +741,11 @@ fn edit_case(fields: &mut Fields) -> Result<Json, Error> {
         let password = text(&take(&mut new, "password"));
         let setting = setting(&mut new);
         assert!(new.is_empty(), "{new:?}");
-        vault.change_password(env, &password, setting)?;
+        vault.change_password(env, Approval::for_tests(&vault), &password, setting)?;
     } else if let Some(new) = action.remove("new_kit") {
         let (kind, random) = kit(new);
         env.random = random;
-        vault.new_kit(env, kind)?;
+        vault.new_kit(env, Approval::for_tests(&vault), kind)?;
     } else if let Some(id) = action.remove("remove_device") {
         vault.remove_device(env, device(&id), None)?;
     }
@@ -1148,7 +1148,7 @@ fn upload(fields: &mut Fields) -> Result<Json, Error> {
                 address: String::new().into(),
                 device_code: String::new().into(),
             };
-            let pairing = vault.pairing(env, &stored, storage)?;
+            let pairing = vault.pairing(env, Approval::for_tests(&vault), &stored, storage)?;
             let known = pairing.devices.iter().map(|(device, sequence, short)| {
                 json!([hex(&device.0), sequence.to_string(), hex(short)])
             });

@@ -4,7 +4,7 @@ import { rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { launch } from '@local/browser-tests'
 import { expect } from 'vitest'
-import { create, openApp } from './vault-help'
+import { create, openApp, PASSWORD } from './vault-help'
 
 // Uses the real popup and the real full page as a person does: by what stands on them.
 
@@ -225,6 +225,13 @@ export async function confirm(page: Page, { code }: ShownKit): Promise<void> {
 export async function setPassword(page: Page, password: string): Promise<void> {
   await fill(page, 'Master password', password)
   await fill(page, 'Confirm password', password)
+}
+
+/** Before a new password or kit, another device or another storage */
+export async function isOwner(page: Page, password = PASSWORD): Promise<void> {
+  await hasTitle(page, 'Is it you?')
+  await fill(page, 'Master password', password)
+  await press(page, 'Continue')
 }
 
 export async function goToSettings(page: Page, section: string): Promise<void> {

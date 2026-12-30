@@ -3,6 +3,7 @@ import type { CompareProblem, CopyKind, DeviceSettings, KeysChanged, LookChoice,
 import { computed, ref, watchEffect } from 'vue'
 import {
   applyTheme,
+  AskPassword,
   BackupState,
   ChangeKit,
   ChangePassword,
@@ -323,6 +324,16 @@ function openTheme() {
       @again="changeAgain"
       @done="screen = 'Settings'"
       @later="did('later')"
+    />
+    <AskPassword
+      v-else-if="screen === 'AskPassword'"
+      :vault="vault"
+      can-copy
+      :working="working"
+      :problem="state === 'wrong' ? 'This is not the master password of this vault. Wait 2 seconds, then try again.' : problem"
+      @check="work(() => screen = 'ChangePassword')"
+      @new-vault="screen = 'CopyToNewVault'"
+      @cancel="screen = 'Settings'"
     />
     <ChangePassword
       v-else-if="screen === 'ChangePassword'"

@@ -708,8 +708,9 @@ mod tests {
         open, password, passwords, place, snapshot, text, trashed, versions, with_password,
     };
     use crate::{
-        ClockReport, Credential, DeviceId, Edit, Entry, EntryId, EntryType, Error, Field, History,
-        HistoryField, ItemKey, KitKind, NewVault, Record, Report, Shared, Stamp, Vault, VaultId,
+        Approval, ClockReport, Credential, DeviceId, Edit, Entry, EntryId, EntryType, Error, Field,
+        History, HistoryField, ItemKey, KitKind, NewVault, Record, Report, Shared, Stamp, Vault,
+        VaultId,
     };
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -834,9 +835,16 @@ mod tests {
         let (mut world, mut vault, id, saved) = with_password();
         let env = &mut world.env;
         vault
-            .change_password(env, "brisk-magpie", HashSetting::LowMemory)
+            .change_password(
+                env,
+                Approval::for_tests(&vault),
+                "brisk-magpie",
+                HashSetting::LowMemory,
+            )
             .unwrap();
-        vault.new_kit(env, KitKind::Normal).unwrap();
+        vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+            .unwrap();
         vault.edit(env, id, vec![password("new")]).unwrap();
         let before = snapshot(&vault);
         let copy = vault.open_copy(&saved.file).unwrap();

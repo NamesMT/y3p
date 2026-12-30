@@ -2,7 +2,7 @@ import type { Browser, Context, Page } from '@local/browser-tests'
 import { launch } from '@local/browser-tests'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { profileFolder, start } from './store-help'
-import { add, codeOf, create, isLockedIn, isOpenIn, lock, names, openApp, PASSWORD, problems, reached, STEPS, stopAt, testWorker, unlock, vaultWorker, views } from './vault-help'
+import { add, changePassword, codeOf, create, isLockedIn, isOpenIn, lock, names, openApp, PASSWORD, problems, reached, STEPS, stopAt, testWorker, unlock, vaultWorker, views } from './vault-help'
 
 // New keys, erasing and removing: what is left on this device afterwards, also after a crash.
 
@@ -23,8 +23,10 @@ function secrets(worker: Context, number: number, password = PASSWORD) {
 }
 
 function newKit(page: Page, number: number, kind: 'normal' | 'strict' = 'normal') {
-  return page.eval(async (number, kind) => {
-    const { kit, deleted } = await vaults.run(number, 'newKit', kind)
+  return page.eval(async (number, kind, password) => {
+    const { kit, deleted } = await vaults.run(number, 'newKit', {
+      password: modules.toUtf8(password),
+    }, kind)
     return {
       id: kit.id,
       code: kit.code,
@@ -33,10 +35,7 @@ function newKit(page: Page, number: number, kind: 'normal' | 'strict' = 'normal'
       isDrawn: kit.drawing.dark.includes(1),
       deleted,
     }
-  }, number, kind)
-}
-function changePassword(page: Page, number: number, password: string) {
-  return page.eval((number, password) => vaults.run(number, 'changePassword', modules.toUtf8(password)), number, password)
+  }, number, kind, PASSWORD)
 }
 
 /** A worker that was started after `stopNew`, once it stands still there. The one with the open vaults runs beside it. */
@@ -226,11 +225,13 @@ describe('new keys', () => {
   it('gives no kit to a page whose vault was locked meanwhile', async () => {
     const page = await openApp(await launched())
     const number = await create(page, 'Home')
-    expect(await codeOf(page.eval(async (number) => {
-      const making = vaults.run(number, 'newKit', 'normal')
+    expect(await codeOf(page.eval(async (number, password) => {
+      const making = vaults.run(number, 'newKit', {
+        password: modules.toUtf8(password),
+      }, 'normal')
       await vaults.lock(number)
       return await making
-    }, number))).toBe('NotKnown')
+    }, number, PASSWORD))).toBe('NotKnown')
     await unlock(page, number)
     expect((await views(page))[0]!.backup).toMatchObject({ state: 'none', kitSaved: false })
   })
@@ -239,7 +240,7 @@ describe('new keys', () => {
     const page = await openApp(await launched(), { stops: true })
     const number = await create(page, 'Home')
     const worker = await stopAt(page, 'a file written')
-    await page.eval((number) => {
+    await page.eval((number, password) => {
       // The page gets the same bytes as this.
       const { postMessage } = Worker.prototype
       Worker.prototype.postMessage = function (this: Worker, ...args: [any]) {
@@ -251,9 +252,11 @@ describe('new keys', () => {
         postMessage.apply(this, args)
       }
       Object.assign(globalThis, {
-        making: vaults.run(number, 'newKit', 'normal').then(() => 'given', ({ code }) => code),
+        making: vaults.run(number, 'newKit', {
+          password: modules.toUtf8(password),
+        }, 'normal').then(() => 'given', ({ code }) => code),
       })
-    }, number)
+    }, number, PASSWORD)
     await reached(worker, 'a file written')
     // A visible page lets its worker finish this.
     const locking = lock(page, number)

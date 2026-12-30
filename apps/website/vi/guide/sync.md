@@ -68,7 +68,7 @@ Bạn cần **bộ khôi phục mới nhất** của kho. Bộ khôi phục thư
 2. [Cài đặt y3p](./start.md) trên thiết bị mới. Ở trang đầu tiên, nhấn **Tham gia kho đã đồng bộ**.
 3. Chọn **Bằng bộ khôi phục** rồi nhấn **Tiếp tục**. Chọn nơi đặt kho, điền những gì y3p hỏi hoặc đăng nhập, rồi nhấn **Tiếp tục** lần nữa.
 4. Nhập **Mã của bộ khôi phục** rồi nhấn **Tham gia**. Với bộ khôi phục nghiêm ngặt, y3p sau đó sẽ hỏi thêm mật khẩu chính.
-5. Nếu bạn quên mật khẩu chính, hãy đặt mật khẩu mới trong **Cài đặt → Sao lưu và khôi phục → Đổi mật khẩu**.
+5. Nếu bạn quên mật khẩu chính, hãy khóa kho và nhấn **Dùng mã của bộ khôi phục** trên màn hình khóa. Với bộ khôi phục loại thường, y3p sẽ yêu cầu đặt mật khẩu mới.
 6. [Gỡ thiết bị bị mất](#remove-a-device).
 
 Bạn cũng có thể [khôi phục bản sao lưu](./backup.md#restore), với bộ khôi phục có vào thời điểm tạo bản sao lưu đó.

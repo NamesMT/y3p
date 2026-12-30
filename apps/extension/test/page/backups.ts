@@ -26,7 +26,13 @@ export const backups = {
       kit: 'strict',
       clock,
     })
-    vault.newKit('normal')
+    vault.newKit({
+      credential: {
+        type: 'kit',
+        code: toUtf8(kit!.code),
+        password: toUtf8(password),
+      },
+    }, 'normal')
     return {
       code: kit!.code,
       file: vault.seal(null).file.toBase64(),

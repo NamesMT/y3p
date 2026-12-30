@@ -4,7 +4,7 @@ import { launch } from '@local/browser-tests'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterEach, expect, it } from 'vitest'
 import { forge } from '../../../packages/core/src/testing'
-import { add, changeSettings, closePages, codeOf, create, lock, moveClock, names, openApp, PASSWORD, reached, rename, stopAt, testWorker, unlock, vaultWorker, views } from './vault-help'
+import { add, changePassword, changeSettings, closePages, codeOf, create, lock, moveClock, names, openApp, PASSWORD, reached, rename, stopAt, testWorker, unlock, vaultWorker, views } from './vault-help'
 
 const start = () => launch({ extension: 'test', chrome: 'current' })
 let browser: Browser
@@ -38,8 +38,11 @@ async function picker(page: Page, number: number, during?: 'edit' | 'password' |
             bytes[bytes.length - 1]! ^= 1
             return new File([bytes], 'backup')
           }
-          if (during === 'password')
-            await vaults.run(number, 'changePassword', modules.toUtf8('another password'))
+          if (during === 'password') {
+            await vaults.run(number, 'changePassword', {
+              password: modules.toUtf8('invented words for a test'),
+            }, modules.toUtf8('another password'))
+          }
           if (during === 'edit') {
             const form = {
               draft: 'second',
@@ -743,7 +746,7 @@ it('does not archive a lagging second copy with an earlier password', async () =
   await create(page, 'Home')
   const worker = await testWorker(page)
   await worker.eval(() => workerModules.backups.remember())
-  await page.eval(() => vaults.run(1, 'changePassword', modules.toUtf8('new password')))
+  await changePassword(page, 1, 'new password')
   await lock(page, 1)
   const earlier = await worker.eval(() => workerModules.backups.earlierFiles())
   expect(earlier).toHaveLength(1)
@@ -840,7 +843,7 @@ it.each(['UnknownError', 'NotReadableError'])('preserves history on a read failu
       return request
     }
   }, error)
-  const result = await codeOf(page.eval(() => vaults.run(1, 'changePassword', modules.toUtf8('another password'))))
+  const result = await codeOf(changePassword(page, 1, 'another password'))
   if (error === 'NotReadableError') {
     expect(result).toBe(0)
     // The replaced row joins the rewritten history.
@@ -868,7 +871,7 @@ it.each([
   await add(page, number, 'first')
   const { file } = await picker(page, number)
   await add(page, number, 'later')
-  await page.eval(() => vaults.run(1, 'changePassword', modules.toUtf8('forgotten password')))
+  await changePassword(page, 1, 'forgotten password')
   await lock(page, number)
   const worker = await testWorker(page)
   if (scenario === 'history' || scenario === 'survivor')
@@ -1024,13 +1027,13 @@ it('warns when each branch changed the password once', async () => {
   await create(page, 'Home')
   const worker = await testWorker(page)
   await worker.eval(() => workerModules.backups.remember())
-  await page.eval(() => vaults.run(1, 'changePassword', modules.toUtf8('first password')))
+  await changePassword(page, 1, 'first password')
   await lock(page, 1)
   // The database went back while neither a mark nor the files were available.
   await worker.eval(() => workerModules.backups.fork())
   await page.eval(() => chrome.storage.local.remove('mark-1'))
   expect(await unlock(page, 1)).toEqual({ type: 'open' })
-  await page.eval(() => vaults.run(1, 'changePassword', modules.toUtf8('second password')))
+  await changePassword(page, 1, 'second password')
   await lock(page, 1)
   await worker.eval(() => workerModules.backups.rollBackFiles())
   const next = await openApp(browser)

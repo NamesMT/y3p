@@ -1,10 +1,11 @@
 import type { NewKitView } from '@local/ui'
 import type { KitKind } from '@y3p/core'
 import type { Saving } from '../vault/operations'
+import type { Typed } from '../vault/protocol'
 import { toUtf8 } from '@y3p/core'
 import { copyId } from '../store/second'
 import { VaultError } from '../vault/protocol'
-import { answerFor } from './access'
+import { answerFor, approved } from './access'
 
 // See `edits` in `vault/operations.ts`.
 
@@ -16,10 +17,10 @@ interface MadeKit {
 }
 
 /** The kit before it still opens the vault here, but only until the user has this one. */
-export async function newKit(saving: Saving, kind: KitKind): Promise<MadeKit> {
+export async function newKit(saving: Saving, typed: Typed, kind: KitKind): Promise<MadeKit> {
   const { core, vault, found, changes } = saving
   const old = vault.kit()
-  const { id, code } = vault.newKit(kind)
+  const { id, code } = await approved(saving, typed, approval => vault.newKit(approval, kind))
   const deleted = await answerFor(saving, [])
   // If Chrome ends now, nobody has seen the code. So the file from before stays as it is, unless an earlier one does.
   if (old && !found.oldAccess?.kit) {
@@ -32,20 +33,20 @@ export async function newKit(saving: Saving, kind: KitKind): Promise<MadeKit> {
       },
     }
   }
-  const typed = toUtf8(code)
+  const printed = toUtf8(code)
   try {
     return {
       kit: {
         id,
         kind,
         code,
-        drawing: core.drawKit(typed),
+        drawing: core.drawKit(printed),
       },
       deleted,
     }
   }
   finally {
-    typed.fill(0)
+    printed.fill(0)
   }
 }
 

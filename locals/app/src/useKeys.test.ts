@@ -48,6 +48,7 @@ function setUp(...given: VaultView[]) {
   const run = vi.fn<(number: number, name: string, ...args: unknown[]) => Promise<unknown>>()
   const calls = {
     run,
+    checkPassword: vi.fn(async () => ({ type: 'right' }) as Awaited<ReturnType<Vaults['checkPassword']>>),
     create: vi.fn(async () => 1),
     copyToNewVault: vi.fn(),
     datesOf: vi.fn(async () => ({ changedAt: 5, lastBackup: null })),
@@ -132,6 +133,7 @@ async function shownKit(page: ReturnType<typeof setUp>) {
   const kit = newKit()
   page.calls.run.mockResolvedValueOnce({ kit, deleted: 0 })
   page.keys.startKit(1)
+  await page.keys.checkOwner('invented words')
   await page.keys.makeKit('normal')
   expect(page.step.value).toMatchObject({
     type: 'showKit',
@@ -180,6 +182,7 @@ it('wipes a kit that comes after the vault was locked', async () => {
   const { promise, resolve } = Promise.withResolvers<unknown>()
   page.calls.run.mockReturnValueOnce(promise)
   page.keys.startKit(1)
+  await page.keys.checkOwner('invented words')
   const making = page.keys.makeKit('normal')
   page.change(1, { open: false })
   resolve({ kit, deleted: 0 })
@@ -194,6 +197,7 @@ it('lets the user make another kit if the answer got lost, and says what became 
     backup: { state: 'fine', exportedAt: 1 },
   }))
   page.keys.startKit(1)
+  await page.keys.checkOwner('invented words')
   expect(page.step.value).toMatchObject({
     type: 'changeKit',
     kit: { id: 'OLD1' },
@@ -358,7 +362,7 @@ it('shows what came of a backup that can only be read', async () => {
     isWhole: false,
   })
   page.keys.backUpCopy()
-  expect(page.step.value).toMatchObject({ type: 'chooseKit', number: 2 })
+  expect(page.step.value).toMatchObject({ type: 'ask', number: 2 })
 })
 
 it('does not say that nothing changed when deleting has begun', async () => {
@@ -482,4 +486,56 @@ it('forgets what was typed for a new vault when the computer locks', async () =>
   expect(page.step.value?.type).toBe('create')
   other.close()
   page.keys.leave()
+})
+
+it('asks for the master password before a new kit or password, and wipes it afterwards', async () => {
+  const page = setUp(vault(1), vault(2))
+  const given: { password: Uint8Array }[] = []
+  page.calls.run.mockImplementation(async (_, name, typed) => {
+    if (name === 'newKit')
+      given.push(typed as typeof given[0])
+    return {
+      kit: newKit(),
+      deleted: 0,
+    }
+  })
+  page.keys.startKit(1)
+  expect(page.step.value).toMatchObject({ type: 'ask', next: 'kit' })
+  page.calls.checkPassword.mockResolvedValueOnce({ type: 'wrong', wait: 2000 })
+  await page.keys.checkOwner('other words')
+  expect(page.step.value).toMatchObject({ type: 'ask' })
+  expect(page.keys.problem.value).toContain('not the master password')
+  await page.keys.checkOwner('invented words')
+  await page.keys.makeKit('normal')
+  expect(given).toEqual([
+    {
+      password: new TextEncoder().encode('invented words'),
+    },
+  ])
+
+  // It stays for the steps of the same kit, and no longer.
+  page.keys.leave()
+  page.keys.startPassword(1)
+  expect(page.step.value).toMatchObject({ type: 'ask', next: 'password' })
+  page.keys.endAsking()
+  expect(page.step.value).toBe(null)
+
+  // Another page changed the password after it was typed here.
+  page.keys.startKit(1)
+  await page.keys.checkOwner('invented words')
+  page.calls.run.mockRejectedValueOnce(new VaultError('WrongCredential'))
+  await page.keys.makeKit('normal')
+  expect(page.step.value).toMatchObject({ type: 'ask', next: 'kit' })
+  expect(page.keys.problem.value).toContain('not the master password')
+  page.keys.endAsking()
+
+  // The vault was locked while the password was checked.
+  const { promise, resolve } = Promise.withResolvers<{ type: 'right' }>()
+  page.calls.checkPassword.mockReturnValueOnce(promise)
+  page.keys.startKit(1)
+  const checking = page.keys.checkOwner('invented words')
+  page.change(1, { open: false })
+  resolve({ type: 'right' })
+  await checking
+  expect(page.step.value).toBe(null)
 })

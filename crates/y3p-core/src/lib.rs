@@ -43,7 +43,7 @@ pub use slots::{Slot, Slots, unwrap_password, unwrap_recovery};
 pub use stamp::{Seen, Stamp, next_tick};
 pub use totp::{Algorithm, OtpSettings, read_setup_key, totp};
 pub use vault::{
-    Already, Answer, Answers, ChangedSince, Copied, Credential, DeviceInfo, Difference,
+    Already, Answer, Answers, Approval, ChangedSince, Copied, Credential, DeviceInfo, Difference,
     DifferentField, EntryRemoval, FieldName, FinishedUpload, Here, Join, KitInfo, KitKind,
     NewDevice, NewEntry, NewKit, NewVault, Notice, OldSlots, OtherCopy, Pick, ReadyUpload,
     RemovedEntries, Report, Restored, Round, RoundOutcome, Saved, SavedState, StartedUpload,

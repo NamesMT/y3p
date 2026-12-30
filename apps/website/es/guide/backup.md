@@ -47,7 +47,7 @@ Si y3p ya tiene una bóveda en ese dispositivo, **Restaurar una copia de segurid
 
 Nadie puede restablecerla por ti. Estas opciones pueden ayudar todavía:
 
-- **La bóveda sigue abierta en uno de tus dispositivos:** pulsa ahí **Cambiar contraseña**, en **Configuración → Copia de seguridad y recuperación**. No pide la anterior.
+- **La bóveda sigue abierta en uno de tus dispositivos:** pulsa ahí **Cambiar contraseña**, en **Configuración → Copia de seguridad y recuperación**. Cuando pida la anterior, pulsa **Copiar todo a una nueva bóveda**.
 - **La bóveda está bloqueada y tienes su kit más reciente, que es un kit normal:** pulsa **Usar el código del kit de recuperación** en la pantalla de bloqueo.
 - **Tienes una copia de seguridad y su kit normal:** [restáurala](#restore) en otro dispositivo o en otro perfil del navegador. Donde todavía esté la bóveda, y3p pide primero su contraseña.
 

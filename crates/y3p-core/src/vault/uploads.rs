@@ -4,7 +4,7 @@
 
 use std::fmt;
 
-use super::{Report, StoredFile, Vault};
+use super::{Approval, Report, StoredFile, Vault};
 use crate::file::short;
 use crate::limits::MAX_UPLOAD_BYTES;
 use crate::{
@@ -427,7 +427,8 @@ impl Vault {
 
     /// The contents of a pairing code, for [`write_pairing`](crate::write_pairing)
     /// ("Contents" in section 4 of the codes). The client uploads first if that is
-    /// needed, then reads the file of this device from storage again: `stored`.
+    /// needed, then reads the file of this device from storage again: `stored`. Needs an
+    /// [`Approval`].
     ///
     /// `StorageChanged` if that is not the file whose upload finished last. Unless
     /// [`Vault::needs_upload`] gives `No`, this gives `TooLarge` if that does, and otherwise
@@ -435,9 +436,11 @@ impl Vault {
     pub fn pairing(
         &self,
         env: &dyn Env,
+        approval: Approval,
         stored: &[u8],
         storage: Storage,
     ) -> Result<Pairing, Error> {
+        approval.check(self.id)?;
         match self.needs_upload(env)? {
             UploadNeed::No => {}
             UploadNeed::TooLarge => return Err(Error::TooLarge),
@@ -502,8 +505,8 @@ mod tests {
         ready, secret, snapshot,
     };
     use crate::{
-        Answers, ClockReport, DeviceId, Error, Field, Known, NewVault, Notice, Record, Report,
-        Storage, StoredFile, ToSave, Upload, Vault, VaultId, content_digest, decode_body,
+        Answers, Approval, ClockReport, DeviceId, Error, Field, Known, NewVault, Notice, Record,
+        Report, Storage, StoredFile, ToSave, Upload, Vault, VaultId, content_digest, decode_body,
         fingerprint, open_file, read_header, read_pairing, write_pairing, write_storage_update,
     };
     #[cfg(target_arch = "wasm32")]
@@ -930,7 +933,11 @@ mod tests {
         let file = world.stored[&vault.device].clone();
         let uploaded = vault.notes.uploaded;
         world.export(&mut vault);
-        assert!(vault.pairing(&world.env, &file, storage()).is_ok());
+        assert!(
+            vault
+                .pairing(&world.env, Approval::for_tests(&vault), &file, storage())
+                .is_ok()
+        );
         assert_eq!(world.round(&mut vault), (vec![], ToSave::Nothing));
         assert_eq!(vault.notes.uploaded, uploaded);
         assert_eq!(vault.needs_upload(&world.env), Ok(UploadNeed::No));
@@ -939,7 +946,7 @@ mod tests {
         vault.edit(&world.env, entry(), vec![name("new")]).unwrap();
         world.upload(&mut vault);
         world.export(&mut vault);
-        let changed = vault.pairing(&world.env, &file, storage());
+        let changed = vault.pairing(&world.env, Approval::for_tests(&vault), &file, storage());
         assert_eq!(changed.err(), Some(Error::StorageChanged));
         world.stored.insert(vault.device, file);
         let went_back = (vec![Report::StorageWentBack], ToSave::File);
@@ -1096,7 +1103,7 @@ mod tests {
             let started = vault.upload_started(&sealed, ready);
             assert_eq!(started, Err(Error::TooLarge));
             assert!(snapshot(&vault) == before);
-            let pairing = vault.pairing(env, &sealed.file, storage());
+            let pairing = vault.pairing(env, Approval::for_tests(&vault), &sealed.file, storage());
             assert_eq!(pairing.err(), Some(Error::TooLarge));
 
             // Contents that storage has already need no upload, whatever the size.
@@ -1338,11 +1345,13 @@ mod tests {
         vault.shared.devices.insert(C.0.to_vec(), record);
 
         let sealed = vault.save(env).unwrap();
-        let early = vault.pairing(env, &sealed.file, storage());
+        let early = vault.pairing(env, Approval::for_tests(&vault), &sealed.file, storage());
         assert_eq!(early.err(), Some(Error::InvalidValue));
         let saved = vault.finish_upload(env, &sealed);
 
-        let pairing = vault.pairing(env, &saved.file, storage()).unwrap();
+        let pairing = vault
+            .pairing(env, Approval::for_tests(&vault), &saved.file, storage())
+            .unwrap();
         assert_eq!(pairing.vault, place().0);
         assert_eq!(pairing.secret.as_bytes(), secret().as_bytes());
         assert_eq!(pairing.storage, storage());
@@ -1375,18 +1384,26 @@ mod tests {
         vault.edit(env, entry(), vec![name("new")]).unwrap();
         let sealed = vault.save(env).unwrap();
         // Storage has the file, but this device has not uploaded the edit.
-        let early = vault.pairing(env, &first.file, storage());
+        let early = vault.pairing(env, Approval::for_tests(&vault), &first.file, storage());
         assert_eq!(early.err(), Some(Error::InvalidValue));
         let second = vault.finish_upload(env, &sealed);
         for stored in [&first.file[..], &second.file[1..], b""] {
-            let changed = vault.pairing(env, stored, storage());
+            let changed = vault.pairing(env, Approval::for_tests(&vault), stored, storage());
             assert_eq!(changed.err(), Some(Error::StorageChanged));
         }
-        assert!(vault.pairing(env, &second.file, storage()).is_ok());
+        assert!(
+            vault
+                .pairing(env, Approval::for_tests(&vault), &second.file, storage())
+                .is_ok()
+        );
 
         // The saved file can be a newer one, with only other notes.
         vault.save(&mut Machine::at(NOW + DAY)).unwrap();
-        assert!(vault.pairing(env, &second.file, storage()).is_ok());
+        assert!(
+            vault
+                .pairing(env, Approval::for_tests(&vault), &second.file, storage())
+                .is_ok()
+        );
     }
 
     #[test]

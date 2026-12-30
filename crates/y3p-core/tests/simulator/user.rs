@@ -5,8 +5,8 @@ use std::rc::Rc;
 use y3p_core::crypto::HashSetting;
 use y3p_core::test_tools::test_snapshot;
 use y3p_core::{
-    Algorithm, ClockCheck, Difference, Edit, EntryId, EntrySummary, EntryType, Error, Here,
-    HistoryField, Kit, KitKind, OtherCopy, OtpSettings, Pick, RevealedVersion, Shared, Vault,
+    Algorithm, Approval, ClockCheck, Difference, Edit, EntryId, EntrySummary, EntryType, Error,
+    Here, HistoryField, Kit, KitKind, OtherCopy, OtpSettings, Pick, RevealedVersion, Shared, Vault,
 };
 
 use crate::client::{NOW, Sync};
@@ -132,7 +132,7 @@ impl World {
                 let password = format!("password {}", self.oracle.edits.len());
                 let setting = HashSetting::LowMemory;
                 self.change(at, "has a new master password".to_owned(), |vault, env| {
-                    vault.change_password(env, &password, setting)
+                    vault.change_password(env, Approval::for_tests(vault), &password, setting)
                 });
                 self.oracle.passwords.push(password);
             }
@@ -538,7 +538,9 @@ impl World {
             KitKind::Strict
         };
         let what = format!("makes a kit: {kind:?}");
-        let kit = self.change(at, what, |vault, env| vault.new_kit(env, kind));
+        let kit = self.change(at, what, |vault, env| {
+            vault.new_kit(env, Approval::for_tests(vault), kind)
+        });
         let code = match kit.kit {
             Kit::Normal(code) => Some(*code.as_bytes()),
             Kit::Strict(_) => None,

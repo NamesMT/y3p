@@ -3,7 +3,7 @@ import type { Store } from '../store/save'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { expect, it } from 'vitest'
 import { copyVault } from '../keys/copy'
-import { rowOf } from '../store/testing'
+import { ownerOf, rowOf } from '../store/testing'
 import { shows } from '../vault/operations'
 import { CLOCK } from '../vault/unlock'
 import { rewriteCopies } from './copies'
@@ -154,7 +154,7 @@ it('rewrites the database and earlier files after a rollback across a password c
     secretKey: vault.secretKey(),
   })
   vault.confirmSaved(row)
-  vault.changePassword(next, 'lowMemory')
+  vault.changePassword(ownerOf(vault, 'original password'), next, 'lowMemory')
   const taken = {
     ...row,
     ...vault.seal(row),

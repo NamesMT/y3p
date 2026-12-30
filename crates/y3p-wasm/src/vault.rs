@@ -3,8 +3,8 @@
 use js_sys::Uint8Array;
 use wasm_bindgen::prelude::*;
 use y3p_core::{
-    DeviceId, EntryId, NewVault, Restored, Stamp, UploadCheck, VaultId, open_local, seal_local,
-    write_pairing, write_storage_update,
+    Approval, DeviceId, EntryId, NewVault, Restored, Stamp, UploadCheck, VaultId, open_local,
+    seal_local, write_pairing, write_storage_update,
 };
 
 use crate::host::Host;
@@ -18,6 +18,13 @@ use crate::{Pairing, Result, tagged};
 
 #[wasm_bindgen]
 pub struct Vault(pub(crate) y3p_core::Vault);
+
+impl Vault {
+    fn approve(&self, credential: &Credential, old: Option<&Uint8Array>) -> Result<Approval> {
+        let old = old.map(local_file).transpose()?;
+        Ok(self.0.approve(credential.get(), old.as_deref())?)
+    }
+}
 
 #[wasm_bindgen]
 pub struct Round(y3p_core::Round);
@@ -234,15 +241,37 @@ impl Vault {
         Ok(self.0.rename_device(&Host, &text(name)?)?)
     }
 
+    /// Only checks. `credential` and `old` are those of `Vault::approve`, here and below.
+    #[wasm_bindgen(js_name = approve)]
+    pub fn check_approval(&self, credential: &Credential, old: Option<Uint8Array>) -> Result<()> {
+        self.approve(credential, old.as_ref()).map(|_| ())
+    }
+
     #[wasm_bindgen(js_name = changePassword)]
-    pub fn change_password(&mut self, password: &Uint8Array, setting: HashSetting) -> Result<()> {
+    pub fn change_password(
+        &mut self,
+        credential: &Credential,
+        old: Option<Uint8Array>,
+        password: &Uint8Array,
+        setting: HashSetting,
+    ) -> Result<()> {
         let (password, setting) = (text(password)?, setting.read()?);
-        Ok(self.0.change_password(&mut Host, &password, setting)?)
+        let approval = self.approve(credential, old.as_ref())?;
+        Ok(self
+            .0
+            .change_password(&mut Host, approval, &password, setting)?)
     }
 
     #[wasm_bindgen(js_name = newKit, unchecked_return_type = "NewKit")]
-    pub fn new_kit(&mut self, kind: KitKind) -> Result<JsValue> {
-        let kit = self.0.new_kit(&mut Host, kind.read()?)?;
+    pub fn new_kit(
+        &mut self,
+        credential: &Credential,
+        old: Option<Uint8Array>,
+        kind: KitKind,
+    ) -> Result<JsValue> {
+        let kind = kind.read()?;
+        let approval = self.approve(credential, old.as_ref())?;
+        let kit = self.0.new_kit(&mut Host, approval, kind)?;
         Ok(output::new_kit(&kit))
     }
 
@@ -468,8 +497,16 @@ impl Vault {
     }
 
     #[wasm_bindgen(unchecked_return_type = "CodeWithPassword")]
-    pub fn pairing(&self, stored: &Uint8Array, storage: Storage) -> Result<JsValue> {
-        let pairing = self.0.pairing(&Host, &stored_file(stored)?, storage.0)?;
+    pub fn pairing(
+        &self,
+        credential: &Credential,
+        old: Option<Uint8Array>,
+        stored: &Uint8Array,
+        storage: Storage,
+    ) -> Result<JsValue> {
+        let stored = stored_file(stored)?;
+        let approval = self.approve(credential, old.as_ref())?;
+        let pairing = self.0.pairing(&Host, approval, &stored, storage.0)?;
         let code = write_pairing(&mut Host, &pairing)?;
         Ok(output::code_with_password(code))
     }
@@ -482,7 +519,13 @@ impl Vault {
     }
 
     #[wasm_bindgen(js_name = writeStorageUpdate, unchecked_return_type = "CodeWithPassword")]
-    pub fn write_storage_update(&self, storage: Storage) -> Result<JsValue> {
+    pub fn write_storage_update(
+        &self,
+        credential: &Credential,
+        old: Option<Uint8Array>,
+        storage: Storage,
+    ) -> Result<JsValue> {
+        let _ = self.approve(credential, old.as_ref())?;
         let (id, key) = (self.0.id(), self.0.key());
         let code = write_storage_update(&mut Host, id, key, &storage.0)?;
         Ok(output::code_with_password(code))

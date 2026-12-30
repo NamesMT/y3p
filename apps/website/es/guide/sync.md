@@ -68,7 +68,7 @@ Necesitas el **kit de recuperación más reciente** de la bóveda. Un kit normal
 2. [Instala y3p](./start.md) en un nuevo dispositivo. En la primera página, pulsa **Unirse a una bóveda sincronizada**.
 3. Elige **Con el kit de recuperación** y pulsa **Continuar**. Elige dónde está la bóveda, rellena lo que pide y3p o inicia sesión, y pulsa **Continuar** otra vez.
 4. Escribe el **Código del kit** y pulsa **Unirse**. Con un kit estricto, y3p te pide después también la contraseña maestra.
-5. Si olvidaste la contraseña maestra, pon una nueva en **Configuración → Copia de seguridad y recuperación → Cambiar contraseña**.
+5. Si olvidaste la contraseña maestra, bloquea la bóveda y pulsa **Usar el código del kit de recuperación** en la pantalla de bloqueo. Con un kit normal, y3p pide después una contraseña nueva.
 6. [Quita el dispositivo perdido](#remove-a-device).
 
 También puedes [restaurar una copia de seguridad](./backup.md#restore), con el kit que tenía la bóveda cuando la exportaste.

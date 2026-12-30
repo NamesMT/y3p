@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { expect } from 'vitest'
-import { answer, chooseFile, closed, confirm, DIALOG, exportTo, fill, goToSettings, hasTitle, inVersion, nav, press, readKit, rest, setPassword, show, shows, text, unlockWith } from '../daily-help'
+import { answer, chooseFile, closed, confirm, DIALOG, exportTo, fill, goToSettings, hasTitle, inVersion, isOwner, nav, press, readKit, rest, setPassword, show, shows, text, unlockWith } from '../daily-help'
 import { newVault, stateOf, valuesOf } from './model'
 import { MARK } from './world'
 
@@ -994,6 +994,7 @@ export class User {
     const page = await this.at(vault)
     await goToSettings(page, 'Backup and recovery')
     await press(page, 'Change password')
+    await isOwner(page, vault.password)
     await press(page, 'I just want another one')
     await press(page, 'Continue')
     await setPassword(page, next)
@@ -1018,6 +1019,7 @@ export class User {
     await goToSettings(page, 'Backup and recovery')
     if (old) {
       await press(page, 'Make a new kit')
+      await isOwner(page, vault.password)
       await press(page, 'I just want another one')
       await press(page, isStrict ? 'Strict' : 'Normal · recommended')
       await press(page, 'Continue')
@@ -1028,6 +1030,7 @@ export class User {
     }
     else {
       await press(page, 'Save a recovery kit')
+      await isOwner(page, vault.password)
       await hasTitle(page, 'Choose a recovery kit')
       await press(page, isStrict ? 'Strict' : 'Normal · recommended')
       await press(page, 'Show my kit')
@@ -1350,6 +1353,7 @@ export class User {
     const page = await this.at(from)
     await goToSettings(page, 'Backup and recovery')
     await press(page, 'Change password')
+    await isOwner(page, from.password)
     await press(page, 'Someone may know it')
     await press(page, 'Continue')
     await press(page, 'Copy everything to a new vault')

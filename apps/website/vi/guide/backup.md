@@ -47,7 +47,7 @@ Nếu y3p đã có sẵn một kho trên thiết bị đó, **Khôi phục bản
 
 Không ai đặt lại được mật khẩu cho bạn. Những cách này vẫn có thể giúp:
 
-- **Kho vẫn đang mở trên một thiết bị của bạn:** nhấn **Đổi mật khẩu** ở đó, trong **Cài đặt → Sao lưu và khôi phục**. Mục này không hỏi mật khẩu cũ.
+- **Kho vẫn đang mở trên một thiết bị của bạn:** nhấn **Đổi mật khẩu** ở đó, trong **Cài đặt → Sao lưu và khôi phục**. Khi y3p hỏi mật khẩu cũ, nhấn **Sao chép mọi thứ sang kho mới**.
 - **Kho đang bị khóa, và bạn có bộ khôi phục mới nhất (loại thường):** nhấn **Dùng mã của bộ khôi phục** trên màn hình khóa.
 - **Bạn có bản sao lưu và bộ khôi phục thường của nó:** hãy [khôi phục](#restore) trên thiết bị khác hoặc trong một hồ sơ trình duyệt khác. Ở nơi vẫn còn kho, y3p sẽ hỏi mật khẩu của kho đó trước.
 

@@ -63,7 +63,7 @@ pub enum Report {
     ///
     /// The date is about right, not exact. The client shows this while the vault is still
     /// unlocked. It asks for the new password, or offers to set another one
-    /// ([`Vault::change_password`] does not need the old one). Until one of these has
+    /// ([`Vault::approve`] takes what opens the kept file). Until one of these has
     /// worked, it keeps the saved file from before the round. Then it writes its earlier
     /// copies again: see [`Vault::rewrite_copy`].
     PasswordChanged { device: DeviceId, date_ms: u64 },
@@ -752,9 +752,9 @@ mod tests {
     };
     use crate::vault::uploads::FinishedUpload;
     use crate::{
-        Answer, Answers, ClockReport, DeviceId, Edit, Entry, EntryId, EntryType, Env, Error, Field,
-        HistoryField, KitKind, Known, NewHeader, Saved, SavedState, Shared, Slots, StoredFile,
-        Upload, UploadNeed, Vault, VaultId, content_digest, seal_file, unwrap_recovery,
+        Answer, Answers, Approval, ClockReport, DeviceId, Edit, Entry, EntryId, EntryType, Env,
+        Error, Field, HistoryField, KitKind, Known, NewHeader, Saved, SavedState, Shared, Slots,
+        StoredFile, Upload, UploadNeed, Vault, VaultId, content_digest, seal_file, unwrap_recovery,
     };
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -906,8 +906,12 @@ mod tests {
             vault.edit(env, id, vec![password(text)]).unwrap();
             vault.edit(env, id, vec![name(text)]).unwrap();
             vault.rename_vault(env, text).unwrap();
-            vault.change_password(env, text, setting).unwrap();
-            vault.new_kit(env, KitKind::Strict).unwrap();
+            vault
+                .change_password(env, Approval::for_tests(vault), text, setting)
+                .unwrap();
+            vault
+                .new_kit(env, Approval::for_tests(vault), KitKind::Strict)
+                .unwrap();
             world.upload(vault);
         }
         let (slots, kit) = (b.slots.clone(), b.kit());

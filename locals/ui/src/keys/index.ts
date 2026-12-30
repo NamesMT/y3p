@@ -1,3 +1,4 @@
+export { default as AskPassword } from './AskPassword.vue'
 export { default as ChangeKit } from './ChangeKit.vue'
 export { default as ChangePassword } from './ChangePassword.vue'
 export type { CopiedVault } from './copied'

@@ -29,7 +29,7 @@ const emit = defineEmits<{
   confirm: [typed: string, password: string | null]
   /** Read that there is no kit any more */
   seen: []
-  /** A new password or kit, which needs no old one */
+  /** Sets a new password or kit instead. The old password is enough for that. */
   another: []
   later: []
 }>()

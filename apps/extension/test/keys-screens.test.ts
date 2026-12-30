@@ -5,7 +5,7 @@ import path from 'node:path'
 import { launch } from '@local/browser-tests'
 import { describe, expect, it, onTestFinished } from 'vitest'
 import { filmOf, LINK, pngOf } from './codes'
-import { chooseFile, confirm, exportTo, fill, goToSettings, hasTitle, openPopup, prepare, press, readKit, setPassword, shows, text, unlockWith } from './daily-help'
+import { chooseFile, confirm, exportTo, fill, goToSettings, hasTitle, isOwner, openPopup, prepare, press, readKit, setPassword, shows, text, unlockWith } from './daily-help'
 import { profileFolder } from './store-help'
 import { add, lock, PASSWORD, SETUP_KEY, testWorker, unlock } from './vault-help'
 
@@ -59,6 +59,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     const { page } = opened
     await press(page, 'Back up now')
     await press(page, 'Save a recovery kit')
+    await isOwner(page)
     await hasTitle(page, 'Choose a recovery kit')
     await press(page, kind)
     await press(page, 'Show my kit')
@@ -127,6 +128,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     const { page } = await withEntries()
     await press(page, 'Back up now')
     await press(page, 'Save a recovery kit')
+    await isOwner(page)
     await press(page, 'Show my kit')
     const { id, code } = await readKit(page)
     await page.eval(() => new BroadcastChannel('y3p').postMessage({ lock: 1 }))
@@ -140,6 +142,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await shows(page, `Kit ${id} was made, but you did not confirm that you saved it.`)
     // Also not if the user skips the next one.
     await press(page, 'Save a recovery kit')
+    await isOwner(page)
     await press(page, 'Show my kit')
     await readKit(page)
     await press(page, 'Skip for now')
@@ -153,6 +156,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
   it('replaces a kit, says before it what the old one still opens, and is right about that', async () => {
     const { page, kit, file } = await backedUp('Normal · recommended')
     await press(page, 'Make a new kit')
+    await isOwner(page)
     await hasTitle(page, 'Make a new recovery kit')
     await shows(page, `they still open only with kit ${kit.id}`)
     await press(page, 'I just want another one')
@@ -173,6 +177,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
   it('changes the password, and an old backup still opens with the old one, as it said', async () => {
     const { page, kit, file } = await backedUp('Strict')
     await press(page, 'Change password')
+    await isOwner(page)
     await hasTitle(page, 'Why do you want a new password?')
     await press(page, 'I just want another one')
     await press(page, 'Continue')
@@ -203,6 +208,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await shows(page, 'New code: Half')
     await goToSettings(page, 'Backup and recovery')
     await press(page, 'Change password')
+    await isOwner(page)
     await press(page, 'Someone may know it')
     await press(page, 'Continue')
     await hasTitle(page, 'A new password is not enough')
@@ -254,6 +260,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await shows(page, 'New code: Half')
     await goToSettings(page, 'Backup and recovery')
     await press(page, 'Change password')
+    await isOwner(page)
     await press(page, 'Someone may know it')
     await press(page, 'Continue')
     await press(page, 'Copy everything to a new vault')
@@ -331,6 +338,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     const { page } = await withEntries()
     await press(page, 'Back up now')
     await press(page, 'Save a recovery kit')
+    await isOwner(page)
     await hasTitle(page, 'Choose a recovery kit')
     await press(page, 'Cancel')
     await shows(page, 'Personal is not backed up')

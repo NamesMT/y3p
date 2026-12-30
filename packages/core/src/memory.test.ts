@@ -1,10 +1,10 @@
 import type { Core } from './core'
-import type { Storage } from './types'
+import type { Approval, Storage } from './types'
 import type { Vault } from './vault'
 import { Buffer } from 'node:buffer'
 import { createHmac, hkdfSync } from 'node:crypto'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { CLOCK, codeOf, Device, Files, hex, PASSWORD, SERVER } from './testing'
+import { CLOCK, codeOf, Device, Files, hex, ownerOf, PASSWORD, SERVER } from './testing'
 
 // Each test starts with an instance of its own: its memory never shrinks, so what an earlier one
 // used and gave back would hide what this one uses.
@@ -164,6 +164,9 @@ describe('memory of the core', () => {
       clock: CLOCK,
     })
     const secretKey = secrets.secretKey!
+    const owner = (password: Uint8Array): Approval => ({
+      credential: { type: 'password', password, secretKey },
+    })
     core.unlock({
       ...place(),
       credential: { type: 'password', password: secrets.master!, secretKey },
@@ -182,14 +185,14 @@ describe('memory of the core', () => {
       0xFF,
     ])
     keep('notText', notText)
-    expect(codeOf(() => vault.changePassword(notText, 'lowMemory'))).toBe('InvalidValue')
+    expect(codeOf(() => vault.changePassword(owner(secrets.master!), notText, 'lowMemory'))).toBe('InvalidValue')
     const before = device.saved!
-    vault.changePassword(secrets.newMaster!, 'lowMemory')
-    keep('strictKit', vault.newKit('strict').code)
+    vault.changePassword(owner(secrets.master!), secrets.newMaster!, 'lowMemory')
+    keep('strictKit', vault.newKit(owner(secrets.newMaster!), 'strict').code)
     device.save()
     const storage = new Files()
     storage.upload(device)
-    const paired = vault.pairing(device.saved!.file, s3)
+    const paired = vault.pairing(owner(secrets.newMaster!), device.saved!.file, s3)
     keep('pairingPassword', paired.password)
     keep('pairingPasswordWithoutDash', paired.password.replace('-', ''))
     const pairing = core.readPairing(text(paired.code), text(paired.password))
@@ -197,7 +200,7 @@ describe('memory of the core', () => {
     const credential = { type: 'password', password: secrets.newMaster!, secretKey: pairing } as const
     // Joining uses it up: the client does not have to wipe it.
     const phone = storage.join(core, credential, vault.id(), pairing)
-    const update = vault.writeStorageUpdate({ ...SERVER, deviceCode: words.deviceCode } as Storage)
+    const update = vault.writeStorageUpdate(owner(secrets.newMaster!), { ...SERVER, deviceCode: words.deviceCode } as Storage)
     keep('updatePassword', update.password)
     phone.vault.readStorageUpdate(text(update.code), text(update.password))
     // One round that is finished, one that was refused, and one that nobody used.
@@ -248,7 +251,7 @@ describe('memory of the core', () => {
       opened => opened.seal(last.saved),
       opened => opened.checkBeforeUpload(file),
       opened => opened.prepareRound(storage.all(), null),
-      opened => opened.pairing(file, s3),
+      opened => opened.pairing(owner(secrets.newMaster!), file, s3),
       opened => opened.openCopy(file).reveal(id, 'password'),
       opened => opened.rewriteCopy(file),
       opened => opened.changedSince(opened.markOf(file)),
@@ -582,7 +585,7 @@ describe('memory of JavaScript', () => {
       }) as never)
 
     watch(make)
-    const { code, password } = vault.writeStorageUpdate(storage)
+    const { code, password } = vault.writeStorageUpdate(ownerOf(vault), storage)
     expect(copy).toEqual(new Uint8Array(login.length))
     expect(vault.readStorageUpdate(toUtf8(code), toUtf8(password))).toEqual(storage)
 
@@ -592,7 +595,7 @@ describe('memory of JavaScript', () => {
       // eslint-disable-next-line no-throw-literal
       throw 'OutOfMemory'
     })
-    expect(codeOf(() => vault.writeStorageUpdate(storage))).toBe('OutOfMemory')
+    expect(codeOf(() => vault.writeStorageUpdate(ownerOf(vault), storage))).toBe('OutOfMemory')
     expect(copy).toEqual(new Uint8Array(login.length))
   })
 
@@ -601,7 +604,7 @@ describe('memory of JavaScript', () => {
     const secret = 'secret-of-the-bucket'
     const encode = vi.spyOn(TextEncoder.prototype, 'encode')
     try {
-      expect(codeOf(() => vault.writeStorageUpdate({
+      expect(codeOf(() => vault.writeStorageUpdate(ownerOf(vault), {
         type: 's3',
         address: 'https://s3.example',
         region: 'eu',

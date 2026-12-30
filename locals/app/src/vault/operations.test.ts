@@ -112,6 +112,7 @@ it('rewrites the replaced file and counts unreadable copies after a new password
     vault,
     found: rowOf({
       ...vault.seal(null),
+      secretKey: vault.secretKey(),
       passwordSet: 4,
     }),
     store: {
@@ -119,7 +120,9 @@ it('rewrites the replaced file and counts unreadable copies after a new password
     },
     changes,
   } as unknown as Saving
-  expect(await edits.changePassword(saving, toUtf8('another password'), 'change')).toBe(2)
+  expect(await edits.changePassword(saving, {
+    password: toUtf8('invented words'),
+  }, toUtf8('another password'), 'change')).toBe(2)
   expect(changes).toEqual({
     row: { passwordSet: 5, passwordId: 'change' },
     copies: [

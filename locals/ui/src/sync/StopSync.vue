@@ -8,9 +8,11 @@ import { Button, Notice, RadioCard, RadioCards } from '../parts'
 import { cloudOf } from './clouds'
 
 /** Ends sync, here or for all devices. The vault on this computer always stays. */
-const { storage, working } = defineProps<{
+const { storage, working, first = 'here' } = defineProps<{
   vault: string
   storage: StorageType
+  /** What is chosen at the start */
+  first?: 'here' | 'everywhere' | 'delete'
   /** There is no saved kit with an export of its own. */
   notBackedUp?: boolean
   /** Where the vault was before, if its files are still there */
@@ -20,7 +22,7 @@ const { storage, working } = defineProps<{
 }>()
 const emit = defineEmits<{ stop: [how: 'here' | 'everywhere' | 'delete'], cancel: [] }>()
 
-const how = ref<'here' | 'everywhere' | 'delete'>('here')
+const how = ref<'here' | 'everywhere' | 'delete'>(first)
 const cloud = computed(() => cloudOf(storage))
 function stop() {
   if (!working)

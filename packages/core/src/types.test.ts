@@ -81,7 +81,7 @@ describe('types', () => {
     expectTypeOf<Extract<Credential, { type: 'password' }>['password']>().toEqualTypeOf<Uint8Array>()
     expectTypeOf<Extract<Edit, { type: 'password' }>['value']>().toEqualTypeOf<Uint8Array>()
     expectTypeOf<Parameters<Core['createVault']>[0]['password']>().toEqualTypeOf<Uint8Array>()
-    expectTypeOf<Vault['changePassword']>().parameter(0).toEqualTypeOf<Uint8Array>()
+    expectTypeOf<Vault['changePassword']>().parameter(1).toEqualTypeOf<Uint8Array>()
     expectTypeOf<Core['readSetupKey']>().toEqualTypeOf<(text: Uint8Array) => Uint8Array<ArrayBuffer>>()
   })
 

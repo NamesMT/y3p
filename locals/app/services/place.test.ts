@@ -7,6 +7,7 @@ import { FakeS3 } from '@local/sync-lab/fake-s3'
 import { startServer } from '@local/sync-lab/services'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterAll, beforeAll, expect, it, vi } from 'vitest'
+import { ownerOf } from '../src/store/testing'
 import { devicesOf, removeDevices, stopEverywhere } from '../src/sync/devices'
 import { Joining } from '../src/sync/join'
 import { isReadBack, setPlace, startSync } from '../src/sync/merge'
@@ -57,7 +58,7 @@ async function joined(from: Device): Promise<Device> {
   const own = await storageOf(place, vault).get(device)
   const deviceCode = newSecret()
   await addCode(place, vault, deviceCode, null)
-  const { code, password } = await from.edit(vault => vault.pairing(own!.bytes, { type: 'server', address: place.address, deviceCode }))
+  const { code, password } = await from.edit(vault => vault.pairing(ownerOf(vault, PASSWORD), own!.bytes, { type: 'server', address: place.address, deviceCode }))
   const joining = new Joining(core, {
     type: 'pairing',
     code: toUtf8(code),
@@ -137,7 +138,9 @@ function moving(device: Device) {
   }
 }
 async function followed(device: Device, by: Device) {
-  const made = await updateCode(moving(by), device.row.deviceId.toHex())
+  const made = await updateCode(moving(by), device.row.deviceId.toHex(), {
+    password: toUtf8(PASSWORD),
+  })
   if (made.type !== 'code')
     throw new Error(made.type)
   return await follow(moving(device), toUtf8(made.code), toUtf8(made.password))
@@ -157,7 +160,9 @@ it('moves to another server, and the others follow with a code each', async () =
     await b.add('from b')
     expect(await b.sync()).toMatchObject({ type: 'stopped', why: 'moved' })
     // The code is for one device only.
-    const made = await updateCode(moving(a), 'b0b0b0b0b0b0b0b0')
+    const made = await updateCode(moving(a), 'b0b0b0b0b0b0b0b0', {
+      password: toUtf8(PASSWORD),
+    })
     if (made.type !== 'code')
       throw new Error(made.type)
     await expect(follow(moving(b), toUtf8(made.code), toUtf8(made.password))).rejects.toThrow('code')
@@ -277,7 +282,7 @@ async function thiefAdds(stolen: Device, entry: string) {
   const own = await storageOf(place, vault).get(id)
   const deviceCode = newSecret()
   await addCode(place, vault, deviceCode, null)
-  const { code, password } = await stolen.edit(vault => vault.pairing(own!.bytes, { type: 'server', address: place.address, deviceCode }))
+  const { code, password } = await stolen.edit(vault => vault.pairing(ownerOf(vault, PASSWORD), own!.bytes, { type: 'server', address: place.address, deviceCode }))
   const made = await new Joining(core, {
     type: 'pairing',
     code: toUtf8(code),

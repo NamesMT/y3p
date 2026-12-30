@@ -1,5 +1,5 @@
 import type { StoreProblemView } from '@local/ui'
-import type { Bytes, Core, Credential, NewDevice, Vault } from '@y3p/core'
+import type { Approval, Bytes, Core, NewDevice, Vault } from '@y3p/core'
 import type { Mark, Problem } from '../store/compare'
 import type { Draft } from '../store/database'
 import type { Changes, Store } from '../store/save'
@@ -77,7 +77,7 @@ export async function readableCopies(core: Core, store: Store, number: number): 
   return { copies, isDamaged: copies.length < all.length }
 }
 
-export function credentialOf(typed: Typed, row?: Row): Credential {
+export function credentialOf(typed: Typed, row?: Row): Approval['credential'] {
   if ('kit' in typed)
     return { type: 'kit', code: typed.kit, password: typed.password }
   if (!row)
@@ -154,6 +154,10 @@ export function prepareRestore(core: Core, file: Uint8Array, typed: Typed) {
   copy.wipe()
   return {
     vault,
+    /** Approves the new password that has to follow. */
+    kit: supplied === 'normal'
+      ? (typed as { kit: Uint8Array }).kit.slice()
+      : null,
     // A strict kit still works with the password after switching to a normal kit.
     kitSaved: kit && kit.kind === supplied
       ? kit.id

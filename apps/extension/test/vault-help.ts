@@ -135,6 +135,12 @@ export async function saveForm(page: Page, number: number, name: string): Promis
 }
 
 /** With its draft. */
+export function changePassword(page: Page, number: number, next: string, old = PASSWORD): Promise<number | null> {
+  return page.eval((number, next, old) => vaults.run(number, 'changePassword', {
+    password: modules.toUtf8(old),
+  }, modules.toUtf8(next)), number, next, old)
+}
+
 export async function add(page: Page, number: number, name: string): Promise<string> {
   await putDraft(page, number, name)
   return (await saveForm(page, number, name))!

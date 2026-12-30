@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Sync } from '../useSync'
 import type { Vaults } from '../vault/client'
-import { AddDevice, ConfirmAccess, ConnectSync, Devices, GoingEntries, JoinVault, MoveSync, StopSync, UpdateCodes, whereText } from '@local/ui'
+import { AddDevice, AskPassword, ConfirmAccess, ConnectSync, Devices, GoingEntries, JoinVault, MoveSync, StopSync, UpdateCodes, whereText } from '@local/ui'
 import { computed, useTemplateRef } from 'vue'
 import { platform } from '../platform'
 import { clouds } from '../sync/sign-in'
@@ -29,8 +29,16 @@ const kit = computed(() => step.value?.type === 'access'
 </script>
 
 <template>
+  <AskPassword
+    v-if="step?.type === 'ask'"
+    :vault="step.name"
+    :working="working"
+    :problem="problem?.text"
+    @check="sync.checkOwner"
+    @cancel="sync.leave"
+  />
   <ConnectSync
-    v-if="step?.type === 'connect'"
+    v-else-if="step?.type === 'connect'"
     :key="step.number"
     :vault="step.name"
     :from="step.from"
@@ -127,6 +135,7 @@ const kit = computed(() => step.value?.type === 'access'
   />
   <StopSync
     v-else-if="step?.type === 'stop'"
+    :first="step.how"
     :vault="step.name"
     :storage="step.storage"
     :not-backed-up="!isBackedUp"

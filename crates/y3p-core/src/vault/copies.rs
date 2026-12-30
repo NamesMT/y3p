@@ -221,8 +221,8 @@ mod tests {
         with_password,
     };
     use crate::{
-        ClockReport, Credential, Edit, EntryId, EntryType, Error, Field, HistoryField, Kit,
-        KitKind, NewHeader, Pick, Report, Shared, Vault, VaultId, fingerprint, open_file,
+        Approval, ClockReport, Credential, Edit, EntryId, EntryType, Error, Field, HistoryField,
+        Kit, KitKind, NewHeader, Pick, Report, Shared, Vault, VaultId, fingerprint, open_file,
         read_header, seal_file,
     };
     #[cfg(target_arch = "wasm32")]
@@ -261,9 +261,18 @@ mod tests {
 
         let mut vault = example();
         vault
-            .change_password(env, NEW, HashSetting::LowMemory)
+            .change_password(
+                env,
+                Approval::for_tests(&vault),
+                NEW,
+                HashSetting::LowMemory,
+            )
             .unwrap();
-        let Kit::Normal(new_code) = vault.new_kit(env, KitKind::Normal).unwrap().kit else {
+        let Kit::Normal(new_code) = vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+            .unwrap()
+            .kit
+        else {
             panic!("another kind of kit");
         };
         let copy = rewritten(&vault, &old);
@@ -274,7 +283,9 @@ mod tests {
         assert_eq!(try_with(&copy, Credential::Recovery(&new_code)), None);
 
         // A strict kit: no code opens it alone.
-        vault.new_kit(env, KitKind::Strict).unwrap();
+        vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+            .unwrap();
         for file in [&old, &copy] {
             let copy = rewritten(&vault, file);
             for code in [&code(), &new_code] {
@@ -294,22 +305,57 @@ mod tests {
         let of = |vault: &Vault| vault.old_slots(&old).unwrap();
         assert_eq!(of(&laptop), OldSlots::default());
         laptop
-            .change_password(&mut world.env, NEW, HashSetting::LowMemory)
+            .change_password(
+                &mut world.env,
+                Approval::for_tests(&laptop),
+                NEW,
+                HashSetting::LowMemory,
+            )
             .unwrap();
         let only = |password, kit| OldSlots { password, kit };
         assert_eq!(of(&laptop), only(true, false));
-        laptop.new_kit(&mut world.env, KitKind::Normal).unwrap();
+        laptop
+            .new_kit(
+                &mut world.env,
+                Approval::for_tests(&laptop),
+                KitKind::Normal,
+            )
+            .unwrap();
         assert_eq!(of(&laptop), only(true, true));
 
         // A file from before there was a kit opens with none.
-        laptop.new_kit(&mut world.env, KitKind::Strict).unwrap();
+        laptop
+            .new_kit(
+                &mut world.env,
+                Approval::for_tests(&laptop),
+                KitKind::Strict,
+            )
+            .unwrap();
         let before = world.upload(&mut laptop).file;
-        laptop.new_kit(&mut world.env, KitKind::Strict).unwrap();
+        laptop
+            .new_kit(
+                &mut world.env,
+                Approval::for_tests(&laptop),
+                KitKind::Strict,
+            )
+            .unwrap();
         assert_eq!(laptop.old_slots(&before), Ok(only(false, false)));
-        laptop.new_kit(&mut world.env, KitKind::Normal).unwrap();
+        laptop
+            .new_kit(
+                &mut world.env,
+                Approval::for_tests(&laptop),
+                KitKind::Normal,
+            )
+            .unwrap();
         assert_eq!(laptop.old_slots(&before), Ok(only(false, false)));
         let normal = world.upload(&mut laptop).file;
-        laptop.new_kit(&mut world.env, KitKind::Strict).unwrap();
+        laptop
+            .new_kit(
+                &mut world.env,
+                Approval::for_tests(&laptop),
+                KitKind::Strict,
+            )
+            .unwrap();
         assert_eq!(laptop.old_slots(&normal), Ok(only(false, true)));
 
         let other = Other::new(B, 1).file_for(1, VaultId([9; 16]), &key());
@@ -323,9 +369,16 @@ mod tests {
         let mut phone = world.join();
         let env = &mut world.env;
         phone
-            .change_password(env, NEW, HashSetting::LowMemory)
+            .change_password(
+                env,
+                Approval::for_tests(&phone),
+                NEW,
+                HashSetting::LowMemory,
+            )
             .unwrap();
-        phone.new_kit(env, KitKind::Normal).unwrap();
+        phone
+            .new_kit(env, Approval::for_tests(&phone), KitKind::Normal)
+            .unwrap();
         world.upload(&mut phone);
         let reports = world.sync(&mut vault);
         assert!(matches!(
@@ -610,7 +663,9 @@ mod tests {
             let env = &mut world.env;
             vault.rename_vault(env, "Other").unwrap();
             vault.rename_device(env, "Other").unwrap();
-            vault.new_kit(env, KitKind::Strict).unwrap();
+            vault
+                .new_kit(env, Approval::for_tests(vault), KitKind::Strict)
+                .unwrap();
         });
         assert_eq!(found, others(0));
     }

@@ -663,7 +663,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await press(page, 'Create vault')
     await hasTitle(page, 'Everything was copied')
     await press(page, 'Save a recovery kit')
-    await hasTitle(page, 'Choose a recovery kit')
+    await hasTitle(page, 'Is it you?')
     await press(page, 'Cancel')
     await press(page, 'Not now')
     await shows(page, 'Shop')

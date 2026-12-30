@@ -68,7 +68,7 @@ Você precisa do **kit de recuperação mais recente** do cofre. Um kit normal b
 2. [Instale o y3p](./start.md) em um novo dispositivo. Na primeira página, clique em **Entrar em um cofre sincronizado**.
 3. Escolha **Com o kit de recuperação** e clique em **Continuar**. Escolha onde o cofre está, preencha o que o y3p pedir ou faça login e clique em **Continuar** novamente.
 4. Digite o **Código do kit** e clique em **Entrar**. Com um kit estrito, o y3p pede então a senha mestra também.
-5. Se você esqueceu a senha mestra, defina uma nova em **Configurações → Backup e recuperação → Mudar senha**.
+5. Se você esqueceu a senha mestra, bloqueie o cofre e clique em **Usar o código do kit de recuperação** na tela de bloqueio. Com um kit normal, o y3p pede depois uma nova senha.
 6. [Remova o dispositivo perdido](#remove-a-device).
 
 Você também pode [restaurar um backup](./backup.md#restore), com o kit da época dele.

@@ -4,9 +4,9 @@ import type { Proxy } from './proxy'
 import { launch } from '@local/browser-tests'
 import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, expect, it } from 'vitest'
-import { closePopup, fill, goToSettings, hasTitle, nav, openPopup, placeOf, press, shows, text, unlockWith } from './daily-help'
+import { closePopup, fill, goToSettings, hasTitle, isOwner, nav, openPopup, placeOf, press, shows, text, unlockWith } from './daily-help'
 import { startProxy } from './proxy'
-import { add, create, openApp, PASSWORD } from './vault-help'
+import { add, changePassword, create, openApp, PASSWORD } from './vault-help'
 
 // Sync as two people see it at two computers: only by what stands on the pages, against our real server.
 
@@ -70,6 +70,7 @@ async function pairingOn(page: Page): Promise<{ code: string, password: string }
 /** To the page with the address and the invite */
 async function toServer(page: Page): Promise<void> {
   await press(page, 'Set up sync')
+  await isOwner(page)
   await hasTitle(page, 'Sync this vault')
   await press(page, 'Continue')
   await hasTitle(page, 'Connect a y3p server')
@@ -179,11 +180,13 @@ it('shows what the other computer added, and how sync goes', async () => {
 
 it('counts the synced copy once the saved kit opens it', async () => {
   await shows(laptop, 'Not backed up')
-  const newKit = (kind: 'normal' | 'strict') => app.eval(async (kind) => {
-    const { kit } = await vaults.run(1, 'newKit', kind)
+  const newKit = (kind: 'normal' | 'strict') => app.eval(async (kind, password) => {
+    const { kit } = await vaults.run(1, 'newKit', {
+      password: modules.toUtf8(password),
+    }, kind)
     await vaults.run(1, 'confirmKit', kit.id)
     return kit.code
-  }, kind)
+  }, kind, PASSWORD)
   await newKit('normal')
   await shows(laptop, 'Your kit opens the synced copy')
   // The user of the other computer has not shown that they have this kit.
@@ -215,7 +218,7 @@ it('says what sync found until the user has read it', async () => {
 })
 
 it('asks for a master password that was changed elsewhere', async () => {
-  await app.eval(password => vaults.run(1, 'changePassword', modules.toUtf8(password)), CHANGED)
+  await changePassword(app, 1, CHANGED)
   await shows(desktop, 'The master password was changed on another device')
   const popup = await openPopup(second, desktop)
   await press(popup, 'Confirm the new master password')
@@ -247,6 +250,7 @@ it('asks for a master password that was changed elsewhere', async () => {
 
 it('joins with a strict kit, which needs the password too', async () => {
   await press(laptop, 'Add a device')
+  await isOwner(laptop, CHANGED)
   const { code, password } = await pairingOn(laptop)
   await press(laptop, 'Done')
   third = await launch({
@@ -291,6 +295,7 @@ it('moves to another storage, and the other computer follows with a code', async
   const invite = await other.invite()
   await goToSettings(laptop, 'Sync')
   await press(laptop, 'Move or change access')
+  await isOwner(laptop, CHANGED)
   await hasTitle(laptop, 'Move or change access')
   await press(laptop, 'Continue')
   await hasTitle(laptop, 'Where to move')
@@ -338,7 +343,7 @@ it('moves to another storage, and the other computer follows with a code', async
 })
 
 it('stops on this device only, and still asks for a new password', async () => {
-  await app.eval(password => vaults.run(1, 'changePassword', modules.toUtf8(password)), PASSWORD)
+  await changePassword(app, 1, PASSWORD, CHANGED)
   await shows(desktop, 'The master password was changed on another device')
   await goToSettings(desktop, 'Sync')
   await press(desktop, 'Stop syncing')
@@ -357,6 +362,14 @@ it('stops everywhere, and deletes what is stored', async () => {
   await goToSettings(laptop, 'Sync')
   await press(laptop, 'Stop syncing')
   await press(laptop, 'On all devices, and delete the files')
+  await press(laptop, 'Stop and delete')
+  await isOwner(laptop, 'not the password')
+  await shows(laptop, 'This is not the master password of this vault.')
+  await other.kill()
+  await isOwner(laptop)
+  // The same is still chosen for the next try.
+  await shows(laptop, 'Sync is still on')
+  await other.start()
   await press(laptop, 'Stop and delete')
   await shows(laptop, 'is only on this device.')
   expect(await app.eval(() => vaults.entries(1).value.length)).toBe(5)

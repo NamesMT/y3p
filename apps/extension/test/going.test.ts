@@ -26,8 +26,13 @@ beforeAll(async () => {
   await create(app, 'Home')
   for (let i = 0; i < 39; i++)
     await add(app, 1, `Entry ${i}`)
-  await app.eval((address, invite) => vaults.connect(1, { type: 'server', address, invite }, 'first'), server.address, await server.invite())
-  const made = await app.eval(() => vaults.pairing(1))
+  const made = await app.eval(async (address, invite, password) => {
+    const typed = () => ({
+      password: modules.toUtf8(password),
+    })
+    await vaults.connect(1, { type: 'server', address, invite }, 'first', typed())
+    return await vaults.pairing(1, typed())
+  }, server.address, await server.invite(), PASSWORD)
   if (made.type !== 'code')
     throw new Error(made.type)
   desktop = await openApp(second)

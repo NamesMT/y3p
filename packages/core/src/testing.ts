@@ -1,5 +1,5 @@
 import type { Core } from './core'
-import type { ClockReport, Credential, Report, Saved, SavedState, Storage, StoredFile } from './types'
+import type { Approval, ClockReport, Credential, Report, Saved, SavedState, Storage, StoredFile } from './types'
 import type { Pairing, Vault } from './vault'
 import { Buffer } from 'node:buffer'
 import { hkdfSync } from 'node:crypto'
@@ -31,6 +31,17 @@ export function codeOf(run: () => unknown): unknown {
       : error
   }
   return undefined
+}
+
+/** What the owner of a vault types for a sensitive change. */
+export function ownerOf(vault: Vault, password = PASSWORD): Approval {
+  return {
+    credential: {
+      type: 'password',
+      password: toUtf8(password),
+      secretKey: vault.secretKey(),
+    },
+  }
 }
 
 /** Changes a file as somebody can who has the vault key ("Vault file" in `spec/format.md`). */

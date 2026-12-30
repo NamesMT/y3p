@@ -7,6 +7,7 @@ import { Buffer } from 'node:buffer'
 import { fail, FakeS3 } from '@local/sync-lab/fake-s3'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
+import { ownerOf } from '../store/testing'
 import { CLOCK } from '../vault/unlock'
 import { syncCalls } from './calls'
 import { removeDevices } from './devices'
@@ -95,7 +96,7 @@ async function joined(from: Device): Promise<Device> {
   await from.sync()
   const { place, vault, device } = (await from.save(startSync))!
   const own = await storageOf(place, vault).get(device)
-  const { code, password } = await from.edit(vault => vault.pairing(own!.bytes, {
+  const { code, password } = await from.edit(vault => vault.pairing(ownerOf(vault), own!.bytes, {
     type: 's3',
     ...placeIn(old).settings,
   }))
@@ -113,7 +114,9 @@ async function joined(from: Device): Promise<Device> {
   return device2
 }
 async function followed(device: Device, by: Device): Promise<Synced> {
-  const made = await updateCode(moving(by), null)
+  const made = await updateCode(moving(by), null, {
+    password: toUtf8(PASSWORD),
+  })
   if (made.type !== 'code')
     throw new Error(made.type)
   return await follow(moving(device), toUtf8(made.code), toUtf8(made.password))
@@ -419,7 +422,9 @@ it('takes a new key, and gives it to the others', async () => {
   keys.delete('key')
   await expect(b.sync()).rejects.toThrow('refused')
   await b.add('from b')
-  const made = await updateCode(moving(a), null)
+  const made = await updateCode(moving(a), null, {
+    password: toUtf8(PASSWORD),
+  })
   if (made.type !== 'code')
     throw new Error(made.type)
   const code = [
@@ -573,7 +578,9 @@ it('asks again before it leaves a place that it could not read', async () => {
 it('has no old place any more once it is back there', async () => {
   const a = await first()
   const b = await joined(a)
-  const made = await updateCode(moving(a), null)
+  const made = await updateCode(moving(a), null, {
+    password: toUtf8(PASSWORD),
+  })
   if (made.type !== 'code')
     throw new Error(made.type)
   await move(moving(b), toNext())

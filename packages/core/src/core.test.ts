@@ -1,8 +1,8 @@
 import type { Core } from './core'
-import type { Edit, Saved, Storage } from './types'
+import type { Approval, Edit, Saved, Storage } from './types'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadCore, toUtf8, Y3pError } from './index'
-import { CLOCK, codeOf, DAY, Device, Files, forge, hex, NOW, PASSWORD, SERVER } from './testing'
+import { CLOCK, codeOf, DAY, Device, Files, forge, hex, NOW, ownerOf, PASSWORD, SERVER } from './testing'
 
 let core: Core
 beforeAll(async () => {
@@ -125,9 +125,9 @@ describe('vault', () => {
     const { vault } = device
     vault.renameVault('Work ☂')
     vault.renameDevice('Tablet')
-    vault.changePassword(text('new password'), 'lowMemory')
+    vault.changePassword(ownerOf(vault), text('new password'), 'lowMemory')
     expect(vault.kit()).toBeNull()
-    const kit = vault.newKit('strict')
+    const kit = vault.newKit(ownerOf(vault, 'new password'), 'strict')
     device.save()
 
     expect(vault.name()).toBe('Work ☂')
@@ -515,11 +515,49 @@ describe('sync', () => {
     return { storage, laptop, phone }
   }
 
+  // Whoever finds an open vault has its key, and must not get further with that.
+  it('does the sensitive things only for the password or the kit', () => {
+    const storage = new Files()
+    const laptop = Device.create(core)
+    storage.upload(laptop)
+    const { vault } = laptop
+    const file = storage.of(vault)!
+    const all = [
+      approval => vault.approve(approval),
+      approval => vault.changePassword(approval, text('new password'), 'lowMemory'),
+      approval => vault.newKit(approval, 'normal'),
+      approval => vault.pairing(approval, file, SERVER),
+      approval => vault.writeStorageUpdate(approval, SERVER),
+    ] satisfies ((approval: Approval) => unknown)[]
+    const key = {
+      type: 'sessionKey',
+      key: vault.sessionKey(),
+    } as never
+    for (const run of all) {
+      expect(codeOf(() => run({ credential: key }))).toBe('WrongCredential')
+      expect(codeOf(() => run({ credential: key, old: file }))).toBe('WrongCredential')
+      expect(codeOf(() => run(ownerOf(vault, 'horse-batterz')))).toBe('WrongCredential')
+    }
+    expect(vault.needsSaving()).toBe(false)
+
+    const old = ownerOf(vault)
+    vault.changePassword(old, text('new password'), 'lowMemory')
+    expect(codeOf(() => vault.approve(old))).toBe('WrongCredential')
+    vault.approve({ ...old, old: file })
+    const { code } = vault.newKit(ownerOf(vault, 'new password'), 'normal')
+    vault.approve({
+      credential: {
+        type: 'kit',
+        code: text(code),
+      },
+    })
+  })
+
   it('pairs a new device', () => {
     const storage = new Files()
     const laptop = Device.create(core)
     expect(laptop.vault.needsUpload()).toEqual({ type: 'now' })
-    expect(codeOf(() => laptop.vault.pairing(laptop.saved!.file, SERVER))).toBe('InvalidValue')
+    expect(codeOf(() => laptop.vault.pairing(ownerOf(laptop.vault), laptop.saved!.file, SERVER))).toBe('InvalidValue')
     storage.upload(laptop)
     expect(laptop.vault.needsUpload()).toEqual({ type: 'no' })
     expect(laptop.saved!.state).toMatchObject({
@@ -541,7 +579,7 @@ describe('sync', () => {
       secret: 'bucket secret',
       pathStyle: true,
     }
-    const { code, password } = laptop.vault.pairing(storage.of(laptop.vault)!, s3)
+    const { code, password } = laptop.vault.pairing(ownerOf(laptop.vault), storage.of(laptop.vault)!, s3)
     expect(code).toMatch(/^y3p-pair:/)
     expect(codeOf(() => core.readPairing(text(code), text('00000-00000')))).toBe('WrongCredential')
     const pairing = core.readPairing(text(code), text(password.toLowerCase()))
@@ -587,7 +625,7 @@ describe('sync', () => {
     const storage = new Files()
     const laptop = Device.create(core)
     storage.upload(laptop)
-    const { code, password } = laptop.vault.pairing(storage.of(laptop.vault)!, SERVER)
+    const { code, password } = laptop.vault.pairing(ownerOf(laptop.vault), storage.of(laptop.vault)!, SERVER)
     const pairing = core.readPairing(text(code), text(password))
     const credential = {
       type: 'password',
@@ -719,8 +757,8 @@ describe('sync', () => {
       nameOf('Renamed'),
     ])
     vi.setSystemTime(NOW + 1000)
-    laptop.vault.changePassword(text('new password'), 'lowMemory')
-    laptop.vault.newKit('normal')
+    laptop.vault.changePassword(ownerOf(laptop.vault), text('new password'), 'lowMemory')
+    laptop.vault.newKit(ownerOf(laptop.vault, 'new password'), 'normal')
     laptop.save()
     storage.upload(laptop)
 
@@ -997,7 +1035,7 @@ describe('sync', () => {
     storage.sync(laptop)
     const file = storage.of(phone.vault)!
     expect(laptop.vault.oldSlots(file)).toEqual({ password: false, kit: false })
-    laptop.vault.changePassword(text('brisk-magpie'), 'lowMemory')
+    laptop.vault.changePassword(ownerOf(laptop.vault), text('brisk-magpie'), 'lowMemory')
     expect(laptop.vault.oldSlots(file)).toEqual({ password: true, kit: false })
     expect(codeOf(() => Device.create(core).vault.oldSlots(file))).toBe('WrongPlace')
   })
@@ -1010,9 +1048,9 @@ describe('sync', () => {
       accountName: 'änä@mail.example',
       folderId: 'folder-1',
     }
-    const { code, password } = vault.writeStorageUpdate(drive)
+    const { code, password } = vault.writeStorageUpdate(ownerOf(vault), drive)
     expect(vault.readStorageUpdate(text(code), text(password))).toEqual(drive)
-    expect(codeOf(() => vault.writeStorageUpdate({ ...drive, folderId: '\uD800' }))).toBe('InvalidValue')
+    expect(codeOf(() => vault.writeStorageUpdate(ownerOf(vault), { ...drive, folderId: '\uD800' }))).toBe('InvalidValue')
   })
 
   it('carries an account of OneDrive in a code', () => {
@@ -1022,14 +1060,14 @@ describe('sync', () => {
       accountId: 'tenant.1234',
       accountName: 'älex@mail.example',
     }
-    const { code, password } = vault.writeStorageUpdate(oneDrive)
+    const { code, password } = vault.writeStorageUpdate(ownerOf(vault), oneDrive)
     expect(vault.readStorageUpdate(text(code), text(password))).toEqual(oneDrive)
-    expect(codeOf(() => vault.writeStorageUpdate({ ...oneDrive, accountId: '\uD800' }))).toBe('InvalidValue')
+    expect(codeOf(() => vault.writeStorageUpdate(ownerOf(vault), { ...oneDrive, accountId: '\uD800' }))).toBe('InvalidValue')
   })
 
   it('carries a new login for the storage', () => {
     const { laptop, phone } = pair()
-    const { code, password } = laptop.vault.writeStorageUpdate(SERVER)
+    const { code, password } = laptop.vault.writeStorageUpdate(ownerOf(laptop.vault), SERVER)
     expect(code).toMatch(/^y3p-store:/)
     expect(phone.vault.readStorageUpdate(text(code), text(password))).toEqual(SERVER)
     const other = Device.create(core)
@@ -1126,7 +1164,7 @@ describe('errors', () => {
     expect(codeOf(() => vault.edit(id, [
       { type: 'password', value: invalid },
     ]))).toBe('InvalidValue')
-    expect(codeOf(() => vault.changePassword(invalid, 'lowMemory'))).toBe('InvalidValue')
+    expect(codeOf(() => vault.changePassword(ownerOf(vault), invalid, 'lowMemory'))).toBe('InvalidValue')
     expect(vault.reveal(id, 'password')).toEqual([])
     // A pair is fine.
     vault.renameVault('🗝')
@@ -1189,7 +1227,7 @@ describe('errors', () => {
       () => vault.edit(id, [
         { type: 'addWebsite', address: 'https://example.com', subdomains: 'true' as never },
       ]),
-      () => vault.writeStorageUpdate({
+      () => vault.writeStorageUpdate(ownerOf(vault), {
         type: 's3',
         address: 'https://s3.example',
         region: '',
@@ -1201,9 +1239,9 @@ describe('errors', () => {
       }),
       () => vault.addEntry('other' as never, []),
       () => vault.reveal(id, 'other' as never),
-      () => vault.newKit('other' as never),
-      () => vault.changePassword('a password' as never, 'lowMemory'),
-      () => vault.changePassword(text(PASSWORD), 'other' as never),
+      () => vault.newKit(ownerOf(vault), 'other' as never),
+      () => vault.changePassword(ownerOf(vault), 'a password' as never, 'lowMemory'),
+      () => vault.changePassword(ownerOf(vault), text(PASSWORD), 'other' as never),
       () => vault.trash(id.slice(1)),
       () => vault.trash(hex(id) as never),
       () => vault.prepareRound([], [

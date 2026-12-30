@@ -231,8 +231,24 @@ describe('a list of passwords', () => {
 })
 
 it('reads the kits that the core draws', () => {
+  const approval = {
+    credential: {
+      type: 'password',
+      password: toUtf8('horse-battery'),
+      secretKey: vault.secretKey(),
+    },
+  } as const
+  const { code } = vault.newKit(approval, 'normal')
+  // Without the hash of a password for each
+  const byKit = {
+    credential: {
+      type: 'kit',
+      code: toUtf8(code),
+    },
+    old: vault.seal(null).file,
+  } as const
   for (let round = 0; round < 100; round++) {
-    const { code } = vault.newKit(round % 2 === 0
+    const { code } = vault.newKit(byKit, round % 2 === 0
       ? 'normal'
       : 'strict')
     const { rgba, width, height } = draw(undefined, undefined, core.drawKit(toUtf8(code)))

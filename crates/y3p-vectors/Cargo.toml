@@ -34,7 +34,7 @@ sha2.workspace = true
 
 unicode-normalization.workspace = true
 
-y3p-core.workspace = true
+y3p-core = { workspace = true, features = [ "test-tools" ] }
 
 [dev-dependencies]
 proptest.workspace = true

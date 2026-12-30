@@ -2,7 +2,7 @@ import type { Core } from './core'
 import type { Difference, DifferentField, Edit, EntryPick } from './types'
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadCore, toUtf8 } from './index'
-import { CLOCK, codeOf, Device, forge, hex, NOW } from './testing'
+import { CLOCK, codeOf, Device, forge, hex, NOW, ownerOf } from './testing'
 
 let core: Core
 beforeAll(async () => {
@@ -86,7 +86,7 @@ describe('another copy of the vault', () => {
   it('is compared field by field, without secrets', () => {
     const { vault, id, backup } = withBackup()
     // The key of the vault opens it, whatever the password is now.
-    vault.changePassword(toUtf8('brisk-magpie'), 'lowMemory')
+    vault.changePassword(ownerOf(vault), toUtf8('brisk-magpie'), 'lowMemory')
     const old = vault.reveal(id, 'password')[0]!.stamp
     vault.edit(id, [
       { type: 'name', value: 'Renamed' },

@@ -4,13 +4,13 @@ import type { Changes, Store } from '../store/save'
 import type { Row } from '../store/second'
 import type { Source } from './entries'
 import type { drafts, FormAnswer } from './forms'
-import type { SeenOpen, Show } from './protocol'
+import type { SeenOpen, Show, Typed } from './protocol'
 import { copies } from '../backup/copies'
 import { finishExport, startExport } from '../backup/export'
 import { partsOf, plainFile } from '../backup/plain'
 import { backupStatus, changesSinceExport, copyAt, copyThere } from '../backup/status'
 import { addEntries, lookFor } from '../import/add'
-import { answerFor, confirmAccess, passwordShown } from '../keys/access'
+import { answerFor, approved, confirmAccess, passwordShown } from '../keys/access'
 import { clearVersions, eraseEntries } from '../keys/erase'
 import { confirmKit, newKit } from '../keys/kit'
 import { isCloud } from '../sync/names'
@@ -141,9 +141,9 @@ export const edits = {
    * No copy on this device opens with the old password afterwards. Gives how many could not be rewritten and
    * are gone, or `null` if the password was changed but the answer got lost.
    */
-  async changePassword(saving: Saving, password: Uint8Array, passwordId: string): Promise<number | null> {
+  async changePassword(saving: Saving, typed: Typed, password: Uint8Array, passwordId: string): Promise<number | null> {
     const { vault, found, changes } = saving
-    vault.changePassword(password, 'standard')
+    await approved(saving, typed, approval => vault.changePassword(approval, password, 'standard'))
     changes.row = {
       passwordSet: found.passwordSet + 1,
       passwordId,

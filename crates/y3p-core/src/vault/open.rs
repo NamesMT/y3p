@@ -3,6 +3,7 @@
 
 use std::cmp::Reverse;
 
+use super::Vault;
 use crate::body::READER_VERSION;
 use crate::crypto::{MasterPassword, RecoveryCode, SecretKey, VaultKey};
 use crate::file::open_body;
@@ -29,6 +30,63 @@ pub enum Credential<'a> {
     Recovery(&'a RecoveryCode),
     /// The key itself, if the client holds it.
     Key(&'a VaultKey),
+}
+
+/// Shows that the user has just given the master password or the recovery kit of this vault.
+/// Only [`Vault::approve`] makes one, never from the key of the vault, and it is good for one
+/// change. So whoever finds an open vault can't use this core to lock the owner out, or to let
+/// another device in.
+#[derive(Debug)]
+#[must_use]
+pub struct Approval(VaultId);
+
+impl Approval {
+    pub(super) fn check(self, vault: VaultId) -> Result<(), Error> {
+        if self.0 == vault {
+            Ok(())
+        } else {
+            Err(Error::WrongPlace)
+        }
+    }
+
+    /// For tests of something else.
+    #[cfg(any(test, feature = "test-tools"))]
+    pub fn for_tests(vault: &Vault) -> Self {
+        Self(vault.id())
+    }
+}
+
+impl Vault {
+    /// Checks the master password or the recovery kit, before a change that needs it.
+    ///
+    /// `old`: a file of this vault that is kept because another device changed the password or
+    /// the kit since. Then what opened that file is enough. Otherwise only what opens this vault.
+    /// The core takes any earlier file, so the client gives only the one that it kept itself, and
+    /// none once the user has shown the new password or kit.
+    ///
+    /// `WrongCredential` if it is wrong, and always for [`Credential::Key`]: whoever has the
+    /// vault open has that. Runs Argon2id once for a password.
+    pub fn approve(
+        &self,
+        credential: Credential<'_>,
+        old: Option<&[u8]>,
+    ) -> Result<Approval, Error> {
+        if matches!(credential, Credential::Key(_)) {
+            return Err(Error::WrongCredential);
+        }
+        let key = if let Some(file) = old {
+            let opened = open_one(file, None, credential)?;
+            if opened.header.vault != self.id {
+                return Err(Error::WrongPlace);
+            }
+            opened.key
+        } else {
+            let credential = Prepared::new(credential)?;
+            credential.vault_key(self.id, credential.slot(&self.slots))?
+        };
+        self.check_key(&key)?;
+        Ok(Approval(self.id))
+    }
 }
 
 /// A file in storage, and the device id under which it is stored.

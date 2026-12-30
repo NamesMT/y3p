@@ -47,7 +47,7 @@ Si y3p a déjà un coffre sur cet appareil, **Restaurer une sauvegarde** se trou
 
 Personne ne peut le réinitialiser pour vous. Ces solutions peuvent encore aider :
 
-- **Le coffre est encore ouvert sur l’un de vos appareils :** cliquez-y sur **Changer le mot de passe**, dans **Paramètres → Sauvegarde et récupération**. Cela ne demande pas l’ancien.
+- **Le coffre est encore ouvert sur l’un de vos appareils :** cliquez-y sur **Changer le mot de passe**, dans **Paramètres → Sauvegarde et récupération**. Quand y3p demande l’ancien, cliquez sur **Tout copier dans un nouveau coffre**.
 - **Le coffre est verrouillé, et vous avez son kit le plus récent, un kit normal :** cliquez sur **Utiliser le code du kit de récupération** sur l’écran de verrouillage.
 - **Vous avez une sauvegarde et son kit normal :** [restaurez-la](#restore) sur un autre appareil ou dans un autre profil de navigateur. Là où le coffre se trouve encore, y3p demande d’abord son mot de passe.
 

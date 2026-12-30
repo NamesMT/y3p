@@ -1,7 +1,7 @@
 import type { Browser, Page } from '@local/browser-tests'
 import { launch } from '@local/browser-tests'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { add, closePages, codeOf, create, names, openApp, PASSWORD, problems, putDraft, reached, ready, saveForm, STEPS, stopAt, unlock, vaultWorker, views } from './vault-help'
+import { add, changePassword, closePages, codeOf, create, names, openApp, PASSWORD, problems, putDraft, reached, ready, saveForm, STEPS, stopAt, unlock, vaultWorker, views } from './vault-help'
 
 // The vaults as a page uses them, in the test build. What the store does is in `store*.test.ts`, and what
 // happens to a save whose worker is ended, or to a damaged or full disk, in `vault-lost.test.ts`.
@@ -147,7 +147,9 @@ describe('one browser', () => {
       }
       await vaults.unlock(number, typed, 30)
       const next = modules.toUtf8('the next password')
-      await vaults.run(number, 'changePassword', next)
+      await vaults.run(number, 'changePassword', {
+        password: modules.toUtf8(text),
+      }, next)
       // Too early after wrong ones, so no worker gets it.
       await vaults.lock(number)
       await chrome.storage.local.set({ [`tries-${number}`]: 10 })
@@ -329,7 +331,7 @@ describe('one browser', () => {
     expect(await memory()).toBeGreaterThan(0)
     expect(await memory()).toBeLessThan(16)
     // The control: this one hashes in the worker of the page.
-    await page.eval(number => vaults.run(number, 'changePassword', modules.toUtf8('the next password')), number)
+    await changePassword(page, number, 'the next password')
     expect(await memory()).toBeGreaterThan(64)
   })
 

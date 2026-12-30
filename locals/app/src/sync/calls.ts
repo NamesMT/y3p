@@ -1,4 +1,5 @@
 import type { Answers, Report } from '@y3p/core'
+import type { Typed } from '../vault/protocol'
 import type { RemoveResult, StopResult } from './devices'
 import type { UploadJob } from './handover'
 import type { Account } from './login'
@@ -8,7 +9,8 @@ import type { Place } from './place'
 import type { Save, Synced } from './run'
 import type { S3Settings } from './s3'
 import type { StorageProblem } from './storage'
-import { VaultError } from '../vault/protocol'
+import { approved } from '../keys/access'
+import { VaultError, wipe } from '../vault/protocol'
 import { devicesOf, removeDevices, stopEverywhere } from './devices'
 import { isReadBack, setPlace, startSync } from './merge'
 import { changeLogin, dropNext, follow, leaveOld, move, previewOf, updateCode, wayTo } from './move'
@@ -18,7 +20,8 @@ import { testS3 } from './s3'
 import { newSecret, ServerRefusal, serverStorage } from './server'
 import { StorageError } from './storage'
 
-// What a page can ask its vault worker about sync. Nothing of a login leaves the worker.
+// What a page can ask its vault worker about sync. Nothing of a login leaves the worker. `typed`: what an attacker
+// could use to get the next versions of a vault, or to end sync for everybody, needs the password or the kit.
 
 /** `code`: that is not valid (any more). `taken`: the server knows this vault or device already. */
 export type SyncProblem = StorageProblem | ServerRefusal['code']
@@ -158,7 +161,8 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
     },
 
     /** Ends sync for all devices, and with `files` deletes what is stored. This vault stays. */
-    async stopEverywhere(number: number, files: boolean): Promise<StopResult | Extract<SyncResult, { type: 'failed' | 'ended' }>> {
+    async stopEverywhere(number: number, files: boolean, typed: Typed): Promise<StopResult | Extract<SyncResult, { type: 'failed' | 'ended' }>> {
+      await check(number, typed)
       return await stoppable(number, signal => stopEverywhere(syncing(number, signal), files))
     },
 
@@ -168,7 +172,8 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
     },
 
     /** Connects a vault that is not synced yet, uploads it, and reads that back. `attempt`: random, see `giveUp`. */
-    async connect(number: number, place: NewPlace, attempt: string): Promise<SyncResult> {
+    async connect(number: number, place: NewPlace, attempt: string, typed: Typed): Promise<SyncResult> {
+      await check(number, typed)
       return await stoppable(number, async (signal) => {
         const save = saveOf(number)
         let connected: Place
@@ -195,7 +200,8 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
     },
 
     /** The same with the server of another open vault. */
-    async connectLike(number: number, other: number, attempt: string): Promise<SyncResult> {
+    async connectLike(number: number, other: number, attempt: string, typed: Typed): Promise<SyncResult> {
+      await check(number, typed)
       return await stoppable(number, async (signal) => {
         const like = await tokenOf(other)
         return await connectTo(number, {
@@ -216,7 +222,8 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
     },
 
     /** To another storage. The other devices follow with codes from `updateCode`. */
-    async moveTo(number: number, place: NewPlace | { type: 'like', other: number }): Promise<SyncResult | MoveResult> {
+    async moveTo(number: number, place: NewPlace | { type: 'like', other: number }, typed: Typed): Promise<SyncResult | MoveResult> {
+      await check(number, typed)
       return await stoppable(number, async signal => move(syncing(number, signal), place.type === 'like'
         ? { type: 'like', like: await tokenOf(place.other) }
         : place))
@@ -229,13 +236,14 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
     },
 
     /** The same files with another key, or at another address of the same server. */
-    async changeLogin(number: number, login: NewLogin): Promise<SyncResult> {
+    async changeLogin(number: number, login: NewLogin, typed: Typed): Promise<SyncResult> {
+      await check(number, typed)
       return await stoppable(number, signal => changeLogin(syncing(number, signal), login))
     },
 
     /** For the devices that are not there yet, or have the old key. On our server, for this `device` alone. */
-    async updateCode(number: number, device: string | null) {
-      return await stoppable(number, signal => updateCode(syncing(number, signal), device))
+    async updateCode(number: number, device: string | null, typed: Typed) {
+      return await stoppable(number, signal => updateCode(syncing(number, signal), device, typed)).finally(() => wipe(typed))
     },
 
     /** Where such a code leads, for the user and the permission. */
@@ -261,7 +269,7 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
      * A code with which another device can join, and the password for it. `ends`: on our server, in the time of
      * this computer.
      */
-    async pairing(number: number): Promise<{ type: 'code', code: string, password: string, ends: number | null, reports: Report[] } | SyncResult> {
+    async pairing(number: number, typed: Typed): Promise<{ type: 'code', code: string, password: string, ends: number | null, reports: Report[] } | SyncResult> {
       return await stoppable(number, async (signal) => {
         const save = saveOf(number)
         const synced = await syncNow(number, true, signal)
@@ -276,7 +284,7 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
           if (!own)
             throw new StorageError('conflict')
           const { storage, ends } = await wayTo(place, vault, null, signal)
-          const made = await save(({ vault }) => vault.pairing(own.bytes, storage))
+          const made = await save(saving => approved(saving, typed, approval => saving.vault.pairing(approval, own.bytes, storage)))
           return {
             type: 'code' as const,
             ...made,
@@ -284,8 +292,18 @@ export function syncCalls(saveOf: (number: number) => Save, handOver: (job: Uplo
             reports: synced.reports,
           }
         })
-      })
+      }).finally(() => wipe(typed))
     },
+  }
+
+  /** Before anything is sent. */
+  async function check(number: number, typed: Typed): Promise<void> {
+    try {
+      await saveOf(number)(saving => approved(saving, typed, approval => saving.vault.approve(approval)))
+    }
+    finally {
+      wipe(typed)
+    }
   }
 
   /** Of another open vault on our server, for one more vault of the same person */

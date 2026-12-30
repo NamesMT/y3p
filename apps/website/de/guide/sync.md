@@ -68,7 +68,7 @@ Du brauchst das **neueste Wiederherstellungs-Kit** des Tresors. Ein normales Kit
 2. [Installiere y3p](./start.md) auf einem neuen Gerät. Klicke auf der ersten Seite auf **Synchronisiertem Tresor beitreten**.
 3. Wähle **Mit dem Wiederherstellungs-Kit** und klicke auf **Weiter**. Wähle, wo der Tresor liegt, gib ein, wonach y3p fragt, oder melde dich an, und klicke noch einmal auf **Weiter**.
 4. Gib den **Kit-Code** ein und klicke auf **Beitreten**. Bei einem strengen Kit fragt y3p dann auch nach dem Master-Passwort.
-5. Wenn du das Master-Passwort vergessen hast, lege unter **Einstellungen → Backup und Wiederherstellung → Passwort ändern** ein neues fest.
+5. Wenn du das Master-Passwort vergessen hast, sperre den Tresor und klicke auf dem Sperrbildschirm auf **Wiederherstellungs-Kit-Code verwenden**. Nach einem normalen Kit fragt y3p nach einem neuen Passwort.
 6. [Entferne das verlorene Gerät](#remove-a-device).
 
 Du kannst auch [ein Backup wiederherstellen](./backup.md#restore), mit dem Kit aus seiner Zeit.

@@ -234,8 +234,8 @@ async function once<K extends 'key' | 'create' | 'takeSecondCopy' | 'keepDatabas
 
 /** A vault that this page has open. */
 interface Hold {
-  /** The interval to start after a normal kit's password change. `saved`: the one in the settings then. */
-  recovery?: LockAfter | 'saved'
+  /** Until a new password follows a normal kit, which approves it. `next`: the interval to start then, or `saved` for that in the settings. */
+  recovery?: { next: LockAfter | 'saved', kit: Uint8Array }
   key: Uint8Array
   until: number
   /**
@@ -350,6 +350,7 @@ export function openVaults(): Vaults {
   function letGo(number: number): Hold | undefined {
     const hold = held.get(number)
     hold?.key.fill(0)
+    hold?.recovery?.kit.fill(0)
     held.delete(number)
     return hold
   }
@@ -1195,21 +1196,29 @@ export function openVaults(): Vaults {
     unlock: (number, credential, lockAfter, signal, onlyNow) => unlock(number, credential, lockAfter, signal, undefined, onlyNow) as Promise<UnlockResult>,
     takeSecondCopy: (choice, credential, signal, lockAfter, onlyNow) => unlock(choice.number, credential, lockAfter, signal, { ...choice }, onlyNow),
 
-    async resetPassword(number, password) {
+    async resetPassword(number, password, typed) {
       // Before the new beat hides it
       await lockIfSlept().catch((error) => {
-        wipe(password)
+        wipe([password, typed])
         throw vaultError(error)
       })
       const hold = held.get(number)
-      const deleted = await this.run(number, 'changePassword', password)
-      if (!hold || held.get(number) !== hold || hold.recovery === undefined)
+      const kit = hold?.recovery?.kit
+      if (!kit && !typed) {
+        wipe(password)
+        throw new VaultError(hold ? 'PasswordRequired' : 'Locked')
+      }
+      const deleted = await this.run(number, 'changePassword', typed ?? {
+        kit: kit!.slice(),
+      }, password)
+      if (!hold || held.get(number) !== hold || !hold.recovery)
         return { deleted, onlyHere: false }
-      const { recovery } = hold
+      const { next } = hold.recovery
+      hold.recovery.kit.fill(0)
       delete hold.recovery
-      const interval = recovery === 'saved'
+      const interval = next === 'saved'
         ? (await policy(number)).lockAfter
-        : recovery
+        : next
       // A failed session write cannot undo a saved password.
       if (interval !== 'everyTime') {
         try {
@@ -1309,7 +1318,7 @@ export function openVaults(): Vaults {
         const before = held.get(number)
         const proof = proofOf(number, name, args)
         const sent = proof && 'passwordId' in proof
-          ? [args[0], proof.passwordId]
+          ? [...args, proof.passwordId]
           : args
         // The types cannot say which result belongs to which name.
         const answer = await (askWith('run', [number, name, sent], proof) as Promise<any>)
@@ -1364,16 +1373,16 @@ export function openVaults(): Vaults {
         syncing.dismiss(number, view.id, type)
     },
 
-    async connect(number, place, attempt) {
+    connect: (number, place, attempt, typed) => wiping(typed, async () => {
       checkOpen(number)
-      return heard(number, await ask('connect', number, place, attempt))
-    },
+      return heard(number, await ask('connect', number, place, attempt, typed))
+    }),
 
-    async connectLike(number, other, attempt) {
+    connectLike: (number, other, attempt, typed) => wiping(typed, async () => {
       checkOpen(number)
       checkOpen(other)
-      return heard(number, await ask('connectLike', number, other, attempt))
-    },
+      return heard(number, await ask('connectLike', number, other, attempt, typed))
+    }),
 
     release,
 
@@ -1398,26 +1407,26 @@ export function openVaults(): Vaults {
       return heard(number, await ask('trust', number, ids))
     },
 
-    async stopEverywhere(number, files) {
+    stopEverywhere: (number, files, typed) => wiping(typed, async () => {
       checkOpen(number)
-      const result = heard(number, await ask('stopEverywhere', number, files))
+      const result = heard(number, await ask('stopEverywhere', number, files, typed))
       release()
       return result
-    },
+    }),
 
     forgetQuestion(number) {
       if (seen.get(number)?.open)
         void ask('forgetQuestion', number).catch(() => {})
     },
 
-    async moveTo(number, place) {
+    moveTo: (number, place, typed) => wiping(typed, async () => {
       checkOpen(number)
-      const result = await ask('moveTo', number, place)
+      const result = await ask('moveTo', number, place, typed)
       release()
       return result.type === 'same' || result.type === 'notEmpty' || result.type === 'here'
         ? result
         : heard(number, result)
-    },
+    }),
 
     async stayHere(number) {
       checkOpen(number)
@@ -1425,17 +1434,17 @@ export function openVaults(): Vaults {
       release()
     },
 
-    async changeLogin(number, login) {
+    changeLogin: (number, login, typed) => wiping(typed, async () => {
       checkOpen(number)
-      const result = heard(number, await ask('changeLogin', number, login))
+      const result = heard(number, await ask('changeLogin', number, login, typed))
       release()
       return result
-    },
+    }),
 
-    async updateCode(number, device) {
+    updateCode: (number, device, typed) => wiping(typed, async () => {
       checkOpen(number)
-      return await ask('updateCode', number, device)
-    },
+      return await ask('updateCode', number, device, typed)
+    }),
 
     async readUpdate(number, code, password) {
       checkOpen(number)
@@ -1462,15 +1471,15 @@ export function openVaults(): Vaults {
       release()
     },
 
-    async pairing(number) {
+    pairing: (number, typed) => wiping(typed, async () => {
       checkOpen(number)
       const before = held.get(number)
-      const made = await ask('pairing', number)
+      const made = await ask('pairing', number, typed)
       // It opens the way to the vault.
       if (held.get(number) !== before)
         throw new VaultError('Locked')
       return heard(number, made)
-    },
+    }),
 
     async prepareJoin(from) {
       const { worker, cancel, signal } = startPreview(['join'])
@@ -1513,7 +1522,21 @@ export function openVaults(): Vaults {
 
   return vaults
 
+  /** Wipes what the user typed for it, also if the vault was locked before. */
+  async function wiping<T>(typed: Typed, run: () => Promise<T>): Promise<T> {
+    try {
+      return await run()
+    }
+    finally {
+      wipe(typed)
+    }
+  }
+
   async function unlock(number: number, credential: Typed, lockAfter: LockAfter | undefined, signal?: AbortSignal, recover?: Choice, onlyNow = false): Promise<TakeResult> {
+    // The worker gets the other one.
+    const kit = 'kit' in credential
+      ? credential.kit.slice()
+      : null
     try {
       const computerLockBefore = lastComputerLock
       // Before the new beat hides it
@@ -1546,8 +1569,12 @@ export function openVaults(): Vaults {
           throw new VaultError('Locked')
         }
         const hold = alone(key)
-        if (needsPassword)
-          hold.recovery = lockAfter ?? 'saved'
+        if (needsPassword && kit) {
+          hold.recovery = {
+            next: lockAfter ?? 'saved',
+            kit: kit.slice(),
+          }
+        }
         const cancel = () => {
           if (held.get(number) === hold && (!needsPassword || hold.recovery !== undefined))
             lockHere(number)
@@ -1616,7 +1643,7 @@ export function openVaults(): Vaults {
       }
     }
     finally {
-      wipe(credential)
+      wipe([credential, kit])
     }
   }
 

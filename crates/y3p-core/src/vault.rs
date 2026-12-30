@@ -35,7 +35,7 @@ pub use devices::{DeviceInfo, Join, NewDevice, Restored};
 pub use edits::{KitInfo, KitKind, NewKit};
 pub use import::{Already, NewEntry};
 pub use large::{Answer, Answers, EntryRemoval, RemovedEntries};
-pub use open::{Credential, StoredFile};
+pub use open::{Approval, Credential, StoredFile};
 use rounds::vault_length;
 pub use rounds::{Report, Round, RoundOutcome, ToSave};
 pub use uploads::{
@@ -564,9 +564,10 @@ mod tests {
     use crate::testing::{A, B, BODY, C, at, example_slots, hex, seen, up};
     use crate::totp::{Algorithm, OtpSettings};
     use crate::{
-        ClockCheck, ClockReport, DeviceId, Edit, Entry, EntryId, EntryType, Error, Field, History,
-        HistoryField, ItemKey, Kit, Known, Notes, Record, Shared, Slots, Storage, Upload, VaultId,
-        Version, content_digest, decode_body, encode_body, fingerprint, open_file, read_header,
+        Approval, ClockCheck, ClockReport, DeviceId, Edit, Entry, EntryId, EntryType, Error, Field,
+        History, HistoryField, ItemKey, Kit, Known, Notes, Record, Shared, Slots, Storage, Upload,
+        VaultId, Version, content_digest, decode_body, encode_body, fingerprint, open_file,
+        read_header,
     };
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -941,7 +942,9 @@ mod tests {
             vault.upload_started(&saved, ready).err(),
             vault.upload_finished(env, &saved, &upload).err(),
             vault.export_started(&saved).err(),
-            vault.pairing(env, &saved.file, storage()).err(),
+            vault
+                .pairing(env, Approval::for_tests(&vault), &saved.file, storage())
+                .err(),
             vault.add_entry(env, EntryType::Code, vec![]).err(),
             vault.edit(env, entry(), vec![name("x")]).err(),
             vault.choose_version(env, entry(), field, stamp).err(),
@@ -953,9 +956,16 @@ mod tests {
             vault.rename_vault(env, &"x".repeat(1025)).err(),
             vault.rename_device(env, &"x".repeat(1025)).err(),
             vault
-                .change_password(env, "abc", HashSetting::Standard)
+                .change_password(
+                    env,
+                    Approval::for_tests(&vault),
+                    "abc",
+                    HashSetting::Standard,
+                )
                 .err(),
-            vault.new_kit(env, KitKind::Normal).err(),
+            vault
+                .new_kit(env, Approval::for_tests(&vault), KitKind::Normal)
+                .err(),
             vault.remove_device(env, B, None).err(),
         ];
         assert_eq!(errors, [Some(Error::ReadOnly); 20]);
@@ -1419,7 +1429,9 @@ mod tests {
         let edits = vec![name("a"), Edit::Password("b".to_owned().into())];
         let id = vault.add_entry(env, EntryType::Password, edits).unwrap();
         once(env, "add_entry");
-        vault.new_kit(env, KitKind::Strict).unwrap();
+        vault
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+            .unwrap();
         once(env, "new_kit");
         vault.trash(env, id).unwrap();
         once(env, "trash");
@@ -1443,7 +1455,7 @@ mod tests {
         let edits = vec![name("a"), Edit::Notes("b".to_owned().into())];
         let two = vault.add_entry(env, EntryType::Token, edits);
         assert_eq!(two.err(), Some(Error::ClockExhausted));
-        let kit = vault.new_kit(env, KitKind::Normal);
+        let kit = vault.new_kit(env, Approval::for_tests(&vault), KitKind::Normal);
         assert_eq!(kit.err(), Some(Error::ClockExhausted));
         assert_eq!(snapshot(&vault), before);
 
@@ -1475,9 +1487,16 @@ mod tests {
         let (slots, unknown) = with_unknown_slot(9, 5, 3);
         let env = &mut Machine::at(NOW);
         let mut vault = open(env, &saved(file(1, 1, slots, &hex(BODY)))).unwrap();
-        vault.new_kit(env, KitKind::Strict).unwrap();
         vault
-            .change_password(env, "new password", HashSetting::LowMemory)
+            .new_kit(env, Approval::for_tests(&vault), KitKind::Strict)
+            .unwrap();
+        vault
+            .change_password(
+                env,
+                Approval::for_tests(&vault),
+                "new password",
+                HashSetting::LowMemory,
+            )
             .unwrap();
         let sealed = vault.save(env).unwrap().file;
         let bytes = read_header(&sealed).unwrap().slots.to_bytes();

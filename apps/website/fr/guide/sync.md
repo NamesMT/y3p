@@ -68,7 +68,7 @@ Il vous faut le **kit de récupération le plus récent** du coffre. Un kit norm
 2. [Installez y3p](./start.md) sur un nouvel appareil. Sur la première page, cliquez sur **Rejoindre un coffre synchronisé**.
 3. Choisissez **Avec le kit de récupération** et cliquez sur **Continuer**. Choisissez où se trouve le coffre, remplissez ce que y3p demande ou connectez-vous, et cliquez à nouveau sur **Continuer**.
 4. Saisissez le **Code du kit** et cliquez sur **Rejoindre**. Avec un kit strict, y3p demande ensuite aussi le mot de passe maître.
-5. Si vous avez oublié le mot de passe maître, définissez-en un nouveau dans **Paramètres → Sauvegarde et récupération → Changer le mot de passe**.
+5. Si vous avez oublié le mot de passe maître, verrouillez le coffre et cliquez sur **Utiliser le code du kit de récupération** sur l’écran de verrouillage. Avec un kit normal, y3p demande ensuite un nouveau mot de passe.
 6. [Retirez l’appareil perdu](#remove-a-device).
 
 Vous pouvez aussi [restaurer une sauvegarde](./backup.md#restore), avec le kit de son époque.
