@@ -14,10 +14,8 @@ concurrency:
   group: checks-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
-# While the repository is private, minutes are limited: only by hand.
 jobs:
   main:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -35,7 +33,6 @@ jobs:
       - run: pnpm run check:js
 
   browser:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
@@ -63,7 +60,6 @@ jobs:
       - run: pnpm run test:browser ${{ matrix.tests }}
 
   rust:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -80,7 +76,6 @@ jobs:
       - run: pnpm run rust:check
 
   fuzz:
-    if: github.event_name == 'workflow_dispatch' || !github.event.repository.private
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
