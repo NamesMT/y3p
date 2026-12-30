@@ -1,6 +1,6 @@
 import type { Platform } from '@local/app/platform'
 import { handOver } from './handover'
-import { openLicenses } from './open'
+import { openLicenses, openWebsite } from './open'
 import { askPermission, hasPermission, keepPermissions } from './permissions'
 import { values } from './values'
 import { startWorker } from './workers'
@@ -49,6 +49,7 @@ export const platform: Platform = {
       await chrome.alarms.create('clipboard', { when: time })
   },
   openLicenses,
+  openWebsite,
 
   get handOver() {
     return chrome.extension.getViews({ type: 'popup' }).includes(globalThis as unknown as Window)

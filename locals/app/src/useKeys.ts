@@ -1,4 +1,4 @@
-import type { CopiedVault, KitView, LastBackupView, NewKitView, RemovedVaultView } from '@local/ui'
+import type { BackupView, CopiedVault, EntryView, KitView, LastBackupView, NewKitView, RemovedVaultView } from '@local/ui'
 import type { KitKind } from '@y3p/core'
 import type { ShallowRef } from 'vue'
 import type { Comparison } from './backup/copies'
@@ -44,7 +44,7 @@ interface CopyStep extends OfVault {
   /** What the vault has got since it was copied: see `CopiedVault` */
   newer: CopiedVault['newer']
   isOldPassword: boolean
-  made: OfVault & { trash: number, mark: Uint8Array | null } & CopiedEntries | null
+  made: OfVault & { mark: Uint8Array | null } & CopiedEntries | null
 }
 
 /** One page about keys, or about vaults as a whole, in place of everything else. */
@@ -57,6 +57,8 @@ export type KeysStep
     | OfVault & { type: 'changeKit', kit: KitView, result: { deleted: number } | null, isSaved: boolean }
     | OfVault & { type: 'password', kit: KitView | null, result: { deleted: number | null } | null }
     | CopyStep
+  /** What is left to do for a vault with new keys. `list`: which secrets were changed on their websites. */
+    | OfVault & { type: 'fresh', shows: 'guide' | 'list' }
   /** `next`: the vault to go to afterwards. */
     | { type: 'remove', number: number, changedAt: number, lastBackup: LastBackupView | null, next: number | null }
     | { type: 'removed', vaults: RemovedVaultView[] }
@@ -83,6 +85,17 @@ function lacksMore({ backup }: CopyStep, made: CopiedEntries): boolean {
     : made.hasUnknown
 }
 
+/** A synced copy is not enough: somebody else may still reach that place. */
+function backupLeft({ state }: BackupView, hasKit: boolean): 'noKit' | 'noBackup' | 'behind' | 'fine' {
+  if (!hasKit)
+    return 'noKit'
+  if (state === 'fine')
+    return state
+  return state === 'behind' || state === 'unknown'
+    ? 'behind'
+    : 'noBackup'
+}
+
 /** What the page of a step shows is gone when one of these vaults locks. */
 function vaultsOf(step: KeysStep): number[] {
   switch (step.type) {
@@ -107,9 +120,9 @@ function kitIn(step: KeysStep | null): NewKitView | null {
 
 /**
  * Kits, passwords, new vaults and "Removed vaults" on the full page. `show` goes to a vault, away from the
- * settings. A new kit is only in `step`: it is wiped as soon as no page shows it.
+ * settings. A new kit is only in `step`: it is wiped as soon as no page shows it. `hasOther`: a page about sync is open.
  */
-export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backup: Backup, show: (number: number) => void) {
+export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backup: Backup, show: (number: number) => void, hasOther: () => boolean = () => false) {
   const working = ref(false)
   /** What went wrong. A function, so that it follows the language. */
   const why = shallowRef<() => string>()
@@ -417,7 +430,6 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
   async function makeCopy({ name, password, withTrash }: { name: string, password: string, withTrash: boolean }): Promise<void> {
     const now: CopyStep = { ...step.value as CopyStep, isOldPassword: false }
     const { number, backup } = now
-    const trash = countOf(number, true)
     step.value = now
     await attempt(() => vaults.copyToNewVault(number, {
       name,
@@ -433,9 +445,6 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
           made: {
             ...made,
             name,
-            trash: withTrash || backup
-              ? 0
-              : trash,
           },
         })
         // Its kit is next.
@@ -488,36 +497,17 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
       }
     }
   })
-  /** On to removing the old vault, if it still has nothing that the new one lacks */
-  async function removeCopied(): Promise<void> {
-    const now = step.value as CopyStep
-    await attempt(() => lookAtOld(now), {
-      done(found) {
-        looks++
-        const next = {
-          ...now,
-          ...found,
-        }
-        step.value = next
-        if (isWhole(next))
-          void startRemoving(now.number, now.made!.number)
-      },
-      failed: code => toast(vaultText(code)),
-    })
-  }
-
   const copied = computed((): CopiedVault | null => {
     const now = step.value
     if (now?.type !== 'copy' || !now.made)
       return null
-    const { number, name, copied, refused, conflicts, hasUnknown, trash } = now.made
+    const { number, name, copied, refused, conflicts, hasUnknown } = now.made
     return {
       name,
       copied,
       refused,
       conflicts,
       hasUnknown,
-      trash,
       drafts: now.drafts,
       newer: now.newer,
       isWhole: isWhole(now),
@@ -527,7 +517,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
   })
 
   /** The page of a copy, while kit and backup of the new vault are made */
-  let paused: CopyStep | null = null
+  let paused: CopyStep | Extract<KeysStep, { type: 'fresh' }> | null = null
   function backUpCopy(): void {
     const now = step.value as CopyStep
     const { number } = now.made!
@@ -550,14 +540,167 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     }
     paused = now
   }
-  watch(() => !step.value && !backup.step.value, (isFree) => {
+  watch(() => !step.value && !backup.step.value && !hasOther(), (isFree) => {
     const now = paused
     if (!isFree || !now)
       return
     paused = null
-    if (vaultsOf(now).every(isOpen))
+    if (!vaultsOf(now).every(isOpen))
+      return
+    // Everything is in the new vault, and safe. What is left takes days.
+    if (now.type === 'copy' && !now.backup && viewOf(now.made!.number)?.backup.state === 'fine')
+      startFresh(now.made!.number)
+    else
       set(now)
   })
+
+  // New keys: what is left to do
+
+  function startFresh(number: number): void {
+    leave()
+    show(number)
+    set({
+      type: 'fresh',
+      number,
+      name: nameOf(number),
+      shows: 'guide',
+    })
+  }
+  const freshStep = () => step.value as Extract<KeysStep, { type: 'fresh' }>
+  /** The guide comes back after `run`, which opens another page. */
+  function fromGuide(run: () => void): void {
+    const now = freshStep()
+    leave()
+    run()
+    paused = now
+  }
+  /** What only the old vault has. `null`: it is locked, or nobody could look. */
+  const left = shallowRef<{ entries: EntryView[], others: number, drafts: number, hasUnknown: boolean } | null>(null)
+  const oldOf = (number: number) => viewOf(vaults.fresh(number).value?.from ?? -1)
+  let freshLooks = 0
+  async function lookAtLeft(number: number): Promise<typeof left.value> {
+    const { from, mark } = vaults.fresh(number).value!
+    // First the forms, as in `lookAtOld`
+    const drafts = await draftsOf(from)
+    return {
+      ...await vaults.run(from, 'changedSince', mark.slice()),
+      drafts,
+    }
+  }
+  watch(() => {
+    const now = step.value
+    const old = now?.type === 'fresh'
+      ? oldOf(now.number)
+      : null
+    return now?.type === 'fresh' && old?.open
+      ? { number: now.number, entries: vaults.entries(old.number).value }
+      : null
+  }, async (now) => {
+    const look = ++freshLooks
+    const found = now && await lookAtLeft(now.number).catch(() => null)
+    if (look === freshLooks)
+      left.value = found
+  })
+  const fresh = computed(() => {
+    const now = step.value
+    const known = now?.type === 'fresh'
+      ? vaults.fresh(now.number).value
+      : null
+    if (!known || now?.type !== 'fresh')
+      return null
+    const { backup, sync = null } = viewOf(now.number)!
+    const old = oldOf(now.number)
+    const all = vaults.entries(now.number).value
+    const entries = all.filter(({ id, inTrashSince }) => inTrashSince === null && known.ids.includes(id)).map(entry => ({
+      ...entry,
+      isDone: known.done.includes(entry.id),
+    }))
+    return {
+      vault: now.name,
+      old: old && !old.removed
+        ? {
+            name: vaultName(old),
+            isOpen: old.open,
+            storage: old.open
+              ? old.sync?.type ?? null
+              : known.storage,
+          }
+        : null,
+      backup: backupLeft(backup, hasKit(now.number)),
+      sync: !sync
+        ? 'off' as const
+        : ['synced', 'partly'].includes(sync.state.type)
+            ? 'synced' as const
+            : 'waiting' as const,
+      isElsewhere: !!sync?.isElsewhere,
+      changed: {
+        done: entries.filter(({ isDone }) => isDone).length,
+        all: entries.length,
+      },
+      left: left.value,
+      trash: old?.open
+        ? vaults.entries(old.number).value.filter(({ id, inTrashSince }) => inTrashSince !== null && !all.some(entry => entry.id === id)).length
+        : 0,
+      refused: known.refused,
+      hasUnknown: known.hasUnknown || !!left.value?.hasUnknown,
+      entries,
+    }
+  })
+  // For as long as the old vault is locked
+  watch(() => {
+    const now = step.value
+    const old = now?.type === 'fresh'
+      ? oldOf(now.number)
+      : null
+    return now?.type === 'fresh' && old?.open
+      ? { number: now.number, storage: old.sync?.type ?? null }
+      : null
+  }, (now) => {
+    if (now && vaults.fresh(now.number).value!.storage !== now.storage)
+      vaults.run(now.number, 'noteOldStorage', now.storage).catch(() => {})
+  })
+  const oldNumber = () => vaults.fresh(freshStep().number).value!.from
+  function backUpFresh(): void {
+    const { number } = freshStep()
+    fromGuide(() => hasKit(number)
+      ? backup.startExport(number)
+      : startKit(number, isSaved => isSaved && backup.startExport(number)))
+  }
+  function unlockOld(): void {
+    const old = oldNumber()
+    leave()
+    show(old)
+  }
+  /** On to removing the old vault, if it still has nothing that the new one lacks */
+  async function removeOld(): Promise<void> {
+    const { number } = freshStep()
+    await attempt(() => lookAtLeft(number), {
+      done(found) {
+        freshLooks++
+        left.value = found
+        if (!found!.entries.length && !found!.others && !found!.drafts && !fresh.value!.refused && !fresh.value!.hasUnknown)
+          void startRemoving(oldNumber(), number)
+      },
+      failed: code => why.value = () => vaultText(code),
+    })
+  }
+  const showFresh = (shows: 'guide' | 'list') => set({
+    ...freshStep(),
+    shows,
+  })
+  async function tick(id: string, isDone: boolean): Promise<void> {
+    await attempt(() => vaults.run(freshStep().number, 'tickFresh', [id], isDone), {
+      done: () => {},
+      failed: code => why.value = () => vaultText(code),
+    })
+  }
+  async function hideFresh(): Promise<void> {
+    await attempt(() => vaults.run(freshStep().number, 'endFresh'), {
+      done: leave,
+      failed: code => why.value = () => vaultText(code),
+    })
+  }
+
   function endCopy(): void {
     const { made } = step.value as CopyStep
     leave()
@@ -753,7 +896,6 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     countOf,
     makeCopy,
     copied,
-    removeCopied,
     backUpCopy,
     endCopy,
 
@@ -768,6 +910,17 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     },
     create,
     round,
+    fresh,
+    startFresh,
+    fromGuide,
+    oldNumber,
+    freshNumber: () => freshStep().number,
+    backUpFresh,
+    unlockOld,
+    removeOld,
+    showFresh,
+    tick,
+    hideFresh,
     startRemoving,
     endRemoving,
     remove,

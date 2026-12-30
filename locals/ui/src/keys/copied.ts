@@ -17,12 +17,10 @@ export interface CopiedVault {
    * smaller changes. `null` if nobody could look.
    */
   newer: { entries: EntryView[], others: number } | null
-  /** Entries in the trash of the old vault that the user left there */
-  trash: number
   /** The old vault has nothing that the new one lacks. */
   isWhole: boolean
   /** The kit of the new vault was saved. It still needs a backup. */
   hasKit: boolean
-  /** Both were saved. Then the old vault can go. */
+  /** Both were saved. */
   isBackedUp: boolean
 }

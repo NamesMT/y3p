@@ -1,4 +1,4 @@
-import type { CopiedVault, DifferenceView, DifferentFieldView, EarlierCopyView, EntryView, PlainParts, RemovedVaultView, StoreProblemView, VaultView } from '../src/index'
+import type { CopiedVault, DifferenceView, DifferentFieldView, EarlierCopyView, EntryView, FreshKeysProps, FreshListProps, PlainParts, RemovedVaultView, StoreProblemView, VaultView } from '../src/index'
 
 // Invented.
 
@@ -60,6 +60,101 @@ const forum = entry('02', 'Old forum name', {
   ],
 })
 const cloudflare = entry('03', 'Cloudflare')
+
+export function freshKeys(state: string): Omit<FreshKeysProps, 'changed'> {
+  const old = { name: 'Personal', isOpen: true, storage: 'server' as const }
+  const local = { ...old, storage: null }
+  const base: Omit<FreshKeysProps, 'changed'> = {
+    vault: 'Personal 2',
+    old,
+    backup: 'fine',
+    sync: 'synced',
+    isElsewhere: false,
+    left: { entries: [], drafts: 0, others: 0 },
+    trash: 0,
+    refused: 0,
+    hasUnknown: false,
+  }
+  const examples: Record<string, Partial<typeof base>> = {
+    start: {
+      backup: 'noKit',
+      sync: 'off',
+    },
+    half: { backup: 'behind' },
+    ready: { isElsewhere: true },
+    done: {
+      old: null,
+      left: null,
+      isElsewhere: true,
+    },
+    locked: {
+      old: { ...old, isOpen: false },
+      left: null,
+    },
+    lockedHere: {
+      old: { ...local, isOpen: false },
+      left: null,
+      sync: 'off',
+    },
+    unchecked: { old: local, left: null, sync: 'off' },
+    s3: {
+      old: { ...old, storage: 's3' },
+      sync: 'off',
+    },
+    drive: {
+      old: { ...old, storage: 'googleDrive' },
+      sync: 'off',
+    },
+    oneDrive: {
+      old: { ...old, storage: 'oneDrive' },
+      sync: 'off',
+    },
+    local: { old: local, sync: 'off' },
+    left: {
+      old: local,
+      sync: 'off',
+      left: {
+        entries: [github],
+        drafts: 1,
+        others: 2,
+      },
+    },
+    unknown: {
+      old: local,
+      sync: 'off',
+      refused: 2,
+      hasUnknown: true,
+    },
+    noBackup: { old: local, sync: 'off', backup: 'noBackup' },
+    waiting: { sync: 'waiting' },
+  }
+  return {
+    ...base,
+    ...examples[state],
+  }
+}
+
+export function freshList(state: string): FreshListProps['entries'] {
+  const entries = [
+    entry('04', 'Mail', {
+      kind: 'password',
+      websites: [
+        { address: 'https://mail.example.org', subdomains: false },
+      ],
+    }),
+    cloudflare,
+    entry('05', 'Build server', { kind: 'token', account: 'alex.t' }),
+    github,
+    forum,
+  ]
+  if (state === 'long') {
+    for (let i = 6; i <= 1000; i++)
+      entries.push(entry(String(i), `Shop ${i}`))
+  }
+  return state === 'empty'
+    ? []
+    : entries.map(entry => ({ ...entry, isDone: state === 'done' || (state !== 'start' && (entry === forum || entry === cloudflare)) }))
+}
 
 export const differences: DifferenceView[] = [
   {
@@ -402,7 +497,6 @@ export function copied(isBackedUp: boolean, isWhole: boolean, newer: CopiedVault
     isBackedUp,
     hasKit: isBackedUp,
     drafts: 0,
-    trash: isWhole ? 2 : 0,
     newer,
     isWhole: isWhole && !!newer && !newer.entries.length && !newer.others,
   }

@@ -58,6 +58,8 @@ export interface Platform {
   clearClipboardAt: (time: number | null) => Promise<void>
   /** Shows `licenses.txt` of the build. */
   openLicenses: () => void
+  /** A website of an entry, in a new tab. Only in the click on it. */
+  openWebsite: (address: string) => void
   /**
    * Has a file sent by somebody who lives longer than this page. `false`: nobody took it. `done`: it is over, whatever
    * came of it. `null` for a page that does not close at any moment: that sends its files itself.

@@ -4,7 +4,7 @@ import type { CopiedEntries, CopyOptions, CopySource } from '../keys/copy'
 import type { Mark, Problem } from '../store/compare'
 import type { Place as StorePlace } from '../store/database'
 import type { Choice, Keeper, Loss, SaveResult, Store } from '../store/save'
-import type { Row, Step } from '../store/second'
+import type { Fresh, Row, Step } from '../store/second'
 import type { JoinFrom, JoinPreview } from '../sync/join'
 import type { Place } from '../sync/place'
 import type { Source } from './entries'
@@ -491,7 +491,7 @@ async function locateHere(store: Store, id: string, missing?: number) {
     : { number: missing, core: await loadCore() })
 }
 
-async function saveNew(vault: Vault, restored?: { kitSaved: string | null }, target?: RestoreTarget, place?: Place) {
+async function saveNew(vault: Vault, restored?: { kitSaved: string | null }, target?: RestoreTarget, place?: Place, fresh?: Fresh) {
   const saved = vault.seal(null)
   const vaultId = vault.id()
   const kitId = vault.kit()?.id ?? null
@@ -508,6 +508,7 @@ async function saveNew(vault: Vault, restored?: { kitSaved: string | null }, tar
     kitId,
     kitSaved: restored?.kitSaved ?? null,
     sync: place && syncOf(vault, place),
+    fresh,
   })
   let deleted = 0
   const { number, result } = await withStore(async (store) => {
@@ -897,17 +898,31 @@ const calls = {
       const credential = { type: 'sessionKey', key: from.key } as const
       let { file } = row
       let source: Source
+      /** Sealed by the old vault, for `changedSince` */
       let mark: Bytes | null = null
       if (from.file) {
         file = await fileBytes(from.file)
         source = core.openBackup({ file, credential })
       }
       else {
-        source = unlock(core, row, credential)
-        mark = source.markOf(file)
+        const old = unlock(core, row, credential)
+        const plain = old.markOf(file)
+        mark = old.sealLocal(row.deviceId, 'draft', plain)
+        plain.fill(0)
+        source = old
       }
       const { vault, ...copied } = copyVault(core, { file, secretKey: row.secretKey }, source, options)
-      const { number, key } = await saveNew(vault)
+      const { number, key } = await saveNew(vault, undefined, undefined, undefined, mark
+        ? {
+            from: from.number,
+            storage: row.sync?.type ?? null,
+            mark,
+            ids: vault.list().filter(({ inTrash }) => inTrash === null).map(({ id }) => id.toHex()),
+            done: [],
+            refused: copied.refused.length,
+            hasUnknown: copied.hasUnknown,
+          }
+        : undefined)
       return { ...copied, number, key, mark }
     }
     finally {

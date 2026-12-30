@@ -1,7 +1,7 @@
 import type { Platform } from '@local/app/platform'
 import { valuesInMemory } from '@local/app/memory'
 import { clearing } from './clipboard'
-import { openLicenses } from './open'
+import { openLicenses, openWebsite } from './open'
 import { signIn } from './sign-in'
 import { local } from './values'
 import { startWorker } from './workers'
@@ -22,5 +22,6 @@ export const platform: Platform = {
   signIn,
   clearClipboardAt: clearing(session),
   openLicenses,
+  openWebsite,
   handOver: null,
 }

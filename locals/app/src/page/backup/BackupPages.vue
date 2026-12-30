@@ -79,7 +79,6 @@ function copyAll(options: { name: string, password: string, withTrash: boolean }
     ...made,
     number,
     name: options.name,
-    trash: 0,
     mark: null,
   }))
 }

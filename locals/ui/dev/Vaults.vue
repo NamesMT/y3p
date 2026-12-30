@@ -11,6 +11,8 @@ import {
   CopyToNewVault,
   EarlierCopies,
   FillingSettings,
+  FreshKeys,
+  FreshList,
   LookSettings,
   ManageVaults,
   MovingSettings,
@@ -145,6 +147,12 @@ function leave(number: number, what: string) {
 }
 
 // Keys
+const fresh = data.freshKeys(state)
+const entries = ref(data.freshList(state))
+function tick(id: string, isDone: boolean) {
+  entries.value.find(entry => entry.id === id)!.isDone = isDone
+  did(`tick ${id} ${isDone}`)
+}
 const changed = ref<KeysChanged | null>({
   done: { deleted: 0, oldCopyLeft: false },
   left: { deleted: 2, oldCopyLeft: true },
@@ -173,13 +181,13 @@ const copied = ref({
   some: data.copied(false, false),
   end: data.copied(true, true),
   someEnd: data.copied(true, false),
-  newer: data.copied(true, true, {
+  newer: data.copied(false, true, {
     entries: [data.differences[0]!.there!],
     others: 2,
   }),
-  notKnown: data.copied(true, true, null),
+  notKnown: data.copied(false, true, null),
   unknown: {
-    ...data.copied(true, false),
+    ...data.copied(false, false),
     refused: [],
     conflicts: [],
     hasUnknown: true,
@@ -375,10 +383,38 @@ function openTheme() {
       :problem="problem"
       :result="copied"
       @create="copy"
-      @kit="copied = data.copied(true, state !== 'some')"
-      @remove="screen = 'RemoveVault'"
+      @kit="screen = 'FreshKeys'"
       @done="screen = 'Settings'"
       @cancel="screen = 'Settings'"
+    />
+    <FreshKeys
+      v-else-if="screen === 'FreshKeys'"
+      v-bind="fresh"
+      :changed="{ done: entries.filter(entry => entry.isDone).length, all: entries.length }"
+      :working="working"
+      :problem="problem"
+      @kit="did('kit')"
+      @export="did('export')"
+      @connect="did('connect')"
+      @add-device="did('addDevice')"
+      @websites="did('websites', 'FreshList')"
+      @lock-out="did('lockOut')"
+      @end-old="did('endOld')"
+      @unlock-old="did('unlockOld')"
+      @remove="did('remove')"
+      @hide="did('hide', 'Settings')"
+      @close="did('close', 'Settings')"
+    />
+    <FreshList
+      v-else-if="screen === 'FreshList'"
+      :vault="fresh.vault"
+      :entries="entries"
+      :working="working"
+      :problem="problem"
+      @tick="tick"
+      @open="id => did(`open ${id}`)"
+      @visit="address => did(`visit ${address}`)"
+      @back="did('back', 'FreshKeys')"
     />
     <RemoveVault
       v-else-if="screen === 'RemoveVault'"

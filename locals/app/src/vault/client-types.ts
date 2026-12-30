@@ -5,6 +5,7 @@ import type { Settled } from '../backup/restore'
 import type { CopiedEntries, CopyOptions } from '../keys/copy'
 import type { Problem, Verdict } from '../store/compare'
 import type { Choice, Loss } from '../store/save'
+import type { Fresh } from '../store/second'
 import type { NewPlace, SyncResult } from '../sync/calls'
 import type { JoinFrom, JoinPreview } from '../sync/join'
 import type { GivenAnswer } from '../sync/merge'
@@ -98,6 +99,8 @@ export interface Vaults {
   /** Empty while the vault is locked. */
   entries: (number: number) => Readonly<Ref<EntryView[]>>
   kit: (number: number) => Readonly<Ref<KitView | null>>
+  /** Of a vault with new keys: what the user still has to do. */
+  fresh: (number: number) => Readonly<Ref<Fresh | null>>
   /** First without a credential. Only a vault that is new here asks for a kit. */
   openBackup: (file: Blob, credential?: Typed, missing?: number) => Promise<BackupResult>
   storeProblem: (number: number) => Promise<StoreProblemView & { choice: Choice }>

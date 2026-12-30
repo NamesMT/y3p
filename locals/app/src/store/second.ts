@@ -37,6 +37,26 @@ export interface Row extends Saved {
    * has shown that they know the new one, or has set another. Each can have its own: see `keys/access.ts`.
    */
   oldAccess?: { password?: string, kit?: string }
+  /** Of a vault with new keys: what `keys/fresh.ts` still has to say about it. Only this device has that. */
+  fresh?: Fresh
+}
+
+/** A vault was made from another one here, with new keys. */
+export interface Fresh {
+  /** The number of the old vault */
+  from: number
+  /** Where the old one was synced when somebody last looked: nobody knows that while it is locked. */
+  storage: StorageType | null
+  /** What the old one had then: a sealed mark, which only the old vault opens. */
+  mark: Bytes
+  /** The copied entries outside of the trash, whose secrets have to be changed on their websites */
+  ids: string[]
+  /** Those of `ids` for which that was done */
+  done: string[]
+  /** How many entries were not copied, because only a later version understands them */
+  refused: number
+  /** So was something outside of the entries. */
+  hasUnknown: boolean
 }
 
 /** Nothing in it is secret but `place`, which is sealed for this device. */

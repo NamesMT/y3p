@@ -229,7 +229,8 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await press(page, 'Done')
     await hasTitle(page, 'What is left to do')
     await shows(page, '1 unsaved form was not copied')
-    await press(page, 'Keep both vaults')
+    await press(page, 'Close')
+    await shows(page, 'New keys for Personal 2: some steps are left')
     await shows(page, 'Codes 2')
     await shows(page, 'Last backup')
 
@@ -281,10 +282,18 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await press(page, 'Done')
     await hasTitle(page, 'What is left to do')
     await shows(page, 'What is new here is only in Personal. Move it to Personal 2, or change it there too. Half')
-    expect(await text(page)).not.toContain('any more')
-    expect(await text(page)).not.toContain('Remove Personal')
-    await press(page, 'Keep both vaults')
-    await expect.poll(() => focused(page)).toContain('Personal 2')
+    expect(await page.eval(() => [
+      ...document.querySelectorAll('button'),
+    ].map(({ textContent }) => textContent.trim()))).not.toContain('Remove Personal')
+    // The list, and an entry that ticks itself
+    await press(page, 'See the list')
+    await shows(page, '0 of 2')
+    await press(page, 'Back')
+    await press(page, 'Close')
+    await press(page, 'Continue')
+    await hasTitle(page, 'What is left to do')
+    await press(page, 'Don’t show this guide any more')
+    await expect.poll(() => text(page)).not.toContain('New keys for')
   })
 
   it('says before a vault is removed and deleted that a backup without a kit is of no help', async () => {

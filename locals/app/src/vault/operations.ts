@@ -12,6 +12,7 @@ import { backupStatus, changesSinceExport, copyAt, copyThere } from '../backup/s
 import { addEntries, lookFor } from '../import/add'
 import { answerFor, approved, confirmAccess, passwordShown } from '../keys/access'
 import { clearVersions, eraseEntries } from '../keys/erase'
+import { endFresh, noteOldStorage, tickFresh } from '../keys/fresh'
 import { confirmKit, newKit } from '../keys/kit'
 import { isCloud } from '../sync/names'
 import { accountIn, placeOf } from '../sync/place'
@@ -71,9 +72,14 @@ export const shows = {
     return { text: version.value }
   },
 
-  /** What the vault has now that it lacked at `mark`, without the trash. `others` have smaller changes. */
-  changedSince(vault: Vault, mark: Uint8Array): { entries: EntryView[], others: number, hasUnknown: boolean } {
+  /**
+   * What the vault has now that it lacked at `sealed`, a mark of this device, without the trash. `others` have smaller
+   * changes.
+   */
+  changedSince(vault: Vault, sealed: Uint8Array): { entries: EntryView[], others: number, hasUnknown: boolean } {
+    const mark = vault.openLocal(vault.device(), 'draft', sealed)
     const { important, others } = vault.changedSince(mark)
+    mark.fill(0)
     const ids = new Set(important.map(id => id.toHex()))
     return {
       entries: entriesOf(vault, vault.list().filter(({ id }) => ids.has(id.toHex())), true),
@@ -101,6 +107,9 @@ export const edits = {
   confirmKit,
   confirmAccess,
   passwordShown,
+  tickFresh,
+  noteOldStorage,
+  endFresh,
   eraseEntries,
   clearVersions,
 
@@ -198,6 +207,7 @@ export function viewOf(vault: Vault, row: Row): SeenOpen {
       : row.oldAccess?.kit
         ? 'kit'
         : null,
+    fresh: row.fresh ?? null,
     sync: row.sync
       ? {
           id: row.sync.id,

@@ -932,7 +932,8 @@ For a stolen device, or a password or kit that somebody else may know. Nothing o
 
 1. Make a new vault: a new vault id, vault key, secret key, password slot and kit, and a new device id.
 2. Copy all entries into it (section 13), with their ids. Their stamps, lists and notes begin new. What cannot be copied is named. If the old vault also holds something unknown outside of its entries, the client says to keep it (format.md, section 10).
-3. Save it. Only then end the access to the old storage, and connect the new vault to one.
-4. The old vault takes no more edits and is never uploaded again, except for the notice. It keeps its own password, until the user deletes it.
+3. Save it, and connect it to a storage that whoever has the old keys cannot reach. On S3, that needs a new access key, and with Google Drive or OneDrive, an account that only the user can open.
+4. The old vault stays synced until the new one has a saved kit, a backup file and a finished upload. Until then, edits that other devices still make in it arrive here, and the client says what the old vault has got since it was copied. Then the client offers to end sync for all, and to delete the files: only after a last complete round, so that everything which could be read stays in the old vault on this device.
+5. The old vault keeps its own password, until the user removes it. Before that, the client says again what only it has. What a device had that was offline the whole time is only there.
 
 A device that finds the notice, or whose access has ended, keeps its old vault. It joins the new one as a new device (section 10), with a pairing code: the notice says nothing about where that is, because anybody with the old keys can write one. Then its user compares the two (section 12), and picks what only the old one has. Nothing is taken over without the user, because the values can be those of a thief. The lists of erased ids are not copied.

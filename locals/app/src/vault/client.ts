@@ -1052,6 +1052,8 @@ export function openVaults(): Vaults {
 
     kit: number => computed(() => seen.get(number)?.open?.kit ?? null),
 
+    fresh: number => computed(() => seen.get(number)?.open?.fresh ?? null),
+
     async openBackup(file, credential, missing) {
       const lookup = { credential }
       lookups.add(lookup)

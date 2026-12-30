@@ -8,7 +8,7 @@ import NewVaultForm from './NewVaultForm.vue'
 
 /**
  * For somebody whose password or kit may be known. After `create`, `result` says what was copied. Then come the
- * kit and backup of the new vault, and then this page again to remove the old one.
+ * kit and backup of the new vault, and then `FreshKeys`.
  */
 defineProps<{
   vault: string
@@ -26,15 +26,13 @@ defineProps<{
 defineEmits<{
   create: [vault: { name: string, password: string, withTrash: boolean }]
   kit: []
-  /** Goes to `RemoveVault`. */
-  remove: []
   done: []
   cancel: []
 }>()
 </script>
 
 <template>
-  <CopyDone v-if="result" :result="result" :old-vault="vault" @kit="$emit('kit')" @remove="$emit('remove')" @done="$emit('done')" />
+  <CopyDone v-if="result" :result="result" :old-vault="vault" @kit="$emit('kit')" @done="$emit('done')" />
   <Sheet v-else :title="t('keys.copyAll')" :context="vault">
     <p>{{ t('keys.copyAbout', { vault, number: entries }) }}</p>
     <Notice v-if="drafts" warning :title="t('keys.formsStay', { number: drafts })">

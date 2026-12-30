@@ -5,15 +5,16 @@ import { computed } from 'vue'
 import { nameOf } from '../compare/texts'
 import Sheet from '../lib/Sheet.vue'
 import { Button, Notice } from '../parts'
+import CopyLeft from './CopyLeft.vue'
 
-/** What came into the new vault and what did not, and then what is still to do. */
+/** What came into the new vault and what did not. After kit and backup, `FreshKeys` says what is left to do. */
 const { result } = defineProps<{
   result: CopiedVault
-  /** Where the entries came from, if that was a vault and not a backup. It can be removed. */
+  /** Where the entries came from, if that was a vault and not a backup */
   oldVault?: string
 }>()
 /** `kit`: on to what is missing of kit and backup */
-defineEmits<{ kit: [], remove: [], done: [] }>()
+defineEmits<{ kit: [], done: [] }>()
 
 const title = computed(() => {
   if (result.isBackedUp)
@@ -45,27 +46,7 @@ const title = computed(() => {
       {{ oldVault ? t('keys.unknownInVault', { vault: oldVault }) : t('keys.unknownInBackup') }}
     </Notice>
     <!-- A backup has no forms, and doesn't change. -->
-    <template v-if="oldVault">
-      <Notice v-if="result.drafts" warning :title="t('keys.formsLeft', { number: result.drafts })">
-        {{ t('keys.formsLeftAbout', { number: result.drafts, vault: oldVault, name: result.name }) }}
-      </Notice>
-      <Notice v-if="!result.newer" warning :title="t('keys.maybeChanged', { vault: oldVault })">
-        {{ t('keys.maybeChangedAbout') }}
-      </Notice>
-      <Notice v-else-if="result.newer.entries.length || result.newer.others" warning :title="t('keys.hasChanged', { vault: oldVault })">
-        <template v-if="result.newer.entries.length">
-          {{ t('keys.newEntries', { vault: oldVault, name: result.name }) }}
-          <ul class="mt-1.25 list-disc pl-5">
-            <li v-for="entry in result.newer.entries" :key="entry.id">
-              {{ nameOf(entry) }}
-            </li>
-          </ul>
-        </template>
-        <p v-if="result.newer.others">
-          {{ t('keys.smallChanges', { number: result.newer.others }) }}
-        </p>
-      </Notice>
-    </template>
+    <CopyLeft v-if="oldVault" :old-vault="oldVault" :name="result.name" :drafts="result.drafts" :newer="result.newer" />
     <template v-if="!result.isBackedUp">
       <Notice v-if="result.conflicts.length" :title="t('versions.conflict')">
         {{ t('keys.conflictsAbout', { name: result.name }) }}
@@ -77,17 +58,6 @@ const title = computed(() => {
       </Notice>
       <p>{{ t(result.hasKit ? 'keys.needsBackup' : 'keys.needsKit', { name: result.name }) }}</p>
     </template>
-    <template v-else-if="oldVault">
-      <p>{{ t('keys.changeOnWebsites', { vault: oldVault }) }}</p>
-      <p v-if="!result.isWhole">
-        {{ t('keys.keepUntil', { left: result.refused.length ? 'entries' : 'other', vault: oldVault }) }}
-      </p>
-      <p v-else>
-        {{ result.trash
-          ? t('keys.notNeededButTrash', { number: result.trash, vault: oldVault })
-          : t('keys.notNeeded', { vault: oldVault }) }}
-      </p>
-    </template>
     <template #actions>
       <template v-if="!result.isBackedUp">
         <Button @click="$emit('kit')">
@@ -98,11 +68,8 @@ const title = computed(() => {
         </Button>
       </template>
       <template v-else>
-        <Button v-if="oldVault && result.isWhole" @click="$emit('remove')">
-          {{ t('common.removeVault', { vault: oldVault }) }}
-        </Button>
-        <Button :kind="oldVault && result.isWhole ? 'quiet' : 'main'" data-back @click="$emit('done')">
-          {{ oldVault ? t('keys.keepBoth') : t('common.done') }}
+        <Button data-back @click="$emit('done')">
+          {{ t('common.done') }}
         </Button>
       </template>
     </template>

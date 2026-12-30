@@ -263,7 +263,7 @@ async function goToVault(number: number) {
 
 // Keys, and vaults as a whole
 
-const keys = useKeys(vaults, keysStep, backup, showVault)
+const keys = useKeys(vaults, keysStep, backup, showVault, () => syncStep.value !== null)
 const sync = useSync(vaults, syncStep, {
   show: showVault,
   setPassword: keys.startPassword,
@@ -275,6 +275,15 @@ async function toSync() {
   leavePlace()
   section.value = 'sync'
   inSettings.value = true
+}
+/** The vault with new keys to which this one belongs, or is it itself */
+const freshVault = computed(() => own.value.find(({ number }) => {
+  const fresh = vaults.fresh(number).value
+  return !!fresh && [number, fresh.from].includes(current.value?.number ?? -1)
+}))
+async function toFresh() {
+  if (await leave())
+    keys.startFresh(freshVault.value!.number)
 }
 const newAccess = computed(() => current.value?.newAccess ?? null)
 async function askAccess() {
@@ -527,7 +536,7 @@ function stopTaking() {
   <PageParts>
     <Stopped v-if="ofDevice" :problems="problems" :vault="current" />
     <BackupPages v-else-if="backupStep && !tries && needsPassword === null" :backup="backup" :vaults="vaults" :keys="keys" />
-    <KeysPages v-else-if="keysStep" :keys="keys" />
+    <KeysPages v-else-if="keysStep" :keys="keys" :sync="sync" @entry="openEntry" />
     <SyncPages v-else-if="syncStep" :sync="sync" :vaults="vaults" />
     <FirstRun v-else-if="hasNone" :removed="removed" :installation="web?.installation.value" @create="keys.startCreating('first')" @restore="backup.open()" @join="sync.startJoin" @show-removed="keys.showRemoved" @install="web?.install()" @home="web?.openHome()" />
     <main v-else-if="!current || (isRecovering && isOpen && unlocking.working)">
@@ -567,12 +576,20 @@ function stopTaking() {
       @export="exportImported"
     />
     <VaultFrame v-else ref="frame" :vaults="own" :current="current.number" :shows="inSettings ? 'settings' : isHome ? null : inTrash ? 'trash' : kind" :counts="counts" :says-backup="missing !== null" :front="front" @vault="goToVault" @show="goTo" @lock="lockVault" @backup="backUp" @sync="toSync" @back="toList">
-      <template v-if="waiting || (taking && !isOpen) || importInto !== null || offersDrafts || remindsOfTrash || cleansUp || newAccess || missing || web?.waiting.value" #notice>
+      <template v-if="waiting || (taking && !isOpen) || importInto !== null || offersDrafts || remindsOfTrash || cleansUp || newAccess || freshVault || missing || web?.waiting.value" #notice>
         <UpdateReady v-if="web?.waiting.value" :working="updating === 'working'" :refused="updating === 'refused'" @update="update" />
         <Notice v-if="newAccess" warning class="mx-3.5 my-2.5" :title="newAccess === 'password' ? t('page.newPassword') : t('page.newKit')">
           {{ t('page.newAccessAbout') }}
           <template #actions>
             <Button @click="askAccess">
+              {{ t('common.continue') }}
+            </Button>
+          </template>
+        </Notice>
+        <Notice v-if="freshVault" warning class="mx-3.5 my-2.5" :title="t('fresh.notice', { vault: vaultName(freshVault) })">
+          {{ t('fresh.noticeAbout') }}
+          <template #actions>
+            <Button @click="toFresh">
               {{ t('common.continue') }}
             </Button>
           </template>

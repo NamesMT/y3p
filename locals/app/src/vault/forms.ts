@@ -5,6 +5,7 @@ import type { Store } from '../store/save'
 import type { Saving } from './operations'
 import type { DraftingName } from './protocol'
 import { toUtf8 } from '@y3p/core'
+import { tickFresh } from '../keys/fresh'
 import { codeOf, VaultError, wipe } from './protocol'
 
 // Forms in the vault worker: their drafts, and saving them.
@@ -143,6 +144,21 @@ function isSame(key: keyof FormValues, a: Partial<FormValues>, b: Partial<FormVa
     ? values.websites?.map(({ address, subdomains }) => [address, subdomains]).sort()
     : values[key])
   return textOf(a) === textOf(b)
+}
+
+/** Another password, token or setup key, and not only another way to write it */
+function isNewSecret(core: Core, kind: EntryType, wanted: FormChanges, now: FormValues): boolean {
+  if (wanted.secret === undefined)
+    return false
+  if (kind !== 'code')
+    return wanted.secret !== now.secret
+  const [mine, before] = [
+    readSetupKey(core, wanted.secret),
+    readSetupKey(core, now.secret),
+  ]
+  const isNew = !!mine && mine.toHex() !== before?.toHex()
+  wipe([mine, before])
+  return isNew
 }
 
 /** Without the secrets that the vault no longer has: one that was erased does not stay in a draft. */
@@ -361,6 +377,11 @@ export async function saveForm({ core, vault, found, store, changes: saving }: S
       : saved!.id
     for (const edits of isNew ? rest : steps)
       vault.edit(id, edits)
+    if (!isNew && isNewSecret(core, kind, wanted, now)) {
+      tickFresh({ found, changes: saving }, [
+        id.toHex(),
+      ], true)
+    }
     saving.drafts = {
       drop: [draft],
     }

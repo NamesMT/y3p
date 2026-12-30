@@ -1,9 +1,10 @@
 import type { NewKitView, VaultView } from '@local/ui'
+import type { Fresh } from './store/second'
 import type { BackupStep } from './useBackup'
 import type { KeysStep } from './useKeys'
 import type { VaultProblem, Vaults } from './vault/client'
 import { beforeEach, expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref, shallowRef } from 'vue'
+import { computed, effectScope, nextTick, ref, shallowRef } from 'vue'
 import { sayAsleep } from './session/locking'
 import { useKeys } from './useKeys'
 import { VaultError } from './vault/protocol'
@@ -68,6 +69,8 @@ function setUp(...given: VaultView[]) {
     { inTrashSince: null },
     { inTrashSince: 3 },
   ])
+  /** Of vault 2, made from vault 1 */
+  const fresh = ref<Fresh | null>(null)
   const step = shallowRef<KeysStep | null>(null)
   const show = vi.fn()
   const keys = effectScope(true).run(() => useKeys({
@@ -75,6 +78,9 @@ function setUp(...given: VaultView[]) {
     problems,
     kit: () => ref({ id: 'OLD1', kind: 'normal', createdAt: 1 }),
     entries: () => entries,
+    fresh: (number: number) => computed(() => number === 2
+      ? fresh.value
+      : null),
     ...calls,
   } as unknown as Vaults, step, backup as never, show))!
   function change(number: number, changes: Partial<VaultView>) {
@@ -95,7 +101,18 @@ function setUp(...given: VaultView[]) {
     views,
     problems,
     entries,
+    fresh,
   }
+}
+
+const FRESH: Fresh = {
+  from: 1,
+  storage: null,
+  mark: new Uint8Array([7]),
+  ids: ['aa', 'bb', 'cc'],
+  done: ['bb'],
+  refused: 0,
+  hasUnknown: false,
 }
 
 beforeEach(() => void (toasts.length = 0))
@@ -268,7 +285,7 @@ it('goes from the first vault over its kit to the one for passwords, also if the
   }
 })
 
-it('comes back to the copy after kit and backup of the new vault, with the forms that are left', async () => {
+it('goes on to what is left to do after kit and backup of the new vault', async () => {
   const page = setUp(vault(1), vault(2))
   const drafts = (count: number) => page.calls.run.mockResolvedValueOnce(Array.from({ length: count }))
   drafts(2)
@@ -315,10 +332,14 @@ it('comes back to the copy after kit and backup of the new vault, with the forms
   page.calls.run.mockImplementation(async (_, name) => name === 'listDrafts'
     ? []
     : { entries: [], others: 0 })
+  page.fresh.value = FRESH
   page.backup.leave()
-  await vi.waitFor(() => expect(page.keys.copied.value).toMatchObject({ drafts: 0, isBackedUp: true, isWhole: true }))
+  await vi.waitFor(() => expect(page.keys.fresh.value).toMatchObject({
+    left: { drafts: 0, others: 0 },
+  }))
+  expect(page.step.value).toMatchObject({ type: 'fresh', number: 2, shows: 'guide' })
 
-  await page.keys.removeCopied()
+  await page.keys.removeOld()
   await vi.waitFor(() => expect(page.step.value).toMatchObject({ type: 'remove', next: 2 }))
   await page.keys.remove()
   expect(page.calls.removeVault).toHaveBeenCalledWith(1)
@@ -332,8 +353,8 @@ it.each(['with the copy', 'later'])('never lets the old vault go if something fo
   })
   await page.copy()
   page.now.newer = { entries: [], others: 0, hasUnknown: true }
-  await page.keys.removeCopied()
-  expect(page.keys.copied.value).toMatchObject({ isBackedUp: true, hasUnknown: true, isWhole: false })
+  page.entries.value = [...page.entries.value]
+  await vi.waitFor(() => expect(page.keys.copied.value).toMatchObject({ isBackedUp: true, hasUnknown: true, isWhole: false }))
   expect(page.step.value).toMatchObject({ type: 'copy' })
   page.change(1, { open: false })
   expect(toasts).toEqual([
@@ -347,7 +368,6 @@ it('shows what came of a backup that can only be read', async () => {
   page.keys.showCopied({ vault: 'Home', savedAt: 1, contents: {} } as never, {
     number: 2,
     name: 'New',
-    trash: 0,
     copied: 1,
     refused: [entry],
     conflicts: [],
@@ -429,14 +449,19 @@ it('never offers to remove an old vault that has something new, whenever that ca
   await vi.waitFor(() => expect(page.keys.copied.value).toMatchObject({ isWhole: true }))
 
   // After the last look, and also if nobody can look
+  page.fresh.value = FRESH
+  page.keys.startFresh(2)
+  await vi.waitFor(() => expect(page.keys.fresh.value).toMatchObject({
+    left: { others: 0 },
+  }))
   for (const newer of [
     { entries: [], others: 1 },
     null,
   ]) {
     page.now.newer = newer
-    await page.keys.removeCopied()
-    expect(page.step.value?.type).toBe('copy')
-    expect(page.keys.copied.value).toMatchObject({ isWhole: false, newer })
+    await page.keys.removeOld()
+    expect(page.step.value?.type).toBe('fresh')
+    expect(page.calls.datesOf).not.toHaveBeenCalled()
   }
 })
 
@@ -535,7 +560,92 @@ it('asks for the master password before a new kit or password, and wipes it afte
   page.keys.startKit(1)
   const checking = page.keys.checkOwner('invented words')
   page.change(1, { open: false })
+  expect(page.step.value).toBe(null)
+  // Its late answer does not take the password of a newer task.
+  page.keys.startKit(2)
+  await page.keys.checkOwner('other words')
   resolve({ type: 'right' })
   await checking
+  expect(page.step.value).toMatchObject({ type: 'chooseKit', number: 2 })
+  given.length = 0
+  await page.keys.makeKit('normal')
+  expect(given).toEqual([
+    {
+      password: new TextEncoder().encode('other words'),
+    },
+  ])
+})
+
+it('says what is left to do for a vault with new keys', async () => {
+  const synced = (type: string) => ({
+    type: 's3',
+    state: { type },
+    isElsewhere: false,
+  }) as unknown as VaultView['sync']
+  const page = setUp(vault(1, {
+    sync: synced('synced'),
+  }), vault(2))
+  page.fresh.value = { ...FRESH, storage: 's3' }
+  page.entries.value = [
+    { id: 'aa', inTrashSince: null },
+    { id: 'bb', inTrashSince: null },
+    { id: 'cc', inTrashSince: 5 },
+    { id: 'new', inTrashSince: null },
+  ] as never
+  const only = {
+    entries: [
+      { id: 'dd', name: 'Later' },
+    ],
+    others: 0,
+    hasUnknown: false,
+  }
+  page.calls.run.mockImplementation(async (_, name) => name === 'listDrafts'
+    ? []
+    : only)
+  page.keys.startFresh(2)
+  await vi.waitFor(() => expect(page.keys.fresh.value?.left).toMatchObject({
+    entries: [
+      { id: 'dd' },
+    ],
+  }))
+  expect(page.keys.fresh.value).toMatchObject({
+    old: { name: 'Name 1', isOpen: true, storage: 's3' },
+    backup: 'noKit',
+    sync: 'off',
+    changed: { done: 1, all: 2 },
+  })
+
+  // Something is only in the old one.
+  await page.keys.removeOld()
+  expect(page.step.value).toMatchObject({ type: 'fresh' })
+  expect(page.calls.datesOf).not.toHaveBeenCalled()
+
+  // A synced copy is no backup.
+  page.change(2, {
+    backup: { state: 'synced', at: 1 },
+    sync: synced('waiting'),
+  })
+  expect(page.keys.fresh.value).toMatchObject({ backup: 'noBackup', sync: 'waiting' })
+  page.change(2, {
+    backup: { state: 'fine', exportedAt: 1 },
+    sync: synced('synced'),
+  })
+  expect(page.keys.fresh.value).toMatchObject({ backup: 'fine', sync: 'synced' })
+
+  // Nobody can look into a locked one, and it may still be synced.
+  page.change(1, { open: false, sync: null })
+  await nextTick()
+  expect(page.keys.fresh.value).toMatchObject({
+    left: null,
+    old: { isOpen: false, storage: 's3' },
+  })
+  await page.keys.removeOld()
+  page.change(1, { removed: true })
+  expect(page.keys.fresh.value).toMatchObject({ old: null })
+
+  await page.keys.tick('aa', true)
+  expect(page.calls.run).toHaveBeenLastCalledWith(2, 'tickFresh', ['aa'], true)
+  await page.keys.hideFresh()
+  expect(page.calls.run).toHaveBeenLastCalledWith(2, 'endFresh')
   expect(page.step.value).toBe(null)
 })

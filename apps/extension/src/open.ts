@@ -35,6 +35,12 @@ export async function fullPages(): Promise<number[]> {
     : [])
 }
 
+/** Only what the user clicked: the address is in one of their entries. */
+export async function openWebsite(address: string): Promise<void> {
+  if (/^https?:\/\//.test(address))
+    await chrome.tabs.create({ url: address })
+}
+
 /** The notices of everything in the extension, which the build writes. */
 export async function openLicenses(): Promise<void> {
   await chrome.tabs.create({ url: 'licenses.txt' })

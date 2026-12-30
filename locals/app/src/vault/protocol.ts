@@ -3,6 +3,7 @@ import type { ClockCheck, ErrorCode, PackageErrorCode } from '@y3p/core'
 import type { Mark, Problem } from '../store/compare'
 import type { Place } from '../store/database'
 import type { StoreErrorCode } from '../store/error'
+import type { Fresh } from '../store/second'
 import type { UploadJob } from '../sync/handover'
 import type { Account } from '../sync/login'
 import type { Calls } from './serve'
@@ -129,6 +130,8 @@ export interface SeenOpen {
   entries: EntryView[]
   /** Also after sync was stopped. The password first: the kit can need it. */
   newAccess: 'password' | 'kit' | null
+  /** New keys: what is still to do */
+  fresh: Fresh | null
   /** Where else it is kept. */
   sync: SyncView | null
 }

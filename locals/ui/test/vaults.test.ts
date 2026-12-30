@@ -716,9 +716,6 @@ describe('new keys', () => {
     // The app comes back after kit and backup.
     await press(page, 'Save a recovery kit')
     await arrive(page, 'What is left to do')
-    expect(await textOf(page)).toContain('Change your important passwords on their websites.')
-    await press(page, 'Remove Personal')
-    await arrive(page, 'Remove Personal?')
     await page.close()
   })
 
@@ -736,8 +733,6 @@ describe('new keys', () => {
     expect(text).toContain('In Personal 2, these have the newest value in use.')
     await press(page, 'Save a recovery kit')
     await arrive(page, 'What is left to do')
-    expect(await textOf(page)).toContain('Passkey for the bank')
-    expect(await buttons(page)).toEqual(['Keep both vaults'])
     await page.close()
   })
 })
@@ -746,12 +741,139 @@ it.each([
   ['newer', 'Personal has changed since it was copied What is new here is only in Personal. Move it to Personal 2'],
   ['notKnown', 'Personal may have changed since it was copied'],
   ['unknown', 'Something else was not copied A newer version of y3p saved it, and it is only in Personal. Keep Personal, and update y3p.'],
-])('never offers to remove an old vault that has something new (%s)', async (state, text) => {
+])('says what only the old vault has (%s)', async (state, text) => {
   const page = await open('CopyToNewVault', state)
   expect(await textOf(page)).toContain(text)
-  expect(await textOf(page)).not.toContain('any more')
-  expect(await buttons(page)).toEqual(['Keep both vaults'])
+  expect(await buttons(page)).toEqual(['Save a recovery kit', 'Not now'])
   await page.close()
+})
+
+describe('the guide after a theft', () => {
+  it.each([
+    ['start', 'Manage devices for Personal', 'lockOut'],
+    ['s3', 'Use the new access key', 'lockOut'],
+    ['start', 'Save a recovery kit', 'kit'],
+    ['noBackup', 'Export a backup', 'export'],
+    ['half', 'Export a new backup', 'export'],
+    ['start', 'Set up sync', 'connect'],
+    ['half', 'Add a device', 'addDevice'],
+    ['locked', 'Unlock Personal', 'unlockOld'],
+    ['lockedHere', 'Unlock Personal', 'unlockOld'],
+    ['unchecked', 'Unlock Personal', 'unlockOld'],
+    ['ready', 'Stop and delete', 'endOld'],
+    ['local', 'Remove Personal', 'remove'],
+    ['start', 'Close', 'close'],
+    ['done', 'Don’t show this guide any more', 'hide'],
+  ])('offers %s / %s', async (state, button, action) => {
+    const page = await open('FreshKeys', state)
+    await press(page, button)
+    await expect.poll(() => done(page)).toBe(action)
+    await page.close()
+  })
+
+  it.each([
+    ['start', 'First back up Personal 2 and sync it.'],
+    ['half', 'Your backup is missing the latest changes.'],
+    ['waiting', 'First make sure Personal 2 has synced.'],
+    ['locked', 'Unlock Personal'],
+    ['lockedHere', 'Unlock Personal'],
+    ['unchecked', 'Unlock Personal'],
+    ['noBackup', 'First export a new backup of Personal 2.'],
+    ['left', 'GitHub · alex@example.com'],
+    ['unknown', '2 entries were not copied'],
+    ['done', '5 of 5'],
+  ])('offers neither stopping sync nor removal when %s', async (state, why) => {
+    const page = await open('FreshKeys', state)
+    const text = await textOf(page)
+    expect(text).toContain(why)
+    expect(text).toContain('You can’t take back a copy someone already has.')
+    expect(await buttons(page)).not.toContain('Stop and delete')
+    expect(await buttons(page)).not.toContain('Remove Personal')
+    await page.close()
+  })
+
+  it('waits for the end of sync before offering removal', async () => {
+    const page = await open('FreshKeys', 'ready')
+    expect(await buttons(page)).toContain('Stop and delete')
+    expect(await buttons(page)).not.toContain('Remove Personal')
+    expect(await textOf(page)).toContain('Devices that were offline')
+    await page.close()
+
+    const local = await open('FreshKeys', 'local')
+    expect(await buttons(local)).toContain('Remove Personal')
+    expect(await textOf(local)).toContain('You can put it back under “Removed vaults”.')
+    expect(await textOf(local)).not.toContain('Sync Personal 2')
+    await local.close()
+  })
+
+  it.each([
+    ['drive', 'Google'],
+    ['oneDrive', 'Microsoft'],
+  ])('sends the user to their account for %s', async (state, owner) => {
+    const page = await open('FreshKeys', state)
+    expect(await textOf(page)).toContain(`sign the stolen device out of your ${owner} account`)
+    expect(await page.eval(() => document.querySelector('ol > li')!.querySelector('button'))).toBeNull()
+    await page.close()
+  })
+
+  const names = (page: Page) => page.eval(() => Array.from(document.querySelectorAll('[role=checkbox]'), box =>
+    document.getElementById(box.getAttribute('aria-labelledby')!)!.textContent.trim()))
+
+  it('keeps each tick in its place until the list opens again', async () => {
+    const page = await open('FreshKeys', 'half')
+    await press(page, 'See the list')
+    await arrive(page, 'Changes on websites')
+    expect(await done(page)).toBe('websites')
+    const first = [
+      'GitHub · alex@example.com',
+      'Mail · alex@example.com',
+      'Build server · alex.t',
+      'Old forum name',
+      'Cloudflare · alex@example.com',
+    ]
+    expect(await names(page)).toEqual(first)
+    expect(await checked(page)).toEqual(first.slice(3))
+    expect(await page.eval(() => !!document.querySelector('input[type=search]'))).toBe(false)
+    await choose(page, 'GitHub')
+    await expect.poll(() => done(page)).toBe('tick 01 true')
+    expect(await checked(page)).toContain(first[0])
+    expect(await textOf(page)).toContain('3 of 5')
+    await choose(page, 'Cloudflare')
+    await expect.poll(() => done(page)).toBe('tick 03 false')
+    expect(await names(page)).toEqual(first)
+    await press(page, 'Back')
+    await arrive(page, 'What is left to do')
+    expect(await done(page)).toBe('back')
+    await press(page, 'See the list')
+    await arrive(page, 'Changes on websites')
+    expect(await names(page)).toEqual([
+      first[1],
+      first[4],
+      first[2],
+      first[0],
+      first[3],
+    ])
+    await press(page, 'Open Mail, alex@example.com')
+    await expect.poll(() => done(page)).toBe('open 04')
+    await press(page, 'mail.example.org')
+    await expect.poll(() => done(page)).toBe('visit https://mail.example.org')
+    await page.close()
+  })
+
+  it('searches all 1,000 entries even before the later rows are shown', async () => {
+    const page = await open('FreshList', 'long')
+    const first = await names(page)
+    expect(first.length).toBeLessThan(1000)
+    await page.eval(() => Array.from(document.querySelectorAll('button')).find(button => button.textContent.trim() === 'Show more entries')!.click())
+    await expect.poll(async () => (await names(page)).length).toBeGreaterThan(first.length)
+    expect(await nameOfFocus(page)).toBe((await names(page))[first.length])
+    await page.eval(() => document.querySelector<HTMLInputElement>('input[type=search]')!.focus())
+    await page.type('shop 1000')
+    await expect.poll(() => names(page)).toEqual(['Shop 1000 · alex@example.com'])
+    await page.type('x')
+    await expect.poll(() => textOf(page)).toContain('No entries match your search.')
+    await page.close()
+  })
 })
 
 describe('the vaults', () => {
@@ -1145,6 +1267,9 @@ const screens = [
   ['CopyToNewVault'],
   ['CopyToNewVault', 'some'],
   ['CopyToNewVault', 'newer'],
+  ['FreshKeys', 'half'],
+  ['FreshKeys', 'left'],
+  ['FreshList'],
   ['RemoveVault'],
   ['RemovedVaults'],
 ] as const

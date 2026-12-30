@@ -838,6 +838,66 @@ describe('a new vault with new keys', () => {
     expect(await names(page, number)).toEqual(['Bank'])
   })
 
+  it('remembers which secrets were changed since, and what the old vault got', async () => {
+    const page = await openApp(await launched())
+    const from = await create(page, 'Old')
+    const bank = await setPassword(page, from, null, 'invented')
+    const shop = await setPassword(page, from, null, 'another', 'Shop')
+    const { number, mark } = await page.eval(async (from, password) => {
+      const { number, mark } = await vaults.copyToNewVault(from, {
+        name: 'New',
+        device: 'Laptop',
+        password: modules.toUtf8(password),
+        withTrash: false,
+      })
+      return {
+        number,
+        mark: mark!.toBase64(),
+      }
+    }, from, NEXT)
+    const fresh = () => page.eval(number => vaults.fresh(number).value && {
+      ...vaults.fresh(number).value,
+      mark: null,
+    }, number)
+    expect(await fresh()).toEqual({
+      from,
+      storage: null,
+      mark: null,
+      ids: expect.arrayContaining([bank, shop]),
+      done: [],
+      refused: 0,
+      hasUnknown: false,
+    })
+    // Only a new name
+    await setPassword(page, number, bank, 'invented', 'My bank')
+    expect(await fresh()).toMatchObject({ done: [] })
+    await setPassword(page, number, bank, 'changed there')
+    await expect.poll(fresh).toMatchObject({
+      done: [bank],
+    })
+    await page.eval((number, shop) => vaults.run(number, 'tickFresh', [shop, 'ff'], true), number, shop)
+    await expect.poll(fresh).toMatchObject({
+      done: [bank, shop],
+    })
+    await page.eval((number, bank) => vaults.run(number, 'tickFresh', [bank], false), number, bank)
+    await lock(page, number)
+    await unlock(page, number, NEXT)
+    expect(await fresh()).toMatchObject({
+      done: [shop],
+    })
+
+    const since = () => page.eval(async (from, mark) => {
+      const { entries } = await vaults.run(from, 'changedSince', Uint8Array.fromBase64(mark))
+      return entries.map(({ name }) => name)
+    }, from, mark)
+    expect(await since()).toEqual([])
+    await setPassword(page, from, null, 'too late', 'Later')
+    expect(await since()).toEqual(['Later'])
+
+    await page.eval(number => vaults.run(number, 'endFresh'), number)
+    await expect.poll(fresh).toBe(null)
+  })
+
   it('locks the new vault as the old one', async () => {
     const page = await openApp(await launched())
     const from = await create(page, 'Old')

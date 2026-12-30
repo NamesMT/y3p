@@ -1,13 +1,29 @@
 <script setup lang="ts">
 import type { KeysChanged } from '@local/ui'
 import type { Keys } from '../useKeys'
+import type { Sync } from '../useSync'
 import { t } from '@local/locales'
-import { AskPassword, ChangeKit, ChangePassword, CheckKit, ChooseKit, CopyToNewVault, CreateVault, OpenAsSeparate, RemovedVaults, RemoveVault, ShowKit, SkipKit } from '@local/ui'
+import { AskPassword, ChangeKit, ChangePassword, CheckKit, ChooseKit, CopyToNewVault, CreateVault, FreshKeys, FreshList, OpenAsSeparate, RemovedVaults, RemoveVault, ShowKit, SkipKit } from '@local/ui'
 import { computed } from 'vue'
+import { platform } from '../platform'
 
 /** The page of `keys.step`. */
-const { keys } = defineProps<{ keys: Keys }>()
-const { step, working, problem, oldCopyLeft, copied, round } = keys
+const { keys, sync } = defineProps<{ keys: Keys, sync: Sync }>()
+/** An entry of the vault that is shown */
+defineEmits<{ entry: [id: string] }>()
+const { step, working, problem, oldCopyLeft, copied, fresh, round } = keys
+
+function endOld() {
+  const old = keys.oldNumber()
+  keys.fromGuide(() => sync.startStop(old, 'delete'))
+}
+/** On S3, a new key does it, and on our server the end of its access. */
+function lockOut() {
+  const old = keys.oldNumber()
+  keys.fromGuide(() => fresh.value?.old?.storage === 's3'
+    ? sync.startMove(old)
+    : void sync.showDevices(old))
+}
 
 const vault = computed(() => {
   const now = step.value
@@ -121,9 +137,46 @@ const kitChange = computed((): KeysChanged | null => step.value?.type === 'chang
     :result="copied"
     @create="keys.makeCopy"
     @kit="keys.backUpCopy"
-    @remove="keys.removeCopied"
     @done="keys.endCopy"
     @cancel="keys.leave"
+  />
+
+  <FreshList
+    v-else-if="step?.type === 'fresh' && fresh && step.shows === 'list'"
+    :vault="fresh.vault"
+    :entries="fresh.entries"
+    :working="working"
+    :problem="problem"
+    @tick="keys.tick"
+    @open="id => { keys.leave(); $emit('entry', id) }"
+    @visit="platform.openWebsite"
+    @back="keys.showFresh('guide')"
+  />
+  <FreshKeys
+    v-else-if="step?.type === 'fresh' && fresh"
+    :vault="fresh.vault"
+    :old="fresh.old"
+    :backup="fresh.backup"
+    :sync="fresh.sync"
+    :is-elsewhere="fresh.isElsewhere"
+    :changed="fresh.changed"
+    :left="fresh.left"
+    :trash="fresh.trash"
+    :refused="fresh.refused"
+    :has-unknown="fresh.hasUnknown"
+    :working="working"
+    :problem="problem"
+    @kit="keys.backUpFresh"
+    @export="keys.backUpFresh"
+    @connect="keys.fromGuide(() => sync.startConnect(keys.freshNumber()))"
+    @add-device="keys.fromGuide(() => sync.addDevice(keys.freshNumber()))"
+    @websites="keys.showFresh('list')"
+    @lock-out="lockOut"
+    @end-old="endOld"
+    @unlock-old="keys.unlockOld"
+    @remove="keys.removeOld"
+    @hide="keys.hideFresh"
+    @close="keys.leave"
   />
 
   <RemoveVault

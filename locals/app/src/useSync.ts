@@ -558,7 +558,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     })
   }
 
-  function startStop(number: number): void {
+  function startStop(number: number, how: 'here' | 'delete' = 'here'): void {
     const storage = vaults.sync(number).value?.type
     if (!storage)
       return
@@ -567,7 +567,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       ...ofVault(number),
       type: 'stop',
       storage,
-      how: 'here',
+      how,
     })
   }
   async function stop(how: 'here' | 'everywhere' | 'delete'): Promise<void> {
