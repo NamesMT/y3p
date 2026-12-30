@@ -27,6 +27,10 @@ packages:
   - packages/*
   - tools/*
 
+overrides:
+  # VitePress asks for Vite 5, which gets no more repairs
+  vitepress>vite: 6.4.6
+
 allowBuilds:
   # It works without its script, which only makes it start faster.
   esbuild: false
