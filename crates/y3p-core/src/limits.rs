@@ -31,9 +31,18 @@ pub const MAX_KNOWN_UPLOADS: usize = 20;
 /// editing.
 pub const MAX_OTP_SECRET_BYTES: usize = 128;
 
+// The parts of a passkey of a website, also checked when reading and when editing.
+pub const MAX_CREDENTIAL_ID_BYTES: usize = 1023;
+pub const MAX_RP_ID_BYTES: usize = 253;
+pub const MAX_USER_HANDLE_BYTES: usize = 64;
+/// For every algorithm except ES256, whose key has 32 bytes.
+pub const MAX_OTHER_PRIVATE_KEY_BYTES: usize = 4096;
+
 // The limits from here on are checked when editing, not when reading.
 pub const MAX_NAME_BYTES: usize = 1024;
 pub const MAX_ACCOUNT_BYTES: usize = 1024;
+/// The user name and the display name of a passkey, each.
+pub const MAX_USER_NAME_BYTES: usize = 1024;
 pub const MAX_ICON_BYTES: usize = 64;
 pub const MAX_PASSWORD_BYTES: usize = 4 * 1024;
 pub const MAX_NOTES_BYTES: usize = 64 * 1024;

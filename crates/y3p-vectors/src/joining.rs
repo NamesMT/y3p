@@ -407,9 +407,9 @@ fn later_secrets(all: &mut Cases) {
     let kept = |value: Json| history("", [("A:5", value, "")]);
     let (sealed, plain) = (|| bytes(1, 104), || text("x"));
     for (what, kind, number) in [
-        ("field 17", 2, 17),
+        ("field 18", 2, 18),
         ("field 255", 2, 255),
-        ("field 17 of an unknown type", 9, 17),
+        ("field 18 of an unknown type", 9, 18),
     ] {
         let (a, b) = (
             one(kind, number, kept(sealed())),
@@ -423,8 +423,8 @@ fn later_secrets(all: &mut Cases) {
     let single = |value: Json| single("A:5", value);
     for (what, number, a, b) in [
         ("history 256", 256, kept(sealed()), kept(plain())),
-        ("a single value 17", 17, single(sealed()), single(plain())),
-        ("history 17 and a mark", 17, kept(sealed()), mark(plain())),
+        ("a single value 18", 18, single(sealed()), single(plain())),
+        ("history 18 and a mark", 18, kept(sealed()), mark(plain())),
     ] {
         let (a, b) = (one(2, number, a), one(2, number, b));
         let name = format!("lock.md 3: no unknown secret, {what}: like every other value");
@@ -485,6 +485,9 @@ pub fn merge() -> Cases {
     let name_ = "lock.md 3: in an unknown field, bytes are like every other value";
     merging(all, name_, &a, &b, Some(b.clone()));
     later_secrets(all);
+    for (name, a, b, expect) in crate::site_passkeys::merging() {
+        merging(all, &name, &a, &b, Some(expect));
+    }
 
     // Section 4, row by row.
     let (a, b) = (

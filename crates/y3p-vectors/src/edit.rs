@@ -96,6 +96,7 @@ pub fn edit() -> Cases {
     names_and_devices(&mut cases);
     passwords_and_kits(&mut cases);
     new_vaults(&mut cases);
+    crate::site_passkeys::editing(&mut cases);
     cases
 }
 

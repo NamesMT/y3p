@@ -316,6 +316,7 @@ describe('entries', () => {
       locked: false,
       partlyLocked: false,
       sealed: [],
+      sitePasskey: null,
     }
     expect(vault.list()).toEqual([summary])
     vi.setSystemTime(NOW + 5000)
@@ -351,6 +352,7 @@ describe('entries', () => {
         },
         value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         otp: { algorithm: 'sha1', digits: 8, period: 30 },
+        sitePasskey: null,
         current: true,
         conflicting: false,
         unreadable: false,

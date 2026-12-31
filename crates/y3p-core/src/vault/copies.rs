@@ -20,7 +20,7 @@ const MARK_FORMAT: u64 = 1;
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct ChangedSince {
     /// Live entries that the backup did not have, or not live, those with a new one-time code,
-    /// password, token or note, and changed ones that this version does not fully understand.
+    /// password, passkey, token or note, and changed ones that this version does not fully understand.
     /// By ascending id.
     pub important: Vec<EntryId>,
     /// How many other live entries were changed.

@@ -24,13 +24,23 @@ const FIELDS = new Map([
   ],
 ])
 export const isKnownType = (type: bigint): boolean => FIELDS.has(type)
-export const isHistory = (field: bigint): boolean => field >= 5n && field <= 8n
-/** format.md, section 8: a history with such a number in an entry is an unknown secret. */
+/** format.md, section 8: the passkey of a website, and what is readable of it. */
+export const PASSKEY = 17n
+export const PASSKEY_INFO = 257n
+/** The histories that this version knows. All are secret fields. */
+export const isHistory = (field: bigint): boolean => (field >= 5n && field <= 8n) || field === PASSKEY
+/** format.md, section 8, "Values of secrets": a history with such a number in an entry can hold any value. */
 export const isReservedForSecrets = (field: bigint): boolean => field >= 17n && field <= 255n
-export const isUnknownSecret = (number: bigint, field: Value): boolean => isReservedForSecrets(number) && (field as Value[])[0] === 1n
+export const isUnknownSecret = (number: bigint, field: Value): boolean => isReservedForSecrets(number) && number !== PASSKEY && (field as Value[])[0] === 1n
 export const hasField = (type: bigint, field: bigint): boolean => FIELDS.get(type)?.includes(field) ?? false
-/** Includes the lock and a one-time code beside a password. */
-export const canHave = (type: bigint, field: bigint): boolean => hasField(type, field) || (type === 2n && field === 6n) || (isKnownType(type) && field === 16n)
+/** Includes the lock, and a one-time code and a passkey beside a password. */
+export function canHave(type: bigint, field: bigint): boolean {
+  return hasField(type, field)
+    || (type === 2n && [6n, PASSKEY, PASSKEY_INFO].includes(field))
+    || (isKnownType(type) && field === 16n)
+}
+/** merging.md, section 6: where a version can be picked and the history cleared. */
+export const canPick = (type: bigint, field: bigint): boolean => isHistory(field) && (canHave(type, field) || (isKnownType(type) && field === PASSKEY))
 
 /** An unknown field can be of another kind, and then has no version. */
 export function versionsOf(record: CborMap, field: bigint): Version[] {

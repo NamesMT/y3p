@@ -8,8 +8,8 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 use serde_json::{Value as Json, json};
-use y3p_core::cbor::{Value, encode};
-use y3p_core::crypto::{VaultKey, derive, seal};
+use y3p_core::cbor::{Value, decode, encode};
+use y3p_core::crypto::{VaultKey, derive, open, seal};
 use y3p_core::{
     DeviceId, Entry, EntryId, Field, Notes, Shared, Stamp, decode_body, encode_body, fingerprint,
     next_tick, open_file,
@@ -76,6 +76,39 @@ fn sealed(id: &EntryId, field: u8, nonce: &[u8], value: &Value) -> Value {
     Value::Bytes([nonce, &sealed].concat())
 }
 
+/// What is in a secret, also in a sealed one.
+fn opened(id: &EntryId, field: u8, value: &Value) -> Value {
+    let Value::Bytes(sealed) = value else {
+        return value.clone();
+    };
+    let key = derive(&[&lock_key()], &[], &[b"y3p/1/lock", &VAULT.0, &id.0]);
+    let (nonce, sealed) = sealed.split_first_chunk().unwrap();
+    let plain = open(&key, nonce, &[field], sealed).unwrap();
+    let (length, plain) = plain.split_first_chunk().unwrap();
+    let length = usize::try_from(u32::from_be_bytes(*length)).unwrap();
+    decode(&plain[..length]).unwrap()
+}
+
+/// The credential id of the passkey that an entry has now, if what is readable of it is there too.
+fn credential_id(id: &EntryId, entry: &Entry) -> Option<Vec<u8>> {
+    let (Some(Field::History(history)), Some(Field::Single(_, Value::Array(info)))) =
+        (entry.fields.get(&17), entry.fields.get(&257))
+    else {
+        return None;
+    };
+    let (_, version) = history.current()?;
+    let secret = opened(id, 17, &version.value);
+    let Value::Array(secret) = &secret else {
+        return None;
+    };
+    match &secret[..] {
+        [_, Value::Bytes(credential_id), ..] if secret[..4] == info[..4] => {
+            Some(credential_id.clone())
+        }
+        _ => None,
+    }
+}
+
 /// Shared contents of a file of the vault.
 fn look(file: &str) -> Shared {
     look_inside(file).0
@@ -112,6 +145,8 @@ pub struct World {
     later: Option<Shared>,
     /// Every file that was once saved or exported, with the id of its device.
     old: Vec<(String, String)>,
+    /// The entries that were made with a passkey, and its credential id.
+    passkeys: BTreeMap<EntryId, Vec<u8>>,
     pub steps: Vec<Step>,
     /// How often each thing happened.
     pub counts: BTreeMap<String, usize>,
@@ -131,6 +166,7 @@ impl World {
             storage: BTreeMap::new(),
             later: None,
             old: vec![],
+            passkeys: BTreeMap::new(),
             steps: vec![],
             counts: BTreeMap::new(),
         };
@@ -164,12 +200,41 @@ impl World {
             let device = text(&result["saved"]["device_id"]).to_owned();
             self.old.push((device, text(file).to_owned()));
         }
+        self.keep_passkeys(&input, &result);
         self.steps.push(Step {
             area,
             input,
             result: result.clone(),
         });
         result
+    }
+
+    /// No step loses a passkey: one that was in the vault, or in the backup that is restored, is there
+    /// afterwards, or its entry was erased.
+    fn keep_passkeys(&mut self, input: &Json, result: &Json) {
+        let file = |json: &Json| json["file"].as_str().map(look);
+        let Some(after) = file(&result["saved"]) else {
+            return;
+        };
+        let before = file(&input["vault"]).or_else(|| file(&input["backup"]));
+        for (id, entry) in before.into_iter().flat_map(|before| before.entries) {
+            let Some(made) = self.passkeys.get(&id) else {
+                continue;
+            };
+            assert_eq!(credential_id(&id, &entry).as_ref(), Some(made));
+            match after.entries.get(&id) {
+                Some(entry) => assert_eq!(credential_id(&id, entry).as_ref(), Some(made)),
+                None => assert!(after.erased.contains_key(&id), "{id:?} is lost"),
+            }
+        }
+        let locked = |entry: &&Entry| {
+            matches!(entry.fields.get(&17), Some(Field::History(history))
+                if matches!(history.current(), Some((_, version))
+                    if matches!(version.value, Value::Bytes(_))))
+        };
+        if after.entries.values().any(|entry| locked(&entry)) {
+            self.count("step with a sealed passkey");
+        }
     }
 
     /// A step of a device, which saves the result.
@@ -288,22 +353,55 @@ impl World {
             _ => {
                 let kind = 1 + self.random.below(3);
                 let mut changes = vec![json!({ "field": 1, "value": format!("t:{name}") })];
-                let secret = self.change(kind, true);
-                changes.push(secret);
-                json!({ "add": { "id": self.random.hex(16), "type": kind, "changes": changes } })
+                let id = self.random.hex(16);
+                let has_passkey = kind == 2 && self.random.percent(70);
+                if has_passkey {
+                    let passkey = self.passkey(&id);
+                    changes.push(json!({ "passkey": passkey }));
+                }
+                if !has_passkey || self.random.percent(30) {
+                    changes.push(self.change(kind, true));
+                }
+                json!({ "add": { "id": id, "type": kind, "changes": changes } })
             }
         }
+    }
+
+    /// The passkey of this new entry. Often there is another one for the same account.
+    fn passkey(&mut self, entry: &str) -> Json {
+        let credential_id = self.random.hex(16);
+        let id = EntryId(unhex(entry).try_into().unwrap());
+        self.passkeys.insert(id, unhex(&credential_id));
+        self.count("passkey made");
+        let user = self.word();
+        let prf_secret = self.random.percent(50).then(|| self.random.hex(32));
+        json!([
+            "1",
+            format!("h:{credential_id}"),
+            "t:login.example",
+            format!("h:{}", hex(user.as_bytes())),
+            format!("h:{}", self.random.hex(32)),
+            prf_secret.map(|secret| format!("h:{secret}")),
+            self.random.below(2).to_string(),
+            format!("t:{user}"),
+            "t:",
+            self.now_ms.to_string(),
+        ])
     }
 
     /// So many entries that removing them is a large removal.
     fn import(&mut self) -> Json {
         let entries: Vec<_> = (0..12)
             .map(|_| {
-                let changes = [
+                let id = self.random.hex(16);
+                let mut changes = vec![
                     json!({ "field": 1, "value": format!("t:{}", self.random.hex(4)) }),
                     self.change(2, true),
                 ];
-                json!({ "id": self.random.hex(16), "type": 2, "changes": changes })
+                if self.random.percent(20) {
+                    changes.push(json!({ "passkey": self.passkey(&id) }));
+                }
+                json!({ "id": id, "type": 2, "changes": changes })
             })
             .collect();
         json!({ "import": entries })
@@ -362,7 +460,7 @@ impl World {
         }
         let histories: Vec<_> = { entry.fields.iter() }
             .filter_map(|(number, field)| match field {
-                Field::History(history) if (5..=8).contains(number) => Some((*number, history)),
+                Field::History(history) if matches!(number, 5..=8 | 17) => Some((*number, history)),
                 _ => None,
             })
             .collect();
@@ -651,7 +749,8 @@ impl World {
         json!({ "device_id": copy["device_id"], "file": copy["file"] })
     }
 
-    /// A device with a later version writes secrets that nobody else knows into entries.
+    /// A device with a later version writes secrets that nobody else knows into entries, and in the
+    /// place of a passkey something that is none. It changes no passkey that is there.
     fn write_later(&mut self, at: usize) {
         let device = DeviceId([0x77; 8]);
         let (mut shared, notes) = look_inside(text(&self.devices[at].saved["file"]));
@@ -668,7 +767,10 @@ impl World {
                 return;
             };
             let entry = shared.entries.get_mut(&id).unwrap();
-            let number = [17_u8, 18, 255][self.random.below(3)];
+            let mut number = [17_u8, 18, 200, 255][self.random.below(4)];
+            if self.passkeys.contains_key(&id) && number == 17 {
+                number = 18;
+            }
             let word = self.word();
             let value = match self.random.below(6) {
                 0 => Value::Null,

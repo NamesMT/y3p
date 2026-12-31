@@ -47,7 +47,8 @@ pub struct Difference {
     /// trash of the copy, only the secrets with a value that is in no version here: none if that is
     /// a secret that this version does not know.
     pub fields: Vec<DifferentField>,
-    /// `false` for an unknown type or unknown fields: it can only be shown.
+    /// `false` for an unknown type or unknown fields, or if it is here with another passkey: it can
+    /// only be shown.
     pub can_take: bool,
 }
 
@@ -256,7 +257,7 @@ impl<'a> Sides<'a> {
     fn difference(&self, id: EntryId) -> Option<Difference> {
         let there = self.theirs.entries.get(&id)?;
         let here = self.ours.entries.get(&id);
-        let can_take = !self.copy.needs_newer_version
+        let mut can_take = !self.copy.needs_newer_version
             && there.is_understood()
             // Opened before, so this is one that does not open.
             && !there.has_sealed()
@@ -268,6 +269,9 @@ impl<'a> Sides<'a> {
         let here = match here {
             Some(here) => {
                 fields = different_fields(there, here);
+                // The passkey of an entry never changes, so nothing takes its place.
+                let passkey = FieldName::Secret(HistoryField::SitePasskey);
+                can_take &= fields.iter().all(|field| field.field != passkey);
                 let differs = if there.in_trash() {
                     keep_lost_secrets(&mut fields);
                     loses_unknown_secret(there, here)
@@ -450,13 +454,15 @@ fn different_fields(there: &Entry, here: &Entry) -> Vec<DifferentField> {
             add(name, None, None);
         }
     }
+    let versions = |field: HistoryField| {
+        let history = there.history(field);
+        history.map(|history| different_versions(field.number(), history, here.history(field)))
+    };
     for field in HistoryField::ALL {
-        let Some(history) = there.history(field) else {
-            continue;
-        };
-        for (stamp, in_history) in different_versions(field.number(), history, here.history(field))
-        {
-            add(FieldName::Secret(field), in_history, Some(stamp));
+        if field != HistoryField::SitePasskey {
+            for (stamp, in_history) in versions(field).into_iter().flatten() {
+                add(FieldName::Secret(field), in_history, Some(stamp));
+            }
         }
     }
     if differs(TOKEN_EXPIRY) {
@@ -474,6 +480,11 @@ fn different_fields(there: &Entry, here: &Entry) -> Vec<DifferentField> {
                 add(FieldName::Website(name), None, None);
             }
         }
+    }
+    // It has a higher number than the websites.
+    let passkey = HistoryField::SitePasskey;
+    for (stamp, in_history) in versions(passkey).into_iter().flatten() {
+        add(FieldName::Secret(passkey), in_history, Some(stamp));
     }
     fields
 }
@@ -590,7 +601,7 @@ impl Plan<'_> {
         let mut fields = self.writes.chunk_by(|a, b| a.field == b.field);
         matches!(self.here, Here::Live | Here::InTrash)
             && fields.any(|field| {
-                let is_history = field.iter().all(|write| is_secret(write.field));
+                let is_history = field.first().is_some_and(|write| is_secret(write.field));
                 is_history && field.len() > REPLACED_VERSIONS
             })
     }

@@ -1,5 +1,5 @@
-import type { EntryView } from '@local/ui'
-import type { EntrySummary, EntryType, OtherCopy, Vault } from '@y3p/core'
+import type { EntryView, SitePasskeyView } from '@local/ui'
+import type { EntrySummary, EntryType, OtherCopy, SitePasskeyInfo, Vault } from '@y3p/core'
 
 /** What can be read, but maybe not changed */
 export type Source = Vault | OtherCopy
@@ -68,6 +68,23 @@ export function entryView(entry: EntrySummary, devices: Map<string, string>, vau
     locked: entry.locked,
     partlyLocked: entry.partlyLocked,
     sealed: entry.sealed,
+    sitePasskey: entry.sitePasskey && passkeyView(entry.sitePasskey),
+  }
+}
+
+/** The only algorithm that this version signs with: ES256 */
+const KNOWN_ALGORITHM = 1
+
+function passkeyView({ credentialId, userHandle, algorithm, rpId, userName, displayName, createdMs }: SitePasskeyInfo): SitePasskeyView {
+  const base64url = (bytes: Uint8Array) => bytes.toBase64({ alphabet: 'base64url', omitPadding: true })
+  return {
+    credentialId: base64url(credentialId),
+    userHandle: base64url(userHandle),
+    rpId,
+    userName,
+    displayName,
+    createdAt: Number(createdMs),
+    isUnknown: algorithm !== KNOWN_ALGORITHM,
   }
 }
 

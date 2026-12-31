@@ -1,6 +1,7 @@
 // The areas about an open vault: vectors/README.md explains their fields, and README.md here
 // what `seal` adds for the crossing test.
 
+import type { Value } from './cbor.ts'
 import type { Clock } from './clock.ts'
 import type { Copy, FieldPick } from './compare.ts'
 import type { Change, NewEntry, NewKit, SlotRandom } from './edit.ts'
@@ -17,6 +18,7 @@ import { bringBack, compareWith, hasUnknownOutsideEntries, lacks, markOf, readMa
 import { copyEntries } from './copy.ts'
 import * as edits from './edit.ts'
 import { VaultError } from './errors.ts'
+import { PASSKEY, PASSKEY_INFO } from './fields.ts'
 import { openFile, writeFile } from './file.ts'
 import { findKey, joinVault, restoreBackup } from './join.ts'
 import { fromJson, joinParts, mapFromJson, toJson } from './json.ts'
@@ -225,6 +227,26 @@ export function clockCase(input: Fields): Fields {
 
 const isText = (value: Json): boolean => typeof value === 'object' && value !== null && !Array.isArray(value)
 
+/** A passkey is written into two fields: its first four parts are the same in both. */
+function changesOf(json: Fields): Change[] {
+  if (json.passkey === undefined) {
+    return [
+      changeOf(json),
+    ]
+  }
+  const parts = fromJson(json.passkey) as Value[]
+  return [
+    {
+      field: PASSKEY,
+      value: parts.slice(0, 7),
+    },
+    {
+      field: PASSKEY_INFO,
+      value: parts.slice(0, 4).concat(parts.slice(7)),
+    },
+  ]
+}
+
 function changeOf({ field, address, value }: Fields): Change {
   const written = isText(value)
     ? joinParts(value)
@@ -243,7 +265,7 @@ function changeOf({ field, address, value }: Fields): Change {
 function newEntry({ type, changes }: Fields): NewEntry {
   return {
     type: BigInt(type),
-    changes: changes.map(changeOf),
+    changes: changes.flatMap(changesOf),
   }
 }
 
@@ -317,7 +339,7 @@ const actions: Record<string, (vault: Vault, argument: any, lock: LockInput) => 
     id: unhex(json.id),
     entry: newEntry(json),
   }))),
-  change: (vault, { id, changes }, lock) => edits.editEntry(vault, unhex(id), changes.map(changeOf), lock),
+  change: (vault, { id, changes }, lock) => edits.editEntry(vault, unhex(id), changes.flatMap(changesOf), lock),
   pick: (vault, { id, field, version }, lock) => edits.editEntry(vault, unhex(id), [
     {
       field: BigInt(field),

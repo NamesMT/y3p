@@ -1,6 +1,7 @@
-//! Secrets that only a later version knows: histories with a field number from 17 to 255 in an
+//! Secrets that only a later version knows: histories with a field number from 18 to 255 in an
 //! entry (section 8 of the format). This version locks them like those that it knows. And what a
-//! comparison says about an entry with the extra lock.
+//! comparison says about an entry with the extra lock, and what nobody sees of the passkey of a
+//! website.
 
 use std::collections::BTreeMap;
 
@@ -16,8 +17,9 @@ use crate::lock::LOCKED;
 use crate::test_tools::example_lock;
 use crate::testing::{A, B, C, at};
 use crate::{
-    Approval, Edit, Entry, EntryId, EntryLock, EntrySummary, Error, Field, History, HistoryField,
-    Lock, Locks, Record, Seen, Stamp, VaultId, Version, decode_body, encode_body,
+    Approval, Edit, Entry, EntryId, EntryLock, EntrySummary, EntryType, Error, Field, History,
+    HistoryField, Lock, Locks, Record, Seen, SitePasskey, SitePasskeyInfo, Stamp, VaultId, Version,
+    decode_body, encode_body,
 };
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -135,7 +137,7 @@ fn reads(entry: &Entry, min_reader: u16) -> Result<(), Error> {
 #[test]
 fn a_byte_string_in_a_later_secret_has_the_form_of_a_sealed_value() {
     let bytes = |length| Value::Bytes(vec![0; length]);
-    for field in [17, 255] {
+    for field in [18, 255] {
         for min_reader in [1, 2] {
             let read = |value| {
                 reads(
@@ -177,15 +179,15 @@ fn a_byte_string_in_a_later_secret_has_the_form_of_a_sealed_value() {
 fn only_an_entry_has_later_secrets() {
     let mut other = Other::new(B, 1);
     let field = version(at(A, 5), Value::Bytes(vec![1]));
-    other.shared.settings.insert(17, field.clone());
+    other.shared.settings.insert(18, field.clone());
     other
         .shared
         .devices
         .values_mut()
         .next()
         .unwrap()
-        .insert(17, field.clone());
-    let record = Record::from([(17, field)]);
+        .insert(18, field.clone());
+    let record = Record::from([(18, field)]);
     other.shared.unknown.insert(16, [(vec![1], record)].into());
     assert!(encode_body(&other.shared, &other.notes, B).is_ok());
 }
@@ -194,7 +196,7 @@ fn only_an_entry_has_later_secrets() {
 
 #[test]
 fn a_sealed_later_secret_wins_over_the_plain_one_in_both_orders() {
-    for field in [17, 255] {
+    for field in [18, 255] {
         let number = u8::try_from(field).unwrap();
         // Texts, arrays and maps have greater bytes than a byte string.
         for plain in [codes(), text("codes"), Value::Map(vec![]), Value::Null] {
@@ -219,17 +221,17 @@ fn what_is_no_later_secret_joins_as_always() {
         let one = |value: &Value| entry_of(2, &[(field, version(at(A, 5), value.clone()))]);
         [one(&bytes), one(&plain)]
     };
-    for [sealed, plain] in [singles(17), histories(256), histories(11)] {
+    for [sealed, plain] in [singles(18), histories(256), histories(11)] {
         assert!(sealed.join(&plain) == plain);
         assert!(plain.join(&sealed) == plain);
     }
     // The higher kind wins, also over a sealed value.
-    let mark = entry_of(2, &[(17, Field::Mark(Value::Null))]);
-    let mut expected = histories(17)[0].join(&mark);
+    let mark = entry_of(2, &[(18, Field::Mark(Value::Null))]);
+    let mut expected = histories(18)[0].join(&mark);
     expected.included = mark.included.clone();
     assert!(expected == mark);
-    let [sealed, _] = histories(17);
-    let single = entry_of(2, &[(17, Field::Single(at(B, 9), Value::Null))]);
+    let [sealed, _] = histories(18);
+    let single = entry_of(2, &[(18, Field::Single(at(B, 9), Value::Null))]);
     assert!(sealed.join(&single).fields == sealed.fields);
     assert!(single.join(&sealed).fields == sealed.fields);
 }
@@ -243,9 +245,9 @@ fn locking_seals_later_secrets_last_and_by_their_number() {
         2,
         &[
             (7, history(&[(at(A, 1), "old"), (at(A, 2), "new")])),
-            (17, version(at(A, 3), codes())),
-            (18, two),
-            (19, Field::Single(at(A, 7), text("no secret"))),
+            (18, version(at(A, 3), codes())),
+            (19, two),
+            (20, Field::Single(at(A, 7), text("no secret"))),
             (255, version(at(A, 4), Value::Null)),
             (256, version(at(A, 8), text("no secret"))),
         ],
@@ -259,12 +261,12 @@ fn locking_seals_later_secrets_last_and_by_their_number() {
         values(&vault, 7),
         [sealed(7, 1, &text("old")), sealed(7, 2, &text("new"))]
     );
-    assert_eq!(values(&vault, 17), [sealed(17, 3, &codes())]);
-    let same = sealed(18, 4, &text("same"));
-    assert_eq!(values(&vault, 18), [same.clone(), same]);
+    assert_eq!(values(&vault, 18), [sealed(18, 3, &codes())]);
+    let same = sealed(19, 4, &text("same"));
+    assert_eq!(values(&vault, 19), [same.clone(), same]);
     assert_eq!(values(&vault, 255), [sealed(255, 5, &Value::Null)]);
     let fields = &vault.shared.entries[&E].fields;
-    assert_eq!(fields[&19], Field::Single(at(A, 7), text("no secret")));
+    assert_eq!(fields[&20], Field::Single(at(A, 7), text("no secret")));
     assert_eq!(values(&vault, 256), [text("no secret")]);
     assert_eq!(said(&vault), (true, false));
     assert!(vault.save(env).is_ok());
@@ -275,13 +277,13 @@ fn a_later_secret_alone_locks_an_entry() {
     let env = &mut Machine::at(NOW);
     // Also in a type that has none of the known secrets.
     for kind in [1, 2, 3, 9] {
-        let current = version(at(B, 6), sealed(17, 1, &codes()));
-        let vault = vault_with(entry_of(kind, &[(17, current)]));
+        let current = version(at(B, 6), sealed(18, 1, &codes()));
+        let vault = vault_with(entry_of(kind, &[(18, current)]));
         assert_eq!(said(&vault), (true, false), "{kind}");
         assert!(summary(&vault).sealed.is_empty());
     }
-    let current = version(at(B, 6), sealed(17, 1, &codes()));
-    let mut vault = vault_with(entry_of(2, &[(17, current)]));
+    let current = version(at(B, 6), sealed(18, 1, &codes()));
+    let mut vault = vault_with(entry_of(2, &[(18, current)]));
     let refused = vault.edit(env, E, vec![password("new")]);
     assert_eq!(refused, Err(Error::Locked));
     let key = lock_of(E);
@@ -290,9 +292,9 @@ fn a_later_secret_alone_locks_an_entry() {
 
     // An earlier version that is sealed does not lock it.
     let mut earlier = History::default();
-    earlier.write(at(B, 6), sealed(17, 1, &codes())).unwrap();
+    earlier.write(at(B, 6), sealed(18, 1, &codes())).unwrap();
     earlier.write(at(B, 7), codes()).unwrap();
-    let mut vault = vault_with(entry_of(2, &[(17, Field::History(earlier))]));
+    let mut vault = vault_with(entry_of(2, &[(18, Field::History(earlier))]));
     assert_eq!(said(&vault), (false, false));
     assert_eq!(vault.edit(env, E, vec![password("new")]), Ok(()));
 }
@@ -335,7 +337,7 @@ fn unlocking_for_good_opens_later_secrets_and_then_takes_the_last_tick() {
     secret.write(at(B, 4), Value::Null).unwrap();
     let fields = [
         (7, history(&[(at(A, 5), "hunter22")])),
-        (17, Field::History(secret)),
+        (18, Field::History(secret)),
         // Not in use in this type.
         (8, history(&[(at(A, 6), "token")])),
         (30, version(at(B, 7), text(""))),
@@ -347,10 +349,10 @@ fn unlocking_for_good_opens_later_secrets_and_then_takes_the_last_tick() {
     assert_eq!(said(&vault), (false, false));
     let entry = &vault.shared.entries[&E];
     let last = |field: u64| *entry.fields[&field].stamps().last().unwrap();
-    assert!(last(7) < last(17) && last(17) < last(LOCKED));
+    assert!(last(7) < last(18) && last(18) < last(LOCKED));
     assert_eq!(last(LOCKED).tick, vault.notes.last_tick);
     assert_eq!(last(30), at(B, 7));
-    let secret = values(&vault, 17);
+    let secret = values(&vault, 18);
     assert!(is_sealed(&secret[0]) && is_sealed(&secret[1]));
     assert_eq!(secret[2..], [Value::Null]);
     assert!(values(&vault, 8).iter().all(is_sealed));
@@ -369,7 +371,7 @@ fn a_conflict_that_only_a_later_version_shows_keeps_an_entry_locked() {
     let env = &mut Machine::at(NOW);
     let hidden = conflict(&[(at(A, 5), "one"), (at(B, 6), "two")]);
     let known = conflict(&[(at(A, 7), "red"), (at(B, 8), "blue")]);
-    let mut vault = vault_with(entry_of(2, &[(7, known), (17, hidden.clone())]));
+    let mut vault = vault_with(entry_of(2, &[(7, known), (18, hidden.clone())]));
     let key = lock_of(E);
     assert_eq!(vault.unlock_entry(env, &key), Err(Error::NotAllowedForType));
     vault.lock_entry(env, &key).unwrap();
@@ -391,11 +393,11 @@ fn a_later_secret_that_does_not_open_stays_as_it_is() {
     let nested = |depth| (0..depth).fold(Value::Uint(1), |value, _| Value::Array(vec![value]));
     let encoded = |value: &Value| encode(value).unwrap().to_vec();
     let unlocks = |bytes: &[u8]| {
-        let secret = version(at(B, 6), sealed_bytes(17, NONCES, bytes));
-        let mut vault = vault_with(entry_of(2, &[(17, secret)]));
+        let secret = version(at(B, 6), sealed_bytes(18, NONCES, bytes));
+        let mut vault = vault_with(entry_of(2, &[(18, secret)]));
         vault
             .unlock_entry(&mut Machine::at(NOW), &lock_of(E))
-            .map(|()| values(&vault, 17)[1].clone())
+            .map(|()| values(&vault, 18)[1].clone())
     };
     for value in [
         nested(8),
@@ -418,8 +420,8 @@ fn a_later_secret_that_does_not_open_stays_as_it_is() {
     for bytes in [&[][..], &[0x81], &[0x18, 1], &[1, 1]] {
         assert_eq!(unlocks(bytes), Err(Error::InvalidContents), "{bytes:?}");
     }
-    let elsewhere = version(at(B, 6), sealed(18, 1, &codes()));
-    let mut vault = vault_with(entry_of(2, &[(17, elsewhere)]));
+    let elsewhere = version(at(B, 6), sealed(19, 1, &codes()));
+    let mut vault = vault_with(entry_of(2, &[(18, elsewhere)]));
     let env = &mut Machine::at(NOW);
     let refused = vault.unlock_entry(env, &lock_of(E));
     assert_eq!(refused, Err(Error::Damaged));
@@ -433,9 +435,9 @@ fn a_later_secret_that_does_not_open_stays_as_it_is() {
 #[test]
 fn the_deepest_value_of_a_file_can_be_sealed() {
     let deepest = (0..8).fold(Value::Uint(1), |value, _| Value::Array(vec![value]));
-    let entry = entry_of(2, &[(17, version(at(A, 5), deepest.clone()))]);
+    let entry = entry_of(2, &[(18, version(at(A, 5), deepest.clone()))]);
     assert_eq!(reads(&entry, 1), Ok(()));
-    let too_deep = entry_of(2, &[(17, version(at(A, 5), Value::Array(vec![deepest])))]);
+    let too_deep = entry_of(2, &[(18, version(at(A, 5), Value::Array(vec![deepest])))]);
     assert!(encode_body(&vault_with(too_deep).shared, &Default::default(), B).is_err());
     let mut vault = vault_with(entry);
     let env = &mut Machine::at(NOW);
@@ -456,12 +458,12 @@ fn many_later_secrets_are_sealed_and_compared_quickly() {
             };
             many.versions.insert(at(B, tick), version);
         }
-        entry_of(2, &[(17, Field::History(many))])
+        entry_of(2, &[(18, Field::History(many))])
     };
     let env = &mut Machine::at(NOW);
     let mut vault = vault_with(many(1));
     vault.lock_entry(env, &lock_of(E)).unwrap();
-    assert!(values(&vault, 17).iter().all(is_sealed));
+    assert!(values(&vault, 18).iter().all(is_sealed));
     let other = vault_with(many(10_000)).as_copy();
     let lock = lock();
     assert_eq!(vault.compare(&other, both(&lock)).unwrap().len(), 1);
@@ -479,7 +481,7 @@ fn file_with(entry: Entry, min_reader: u16) -> Vec<u8> {
 fn a_later_secret_is_sealed_in_earlier_copies() {
     let vault = example();
     let secret = version(at(B, 6), codes());
-    let file = file_with(entry_of(9, &[(17, secret.clone())]), 1);
+    let file = file_with(entry_of(9, &[(18, secret.clone())]), 1);
     let env = &mut Machine::at(NOW);
     // The value, then the file salt and nonce.
     env.given = [vec![1; 24], vec![2; 32], vec![3; 24]].concat();
@@ -488,8 +490,8 @@ fn a_later_secret_is_sealed_in_earlier_copies() {
     assert_eq!(copy[41..97], [vec![2; 32], vec![3; 24]].concat());
     assert_eq!(copy[23..41], file[23..41]);
     let opened = vault.open_copy(&copy).unwrap();
-    let expected = version(at(B, 6), sealed(17, 1, &codes()));
-    assert!(opened.shared.entries[&E] == entry_of(9, &[(17, expected)]));
+    let expected = version(at(B, 6), sealed(18, 1, &codes()));
+    assert!(opened.shared.entries[&E] == entry_of(9, &[(18, expected)]));
     assert_eq!(vault.seal_copy(env, &lock_of(E), &copy), Ok(None));
 
     let nothing = file_with(entry_of(2, &[(256, secret)]), 1);
@@ -529,15 +531,15 @@ fn compared(vault: &Vault, copy: &OtherCopy) -> Vec<Difference> {
 
 #[test]
 fn a_later_secret_is_compared_by_what_is_inside() {
-    let one = |value| entry_of(2, &[(17, version(at(A, 5), value))]);
-    let vault = vault_with(one(sealed(17, 1, &codes())));
-    let same = copy_with(one(sealed(17, 2, &codes())));
+    let one = |value| entry_of(2, &[(18, version(at(A, 5), value))]);
+    let vault = vault_with(one(sealed(18, 1, &codes())));
+    let same = copy_with(one(sealed(18, 2, &codes())));
     assert_eq!(compared(&vault, &same), []);
     assert_eq!(compared(&vault, &copy_with(one(codes()))), []);
     let none = vault.compare(&same, Locks::default());
     assert_eq!(none, Err(Error::Locked));
 
-    let other = copy_with(one(sealed(17, 1, &text("other"))));
+    let other = copy_with(one(sealed(18, 1, &text("other"))));
     let found = compared(&vault, &other);
     assert_eq!(found.len(), 1);
     assert!(!found[0].can_take && found[0].fields.is_empty());
@@ -556,7 +558,7 @@ fn null_is_a_value_of_a_later_secret() {
     let nothing = || entry_of(2, &[]);
     let differs =
         |here: Entry, there: Entry| !compared(&vault_with(here), &copy_with(there)).is_empty();
-    for field in [17, 255] {
+    for field in [18, 255] {
         assert!(differs(nothing(), one(field, Value::Null)));
         assert!(differs(one(field, text("")), one(field, Value::Null)));
         assert!(differs(one(field, codes()), one(field, Value::Null)));
@@ -566,7 +568,7 @@ fn null_is_a_value_of_a_later_secret() {
     }
     // Everywhere else it is none.
     assert!(!differs(nothing(), one(256, Value::Null)));
-    let single = entry_of(2, &[(17, Field::Single(at(A, 5), Value::Null))]);
+    let single = entry_of(2, &[(18, Field::Single(at(A, 5), Value::Null))]);
     assert!(!differs(nothing(), single));
 }
 
@@ -577,13 +579,13 @@ fn a_lost_later_secret_lists_an_entry_in_the_trash_of_a_copy() {
         let vault = vault_with(here);
         compared(&vault, &copy_with(trashed(there)))
     };
-    for value in [codes(), Value::Null, sealed(17, 1, &codes())] {
+    for value in [codes(), Value::Null, sealed(18, 1, &codes())] {
         for here in [
-            one(17, text("other")),
+            one(18, text("other")),
             one(7, text("a")),
             trashed(one(7, text("a"))),
         ] {
-            let found = found(here, one(17, value.clone()));
+            let found = found(here, one(18, value.clone()));
             assert_eq!(found.len(), 1);
             assert!(found[0].fields.is_empty() && !found[0].can_take);
             assert!(found[0].there.in_trash.is_some());
@@ -591,25 +593,25 @@ fn a_lost_later_secret_lists_an_entry_in_the_trash_of_a_copy() {
     }
     // Nothing would be lost.
     assert_eq!(
-        found(one(17, codes()), one(17, sealed(17, 1, &codes()))),
+        found(one(18, codes()), one(18, sealed(18, 1, &codes()))),
         []
     );
-    assert_eq!(found(one(7, text("a")), one(17, text(""))), []);
+    assert_eq!(found(one(7, text("a")), one(18, text(""))), []);
     assert_eq!(found(one(7, text("a")), one(256, codes())), []);
     let mut kept = History::default();
     kept.write(at(A, 5), codes()).unwrap();
     kept.write(at(A, 6), text("newer")).unwrap();
-    let kept = entry_of(2, &[(17, Field::History(kept))]);
-    assert_eq!(found(kept, one(17, codes())), []);
+    let kept = entry_of(2, &[(18, Field::History(kept))]);
+    assert_eq!(found(kept, one(18, codes())), []);
     // It is another kind here, and has no versions.
-    let single = entry_of(2, &[(17, Field::Single(at(A, 9), codes()))]);
-    assert_eq!(found(single, one(17, codes())).len(), 1);
+    let single = entry_of(2, &[(18, Field::Single(at(A, 9), codes()))]);
+    assert_eq!(found(single, one(18, codes())).len(), 1);
 }
 
 #[test]
 fn an_entry_with_a_later_secret_is_not_copied_and_asks_for_no_key() {
-    let secret = version(at(A, 5), sealed(17, 1, &codes()));
-    let vault = vault_with(entry_of(2, &[(17, secret)]));
+    let secret = version(at(A, 5), sealed(18, 1, &codes()));
+    let vault = vault_with(entry_of(2, &[(18, secret)]));
     let mut target = example();
     target.id = VaultId([9; 16]);
     target.shared.entries.clear();
@@ -620,6 +622,103 @@ fn an_entry_with_a_later_secret_is_not_copied_and_asks_for_no_key() {
         ..Copied::default()
     };
     assert_eq!(copied, Ok(expected));
+}
+
+/// A file with it must open, or one wrong value would take the whole vault with it.
+#[test]
+fn a_value_of_a_wrong_form_harms_nothing_from_17_on() {
+    for (field, number) in [(17, 17), (200, 200_u8)] {
+        for value in [text("no secret"), codes(), Value::Null, Value::Uint(1)] {
+            let entry = |tick, value| entry_of(2, &[(field, version(at(A, tick), value))]);
+            let one = entry(5, value.clone());
+            assert_eq!(reads(&one, 1), Ok(()));
+            assert!(one.join(&entry(6, codes())) == entry(6, codes()).join(&one));
+
+            let mut vault = vault_with(one.clone());
+            assert_eq!(compared(&vault, &copy_with(one)), []);
+            let copied = |vault: &Vault, locks| {
+                let mut target = example();
+                target.id = VaultId([9; 16]);
+                target.shared.entries.clear();
+                let env = &mut Machine::at(NOW);
+                let copied = vault.copy_to(env, &mut target, None, true, true, locks);
+                (copied.unwrap().refused.is_empty(), target)
+            };
+            // Only what this version knows goes to another vault.
+            let (is_copied, target) = copied(&vault, Locks::default());
+            assert_eq!(is_copied, field == 17);
+            if is_copied {
+                assert_eq!(values(&target, field), std::slice::from_ref(&value));
+            }
+
+            let env = &mut Machine::at(NOW);
+            env.given = vec![1; 24];
+            vault.lock_entry(env, &lock_of(E)).unwrap();
+            assert_eq!(values(&vault, field), [sealed(number, 1, &value)]);
+            vault.unlock_entry(env, &lock_of(E)).unwrap();
+            assert_eq!(values(&vault, field).last(), Some(&value));
+            if field == 17 {
+                let shown = vault.reveal(E, HistoryField::SitePasskey).unwrap();
+                assert!(shown[0].unreadable && shown[0].value.is_empty());
+                assert_eq!(summary(&vault).site_passkey, None);
+            }
+        }
+    }
+}
+
+/// Not even with the key of the extra lock.
+#[test]
+fn nothing_shows_the_private_key() {
+    let made = SitePasskey {
+        credential_id: vec![1; 16],
+        algorithm: 1,
+        private_key: vec![0x5a; 32].into(),
+        prf_secret: Some(vec![0x5b; 32].into()),
+        counts_by_time: true,
+        rp_id: "login.example".to_owned(),
+        user_handle: b"alex".to_vec(),
+        user_name: "alex".to_owned().into(),
+        display_name: "Alex".to_owned().into(),
+        created_ms: NOW,
+    };
+    let expected = SitePasskeyInfo {
+        credential_id: made.credential_id.clone(),
+        algorithm: 1,
+        rp_id: made.rp_id.clone(),
+        user_handle: made.user_handle.clone(),
+        user_name: made.user_name.clone(),
+        display_name: made.display_name.clone(),
+        created_ms: NOW,
+    };
+    assert_eq!(
+        format!("{made:?} {expected:?}"),
+        "SitePasskey { .. } SitePasskeyInfo { .. }"
+    );
+
+    let (mut vault, env) = (example(), &mut Machine::at(NOW));
+    let id = vault.add_entry(env, EntryType::Password, vec![Edit::SitePasskey(made)]);
+    let id = id.unwrap();
+    let info = |vault: &Vault| {
+        let list = vault.list().into_iter();
+        list.filter(|entry| entry.id == id)
+            .find_map(|entry| entry.site_passkey)
+    };
+    assert_eq!(info(&vault).as_ref(), Some(&expected));
+    let field = HistoryField::SitePasskey;
+    let shown = vault.reveal(id, field).unwrap();
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].value.is_empty() && !shown[0].unreadable);
+    assert_eq!(shown[0].site_passkey.as_ref(), Some(&expected));
+
+    let lock = lock_of(id);
+    vault.lock_entry(env, &lock).unwrap();
+    assert_eq!(info(&vault).as_ref(), Some(&expected));
+    let hidden = vault.reveal(id, field).unwrap();
+    assert!(hidden[0].locked && hidden[0].value.is_empty());
+    assert_eq!(hidden[0].site_passkey, None);
+    let shown = vault.reveal_locked(&lock, field).unwrap();
+    assert!(shown[0].value.is_empty());
+    assert_eq!(shown[0].site_passkey.as_ref(), Some(&expected));
 }
 
 // What a comparison says about the copy, which has its secrets open only to compare them.
@@ -740,14 +839,13 @@ fn bringing_back_checks_in_the_order_of_the_spec() {
 #[test]
 fn bringing_back_too_much_without_the_key_is_locked() {
     let (mut world, mut vault, copy, ids) = two_locked_in_the_copy();
-    let half = || Edit::Notes("x".repeat(60_000).into());
     let lock = lock();
     let mut big = vault.shared.entries[&ids[0]].clone();
     big.fields.clear();
     let mut notes = History::default();
     for tick in 1..=278 {
         let version = Version {
-            value: crate::edit::Write::from(half()).value,
+            value: text(&"x".repeat(60_000)),
             seen: Seen::default(),
         };
         notes.versions.insert(at(B, tick), version);

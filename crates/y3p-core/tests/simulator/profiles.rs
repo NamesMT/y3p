@@ -268,7 +268,7 @@ pub static BACKUPS: Profile = Profile {
     time: 20,
     actions: &[
         (Edit, 25),
-        (EditOnBothCopies, 12),
+        (EditOnBothCopies, 16),
         (Trash, 6),
         (Restore, 2),
         (Erase, 5),
@@ -277,7 +277,7 @@ pub static BACKUPS: Profile = Profile {
         (Copy, 3),
         (Export, 8),
         (RestoreBackup, 5),
-        (BringBack, 8),
+        (BringBack, 16),
         (Save, 5),
         (Sync, 30),
         (Upload, 6),
@@ -494,6 +494,8 @@ pub static LOCKS: Profile = Profile {
         (Upload, 5),
     ],
     expects: &[
+        "passkey added",
+        "passkey kept to the end",
         "entry locked",
         "partly locked entry locked again",
         "entry locked for nothing",
@@ -770,6 +772,8 @@ pub static EVERYTHING: Profile = Profile {
         (LateUpload, 6),
     ],
     expects: &[
+        "passkey added",
+        "passkey kept to the end",
         "copy becomes a new device",
         "device removed",
         "backup restored",

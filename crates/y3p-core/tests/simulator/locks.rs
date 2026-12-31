@@ -702,6 +702,9 @@ impl World {
                 .count("entry not unlocked because of a conflict");
         }
         for field in shown.conflicts {
+            if field == HistoryField::SitePasskey {
+                self.oracle.count("passkey of an entry in conflict");
+            }
             let versions = self.vault(at).reveal_locked(&key, field).unwrap();
             self.choose(at, id, field, versions[0].stamp);
         }

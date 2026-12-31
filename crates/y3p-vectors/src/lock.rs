@@ -130,6 +130,7 @@ pub fn lock() -> Cases {
     editing(&mut cases);
     showing(&mut cases);
     later_secrets(&mut cases);
+    crate::site_passkeys::locking(&mut cases);
     cases
 }
 
@@ -376,7 +377,7 @@ fn editing(cases: &mut Cases) {
     cases.runs(AREA, name, input, hand);
 }
 
-/// The secrets of later versions, fields 17 to 255 (format.md, section 8).
+/// The secrets of later versions, fields 18 to 255 (format.md, section 8).
 fn later_secrets(cases: &mut Cases) {
     let other = |value: &str| single("A:5", text(value));
     let twice = [
@@ -388,8 +389,8 @@ fn later_secrets(cases: &mut Cases) {
     let fields = record([
         (7, one("A:3", text("pass"))),
         (8, one("A:4", text("of another type"))),
-        (17, history("", twice)),
-        (18, other("no history")),
+        (18, history("", twice)),
+        (19, other("no history")),
         (255, one("A:9", Json::Null)),
         (256, one("A:2", text("no secret"))),
     ]);
@@ -403,10 +404,10 @@ fn later_secrets(cases: &mut Cases) {
     let hand = json!({
         (at(7, 0)): sealed(7, 1, &text("pass")),
         (at(8, 0)): sealed(8, 2, &text("of another type")),
-        (at(17, 0)): sealed(17, 3, &text("same")),
-        (at(17, 1)): "t:",
-        (at(17, 2)): sealed(17, 3, &text("same")),
-        "/shared/3/0/1/3/18": other("no history"),
+        (at(18, 0)): sealed(18, 3, &text("same")),
+        (at(18, 1)): "t:",
+        (at(18, 2)): sealed(18, 3, &text("same")),
+        "/shared/3/0/1/3/19": other("no history"),
         (at(255, 0)): sealed(255, 4, &Json::Null),
         (at(256, 0)): "t:no secret",
         "/shared/3/0/1/3/16": locked("A:11"),
@@ -415,10 +416,10 @@ fn later_secrets(cases: &mut Cases) {
     cases.runs(AREA, name, input, hand);
 
     // Without field 16.
-    let only = |versions| password("A:6", record([(17, versions)]));
-    let current = only(one("A:5", sealed(17, 1, &text("x"))));
+    let only = |versions| password("A:6", record([(18, versions)]));
+    let current = only(one("A:5", sealed(18, 1, &text("x"))));
     let opened = [
-        ("A:5", sealed(17, 1, &text("x")), ""),
+        ("A:5", sealed(18, 1, &text("x")), ""),
         ("A:6", text("y"), "A:5"),
     ];
     let opened = only(history("", opened));
@@ -435,20 +436,20 @@ fn later_secrets(cases: &mut Cases) {
 
     // Another device, that had not heard of the lock.
     let added = [
-        ("A:5", sealed(17, 1, &text("x")), ""),
+        ("A:5", sealed(18, 1, &text("x")), ""),
         ("B:9", text("x"), "A:5"),
     ];
-    let fields = record([(16, locked("A:7")), (17, history("", added))]);
+    let fields = record([(16, locked("A:7")), (18, history("", added))]);
     let partly = password("A:7 B:9", fields);
     let name = "a plain value in an unknown secret of a locked entry: a new name seals nothing";
-    let hand = json!({ (at(17, 1)): "t:x" });
+    let hand = json!({ (at(18, 1)): "t:x" });
     let rename = change(set_field(1, text("Mail")));
     let input = does(&partly, false, &[], rename.clone());
     cases.runs(AREA, name, input, hand);
     let name = "a plain value in an unknown secret of a locked entry: sealed with the key";
     let hand = json!({
-        (at(17, 0)): sealed(17, 1, &text("x")),
-        (at(17, 1)): sealed(17, 2, &text("x")),
+        (at(18, 0)): sealed(18, 1, &text("x")),
+        (at(18, 1)): sealed(18, 2, &text("x")),
     });
     cases.runs(AREA, name, does(&partly, true, &[2], rename), hand);
 
@@ -457,7 +458,7 @@ fn later_secrets(cases: &mut Cases) {
     let fields = record([
         (7, one("A:3", sealed(7, 1, &text("pass")))),
         (16, locked("A:7")),
-        (17, one("A:4", sealed(17, 2, &recovery))),
+        (18, one("A:4", sealed(18, 2, &recovery))),
         (200, one("A:5", sealed(200, 3, &json!({})))),
         (201, one("A:6", text("plain"))),
     ]);
@@ -471,8 +472,8 @@ fn later_secrets(cases: &mut Cases) {
     };
     let hand = json!({
         "/shared/3/0/1/3/7/2/1": added("A:11", text("pass"), "A:3"),
-        (at(17, 0)): sealed(17, 2, &recovery),
-        "/shared/3/0/1/3/17/2/1": added("A:12", recovery.clone(), "A:4"),
+        (at(18, 0)): sealed(18, 2, &recovery),
+        "/shared/3/0/1/3/18/2/1": added("A:12", recovery.clone(), "A:4"),
         "/shared/3/0/1/3/200/2/1": added("A:13", json!({}), "A:5"),
         "/shared/3/0/1/3/201": one("A:6", text("plain")),
         "/shared/3/0/1/3/16": single("A:14", "0".into()),
@@ -487,27 +488,27 @@ fn later_secrets(cases: &mut Cases) {
         ];
         (u64::from(field), history("", versions))
     };
-    let hidden = record([both(17), (16, locked("A:7"))]);
+    let hidden = record([both(18), (16, locked("A:7"))]);
     let name = "unlock while two devices disagree about an unknown secret";
     cases.stops(AREA, name, unlock(hidden), NeedsNewerVersion);
     let name = "unlock while two devices disagree about a password and an unknown secret";
-    let fields = record([both(7), both(17), (16, locked("A:7"))]);
+    let fields = record([both(7), both(18), (16, locked("A:7"))]);
     cases.stops(AREA, name, unlock(fields), NotAllowedForType);
 
     // Values that `sealed` cannot make, or that no version would write.
     let nested = |depth: usize| (0..depth).fold(json!("1"), |inner, _| json!([inner]));
     let name = "unlock: an unknown secret with 8 levels";
-    let fields = record([(17, one("A:5", sealed(17, 1, &nested(8))))]);
-    let hand = json!({ (at(17, 1)): nested(8) });
+    let fields = record([(18, one("A:5", sealed(18, 1, &nested(8))))]);
+    let hand = json!({ (at(18, 1)): nested(8) });
     cases.runs(AREA, name, unlock(fields), hand);
     for (what, value, error) in [
-        ("9 levels", sealed(17, 1, &nested(9)), InvalidContents),
-        ("empty text", sealed(17, 1, &text("")), InvalidContents),
-        ("bytes", sealed(17, 1, &bytes(1, 104)), InvalidContents),
-        ("the bytes of field 18", sealed(18, 1, &text("x")), Damaged),
+        ("9 levels", sealed(18, 1, &nested(9)), InvalidContents),
+        ("empty text", sealed(18, 1, &text("")), InvalidContents),
+        ("bytes", sealed(18, 1, &bytes(1, 104)), InvalidContents),
+        ("the bytes of field 19", sealed(19, 1, &text("x")), Damaged),
     ] {
         let name = format!("unlock: an unknown secret with {what}");
-        let fields = record([(17, one("A:5", value))]);
+        let fields = record([(18, one("A:5", value))]);
         cases.stops(AREA, name, unlock(fields), error);
     }
 }

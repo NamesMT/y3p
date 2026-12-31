@@ -43,6 +43,7 @@ mod output;
 mod rounds;
 #[allow(dead_code)]
 mod run;
+mod site_passkeys;
 mod slots;
 mod sync;
 mod uploads;

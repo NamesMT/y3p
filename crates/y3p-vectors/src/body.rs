@@ -14,6 +14,7 @@ use crate::contents::{
 use crate::example::{FORMAT, TICK, device as example_device, stated, stated_hex};
 use crate::notation::unhex;
 use crate::output::hex;
+use crate::site_passkeys::{info, secret};
 use crate::slots::{PREFIX, example_slots, no_recovery};
 
 const MAX_TICK: u64 = (1 << 63) - 1;
@@ -312,6 +313,7 @@ pub fn body() -> Cases {
     settings_and_devices(&mut bodies);
     entry_fields(&mut bodies);
     later_secrets(&mut bodies);
+    site_passkeys(&mut bodies);
     all_notes(&mut bodies);
     newer(&mut bodies);
     bodies.0
@@ -1008,14 +1010,14 @@ fn entry_fields(bodies: &mut Bodies) {
     bodies.refused(name, &unknown_type, InvalidContents);
 }
 
-/// "Unknown secrets": a byte string is a sealed value in histories 17 to 255 of an entry, and
+/// "Unknown secrets": a byte string is a sealed value in histories 18 to 255 of an entry, and
 /// nowhere else.
 fn later_secrets(bodies: &mut Bodies) {
     let short = || bytes(1, 103);
     let kept = |value: Json| history("", [("A:5", value, "")]);
-    for number in [17, 255] {
+    for number in [17, 18, 255] {
         let body = with_field(number, kept(text("x")));
-        let what = format!("unknown secret {number}");
+        let what = format!("secret {number}");
         let good = [
             bytes(1, 104),
             bytes(1, 168),
@@ -1038,11 +1040,11 @@ fn later_secrets(bodies: &mut Bodies) {
         bodies.refused_with(2, &name, &body, InvalidContents);
     }
     let earlier = [("A:5", short(), ""), ("A:6", text("x"), "A:5")];
-    let name = "step 8, unknown secret 17: an earlier version, 1 byte short";
-    let body = with_field(17, history("", earlier));
+    let name = "step 8, unknown secret 18: an earlier version, 1 byte short";
+    let body = with_field(18, history("", earlier));
     bodies.refused(name, &body, InvalidContents);
-    let of_type = set(&with_field(17, kept(short())), "/3/0/1/1", "9".into());
-    let name = "step 8, unknown secret 17 in an entry of an unknown type: 1 byte short";
+    let of_type = set(&with_field(18, kept(short())), "/3/0/1/1", "9".into());
+    let name = "step 8, unknown secret 18 in an entry of an unknown type: 1 byte short";
     bodies.refused(name, &of_type, InvalidContents);
 
     let single = single("A:5", short());
@@ -1051,14 +1053,70 @@ fn later_secrets(bodies: &mut Bodies) {
         ("history 11", with_field(11, kept(short()))),
         ("history 15", with_field(15, kept(short()))),
         ("history 256", with_field(256, kept(short()))),
-        ("a single value 17", with_field(17, single)),
-        ("a mark 17", with_field(17, mark(short()))),
-        ("items 17", with_field(17, items)),
-        ("history 17 of the settings", setting(17, kept(short()))),
-        ("history 17 of a device", device_field(17, kept(short()))),
+        ("a single value 18", with_field(18, single)),
+        ("a mark 18", with_field(18, mark(short()))),
+        ("items 18", with_field(18, items)),
+        ("history 18 of the settings", setting(18, kept(short()))),
+        ("history 18 of a device", device_field(18, kept(short()))),
     ] {
         bodies.valid(&format!("any bytes, as no unknown secret: {what}"), &body);
     }
+}
+
+/// Field 257 is checked like fields 1 to 10, and in field 17 only the kind.
+fn site_passkeys(bodies: &mut Bodies) {
+    let parts = crate::site_passkeys::parts(1);
+    let (secret, info) = (secret(&parts), info(&parts));
+    let body = with_field(17, history("", [("A:5", secret.clone(), "")]));
+    bodies.valid("passkey", &body);
+    bodies.wrong_kinds("passkey", &body, "/3/0/1/3/17", ("history", "A:5"), &secret);
+
+    let body = with_field(257, single("A:5", info.clone()));
+    let but = |place: usize, value: Json| set(&info, &format!("/{place}"), value);
+    let long = |count: usize| text(&"x".repeat(count));
+    let good = [
+        info.clone(),
+        but(0, "65535".into()),
+        but(1, bytes(1, 1)),
+        but(1, bytes(1, 1023)),
+        but(2, text("x")),
+        but(2, long(253)),
+        but(3, bytes(1, 0)),
+        but(3, bytes(1, 64)),
+        but(4, long(1025)),
+        but(5, text("")),
+        but(6, uint(u64::MAX)),
+    ];
+    let six: Json = info.as_array().unwrap()[..6].to_vec().into();
+    let bad = [
+        ("algorithm 0", but(0, "0".into())),
+        ("algorithm 65,536", but(0, "65536".into())),
+        ("empty credential id", but(1, bytes(1, 0))),
+        ("credential id of 1,024 bytes", but(1, bytes(1, 1024))),
+        ("credential id as text", but(1, text("x"))),
+        ("empty RP ID", but(2, text(""))),
+        ("RP ID of 254 bytes", but(2, long(254))),
+        ("RP ID of 127 letters with 2 bytes", {
+            but(2, text(&"é".repeat(127)))
+        }),
+        ("user handle of 65 bytes", but(3, bytes(1, 65))),
+        ("user handle null", but(3, Json::Null)),
+        ("user name null", but(4, Json::Null)),
+        ("display name as bytes", but(5, bytes(1, 1))),
+        ("date null", but(6, Json::Null)),
+        ("without a date", six),
+        ("with 8 parts", but(7, "1".into())),
+        ("null", Json::Null),
+        ("sealed", bytes(1, 104)),
+    ];
+    bodies.at("passkey to find", &body, "/3/0/1/3/257/2", &good, &bad);
+    bodies.wrong_kinds(
+        "passkey to find",
+        &body,
+        "/3/0/1/3/257",
+        ("single", "A:5"),
+        &info,
+    );
 }
 
 fn all_notes(bodies: &mut Bodies) {

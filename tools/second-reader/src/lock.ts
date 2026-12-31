@@ -8,8 +8,9 @@ import { bigEndian, hex, isZero, join, label, readNumber } from './bytes.ts'
 import { compareValues, decode, encode } from './cbor.ts'
 import { deriveKey, open, seal } from './crypto.ts'
 import { check, VaultError } from './errors.ts'
-import { canHave, isHistory, isUnknownSecret, versionsOf } from './fields.ts'
+import { canHave, isHistory, isReservedForSecrets, isUnknownSecret, PASSKEY, PASSKEY_INFO, versionsOf } from './fields.ts'
 import { readHeader, writeFile } from './file.ts'
+import { fits } from './site-passkey.ts'
 import { writeSlots } from './slots.ts'
 import { entriesOf, lookUp, readVaultFile, recordOf, valueOf, withPair } from './vault.ts'
 
@@ -19,17 +20,17 @@ export interface LockInput {
 }
 
 /** The secret fields that this version knows. */
-export const SECRETS = [5n, 6n, 7n, 8n]
+export const SECRETS = [5n, 6n, 7n, 8n, PASSKEY]
 
-/** The deepest nesting inside of a sealed unknown secret. */
+/** The deepest nesting inside of a sealed value that can be anything. */
 const MAX_DEPTH_INSIDE = 8
 
 function isSecretValue(field: bigint, value: Value): boolean {
   if (value === '')
     return false
-  return isHistory(field)
-    ? isEntryValue(field, value)
-    : !(value instanceof Uint8Array)
+  return isReservedForSecrets(field)
+    ? !(value instanceof Uint8Array)
+    : isEntryValue(field, value)
 }
 
 export function entryLock(lockKey: Uint8Array, vaultId: Uint8Array, id: Uint8Array): Uint8Array {
@@ -46,9 +47,9 @@ export function openValue(key: Uint8Array | undefined, field: bigint, value: Val
   check(plain.length === Math.ceil(end / 64) * 64 && isZero(plain.slice(end)), 'InvalidContents')
   let result: Value
   try {
-    result = decode(plain.slice(4, end), isHistory(field)
-      ? undefined
-      : MAX_DEPTH_INSIDE)
+    result = decode(plain.slice(4, end), isReservedForSecrets(field)
+      ? MAX_DEPTH_INSIDE
+      : undefined)
   }
   catch (error) {
     if (error instanceof VaultError)
@@ -76,9 +77,9 @@ export function secretFields(entry: CborMap): bigint[] {
   ].filter(([number, field]) => isHistory(number) || isUnknownSecret(number, field)).map(([number]) => number).sort((a, b) => Number(a - b))
 }
 
-/** Those that the type has. Every type has every unknown secret, also an unknown type. */
+/** Those that the type has. Every type has every one from 17 on, also an unknown type. */
 export function secretsOf(entry: CborMap): bigint[] {
-  return secretFields(entry).filter(field => !isHistory(field) || canHave(entry.get(1n) as bigint, field))
+  return secretFields(entry).filter(field => isReservedForSecrets(field) || canHave(entry.get(1n) as bigint, field))
 }
 
 export function isLocked(entry: CborMap): boolean {
@@ -158,11 +159,17 @@ export function showVersions(shared: CborMap, id: Uint8Array, field: bigint, key
     const opened = key
       ? tryOpen(key, field, value)
       : value
+    if (opened instanceof Uint8Array)
+      return [stamp, null]
+    if (field !== PASSKEY)
+      return [stamp, opened]
+    // Never the private key.
+    const info = valueOf(recordOf(entry).get(PASSKEY_INFO))
     return [
       stamp,
-      opened instanceof Uint8Array
-        ? null
-        : opened,
+      info !== undefined && fits(opened, info)
+        ? info
+        : null,
     ]
   })
 }

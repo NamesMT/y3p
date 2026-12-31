@@ -376,6 +376,8 @@ The **current kit** is the item in field 3 whose key matches the current recover
 | 9 token expiry | single | day, or null | 3 |
 | 10 websites | items | key: address, text, see "Website addresses" below. Value: 0 this address only, 1 and subdomains | 1, 2 |
 | 16 locked | single | 0 or 1, see lock.md, section 4 | 1, 2, 3 |
+| 17 passkey | history | `[algorithm, credential id, RP ID, user handle, private key, prf secret, counter]`, or sealed. See "Passkeys of websites" below | 2 |
+| 257 passkey to find | single | `[algorithm, credential id, RP ID, user handle, user name, display name, created date]` | 2 |
 
 A **sealed** value is a byte string of 104 bytes or more whose length minus 40 is a multiple of 64 (lock.md, section 3).
 
@@ -391,22 +393,49 @@ One-time code: the secret is 1 to 128 bytes. Algorithm 1 is SHA-1, 2 SHA-256, 3 
 
 - An entry of any type, also an unknown one, may hold any of these fields, because merging can combine two types. The last column says which ones a client uses.
 - A **password with a one-time code** has type 2 and field 6. This version never writes the code of such an entry with a new value, but a later one can. So a client already shows the code, compares it and copies it (merging.md, sections 6, 12 and 13).
+- A client never writes field 17 or 257 into an entry that exists already, except for a version of field 17 that the entry has (merging.md, section 6).
 - No field is required. A missing field, or a `null` name, is shown as empty.
 - The device id in a stamp or list need not have a device record. A reader never refuses a file because of that.
 - Any other field number, in any record, is an **unknown field**. It only has to be a well-formed field of kind 0 to 3, except for an unknown secret (below). The same is true for every field in an unknown collection, whose ids can be bytes of any length.
 - Text is stored exactly as given, without normalisation.
 - Text that is not valid Unicode, for example with an unpaired surrogate, is never written: `InvalidValue`, before any other check. This is true for every text that a user or a client gives: names, notes, addresses, keys of items, storage settings and master passwords. Many programming languages replace such a character without a word, and would store something else than what was given.
 
+### Passkeys of websites
+
+A **passkey of a website** signs the user in there without a password. In this format, "passkey" alone is the one that unlocks a vault (codes.md, section 7).
+
+**Each one is an entry of its own,** or belongs to a password that was added in the same step, for example from another app. It is written when the entry is made, and never changed. So every version in the history of field 17 is the same passkey, and no merge, no choice between versions and no cleared history can lose one. A second passkey for the same account is a second entry.
+
+| Part | Encoding |
+|---|---|
+| Algorithm | 1 to 65,535. 1 is ES256: ECDSA with P-256 and SHA-256. A reader keeps all others, and never signs with them |
+| Credential id | 1 to 1,023 bytes |
+| RP ID | text of 1 to 253 bytes: the domain of the website |
+| User handle | 0 to 64 bytes. Empty: only its credential id finds the passkey |
+| Private key | For ES256: bytes(32), the number, most significant byte first. For others: 1 to 4,096 bytes |
+| Prf secret | bytes(32), or `null` |
+| Counter | 0: always zero. 1: the time in seconds |
+| User name, display name | text, as the website gave it |
+| Created date | date |
+
+- Field 17 is a secret. Field 257 is none and stays readable in a locked entry, like the name, the account and the websites. It says which passkey the entry has, so that the client can offer it.
+- The two **fit each other** if algorithm, credential id, RP ID and user handle are the same. Only then does a client use or show the passkey. So whoever changes field 257 cannot move a passkey to another website.
+- A passkey that does not fit, or has not the form above, is unreadable: `InvalidContents` when it is used. The file is still valid ("Values of secrets" below). Field 257 is checked like fields 1 to 10.
+
 ### Unknown secrets
 
-The field numbers 17 to 255 of an entry are reserved, so that a later version can add secrets which this version already locks. An unknown field with such a number is an **unknown secret** if it is a history, in an entry of any type, also an unknown one.
+The field numbers 17 to 255 of an entry are for secrets that every version locks, also those that it does not know. This version knows field 17. An unknown field with a number from 18 to 255 is an **unknown secret** if it is a history, in an entry of any type, also an unknown one.
 
 - The value of a version is any CBOR value, or a sealed one. A byte string is always a sealed value, and must have the form above. Byte strings inside of an array or a map are values like any other.
-- A single, a mark or a set of items with a number from 17 to 255 is no secret, and has no such rule. Neither has a field with any other unknown number, whatever its kind, or a field of a record that is not an entry.
-- The **secret fields** of an entry are the fields 5 to 8 and its unknown secrets. lock.md says how they are joined, sealed and opened.
+- A single, a mark or a set of items with a number from 18 to 255 is no secret, and has no such rule. Neither has a field with any other unknown number, whatever its kind, or a field of a record that is not an entry.
+- The **secret fields** of an entry are the fields 5 to 8, field 17 and its unknown secrets. lock.md says how they are joined, sealed and opened.
 - An unknown secret is still an unknown field. So what this text says about unknown fields holds for it too: this version never shows its value, and changes it only to seal it or to unlock the entry for good.
 
 The numbers end at 255 because a sealed value is bound to its field number in one byte (lock.md, section 3).
+
+### Values of secrets
+
+**The value of a version in a history with a number from 17 to 255 never makes a file invalid,** except for a byte string without the form of a sealed value. A version of y3p that knows the field, and finds another value there than it expects, plain or after opening, treats it as one that does not open: `InvalidContents` when it is used. It keeps the value, merges it, seals it and copies it like any other, and everything else in the vault works. This holds for every version, also with a higher minimum reader version, and in this one for field 17.
 
 ### Website addresses
 
@@ -455,9 +484,9 @@ Step 8 includes:
 
 - every shape, order, repeat, range and count described above, including at most 1,000 and 20 items in the notes
 - an unknown field kind (4 or more)
-- a known field with another kind than its table says, or a value or key that its table does not allow
+- a known field with another kind than its table says, or a value or key that its table does not allow, except for the values in field 17 ("Values of secrets")
 - an entry whose included list does not cover every stamp in its own record: the stamps of singles, versions and items, in known and unknown fields. Seen lists and cleared lists do not count. A seen list can cover the stamp of its own version, or a later one: a reader accepts that
-- an unknown secret with a version whose value is a byte string, but not one with the form of a sealed value
+- field 17 or an unknown secret with a version whose value is a byte string, but not one with the form of a sealed value
 - a history that holds a version covered by its own cleared list
 - an entry whose id is also in erased entries, with a list there that covers its included list
 
@@ -467,7 +496,7 @@ Sizes of names, notes and other text are *not* checked when reading (section 11)
 
 If a genuine file has a minimum reader version above 1:
 
-- **Opened as this device's vault, or as a backup:** it opens **read-only**. Steps 3, 5 and 7 do not refuse; those keys are left out. Fields of an unknown kind are left out too, also those with a known field number. Nothing else in such a field is checked, not even that it has a second item, and its stamps do not count for the included list. All other checks stay the same, also the one for byte strings in unknown secrets. Every edit, merge, seal and upload of this vault is refused with `ReadOnly`, because writing it would drop what was left out. Opening changes nothing: the notes and upload mark are not updated (merging.md, sections 2 and 7). The vault can still be exported, which marks it as every other one.
+- **Opened as this device's vault, or as a backup:** it opens **read-only**. Steps 3, 5 and 7 do not refuse; those keys are left out. Fields of an unknown kind are left out too, also those with a known field number. Nothing else in such a field is checked, not even that it has a second item, and its stamps do not count for the included list. All other checks stay the same, also the one for byte strings in field 17 and in unknown secrets. Every edit, merge, seal and upload of this vault is refused with `ReadOnly`, because writing it would drop what was left out. Opening changes nothing: the notes and upload mark are not updated (merging.md, sections 2 and 7). The vault can still be exported, which marks it as every other one.
 - **Met while merging or joining:** the file is skipped and reported as `NeedsNewerVersion`, without looking at its contents. The local vault stays writable.
 
 ## 9. Content digest
@@ -486,7 +515,7 @@ An installed client cannot learn new rules, so this version already treats newer
 |---|---|
 | Slot of an unknown type | Keeps and merges it, never uses it |
 | Unknown field number | Keeps and merges it by its kind. The entry works normally, with a small note |
-| Unknown secret: a history with a field number from 17 to 255 in an entry (section 8) | The same. Also seals it when the entry is locked, and keeps it sealed when merging (lock.md) |
+| Unknown secret: a history with a field number from 18 to 255 in an entry (section 8) | The same. Also seals it when the entry is locked, and keeps it sealed when merging (lock.md) |
 | Unknown entry type | Keeps, merges, trashes, restores and erases it. Shows "needs a newer y3p". Refuses to edit its fields |
 | Body key 16 and up (a new shared collection) | Keeps and merges it |
 | Notes key 16 and up | Keeps it in the device's own file |
@@ -500,7 +529,7 @@ An installed client cannot learn new rules, so this version already treats newer
 An **entry with unknown parts** has an unknown type or an unknown field. Clients also follow these rules, because they cannot be added later:
 
 - Refuse to move an entry with unknown parts to another vault.
-- Say that an entry is locked, or partly locked, by the rules of lock.md, section 4, also if only an unknown secret is the reason. An unknown secret that is plain in a locked entry is sealed like the others, by locking the entry again.
+- Say that an entry is locked, or partly locked, by the rules of lock.md, section 4, also if only an unknown secret is the reason. An unknown secret that is plain in a locked entry is sealed like the others, by locking the entry again. Only in an entry of an unknown type it stays plain: a version that knows the type has to lock that again.
 - Before an entry with an unknown secret is unlocked for good, say that a secret which this version cannot show becomes readable too. If that is refused with `NeedsNewerVersion`, because an unknown secret is in conflict, say that only a newer y3p can end the conflict.
 - Ask of an open vault, and of another copy of it, whether it holds **something unknown outside of its entries**: a settings field other than 1 and 3, a field of a device record other than 1 to 4, or a record in a collection with body key 16 and up. It also counts if the minimum reader version is above 1, because something can have been left out. Slots and notes do not count. Then:
   - After copying entries to another vault, also all of them, say that something is only in the old one, and to keep that and update. Never say that everything was copied, or that the old vault is not needed any more.
@@ -513,12 +542,12 @@ An **entry with unknown parts** has an unknown type or an unknown field. Clients
 
 Rules for whoever extends the format:
 
-- A known field never gets new kinds of values. Use a new field number instead: old readers keep that, but refuse a known field they cannot check.
-- A new secret goes into an entry, as a history with a field number from 17 to 255, and nowhere else: only that is locked by older clients, and what a backup lacks (merging.md, section 12) says nothing about other parts. "No value" is written there as empty text, because everything else is sealed. A secret that is bytes goes into an array or a map.
-- A history in an entry that is no secret gets a number from 256. Singles, marks and items can have any new number, and never hold a secret: they stay readable in a locked entry.
+- A known field never gets new kinds of values. Use a new field number instead: old readers keep that, but refuse a known field they cannot check. The fields from 17 to 255 are no exception: an old reader keeps a new kind of value there, but cannot use it.
+- A new secret goes into an entry, as a history with a field number from 18 to 255, and nowhere else: only that is locked by older clients, and what a backup lacks (merging.md, section 12) says nothing about other parts. "No value" is written there as empty text, because everything else is sealed. A secret that is bytes goes into an array or a map.
+- A history in an entry that is no secret gets a number from 256, and not 257. Singles, marks and items can have any new number, and never hold a secret: they stay readable in a locked entry.
 - A field number keeps its kind for good.
-- A later version can refuse more values of an unknown secret that it knows. But it never gives a byte string another meaning there, not even with a higher minimum reader version. An older client cannot check the new rules: when it unlocks an entry for good, it writes the value plain as it was sealed.
-- An unknown secret counts for every type in lock.md, section 4. This stays so for a version that knows the field, also if only some types use it. Otherwise two versions would not agree on whether an entry is locked.
+- A later version that knows more of these fields never refuses a file because of a value there (section 8, "Values of secrets"). It also never gives a byte string another meaning there, not even with a higher minimum reader version. An older client cannot check the new rules: when it unlocks an entry for good, it writes the value plain as it was sealed.
+- Every field from 17 to 255 that is a history counts for every type in lock.md, section 4, also if only some types use it, as with field 17. Otherwise two versions would not agree on whether an entry is locked.
 - Things old clients may safely ignore go in new field numbers and keys from 16. Everything else raises the minimum reader version.
 - A higher limit than 4 MiB for uploads needs no new format version. Older clients cannot merge a larger file, but they report it as `NotRecognised` and never overwrite it (merging.md, sections 7 and 9).
 - Unknown objects in storage are never moved or reported as damaged. They are deleted only as part of deleting the whole vault, after a warning.
@@ -538,6 +567,7 @@ Rules for whoever extends the format:
 | Icon: 64 bytes | Editing only | `TooLarge` |
 | Password: 4 KiB | Editing only | `TooLarge` |
 | Notes, token: 64 KiB each | Editing only | `TooLarge` |
+| User name and display name of a passkey: 1 KiB each | Editing only | `TooLarge` |
 | Website address: 2 KiB; websites that are not removed: 100 per entry | Editing only | `TooLarge` |
 
 Text is measured in bytes of UTF-8. A value of exactly the limit is allowed. The limits for editing are not checked when reading, so that a merge can never make a vault unreadable.

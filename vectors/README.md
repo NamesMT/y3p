@@ -269,7 +269,7 @@ Section 2 of merging.md. There are three forms:
 
 ### `edit.json`
 
-Section 6 of merging.md. `input.do` has one edit → what changed, or the error. A field is `{"field": 7, "value": ...}`, and a website `{"address": "...", "value": ...}` with the value `null` to remove it. A value is a CBOR value, or a text in parts. Each edit that makes a slot has its random bytes, as in `password-slot.json`.
+Section 6 of merging.md. `input.do` has one edit → what changed, or the error. A field is `{"field": 7, "value": ...}`, and a website `{"address": "...", "value": ...}` with the value `null` to remove it. The passkey of a new entry is `{"passkey": [algorithm, credential id, RP ID, user handle, private key, prf secret or null, counter, user name, display name, date]}`: one edit, which writes the fields 17 and 257. A value is a CBOR value, or a text in parts. Each edit that makes a slot has its random bytes, as in `password-slot.json`.
 
 | `input.do` | |
 |---|---|
@@ -296,13 +296,13 @@ Two only look:
 
 Sections 3 to 5 of lock.md, in the form of `edit.json`. `input.lock_key` is the lock key of the vault, if the user gave a credential. `input.nonces` are what the values are sealed with, in the order in which they are sealed.
 
-Histories 17 to 255 of an entry are secrets of a later version (format.md, section 8). This version seals, opens and compares them too, without knowing what they are.
+Histories 18 to 255 of an entry are secrets of a later version (format.md, section 8). This version seals, opens and compares them too, without knowing what they are.
 
 | `input.do` | |
 |---|---|
 | `lock`, `unlock` | "Lock" and "Unlock for good": the id of the entry |
 | `change`, `pick` | As in `edit.json` |
-| `show` | The versions of a `field` of the entry `id` that the client shows → `expect.versions`: `[stamp, value]` for each, newest first, and `null` for a value that does not open |
+| `show` | The versions of a `field` of the entry `id` that the client shows → `expect.versions`: `[stamp, value]` for each, newest first, and `null` for a value that does not open. For field 17, `value` is what field 257 says of the passkey, and `null` also for one that cannot be used |
 
 ### `key-search.json`
 

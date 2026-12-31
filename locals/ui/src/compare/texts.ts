@@ -59,6 +59,7 @@ export function fieldTitle({ field, number }: Pick<DifferentFieldView, 'field' |
     otp: t('field.otp'),
     password: t('field.password'),
     token: t('field.token'),
+    sitePasskey: t('field.sitePasskey'),
   }
   return number
     ? t('compare.numbered', { name: names[field], number })
@@ -67,7 +68,13 @@ export function fieldTitle({ field, number }: Pick<DifferentFieldView, 'field' |
 
 /** Those are the fields that keep earlier versions. */
 export function isSecret({ field }: Pick<DifferentFieldView, 'field'>): boolean {
-  return ['otp', 'password', 'token', 'notes'].includes(field)
+  return [
+    'otp',
+    'password',
+    'sitePasskey',
+    'token',
+    'notes',
+  ].includes(field)
 }
 
 /** A value that is no secret, or `null` if there is none. */

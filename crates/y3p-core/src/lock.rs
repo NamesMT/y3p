@@ -7,15 +7,15 @@ use std::mem::take;
 use zeroize::Zeroizing;
 
 use crate::body::is_entry_value;
-use crate::cbor::{Value, compare, decode_inside, encode};
+use crate::cbor::{Value, decode_inside, encode};
 use crate::crypto::{
     Derived, LABEL_PREFIX, LockKey, TAG_BYTES, VaultKey, clear_stack_after, derive, open,
     seal_in_place,
 };
-use crate::edit::{is_known, is_secret};
+use crate::edit::{can_have_any_value, is_secret};
 use crate::limits::MAX_CBOR_DEPTH;
 use crate::{
-    Entry, EntryId, Env, Error, Field, History, HistoryField, Shared, VaultId, fingerprint,
+    Entry, EntryId, Env, Error, Field, History, HistoryField, ItemKey, Shared, VaultId, fingerprint,
 };
 
 /// The field of an entry that says whether it is locked.
@@ -152,7 +152,7 @@ impl EntryLock {
     /// The plain value in a sealed one. One that is plain already is given back.
     ///
     /// `Damaged` if it does not open, and `InvalidContents` if something else is in it than a
-    /// value of this field.
+    /// value of this field. From field 17 on, that is any value which can be sealed.
     pub(crate) fn open(&self, field: u64, value: &Value) -> Result<Value, Error> {
         let Value::Bytes(sealed) = value else {
             return Ok(value.clone());
@@ -163,7 +163,7 @@ impl EntryLock {
             Error::OutOfMemory => error,
             _ => Error::InvalidContents,
         })?;
-        if needs_seal(&value) && (!is_known(field) || is_entry_value(field, &value)) {
+        if needs_seal(&value) && (can_have_any_value(field) || is_entry_value(field, &value)) {
             Ok(value)
         } else {
             Err(Error::InvalidContents)
@@ -189,14 +189,14 @@ impl EntryLock {
             let before = before.and_then(|before| before.history_at(field));
             // A forged file can have so many versions that comparing each with all others takes
             // minutes.
-            let mut known = BTreeMap::<InOrder, Value>::new();
+            let mut known = BTreeMap::<ItemKey, Value>::new();
             for (stamp, version) in &mut history.versions {
                 if !needs_seal(&version.value) {
                     continue;
                 }
                 any = true;
                 let was_plain = before.is_some_and(|before| before.versions.contains_key(stamp));
-                let plain = InOrder(take(&mut version.value));
+                let plain = ItemKey(take(&mut version.value));
                 let equal = known.get(&plain).filter(|_| was_plain);
                 let sealed = if let Some(sealed) = equal {
                     sealed.clone()
@@ -240,22 +240,6 @@ fn secrets_mut(entry: &mut Entry) -> impl Iterator<Item = (u64, &mut History)> {
         Field::History(history) if is_secret(*number) => Some((*number, history)),
         _ => None,
     })
-}
-
-/// A value as a key of a map.
-#[derive(PartialEq, Eq)]
-struct InOrder(Value);
-
-impl Ord for InOrder {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        compare(&self.0, &other.0)
-    }
-}
-
-impl PartialOrd for InOrder {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 /// The length with its own 4 bytes and the zeros after the value, or `None` if it is too much to
@@ -475,7 +459,7 @@ mod tests {
         assert_eq!(other_vault.open(PASSWORD, &value), damaged);
         let other_entry = lock(vault()).entry(EntryId([7; 16]));
         assert_eq!(other_entry.open(PASSWORD, &value), damaged);
-        for field in [5, 6, 8, 17] {
+        for field in [5, 6, 8, 17, 18] {
             assert_eq!(key().open(field, &value), damaged);
         }
         for at in 0..hex(SEALED).len() {

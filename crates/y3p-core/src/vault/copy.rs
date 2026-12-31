@@ -6,9 +6,9 @@ use std::collections::{BTreeMap, BTreeSet};
 use super::Vault;
 use super::compare::{OtherCopy, empty_entry, whole_entry};
 use crate::cbor::Value;
-use crate::edit::{OpenVersions, Write};
+use crate::edit::{OpenVersions, Write, is_secret};
 use crate::limits::MAX_LOCAL_FILE_BYTES;
-use crate::lock::Locks;
+use crate::lock::{LOCKED, Locks};
 use crate::{Entry, EntryId, Env, Error, NextStamp, Shared};
 
 /// What [`Vault::copy_to`] did.
@@ -162,6 +162,10 @@ impl Source<'_> {
             }
         }
         for (from, there) in picked {
+            if is_refused(there) {
+                copied.refused.push(from);
+                continue;
+            }
             let mut opened = there.clone();
             if let Some(lock) = locks.here.filter(|_| there.has_sealed()) {
                 lock.entry(from).open_all(&mut opened)?;
@@ -170,7 +174,7 @@ impl Source<'_> {
                 opened.set_lock_on();
             }
             // Still sealed: it does not open.
-            if is_refused(there) || opened.has_sealed() {
+            if opened.has_sealed() {
                 copied.refused.push(from);
                 continue;
             }
@@ -222,16 +226,24 @@ impl Source<'_> {
 
 /// A new entry with these values.
 fn copy_of(there: &Entry, next: &mut NextStamp<'_>) -> Result<Entry, Error> {
-    // In a new entry, nobody has to learn that a value or website is gone.
+    // In a new entry, nobody has to learn that a value or website is gone. In a secret, `null` can be
+    // a value.
     let writes = whole_entry(there).into_iter();
-    let writes = writes.filter(|write| write.value != Value::Null);
+    let writes = writes.filter(|write| is_secret(write.field) || write.value != Value::Null);
     // The stamps of the other vault mean nothing here.
     let writes = writes.map(|write| Write {
         copied: None,
         ..write
     });
+    let mut writes: Vec<_> = writes.collect();
+    let lock = writes.iter().position(|write| write.field == LOCKED);
+    if let Some(lock) = lock.filter(|_| there.has_lock_on()) {
+        // After the other fields (section 7 of the lock).
+        let lock = writes.remove(lock);
+        writes.push(lock);
+    }
     let mut entry = empty_entry(there.kind);
-    entry.put_all(writes.collect(), next, &OpenVersions::new())?;
+    entry.put_all(writes, next, &OpenVersions::new())?;
     let trash = there.trash.as_ref().filter(|_| there.in_trash());
     entry.trash = trash.map(|(date, _)| (*date, entry.included.clone()));
     Ok(entry)
