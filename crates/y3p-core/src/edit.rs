@@ -15,7 +15,7 @@ use crate::limits::{
     MAX_PASSWORD_BYTES, MAX_TOKEN_BYTES, MAX_USER_NAME_BYTES, MAX_WEBSITES,
 };
 use crate::lock::{EntryLock, LOCKED, is_sealed, needs_seal};
-use crate::site_passkey::{fit, names};
+use crate::site_passkey::{can_be_written, fit, names};
 use crate::totp::{Algorithm, OtpSettings, base32, totp};
 use crate::{
     DeviceId, Entry, EntryId, Error, Field, History, ItemKey, Record, Seen, Shared, SitePasskey,
@@ -380,7 +380,11 @@ fn can_pick(kind: u64, field: HistoryField) -> bool {
 }
 
 /// The value of a version. `Locked` if it is sealed and there is no key.
-fn open_with(key: Option<&EntryLock>, field: HistoryField, value: &Value) -> Result<Value, Error> {
+pub(crate) fn open_with(
+    key: Option<&EntryLock>,
+    field: HistoryField,
+    value: &Value,
+) -> Result<Value, Error> {
     match key {
         Some(key) => key.open(field.number(), value),
         None if is_sealed(value) => Err(Error::Locked),
@@ -454,10 +458,11 @@ impl Entry {
             }
         }
 
-        let mut values = writes.iter();
-        if !values.all(|write| is_entry_value(write.field, &write.value))
-            || !writes.is_sorted_by(|a, b| a.place() < b.place())
-        {
+        let is_allowed = |write: &Write| {
+            is_entry_value(write.field, &write.value)
+                && (write.field != SITE_PASSKEY || can_be_written(&write.value))
+        };
+        if !writes.iter().all(is_allowed) || !writes.is_sorted_by(|a, b| a.place() < b.place()) {
             return Err(Error::InvalidValue);
         }
 

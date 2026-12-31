@@ -21,7 +21,11 @@ use crate::{Pairing, Result, tagged};
 pub struct Vault(pub(crate) y3p_core::Vault);
 
 impl Vault {
-    fn approve(&self, credential: &Credential, old: Option<&Uint8Array>) -> Result<Approval> {
+    pub(crate) fn approve(
+        &self,
+        credential: &Credential,
+        old: Option<&Uint8Array>,
+    ) -> Result<Approval> {
         let old = old.map(local_file).transpose()?;
         Ok(self.0.approve(credential.get(), old.as_deref())?)
     }

@@ -10,14 +10,15 @@ use crate::cbor::Value;
 use crate::limits::{
     MAX_CREDENTIAL_ID_BYTES, MAX_OTHER_PRIVATE_KEY_BYTES, MAX_RP_ID_BYTES, MAX_USER_HANDLE_BYTES,
 };
+use crate::webauthn::is_private_key;
 
 /// ECDSA with P-256 and SHA-256.
-const ES256: u64 = 1;
+pub(crate) const ES256: u16 = 1;
 const ES256_KEY_BYTES: usize = 32;
 const PRF_SECRET_BYTES: usize = 32;
 
 /// A passkey of a website with its private key, for a new entry
-/// ([`Edit::SitePasskey`](crate::Edit::SitePasskey)). The edit checks the lengths.
+/// ([`Edit::SitePasskey`](crate::Edit::SitePasskey)). The edit checks the lengths and the key.
 #[derive(Clone, PartialEq, Eq)]
 pub struct SitePasskey {
     /// 1 to 1,023 bytes.
@@ -155,7 +156,7 @@ pub(crate) fn is_secret_value(value: &Value) -> bool {
     let [algorithm, ..] = identity;
     is_identity(identity)
         && matches!(rest, [Value::Bytes(key), prf_secret, Value::Uint(0..=1)]
-        if (if *algorithm == Value::Uint(ES256) {
+        if (if *algorithm == Value::Uint(ES256.into()) {
             key.len() == ES256_KEY_BYTES
         } else {
             (1..=MAX_OTHER_PRIVATE_KEY_BYTES).contains(&key.len())
@@ -164,6 +165,36 @@ pub(crate) fn is_secret_value(value: &Value) -> bool {
             Value::Bytes(secret) => secret.len() == PRF_SECRET_BYTES,
             _ => false,
         })
+}
+
+/// What only field 17 has.
+pub(crate) struct Private<'a> {
+    pub key: &'a [u8],
+    pub prf_secret: Option<&'a [u8]>,
+    pub counts_by_time: bool,
+}
+
+/// The private parts of a passkey that has its form.
+pub(crate) fn private(secret: &Value) -> Option<Private<'_>> {
+    match parts(secret) {
+        [.., Value::Bytes(key), prf_secret, Value::Uint(counter)] if is_secret_value(secret) => {
+            Some(Private {
+                key,
+                prf_secret: match prf_secret {
+                    Value::Bytes(secret) => Some(secret),
+                    _ => None,
+                },
+                counts_by_time: *counter == 1,
+            })
+        }
+        _ => None,
+    }
+}
+
+/// Whether a client may write this passkey. A file can have one with a key that is none.
+pub(crate) fn can_be_written(secret: &Value) -> bool {
+    let is_es256 = parts(secret).first() == Some(&Value::Uint(ES256.into()));
+    !is_es256 || private(secret).is_some_and(|private| is_private_key(private.key))
 }
 
 /// Whether this is what field 257 holds.

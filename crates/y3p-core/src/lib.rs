@@ -26,6 +26,7 @@ pub mod test_tools;
 mod testing;
 mod totp;
 mod vault;
+mod webauthn;
 
 pub use body::{Known, Notes, Upload, content_digest, decode_body, encode_body};
 pub use carry::{
@@ -51,6 +52,7 @@ pub use vault::{
     DifferentField, EntryRemoval, FieldName, FinishedUpload, Here, Join, KitInfo, KitKind,
     NewDevice, NewEntry, NewKit, NewVault, Notice, OldSlots, OtherCopy, Pick, ReadyUpload,
     RemovedEntries, Report, Restored, Round, RoundOutcome, Saved, SavedState, SealedForPasskey,
-    StartedUpload, StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault,
-    open_with_passkey,
+    SitePasskeyExport, StartedUpload, StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed,
+    UploadStart, Vault, open_with_passkey,
 };
+pub use webauthn::{Assertion, Attestation, Ceremony, NewSitePasskey, PrfInputs, PrfResults};

@@ -74,9 +74,43 @@ export function coversWebsite(
   if (!isBelow) {
     return false
   }
+  return belongsTogether(page.hostname, stored.hostname, isPublicSuffix)
+}
+
+/**
+ * Whether a website may use passkeys for this RP ID. The origin has to come from the browser, never
+ * from the page. `isPublicSuffix` as in `coversWebsite`.
+ *
+ * The core checks the same before it signs, but knows no public suffixes. So the client calls this
+ * for every request, with the host of the origin if the website names no RP ID.
+ */
+export function coversRpId(
+  rpId: string,
+  origin: string,
+  isPublicSuffix: (host: string) => boolean,
+): boolean {
+  if (websiteAddress(origin) !== origin) {
+    return false
+  }
+  const { hostname } = new URL(origin)
+  // An IP address can have no passkeys.
+  if (/^[\d.]+$|:/.test(hostname)) {
+    return false
+  }
+  if (rpId === hostname) {
+    return true
+  }
+  return websiteAddress(`https://${rpId}`) === `https://${rpId}`
+    && rpId.includes('.')
+    && hostname.endsWith(`.${rpId}`)
+    && belongsTogether(hostname, rpId, isPublicSuffix)
+}
+
+/** Whether the owner of `parent` also has `host`, which is below it. */
+function belongsTogether(host: string, parent: string, isPublicSuffix: (host: string) => boolean): boolean {
   // Also between the two: `render.com` is no public suffix, but `app.render.com` is one.
-  const labels = page.hostname.split('.')
-  const last = labels.length - stored.hostname.split('.').length
+  const labels = host.split('.')
+  const last = labels.length - parent.split('.').length
   return !labels
     .slice(0, last + 1)
     .some((_label, index) => isPublicSuffix(labels.slice(index).join('.')))

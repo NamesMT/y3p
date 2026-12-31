@@ -34,6 +34,8 @@ cbc = { version = "=0.2.1", default-features = false, features = [
 cbor2 = "=1.3.2"
 chacha20poly1305 = { version = "=0.11.0", default-features = false, features = [ "zeroize" ] }
 ctutils = { version = "=0.4.9", default-features = false }
+# `hazmat` signs with random bytes that the caller gives.
+ecdsa = { version = "=0.17.1", default-features = false, features = [ "algorithm" ] }
 getrandom = { version = "=0.4.4", features = [ "wasm_js" ] }
 hkdf = { version = "=0.13.0", default-features = false }
 hmac = { version = "=0.13.0", default-features = false, features = [ "zeroize" ] }
@@ -48,6 +50,7 @@ hyper-util = { version = "=0.1.22", features = [
 ] }
 js-sys = "=0.3.107"
 md-5 = { version = "=0.11.0", default-features = false, features = [ "zeroize" ] }
+p256 = { version = "=0.14.0", default-features = false, features = [ "ecdsa" ] }
 pbkdf2 = { version = "=0.13.0", default-features = false, features = [ "hmac" ] }
 poly1305 = { version = "=0.9.1", default-features = false, features = [ "zeroize" ] }
 proptest = { version = "=1.12.0", default-features = false, features = [

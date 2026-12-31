@@ -1,4 +1,4 @@
-import type { Already, ChangedSince, Copied, Core, Credential, Difference, DifferentField, Edit, EntryLock, EntryPick, EntrySummary, ErrorCode, Grid, LocalPurpose, Lock, Locks, NewEntry, OneTimeCode, OtherCopy, PackageErrorCode, ReadyUpload, Report, Restored, RevealedVersion, Round, RoundOutcome, Saved, SealedForPasskey, StartedUpload, Storage, ToSave, UploadCheck, UploadNeed, UploadStart, Vault, Y3pError } from './index'
+import type { Already, Assertion, Attestation, Ceremony, ChangedSince, Copied, Core, Credential, Difference, DifferentField, Edit, EntryLock, EntryPick, EntrySummary, ErrorCode, ExportedSitePasskey, Grid, LocalPurpose, Lock, Locks, NewEntry, OneTimeCode, OtherCopy, PackageErrorCode, PrfResults, ReadyUpload, Report, Restored, RevealedVersion, Round, RoundOutcome, Saved, SealedForPasskey, SitePasskeyUser, StartedUpload, Storage, ToSave, UploadCheck, UploadNeed, UploadStart, Vault, Y3pError } from './index'
 import { readFileSync } from 'node:fs'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
@@ -55,6 +55,10 @@ describe('types', () => {
     expectTypeOf<Locks>().toEqualTypeOf<{ here?: Lock | null, there?: Lock | null }>()
     expectTypeOf<Vault['sealForPasskey']>().returns.toEqualTypeOf<SealedForPasskey>()
     expectTypeOf<SealedForPasskey>().toEqualTypeOf<{ key: Uint8Array<ArrayBuffer>, lock: Uint8Array<ArrayBuffer> }>()
+    expectTypeOf<Vault['createSitePasskey']>().toEqualTypeOf<(edits: readonly Edit[], ceremony: Ceremony, user: SitePasskeyUser, lock?: Lock | null) => { entry: Uint8Array<ArrayBuffer>, attestation: Attestation }>()
+    expectTypeOf<Vault['signIn']>().toEqualTypeOf<(entry: Uint8Array, ceremony: Ceremony, lock?: Lock | null) => Assertion>()
+    expectTypeOf<Assertion['prf']>().toEqualTypeOf<PrfResults | null>()
+    expectTypeOf<Types<ExportedSitePasskey>>().toEqualTypeOf<'passkey' | 'failed'>()
     expectTypeOf<Core['openLock']>().returns.toEqualTypeOf<Lock>()
     expectTypeOf<Vault['sealCopy']>().toEqualTypeOf<(keys: readonly EntryLock[], file: Uint8Array) => Uint8Array<ArrayBuffer> | null>()
     expectTypeOf<OtherCopy['revealLocked']>().toEqualTypeOf<Vault['revealLocked']>()

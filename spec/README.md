@@ -13,13 +13,14 @@ This folder is the authority on the format. If software and this text disagree, 
 | [merging.md](merging.md) | Time stamps, edits, merging, trash, erasing, copied devices, uploads, bringing values back from another copy, what a backup lacks, copying entries to another vault |
 | [sync.md](sync.md) | Names in storage, the requests of our server, S3-compatible storage, what a client keeps to |
 | [lock.md](lock.md) | The extra lock: the secrets of chosen entries, encrypted once more |
+| [passkeys.md](passkeys.md) | Passkeys of websites: what is signed, and in which order it is checked |
 | [export.md](export.md) | The unencrypted export, for other programs. No vault depends on it |
 
 Read them in that order. Each term is defined before it is used, and the basic ones are in section 1 of format.md.
 
 ## Scope
 
-Defined here: everything needed to read, write and merge vault files, to exchange the codes people carry between devices, to keep the files in storage, to move entries between vaults, and to add entries that were imported from another app.
+Defined here: everything needed to read, write and merge vault files, to exchange the codes people carry between devices, to keep the files in storage, to move entries between vaults, to add entries that were imported from another app, and to sign in to websites with passkeys.
 
 ## Words used for requirements
 

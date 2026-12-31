@@ -8,8 +8,12 @@ allow = [
   "MIT",
   "Unicode-3.0"
 ]
-# A part of axum, only in the server.
-exceptions = [ { crate = "matchit", allow = [ "BSD-3-Clause" ] } ]
+exceptions = [
+  # A part of axum, only in the server.
+  { crate = "matchit", allow = [ "BSD-3-Clause" ] },
+  # A part of p256. Its notice is in the `licenses.txt` of the module.
+  { crate = "subtle", allow = [ "BSD-3-Clause" ] }
+]
 
 [bans]
 wildcards = "deny"

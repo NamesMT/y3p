@@ -1,6 +1,6 @@
 import type { Website } from './index'
 import { describe, expect, it } from 'vitest'
-import { coversWebsite, websiteAddress } from './index'
+import { coversRpId, coversWebsite, websiteAddress } from './index'
 
 describe('websiteAddress', () => {
   it.each([
@@ -301,5 +301,52 @@ describe('coversWebsite', () => {
       return false
     })).toBe(true)
     expect(asked).toEqual(['a.xn--p1ai.example', 'xn--p1ai.example'])
+  })
+})
+
+describe('coversRpId', () => {
+  const suffixes = [
+    'com',
+    'example',
+    'github.io',
+    'app.render.example',
+  ]
+  const isPublicSuffix = (host: string): boolean => suffixes.includes(host)
+
+  it.each<[string, string, boolean]>([
+    ['github.com', 'https://github.com', true],
+    ['github.com', 'https://github.com:8443', true],
+    ['github.com', 'https://a.login.github.com', true],
+    ['login.github.com', 'https://github.com', false],
+    ['github.com', 'https://evilgithub.com', false],
+    ['github.com', 'https://github.com.evil.example', false],
+    ['localhost', 'http://localhost:3000', true],
+    ['localhost', 'https://app.localhost', false],
+    ['router', 'https://router', true],
+    ['router', 'https://a.router', false],
+    // Hosts whose subdomains belong to others
+    ['com', 'https://github.com', false],
+    ['github.io', 'https://someone.github.io', false],
+    ['someone.github.io', 'https://a.someone.github.io', true],
+    ['render.example', 'https://someone.app.render.example', false],
+    ['render.example', 'https://dashboard.render.example', true],
+    // As the browser says, a page that is itself on the list has only its own host.
+    ['github.io', 'https://github.io', true],
+    // IP addresses
+    ['127.0.0.1', 'http://127.0.0.1', false],
+    ['10.0.0.1', 'https://10.0.0.1', false],
+    ['0.0.1', 'https://10.0.0.1', false],
+    ['[::1]', 'https://[::1]', false],
+    // Not in the written form
+    ['GitHub.com', 'https://github.com', false],
+    ['github.com.', 'https://github.com', false],
+    ['github.com:443', 'https://github.com', false],
+    ['.com', 'https://github.com', false],
+    ['', 'https://github.com', false],
+    ['github.com', 'https://github.com/', false],
+    ['github.com', 'http://github.com', false],
+    ['github.com', 'null', false],
+  ])('%j and %s: %s', (rpId, origin, covered) => {
+    expect(coversRpId(rpId, origin, isPublicSuffix)).toBe(covered)
   })
 })

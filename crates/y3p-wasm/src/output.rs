@@ -217,7 +217,11 @@ pub fn summary(entry: &EntrySummary) -> JsValue {
 }
 
 fn site_passkey(info: &SitePasskeyInfo) -> JsValue {
-    object([
+    object(site_passkey_fields(info))
+}
+
+pub fn site_passkey_fields(info: &SitePasskeyInfo) -> [(&'static str, JsValue); 7] {
+    [
         ("credentialId", bytes(&info.credential_id)),
         ("algorithm", info.algorithm.into()),
         ("rpId", info.rp_id.as_str().into()),
@@ -225,7 +229,7 @@ fn site_passkey(info: &SitePasskeyInfo) -> JsValue {
         ("userName", text(&info.user_name)),
         ("displayName", text(&info.display_name)),
         ("createdMs", info.created_ms.into()),
-    ])
+    ]
 }
 
 pub fn one_time_code(code: &y3p_core::Code) -> JsValue {

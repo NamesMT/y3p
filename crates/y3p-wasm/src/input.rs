@@ -10,7 +10,7 @@ use y3p_core::crypto::{MasterPassword, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::limits::{MAX_LOCAL_FILE_BYTES, MAX_UPLOAD_BYTES};
 use y3p_core::{
     ClockReport, DeviceId, Edit, EntryId, Error, FinishedUpload, Kit, NewEntry, OtpSettings,
-    SavedState, StoredFile, read_kit,
+    SavedState, SitePasskey, StoredFile, read_kit,
 };
 use zeroize::{Zeroize, Zeroizing};
 
@@ -329,6 +329,36 @@ impl Edits {
     #[wasm_bindgen(js_name = removeWebsite)]
     pub fn remove_website(&mut self, address: &Uint8Array) -> Result<()> {
         self.add(Edit::RemoveWebsite(text(address)?))
+    }
+
+    // Each is named in `input.ts`.
+    #[allow(clippy::too_many_arguments)]
+    #[wasm_bindgen(js_name = sitePasskey)]
+    pub fn site_passkey(
+        &mut self,
+        credential_id: &Uint8Array,
+        algorithm: u16,
+        private_key: &Uint8Array,
+        prf_secret: Option<Uint8Array>,
+        counts_by_time: bool,
+        rp_id: &Uint8Array,
+        user_handle: &Uint8Array,
+        user_name: &Uint8Array,
+        display_name: &Uint8Array,
+        created_ms: u64,
+    ) -> Result<()> {
+        self.add(Edit::SitePasskey(SitePasskey {
+            credential_id: take(&mut *bytes(credential_id)?),
+            algorithm,
+            private_key: bytes(private_key)?,
+            prf_secret: prf_secret.as_ref().map(bytes).transpose()?,
+            counts_by_time,
+            rp_id: take(&mut *text(rp_id)?),
+            user_handle: take(&mut *bytes(user_handle)?),
+            user_name: text(user_name)?,
+            display_name: text(display_name)?,
+            created_ms,
+        }))
     }
 }
 

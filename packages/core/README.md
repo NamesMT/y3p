@@ -71,6 +71,17 @@ finally {
 - `partlyLocked` says that another device brought a secret that has no lock yet. The next `lockEntry` or `editLocked` locks it too.
 - `compare`, `bringBack` and `copyTo` look into two vaults, or two copies of one, and take the keys of both as `Locks`.
 
+## Passkeys for websites
+
+These sign in to a website. A device passkey that opens the vault has a separate purpose and key.
+
+- Take the origin and any top origin from the browser. Check the RP ID with `coversRpId` and the Public Suffix List before asking the user. The core has no copy of the list.
+- Ask for each request in the extension. Pass a `Lock` only if the user just verified their identity for this request. A locked passkey, PRF inputs or a site that requires verification needs that step.
+- `vault.createSitePasskey` makes a new entry. Save it before returning the attestation to the website. `vault.signIn` returns an assertion without changing the vault. Wipe PRF results after delivery.
+- A `sitePasskey` edit imports a passkey into a new entry. Only `vault.exportSitePasskeys` returns private keys. It needs fresh approval even for an open vault. Check each result before reporting a complete export and wipe the key and PRF secret after use.
+
+See [the protocol](../../spec/passkeys.md) and [the JSON export](../../spec/export.md).
+
 ## Secrets
 
 The core wipes keys, passwords and contents from its own memory: after a call what that call needed, and with `vault.lock()` everything of that vault. Only a pairing code that was read belongs to no vault: joining uses it up, and otherwise `pairing.wipe()` wipes it. Another copy of a vault is wiped earlier with `copy.wipe()`. **The keys of locked entries, `Lock` and `EntryLock`, are not wiped by `vault.lock()`:** call their `wipe()` when the action is over, also after an error. Memory of JavaScript is different:
@@ -79,7 +90,7 @@ The core wipes keys, passwords and contents from its own memory: after a call wh
 - Make these bytes with `toUtf8`, not with `TextEncoder`: that silently turns broken text into another password.
 - What people read has to be a string: `reveal`, `code`, `list`, recovery kits, codes for other devices, and the login of a `Storage`. Ask for it only when it is shown, and do not keep it. `core.drawKit` gives the QR code of a kit as bytes: wipe those too.
 - After a new password or kit, also one from another device, the earlier copies that you keep still open with the old one, until you write them again with `vault.rewriteCopy`.
-- Keys leave the core only as `vault.sessionKey()`, for `chrome.storage.session`, and as the secret key that the device saves beside the vault: `vault.secretKey()`, or `secretKey` when a device joins or restores. It is calculated from the vault key and is in no vault file.
+- The vault key leaves the core as `vault.sessionKey()` for `chrome.storage.session`. The device also saves a separate secret key beside the vault, from `vault.secretKey()` or `secretKey` when a device joins or restores. It is calculated from the vault key and is in no vault file.
 - `vault.sealForPasskey()` gives the key of the vault and that of its locked entries, each encrypted with another secret of a passkey, to save on this device. `core.openWithPasskey()` opens the first, and `vault.openLockWithPasskey()` the second. Ask the passkey for the second secret only when the user opens a locked entry.
 
 ## Errors
