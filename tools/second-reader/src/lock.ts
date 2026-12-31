@@ -8,15 +8,29 @@ import { bigEndian, hex, isZero, join, label, readNumber } from './bytes.ts'
 import { compareValues, decode, encode } from './cbor.ts'
 import { deriveKey, open, seal } from './crypto.ts'
 import { check, VaultError } from './errors.ts'
-import { canHave, versionsOf } from './fields.ts'
-import { entriesOf, lookUp, recordOf, valueOf } from './vault.ts'
+import { canHave, isHistory, isUnknownSecret, versionsOf } from './fields.ts'
+import { readHeader, writeFile } from './file.ts'
+import { writeSlots } from './slots.ts'
+import { entriesOf, lookUp, readVaultFile, recordOf, valueOf, withPair } from './vault.ts'
 
 export interface LockInput {
   lockKey?: Uint8Array
   nonce: () => Uint8Array
 }
 
+/** The secret fields that this version knows. */
 export const SECRETS = [5n, 6n, 7n, 8n]
+
+/** The deepest nesting inside of a sealed unknown secret. */
+const MAX_DEPTH_INSIDE = 8
+
+function isSecretValue(field: bigint, value: Value): boolean {
+  if (value === '')
+    return false
+  return isHistory(field)
+    ? isEntryValue(field, value)
+    : !(value instanceof Uint8Array)
+}
 
 export function entryLock(lockKey: Uint8Array, vaultId: Uint8Array, id: Uint8Array): Uint8Array {
   return deriveKey(lockKey, new Uint8Array(), join(label('lock'), vaultId, id))
@@ -32,14 +46,16 @@ export function openValue(key: Uint8Array | undefined, field: bigint, value: Val
   check(plain.length === Math.ceil(end / 64) * 64 && isZero(plain.slice(end)), 'InvalidContents')
   let result: Value
   try {
-    result = decode(plain.slice(4, end))
+    result = decode(plain.slice(4, end), isHistory(field)
+      ? undefined
+      : MAX_DEPTH_INSIDE)
   }
   catch (error) {
     if (error instanceof VaultError)
       throw new VaultError('InvalidContents')
     throw error
   }
-  check(result !== '' && isEntryValue(field, result), 'InvalidContents')
+  check(isSecretValue(field, result), 'InvalidContents')
   return result
 }
 
@@ -53,8 +69,16 @@ export function sealValue(key: Uint8Array, field: bigint, value: Value, nonce: U
   return sealed
 }
 
+/** The secret fields that are there, in ascending order, also those that the type does not have. */
+function allSecretsOf(entry: CborMap): bigint[] {
+  return [
+    ...recordOf(entry),
+  ].filter(([number, field]) => isHistory(number) || isUnknownSecret(number, field)).map(([number]) => number).sort((a, b) => Number(a - b))
+}
+
+/** Those that the type has. Every type has every unknown secret, also an unknown type. */
 export function secretsOf(entry: CborMap): bigint[] {
-  return SECRETS.filter(field => canHave(entry.get(1n) as bigint, field))
+  return allSecretsOf(entry).filter(field => !isHistory(field) || canHave(entry.get(1n) as bigint, field))
 }
 
 export function isLocked(entry: CborMap): boolean {
@@ -69,14 +93,12 @@ export function isLockedInCopies(entry: CborMap): boolean {
 }
 
 export function hasSealed(entry: CborMap): boolean {
-  return SECRETS.some(field => versionsOf(recordOf(entry), field).some(([, value]) => value instanceof Uint8Array))
+  return allSecretsOf(entry).some(field => versionsOf(recordOf(entry), field).some(([, value]) => value instanceof Uint8Array))
 }
 
 function mapSecrets(entry: CborMap, change: (field: bigint, version: Version) => Value): CborMap {
   const record = new Map(recordOf(entry))
-  for (const field of SECRETS) {
-    if (!record.has(field))
-      continue
+  for (const field of allSecretsOf(entry)) {
     const [kind, cleared, versions] = record.get(field) as [bigint, List, Version[]]
     record.set(field, [
       kind,
@@ -93,7 +115,7 @@ function mapSecrets(entry: CborMap, change: (field: bigint, version: Version) =>
 
 /** Only equal values that were plain before this edit share the sealed bytes. */
 export function sealEntry(entry: CborMap, key: Uint8Array, nonce: () => Uint8Array, before?: CborMap): CborMap {
-  const old = new Set(before && SECRETS.flatMap(field => versionsOf(recordOf(before), field)))
+  const old = new Set(before && allSecretsOf(before).flatMap(field => versionsOf(recordOf(before), field)))
   const sealed = new Map<string, Uint8Array>()
   return mapSecrets(entry, (field, version) => {
     const value = version[1]
@@ -131,6 +153,7 @@ export function openEntry(entry: CborMap, vaultId: Uint8Array, id: Uint8Array, l
 export function showVersions(shared: CborMap, id: Uint8Array, field: bigint, key?: Uint8Array): Value[] {
   const entry = lookUp(entriesOf(shared), id)
   check(entry !== undefined, 'NotFound')
+  check(isHistory(field), 'NotAllowedForType') // Section 5: an unknown secret is never shown.
   return versionsOf(recordOf(entry), field).toReversed().map(([stamp, value]) => {
     const opened = key
       ? tryOpen(key, field, value)
@@ -142,4 +165,28 @@ export function showVersions(shared: CborMap, id: Uint8Array, field: bigint, key
         : opened,
     ]
   })
+}
+
+/** Section 4, "Earlier copies on this device": the new file, or `undefined` if the copy is left as it is. */
+export function sealCopy(file: Uint8Array, vaultId: Uint8Array, vaultKey: Uint8Array, id: Uint8Array, lockKey: Uint8Array, random: { nonce: () => Uint8Array, fileSalt: Uint8Array, fileNonce: Uint8Array }): Uint8Array | undefined {
+  const { deviceId } = readHeader(file)
+  const place = { vaultId, deviceId }
+  const copy = readVaultFile(file, vaultKey, place) // 1
+  const entry = lookUp(entriesOf(copy.shared), id)
+  if (entry === undefined)
+    return undefined
+  const sealed = sealEntry(entry, entryLock(lockKey, vaultId, id), random.nonce, entry) // 2
+  if (compareValues(sealed, entry) === 0)
+    return undefined
+  const shared = new Map(copy.shared).set(3n, withPair(entriesOf(copy.shared), id, sealed)) // 3
+  const written = writeFile({
+    ...place,
+    sequence: copy.sequence,
+    minReader: 1,
+    fileSalt: random.fileSalt,
+    nonce: random.fileNonce,
+    slots: writeSlots(copy.slots),
+  }, vaultKey, encode(new Map(shared).set(5n, copy.notes)))
+  readVaultFile(written, vaultKey, place)
+  return written
 }

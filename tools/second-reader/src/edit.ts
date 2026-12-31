@@ -296,10 +296,8 @@ export function editEntry(vault: Vault, id: Uint8Array, edit: Change[] | 'lock' 
   }
 
   check(isKnownType(type), 'NotAllowedForType')
-  if (edit === 'unlock') {
-    check(isLocked(entry) && !secretsOf(entry).some(field =>
-      record.has(field) && readHistory(record.get(field)!).hasConflict), 'NotAllowedForType')
-  }
+  if (edit === 'unlock')
+    check(isLocked(entry) && !secretsOf(entry).some(field => readHistory(record.get(field)!).hasConflict), 'NotAllowedForType')
   const { lockKey } = input
   check(lockKey !== undefined, 'Locked')
   if (edit === 'unlock')

@@ -18,7 +18,7 @@ const TYPE = {
 } as const
 
 /** Decode exactly one item that fills all bytes. */
-export function decode(input: Uint8Array): Value {
+export function decode(input: Uint8Array, maxDepth = MAX_DEPTH): Value {
   const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
   let position = 0
   let items = 0
@@ -75,7 +75,7 @@ export function decode(input: Uint8Array): Value {
     if (type === TYPE.text)
       return readText(take(argument))
 
-    check(depth < MAX_DEPTH, 'Damaged') // 5
+    check(depth < maxDepth, 'Damaged') // 5
     const itemsInside = type === TYPE.map
       ? argument * 2n
       : argument

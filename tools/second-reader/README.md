@@ -42,7 +42,7 @@ pnpm -F @local/second-reader lint
 | `src/split.ts` | merging.md, section 7: step 1 of `split(common)` |
 | `src/cross.ts` | The crossing command, below |
 
-A number in a comment beside a check is its step in the spec. Left out: what only a client does, such as asking the user, keeping earlier copies and waiting for storage.
+A number in a comment beside a check is its step in the spec. Left out: what only a client does, such as asking the user, keeping earlier copies and waiting for storage. `sealCopy` in `src/lock.ts` seals an entry in one earlier copy. It has no vectors: its tests, and those of the unknown secrets of format.md, section 8, are in `test/unknown-secrets.test.ts`.
 
 `test/vectors.test.ts` has one test for each file in `vectors/`. It fails for a new file, and for a case with a field that it does not use. `src/cases.ts` has the areas that begin with an open vault, because the crossing command does these too.
 

@@ -25,6 +25,9 @@ const FIELDS = new Map([
 ])
 export const isKnownType = (type: bigint): boolean => FIELDS.has(type)
 export const isHistory = (field: bigint): boolean => field >= 5n && field <= 8n
+/** format.md, section 8: a history with such a number in an entry is an unknown secret. */
+export const isReservedForSecrets = (field: bigint): boolean => field >= 17n && field <= 255n
+export const isUnknownSecret = (number: bigint, field: Value): boolean => isReservedForSecrets(number) && (field as Value[])[0] === 1n
 export const hasField = (type: bigint, field: bigint): boolean => FIELDS.get(type)?.includes(field) ?? false
 /** Includes the lock and a one-time code beside a password. */
 export const canHave = (type: bigint, field: bigint): boolean => hasField(type, field) || (type === 2n && field === 6n) || (isKnownType(type) && field === 16n)
@@ -144,7 +147,7 @@ export function joinRecords(a: CborMap, b: CborMap, entry = false): CborMap {
     const other = joined.get(number)
     joined.set(number, other === undefined
       ? field
-      : joinFields(other, field, entry && isHistory(number)))
+      : joinFields(other, field, entry && (isHistory(number) || isReservedForSecrets(number))))
   }
   return joined
 }

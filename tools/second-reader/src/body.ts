@@ -7,7 +7,7 @@ import { equal, isZero, join, label, MAX_NUMBER } from './bytes.ts'
 import { decode, encode } from './cbor.ts'
 import { sha256 } from './crypto.ts'
 import { check } from './errors.ts'
-import { covers } from './fields.ts'
+import { covers, isUnknownSecret } from './fields.ts'
 import { SYMBOLS } from './kit.ts'
 import { isErased } from './merge.ts'
 import { anything, asArray, asMap, bytes, date, deviceId, list, must, number, numbered, orNull, sequence, sorted, stamp, text, tick, tuple } from './shapes.ts'
@@ -94,7 +94,7 @@ function checkHistory(field: Value[], value: Shape): void {
   must(versions.every(([stamp]) => !covers(cleared, stamp)))
 }
 
-function checkField(field: Value[], known: KnownField | undefined): void {
+function checkField(field: Value[], known: KnownField | undefined, isSecret: boolean): void {
   const kind = field[0]
   const { value, key = anything } = known ?? { value: anything }
   must(known === undefined || kind === known.kind)
@@ -103,7 +103,7 @@ function checkField(field: Value[], known: KnownField | undefined): void {
   }
   else if (kind === HISTORY) {
     checkHistory(field, (item) => {
-      if (known && item instanceof Uint8Array)
+      if (isSecret && item instanceof Uint8Array)
         must(item.length >= 104 && (item.length - 40) % 64 === 0)
       else
         value(item)
@@ -128,7 +128,7 @@ function checkRecord(value: Value | undefined, known: Map<bigint, KnownField>, i
     if (isNewer && typeof field[0] === 'bigint' && field[0] > ITEMS)
       record.delete(number)
     else
-      checkField(field, known.get(number))
+      checkField(field, known.get(number), known === ENTRY_RECORD && (known.has(number) || isUnknownSecret(number, field)))
   }
   return record
 }
