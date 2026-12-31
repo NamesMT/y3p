@@ -422,7 +422,7 @@ describe('what a device keeps of a locked entry', () => {
     const other = Device.create(core)
     expect(codeOf(() => vault.sealCopy(key, other.saved!.file))).toBe('WrongPlace')
     expect(codeOf(() => vault.sealCopy(key, before.slice(0, -1)))).toBe('Damaged')
-    expect(vault.sealCopy(key, forge(before, vault.sessionKey(), 2))).toBeNull()
+    expect(codeOf(() => vault.sealCopy(key, forge(before, vault.sessionKey(), 2)))).toBe('NeedsNewerVersion')
   })
 
   it('has it in drafts', () => {

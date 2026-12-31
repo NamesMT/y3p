@@ -305,7 +305,8 @@ export class Vault extends Handle<raw.Vault> {
   /**
    * Takes the extra lock off for good. The secrets in use are plain again, as new versions, and the
    * earlier ones stay as they are. `NotAllowedForType` if there is no lock, and while a secret was
-   * changed on two devices: the user picks a version first.
+   * changed on two devices: the user picks a version first. `NeedsNewerVersion` while that is so in a
+   * secret that this version does not know: only a newer y3p can end it, and the client says so.
    */
   unlockEntry(key: EntryLock): void {
     const entry = use(key)
@@ -349,7 +350,8 @@ export class Vault extends Handle<raw.Vault> {
    * is nothing to do. The result is only for `openCopy`, as that of `rewriteCopy`.
    *
    * **If this fails, the client keeps the copy as it is**: it can be the only file that the user can still
-   * open. It says that the copy has the secrets without the extra lock, and offers to delete it.
+   * open. It says that the copy has the secrets without the extra lock, and offers to delete it. That
+   * includes `NeedsNewerVersion`, for a copy that this version cannot write again.
    */
   sealCopy(key: EntryLock, file: Uint8Array): Bytes | null {
     bytes(file)
