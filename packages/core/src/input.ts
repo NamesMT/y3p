@@ -1,6 +1,6 @@
 import type { Instance } from './instance'
 import type { EntryLock, Locks } from './lock'
-import type { ClockReport, Credential, Edit, EntryPick, NewEntry, Saved, Storage, StoredFile } from './types'
+import type { Ceremony, ClockReport, Credential, Edit, EntryPick, NewEntry, Saved, Storage, StoredFile } from './types'
 import * as raw from '../pkg/core.js'
 import { Y3pError } from './error'
 import { Handle, use } from './handle'
@@ -42,6 +42,8 @@ export function optional<T, U>(value: T | null | undefined, convert: (value: T) 
 
 /** For a value where `null` means something, so that a missing one is not taken for it. */
 export function nullable<T, U>(value: T | null, convert: (value: T) => U): U | undefined {
+  if (value === undefined)
+    throw new Y3pError('InvalidValue')
   return value === null
     ? undefined
     : convert(value)
@@ -192,6 +194,27 @@ export function withLocks<T>(instance: Instance, locks: Locks, run: (locks: raw.
   }
 }
 
+/** Wipes the inputs for `prf` in the memory of the core afterwards, whatever happens. */
+export function withCeremony<T>(instance: Instance, ceremony: Ceremony, run: (ceremony: raw.Ceremony) => T): T {
+  const rpId = toUtf8(ceremony.rpId)
+  const challenge = bytes(ceremony.challenge)
+  const origin = toUtf8(ceremony.origin)
+  const topOrigin = nullable(ceremony.topOrigin, toUtf8)
+  const prf = nullable(ceremony.prf, ({ first, second }) => ({
+    first: bytes(first),
+    second: nullable(second, bytes),
+  }))
+  const made = instance.call(() => new raw.Ceremony(rpId, challenge, origin, topOrigin))
+  try {
+    if (prf)
+      instance.call(() => made.prf(prf.first, prf.second))
+    return run(made)
+  }
+  finally {
+    instance.free(made)
+  }
+}
+
 /** Wipes the credential in the memory of the core afterwards, whatever happens. */
 export function withCredential<T>(
   instance: Instance,
@@ -330,6 +353,19 @@ function editAdder(edit: Edit): (edits: raw.Edits) => void {
     case 'removeWebsite': {
       const address = toUtf8(edit.address)
       return edits => edits.removeWebsite(address)
+    }
+    case 'sitePasskey': {
+      const credentialId = bytes(edit.credentialId)
+      const algorithm = integer(edit.algorithm, 0xFFFF)
+      const privateKey = bytes(edit.privateKey)
+      const prfSecret = nullable(edit.prfSecret, bytes)
+      const countsByTime = boolean(edit.countsByTime)
+      const rpId = toUtf8(edit.rpId)
+      const userHandle = bytes(edit.userHandle)
+      const userName = toUtf8(edit.userName)
+      const displayName = toUtf8(edit.displayName)
+      const createdMs = uint64(edit.createdMs)
+      return edits => edits.sitePasskey(credentialId, algorithm, privateKey, prfSecret, countsByTime, rpId, userHandle, userName, displayName, createdMs)
     }
     default:
       throw new Y3pError('InvalidValue')

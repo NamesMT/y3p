@@ -5,7 +5,10 @@ import type {
   Already,
   Answer,
   Approval,
+  Assertion,
+  Attestation,
   Bytes,
+  Ceremony,
   ChangedSince,
   ClockCheck,
   ClockReport,
@@ -17,6 +20,7 @@ import type {
   EntryPick,
   EntrySummary,
   EntryType,
+  ExportedSitePasskey,
   HashSetting,
   HistoryField,
   KitInfo,
@@ -34,6 +38,7 @@ import type {
   Saved,
   SavedState,
   SealedForPasskey,
+  SitePasskeyUser,
   Stamp,
   Storage,
   StoredFile,
@@ -62,6 +67,7 @@ import {
   rawStorage,
   storedFile,
   uint64,
+  withCeremony,
   withCredential,
   withLocks,
 } from './input'
@@ -472,6 +478,59 @@ export class Vault extends Handle<raw.Vault> {
   code(id: Uint8Array): OneTimeCode {
     bytes(id)
     return this.#call(vault => vault.code(id))
+  }
+
+  // Passkeys of websites.
+
+  /**
+   * Makes a passkey for a website, always in a new entry of the type `password`. `edits` are the other
+   * values of that entry: its name, account, icon and website. A passkey that the vault has for the
+   * same account stays. **The client saves the vault before the website gets the answer.**
+   *
+   * `lock` only if the user has shown for this very request who they are: with it, the website is told
+   * so. `Locked` without one if there are inputs for `prf`. The new entry has no extra lock.
+   *
+   * `InvalidValue` if the RP ID and the origins do not fit, or a length is wrong.
+   */
+  createSitePasskey(edits: readonly Edit[], ceremony: Ceremony, user: SitePasskeyUser, lock?: Lock | null): { entry: Bytes, attestation: Attestation } {
+    const vault = use(this)
+    const instance = instanceOf(this)
+    const userHandle = bytes(user.userHandle)
+    const userName = toUtf8(user.userName)
+    const displayName = toUtf8(user.displayName)
+    return withLocks(instance, { here: lock }, locks => withCeremony(instance, ceremony, (request) => {
+      const all = rawEdits(instance, edits)
+      return instance.call(() => vault.createSitePasskey(all, request, userHandle, userName, displayName, locks))
+    }))
+  }
+
+  /**
+   * Signs in to a website with the passkey of an entry. Changes nothing, so it also works in a vault
+   * that is read-only.
+   *
+   * `lock` as in `createSitePasskey`. `Locked` without one if the entry has the extra lock, or if there
+   * are inputs for `prf`. `NotFound` if the entry has no passkey for this RP ID, or is in the trash.
+   * `NeedsNewerVersion` for another algorithm than ES256. `InvalidContents` if the passkey cannot be
+   * used, for example because somebody has changed what is readable of it.
+   */
+  signIn(entry: Uint8Array, ceremony: Ceremony, lock?: Lock | null): Assertion {
+    bytes(entry)
+    const vault = use(this)
+    const instance = instanceOf(this)
+    return withLocks(instance, { here: lock }, locks => withCeremony(instance, ceremony, request =>
+      instance.call(() => vault.signIn(entry, request, locks))))
+  }
+
+  /**
+   * The passkeys of these entries with their private keys, in the same order, for the export without
+   * encryption. Nothing else gives those. Also from the trash, and from a vault that is read-only.
+   * `WrongCredential` if the approval is wrong. Hashes once if a password approves it.
+   *
+   * The client wipes all of them as soon as the file is written.
+   */
+  exportSitePasskeys(approval: Approval, ids: readonly Uint8Array[]): ExportedSitePasskey[] {
+    const entries = entryIds(ids)
+    return this.#approved(approval, (vault, credential, old) => vault.exportSitePasskeys(credential, old, entries))
   }
 
   // Another copy of the vault.

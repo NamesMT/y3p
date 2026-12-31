@@ -15,4 +15,4 @@ export type {
   StartedUpload,
   Vault,
 } from './vault'
-export { coversWebsite, websiteAddress } from './website'
+export { coversRpId, coversWebsite, websiteAddress } from './website'

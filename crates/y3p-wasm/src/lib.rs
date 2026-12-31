@@ -18,6 +18,7 @@ mod host;
 mod input;
 mod lock;
 mod output;
+mod site_passkeys;
 mod vault;
 
 use std::rc::Rc;
@@ -36,6 +37,8 @@ use self::output::{object, storage};
 /// The types that the attributes below name.
 #[wasm_bindgen(typescript_custom_section)]
 const TYPES: &str = "import type {
+  Assertion,
+  Attestation,
   Bytes,
   ChangedSince,
   ClockCheck,
@@ -44,6 +47,7 @@ const TYPES: &str = "import type {
   DeviceInfo,
   Difference,
   EntrySummary,
+  ExportedSitePasskey,
   FileIds,
   Grid,
   KitInfo,

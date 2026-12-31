@@ -1,9 +1,9 @@
 import type { Core } from './core'
 import type { EntryLock, Lock } from './lock'
-import type { Approval, Storage } from './types'
+import type { Approval, Edit, Storage } from './types'
 import type { Vault } from './vault'
 import { Buffer } from 'node:buffer'
-import { createHmac, hkdfSync } from 'node:crypto'
+import { createHash, createHmac, hkdfSync } from 'node:crypto'
 import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOCK, codeOf, Device, Files, hex, ownerOf, PASSWORD, SERVER } from './testing'
@@ -73,6 +73,29 @@ function alphanumeric(text: string): Uint8Array {
   for (let at = 0; at + 1 < values.length; at += 2)
     bits += (values[at]! * 45 + values[at + 1]!).toString(2).padStart(11, '0')
   return new Uint8Array(Math.floor(bits.length / 8)).map((_, at) => Number.parseInt(bits.slice(at * 8, at * 8 + 8), 2))
+}
+
+// The arithmetic of a signature on P-256
+const ORDER = 0xFFFFFFFF_00000000_FFFFFFFF_FFFFFFFF_BCE6FAAD_A7179E84_F3B9CAC2_FC632551n
+
+const numberOf = (bytes: Uint8Array): bigint => BigInt(`0x${Buffer.from(bytes).toString('hex')}`)
+
+function inverse(value: bigint): bigint {
+  let result = 1n
+  for (let power = ORDER - 2n, base = value; power > 0n; power >>= 1n, base = base * base % ORDER) {
+    if (power & 1n)
+      result = result * base % ORDER
+  }
+  return result
+}
+
+/** The two numbers in it, from DER. */
+function readSignature(signature: Uint8Array): { r: bigint, s: bigint } {
+  const end = 4 + signature[3]!
+  return {
+    r: numberOf(signature.slice(4, end)),
+    s: numberOf(signature.slice(end + 2)),
+  }
 }
 
 describe('memory of the core', () => {
@@ -342,6 +365,90 @@ describe('memory of the core', () => {
     const backup = core.openBackup({ file, credential: key })
     expect(backup.reveal(id, 'password')).not.toEqual([])
     backup.wipe()
+    expect(findIn(memory(), secrets)).toEqual([])
+  })
+
+  it('holds nothing of a passkey of a website after a call', () => {
+    const { vault } = Device.create(core)
+    const lock = vault.openLock(ownerOf(vault))
+    const privateKey = new Uint8Array(32).map((_, index) => 240 - index * 5)
+    const prfSecret = new Uint8Array(32).map((_, index) => 17 + index * 7)
+    const input = toUtf8('what the page wants to have a key for')
+    const request = {
+      rpId: 'example.com',
+      challenge: toUtf8('challenge'),
+      origin: 'https://example.com',
+      topOrigin: null,
+      prf: { first: input, second: null },
+    }
+    const secrets: Record<string, Uint8Array> = { prfSecret, input }
+    /** A number of the calculation, as the crates can hold it. */
+    const keep = (name: string, value: bigint) => {
+      for (const [form, number] of [
+        ['', value],
+        ['InMontgomeryForm', (value << 256n) % ORDER],
+      ] as const) {
+        const bytes = Buffer.from(number.toString(16).padStart(64, '0'), 'hex')
+        secrets[name + form] = bytes
+        secrets[`${name + form}Reversed`] = Buffer.from(bytes).reverse()
+      }
+    }
+    keep('privateKey', numberOf(privateKey))
+    const passkey: Edit = {
+      type: 'sitePasskey',
+      credentialId: new Uint8Array(16),
+      algorithm: 1,
+      privateKey,
+      prfSecret,
+      countsByTime: false,
+      rpId: 'example.com',
+      userHandle: new Uint8Array(),
+      userName: '',
+      displayName: '',
+      createdMs: 0n,
+    }
+    const id = vault.addEntry('password', [passkey])
+    // It is in the open vault, so this way of looking works.
+    expect(findIn(memory(), secrets).sort()).toEqual(['prfSecret', 'privateKey'])
+    const key = lock.entry(id)
+    vault.lockEntry(key)
+    key.wipe()
+    expect(findIn(memory(), secrets)).toEqual([])
+
+    const { authenticatorData, clientData, signature, prf } = vault.signIn(id, request, lock)
+    // Whoever knows the random number of a signature has the private key.
+    const { r, s } = readSignature(signature)
+    const signed = createHash('sha256').update(authenticatorData).update(createHash('sha256').update(clientData).digest()).digest()
+    const random = inverse(s) * (numberOf(signed) + r * numberOf(privateKey)) % ORDER
+    keep('random', random)
+    keep('negativeRandom', ORDER - random)
+    keep('inverseOfRandom', inverse(random))
+    keep('product', r * numberOf(privateKey) % ORDER)
+    secrets.prfResult = prf!.first
+    expect(findIn(memory(), secrets)).toEqual([])
+
+    const exported = vault.exportSitePasskeys(ownerOf(vault), [id])
+    expect(exported).toMatchObject([
+      { type: 'passkey', prfSecret },
+    ])
+    expect(findIn(memory(), secrets)).toEqual([])
+
+    // A new one goes into an entry without the extra lock.
+    const { entry, attestation } = vault.createSitePasskey([], request, {
+      userHandle: toUtf8('7'),
+      userName: '',
+      displayName: '',
+    }, lock)
+    secrets.prfResult = attestation.prf!.first
+    expect(findIn(memory(), secrets)).toEqual([])
+    const [made] = vault.exportSitePasskeys(ownerOf(vault), [entry])
+    if (made?.type !== 'passkey')
+      throw new Error('no passkey')
+    keep('newPrivateKey', numberOf(made.privateKey.slice(36, 68)))
+    secrets.newPrfSecret = made.prfSecret!
+    expect(findIn(memory(), secrets).sort()).toEqual(['newPrfSecret', 'newPrivateKey'])
+    lock.wipe()
+    vault.lock()
     expect(findIn(memory(), secrets)).toEqual([])
   })
 

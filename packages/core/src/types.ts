@@ -204,6 +204,8 @@ export type Edit
   /** Adds a website, or changes whether its subdomains count too. See `websiteAddress`. */
     | { type: 'addWebsite', address: string, subdomains: boolean }
     | { type: 'removeWebsite', address: string }
+  /** The passkey of another app. Only for a new entry, of the type `password`. */
+    | ({ type: 'sitePasskey' } & SitePasskey)
 
 /** An entry that is not in the vault yet, with its values. */
 export interface NewEntry {
@@ -302,6 +304,102 @@ export interface SitePasskeyInfo {
   displayName: string
   createdMs: bigint
 }
+
+/** The passkey of a website with its private key, from another app. The client wipes the secrets afterwards. */
+export interface SitePasskey {
+  /** 1 to 1,023 bytes. */
+  credentialId: Uint8Array
+  /** 1 is ES256. */
+  algorithm: number
+  /** For ES256 the number alone, in 32 bytes with the most significant one first. Not PKCS#8. */
+  privateKey: Uint8Array
+  /** 32 bytes. `null`: it can give no `prf` values. */
+  prfSecret: Uint8Array | null
+  /** Whether its signature counter is the time in seconds: if it has counted before. Otherwise it is always 0. */
+  countsByTime: boolean
+  /** 1 to 253 bytes. */
+  rpId: string
+  /** At most 64 bytes. Empty: only the credential id finds the passkey. */
+  userHandle: Uint8Array
+  userName: string
+  displayName: string
+  createdMs: bigint
+}
+
+/**
+ * What a website asks for, to create a passkey or to sign in. The client takes a click of the user for
+ * every single one.
+ */
+export interface Ceremony {
+  /** The client checks it with `coversRpId`: the core knows no public suffixes. */
+  rpId: string
+  /** 1 to 1,024 bytes. */
+  challenge: Uint8Array
+  /** From the browser, never from the page. */
+  origin: string
+  /**
+   * The origin of the outermost page, if the one that asks is inside of a page of another origin.
+   * Also from the browser. `null` if not.
+   */
+  topOrigin: string | null
+  /** The inputs of the `prf` extension, as the page gave them. They need a `Lock`. */
+  prf: { first: Uint8Array, second: Uint8Array | null } | null
+}
+
+/** Whom a new passkey is for, as the website says. */
+export interface SitePasskeyUser {
+  /** 1 to 64 bytes. */
+  userHandle: Uint8Array
+  /** At most 1 KiB each. */
+  userName: string
+  displayName: string
+}
+
+/** What the `prf` extension gives. The client wipes it after the website got it. */
+export interface PrfResults {
+  first: Bytes
+  second: Bytes | null
+}
+
+/** What the website gets for a new passkey. */
+export interface Attestation {
+  credentialId: Bytes
+  /** `clientDataJSON`. */
+  clientData: Bytes
+  authenticatorData: Bytes
+  attestationObject: Bytes
+  /** `SubjectPublicKeyInfo` in DER. Its algorithm is -7, ES256. */
+  publicKey: Bytes
+  prf: PrfResults | null
+}
+
+/** What the website gets for a sign-in. */
+export interface Assertion {
+  credentialId: Bytes
+  /** `clientDataJSON`. */
+  clientData: Bytes
+  authenticatorData: Bytes
+  /** In DER. */
+  signature: Bytes
+  /** Empty if the passkey has none: the website then gets `null`. */
+  userHandle: Bytes
+  /** Also `null` if the passkey has no secret for it: one from another app. */
+  prf: PrfResults | null
+}
+
+/** One entry of `Vault.exportSitePasskeys`. */
+export type ExportedSitePasskey
+  = | ({
+    type: 'passkey'
+    /** PKCS#8 in DER. */
+    privateKey: Bytes
+    /** 32 bytes. */
+    prfSecret: Bytes | null
+    /** As in `SitePasskey`. */
+    countsByTime: boolean
+  } & SitePasskeyInfo)
+  /** Then the export is not complete, and the client says so. */
+  | { type: 'failed', error: ErrorCode }
 
 /** What a file says about itself. Anybody can write that: a hint until the file was opened. */
 export interface FileIds {
