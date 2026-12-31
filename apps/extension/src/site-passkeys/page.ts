@@ -17,7 +17,7 @@ const BEAT = 1000
 /** What the page asked for. Bytes are base64url, everything else is as the page gave it. */
 export interface Asked { type: 'get' | 'create', mediation?: unknown, publicKey: unknown }
 /** `over`: nobody waits for an answer any more. */
-export type FromPage = Asked | { type: 'exists' } | { type: 'taken' } | 'over'
+export type FromPage = Asked | { type: 'exists' } | { type: 'taken' } | { type: 'signal', method: string, options: unknown } | 'over'
 export type ToPage = 'browser' | 'wait' | SiteAnswer | boolean
 
 /** What is read of the options. `true`: as it is, `bytes`: a buffer or a view, a list: each of its elements, `any`: by any name. */
@@ -425,6 +425,42 @@ export function page(): void {
         })
       : original()
   })
+
+  // Let the browser validate and handle signals first. Leave unsupported methods absent.
+  const signals: Record<string, Shape> = {
+    signalUnknownCredential: { rpId: true, credentialId: true },
+    signalAllAcceptedCredentials: {
+      rpId: true,
+      userId: true,
+      allAcceptedCredentialIds: [true],
+    },
+    signalCurrentUserDetails: {
+      rpId: true,
+      userId: true,
+      name: true,
+      displayName: true,
+    },
+  }
+  for (const method of keys(signals)) {
+    stand(PublicKeyCredential, method, (original, _, args) => {
+      const result = original()
+      let options
+      try {
+        options = copyOf(args[0], signals[method]!)
+      }
+      catch {
+        return result
+      }
+      return call(async () => {
+        const value = await result
+        try {
+          open({ type: 'signal', method, options })
+        }
+        catch {}
+        return value
+      })
+    })
+  }
 
   /** Another extension can have fixed its own function there. Then the popup says so. */
   function look(): void {

@@ -41,7 +41,7 @@ watch(choices, (options) => {
 const companion = computed(() => selected.value?.companion)
 const edited = ref<string>()
 const name = computed({
-  get: () => edited.value ?? (companion.value?.name || websiteParts(website).domain),
+  get: () => edited.value ?? (companion.value?.name || (typeof website !== 'string' && website.relatedRpId) || websiteParts(website).domain),
   set: (value: string) => edited.value = value,
 })
 const lock = ref(true)

@@ -127,6 +127,46 @@ describe('one passkey', () => {
     expect(await app.eval(() => document.querySelectorAll('[role=row]').length)).toBe(2)
   })
 
+  it('shows a website report for review and still signs with the same passkey', async () => {
+    await shop.eval(credentialId => PublicKeyCredential.signalUnknownCredential({ rpId: location.hostname, credentialId }), id)
+    const popup = await openPopup(browser, shop)
+    await shows(popup, 'This site says it no longer accepts this passkey.', 'body')
+    await shows(popup, 'My shop', 'body')
+    await choose(popup, 'Close')
+    await expect.poll(() => text(popup, 'body')).not.toContain('no longer accepts')
+    await closePopup(popup)
+    expect(await signed({}, signIn)).toMatchObject({ id })
+  })
+
+  it('shows changed account details and an empty accepted list without changing the vault', async () => {
+    await shop.eval(async () => {
+      const rpId = location.hostname
+      const userId = new TextEncoder().encode('id of alex').toBase64({ alphabet: 'base64url', omitPadding: true })
+      await PublicKeyCredential.signalCurrentUserDetails({
+        rpId,
+        userId,
+        name: 'new-alex',
+        displayName: 'New Alex',
+      })
+    })
+    const popup = await openPopup(browser, shop)
+    await shows(popup, 'This site reports different account details.', 'body')
+    await shows(popup, 'new-alex', 'body')
+    await choose(popup, 'Close')
+    await expect.poll(() => text(popup, 'body')).not.toContain('new-alex')
+    await closePopup(popup)
+    await shop.eval(async () => {
+      const rpId = location.hostname
+      const userId = new TextEncoder().encode('id of alex').toBase64({ alphabet: 'base64url', omitPadding: true })
+      await PublicKeyCredential.signalAllAcceptedCredentials({ rpId, userId, allAcceptedCredentialIds: [] })
+    })
+    const again = await openPopup(browser, shop)
+    await shows(again, 'This site says it no longer accepts this passkey.', 'body')
+    await choose(again, 'Close')
+    await expect.poll(() => text(again, 'body')).not.toContain('no longer accepts')
+    await closePopup(again)
+  })
+
   it('signs in', async () => {
     expect(await signed({}, signIn)).toEqual({
       id,

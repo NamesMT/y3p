@@ -11,6 +11,8 @@ import { websiteAddress } from '@y3p/core'
 import { canWorkEverywhere } from '../permissions'
 import { updateScripts } from '../site-passkeys/arming'
 import { checkedCall, limitOf } from '../site-passkeys/asked'
+import { relatedOrigin } from '../site-passkeys/related'
+import { keepSignal } from '../site-passkeys/signals'
 import { answer, dropCall, forgetTab, keepCall, keepMissed, keepTaken, keepWindow, readCall, shownWindow } from '../site-passkeys/waiting'
 import { canUnlock, openAll } from './fill'
 
@@ -39,6 +41,12 @@ export function startSitePasskeys(): void {
           ? hasVault()
           : Promise.resolve(false)).catch(() => false).then(reply)
         return true
+      case 'signal':
+        if (asker?.frameId === 0) {
+          void keepSignal(asker.origin, message.method, message.options).then(() => reply(true), () => reply(false))
+          return true
+        }
+        return
       case 'taken':
         if (asker)
           void keepTaken(asker)
@@ -120,7 +128,7 @@ async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasG
     if (count === null || aborted.has(id))
       return 'browser'
     return await keepCall(waiting, count)
-      ? 'wait'
+      ? { until: waiting.until }
       : 'browser'
   }
   return await inTurn(async () => {
@@ -135,7 +143,7 @@ async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasG
     // The page hears first that it has to wait.
     const isOpen = openWindow(waiting)
     void inTurn(() => isOpen)
-    return 'wait'
+    return { until: waiting.until }
   })
 }
 
@@ -158,10 +166,16 @@ function inTurn<T>(run: () => Promise<T>): Promise<T> {
  * How many passkeys fit, or `null` if there is nothing for y3p to do. 0: a vault first has to be unlocked, or a new passkey can
  * be saved.
  */
-async function look({ call, asker }: WaitingCall, isForKey: boolean): Promise<number | null> {
-  const rpId = await rpIdOf(call, asker.origin)
-  if (!rpId)
-    return null
+async function look(waiting: WaitingCall, isForKey: boolean): Promise<number | null> {
+  const { call, asker } = waiting
+  let rpId = await rpIdOf(call, asker.origin)
+  if (!rpId) {
+    if (!call.rpId || asker.frameId !== 0 || !await relatedOrigin(call.rpId, asker.origin))
+      return null
+    rpId = call.rpId
+    waiting.related = { rpId, origin: asker.origin }
+    waiting.until = Math.min(waiting.until, Date.now() + 300_000)
+  }
   const opened: Opened[] = []
   try {
     // After a sleep, whoever shows a vault next locks all of them.
@@ -251,7 +265,7 @@ async function openWindow(waiting: WaitingCall): Promise<void> {
     await keepWindow({ id, number })
     if (!await isThere(number))
       return await closed(number)
-    if (aborted.has(id) || (asker.topOrigin && !await readCall(id)))
+    if (aborted.has(id) || ((asker.topOrigin || waiting.related) && !await readCall(id)))
       await chrome.windows.remove(number)
   }
   catch {

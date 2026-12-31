@@ -63,10 +63,12 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     asker.topOrigin === null
       ? null
       : websiteOf(asker.topOrigin),
-    rpIdOf(call, asker.origin),
+    rpIdOf(call, asker.origin, waiting.related),
     look(),
   ]).then(([site, top, id]) => {
-    website.value = site
+    website.value = waiting.related && typeof site !== 'string'
+      ? { ...site, relatedRpId: waiting.related.rpId }
+      : site
     topWebsite.value = top
     rpId.value = id
   })

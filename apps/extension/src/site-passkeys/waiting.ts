@@ -6,7 +6,7 @@ import { canWorkEverywhere } from '../permissions'
 
 type Ask = Extract<FromBridge, { sitePasskeys: 'ask' }>
 /** `isForKey`: see `callOf`. `exists`: whether there is a vault, answered by a boolean. */
-export type ToBackground = Exclude<FromBridge, Ask> | (Ask & { isForKey: boolean }) | { sitePasskeys: 'exists' }
+export type ToBackground = Exclude<FromBridge, Ask> | (Ask & { isForKey: boolean }) | { sitePasskeys: 'exists' } | { sitePasskeys: 'signal', method: string, options: unknown }
 /** Whether the page still waits for it. */
 export interface ToOpenBridge { sitePasskeys: 'still', id: string }
 
@@ -38,7 +38,7 @@ export async function allCalls(): Promise<WaitingCall[]> {
 /** Whether the page waits for the answer. */
 export async function isWaiting(waiting: WaitingCall): Promise<boolean> {
   const { id, asker } = waiting
-  if (asker.topOrigin && !await canWorkEverywhere()) {
+  if ((asker.topOrigin || waiting.related) && !await canWorkEverywhere()) {
     await leaveFrame(waiting)
     return false
   }
@@ -72,7 +72,9 @@ export async function readCall(id: string): Promise<WaitingCall | null> {
 export async function heldFor(tabId: number): Promise<WaitingCall | null> {
   const held = (await allCalls()).filter(waiting => isAutofill(waiting) && waiting.asker.tabId === tabId)
   for (const waiting of held) {
-    if (await isWaiting(waiting))
+    if (waiting.until <= Date.now())
+      await dropCall(waiting)
+    else if (await isWaiting(waiting))
       return waiting
   }
   return null
@@ -89,8 +91,16 @@ export async function dropCall(waiting: WaitingCall): Promise<void> {
 export async function answer(waiting: WaitingCall, answer: SiteAnswer): Promise<boolean> {
   await dropCall(waiting)
   // Access can change even while the user is answering.
-  if (waiting.asker.topOrigin && !await canWorkEverywhere()) {
+  if ((waiting.asker.topOrigin || waiting.related) && !await canWorkEverywhere()) {
     await giveBack(waiting)
+    return false
+  }
+  if (answer.type === 'credential' && waiting.until <= Date.now()) {
+    await tell(waiting.asker, {
+      sitePasskeys: 'answer',
+      id: waiting.id,
+      answer: { type: 'refused', name: 'NotAllowedError' },
+    })
     return false
   }
   return await tell(waiting.asker, { sitePasskeys: 'answer', id: waiting.id, answer })

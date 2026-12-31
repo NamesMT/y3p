@@ -158,3 +158,14 @@ it('links a login imported with a passkey to other passkeys of the same account'
   expect(ids(await companions(entries, key))).toEqual(['both'])
   expect(ids(await companions(entries, login))).toEqual(['key'])
 })
+
+it('uses a related website approval only for the exact origin and RP that were checked', async () => {
+  const origin = 'https://shop.example.org'
+  const rpId = 'example.com'
+  const call = { ...GET, rpId }
+  const related = { origin, rpId }
+  expect(await rpIdOf(call, origin)).toBeNull()
+  expect(await rpIdOf(call, origin, related)).toBe(rpId)
+  expect(await rpIdOf(call, `${origin}:444`, related)).toBeNull()
+  expect(await rpIdOf({ ...call, rpId: 'other.com' }, origin, related)).toBeNull()
+})

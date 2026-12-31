@@ -49,7 +49,7 @@ const stop = watch(step, (step) => {
   if (!step)
     return
   const [only, ...others] = passkeys.value
-  if (signsAtOnce && step === 'signIn' && !others.length && !waiting.asker.topOrigin)
+  if (signsAtOnce && step === 'signIn' && !others.length && !waiting.asker.topOrigin && !waiting.related)
     void request.signIn(only!)
   queueMicrotask(() => stop())
 }, { immediate: true })

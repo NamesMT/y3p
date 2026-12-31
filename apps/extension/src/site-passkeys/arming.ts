@@ -145,7 +145,7 @@ async function reconcile(): Promise<void> {
     // Turned off, or without the permission: then the switch must not look as if it was on.
     await forgetEverywhere()
     for (const waiting of await allCalls()) {
-      if (waiting.asker.topOrigin)
+      if (waiting.asker.topOrigin || waiting.related)
         await leaveFrame(waiting)
     }
     await unregister(`${EVERY}-`)

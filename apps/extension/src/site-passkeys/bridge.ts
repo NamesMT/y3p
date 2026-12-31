@@ -1,7 +1,7 @@
 import type { AskReply, ToBridge } from '@local/app/site-passkeys/types'
 import type { FromPage, ToPage } from './page'
 import type { ToBackground, ToOpenBridge } from './waiting'
-import { callOf, limitOf } from './asked'
+import { callOf } from './asked'
 import { HELLO } from './page'
 
 // Between `page.ts` and the background worker, in a world that the page cannot reach. What it hears is from the page, so only the
@@ -14,6 +14,32 @@ declare global {
 }
 
 const FEATURES = { get: 'publickey-credentials-get', create: 'publickey-credentials-create' }
+
+/** Never relay arbitrary page objects to the worker. The worker checks the report and its scope. */
+function smallReport(method: string, options: unknown): boolean {
+  if (typeof method !== 'string' || method.length > 40 || !options || typeof options !== 'object' || Array.isArray(options))
+    return false
+  let length = 0
+  for (const [key, value] of Object.entries(options)) {
+    length += key.length
+    if (key === 'allAcceptedCredentialIds' && Array.isArray(value) && value.length <= 200) {
+      for (const id of value) {
+        if (typeof id !== 'string')
+          return false
+        length += id.length
+      }
+    }
+    else if (typeof value === 'string') {
+      length += value.length
+    }
+    else {
+      return false
+    }
+    if (length > 17_000)
+      return false
+  }
+  return true
+}
 
 export function bridge(): void {
   // Firefox does not tell what a frame may do.
@@ -60,12 +86,18 @@ export function bridge(): void {
     return import.meta.env.FIREFOX || featurePolicy?.allowsFeature(FEATURES[type]) === true
   }
 
+  let signals = 0
   async function receive(port: MessagePort, asked: Exclude<FromPage, 'over'>, hasGesture: boolean): Promise<void> {
     const say = (what: ToPage) => port.postMessage(what)
     if (asked?.type === 'exists')
       return say(await ask<boolean>({ sitePasskeys: 'exists' }).catch(() => false) === true)
     if (asked?.type === 'taken')
       return tell({ sitePasskeys: 'taken' })
+    if (asked?.type === 'signal') {
+      if (window === window.top && isAllowed('get') && ++signals <= 32 && smallReport(asked.method, asked.options))
+        tell({ sitePasskeys: 'signal', method: asked.method, options: asked.options })
+      return
+    }
     const found = (asked?.type === 'get' || asked?.type === 'create') && isAllowed(asked.type)
       ? callOf(asked)
       : null
@@ -80,15 +112,15 @@ export function bridge(): void {
       hasGesture,
       isAllowed: true,
       isCrossOrigin: Array.from(location.ancestorOrigins ?? []).some(origin => origin !== globalThis.origin),
-    }).catch(() => 'browser')
+    }).catch(() => 'browser' as const)
     if (!waiting.has(id))
       return
-    if (reply !== 'wait') {
+    if (!reply || reply === 'browser' || !Number.isFinite(reply.until)) {
       waiting.delete(id)
       return say('browser')
     }
     say('wait')
-    const limit = limitOf(found.call)
+    const limit = reply.until - Date.now()
     // A longer time does not fit into a timer.
     if (limit < 2 ** 31) {
       setTimeout(() => {

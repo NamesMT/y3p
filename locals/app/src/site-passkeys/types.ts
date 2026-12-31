@@ -38,7 +38,7 @@ export type SiteCall = SiteGet | SiteCreate
 
 /** Everything here is from the browser. */
 export interface Asker { tabId: number, frameId: number, documentId: string, windowId: number, origin: string, topOrigin: string | null }
-export interface WaitingCall { id: string, call: SiteCall, asker: Asker, until: number }
+export interface WaitingCall { id: string, call: SiteCall, asker: Asker, until: number, related?: { rpId: string, origin: string } }
 
 export type SiteAnswer
   = | { type: 'browser' }
@@ -49,7 +49,7 @@ export type SiteAnswer
 export type FromBridge = { sitePasskeys: 'ask', id: string, call: SiteCall, hasGesture: boolean, isAllowed: boolean, isCrossOrigin: boolean }
   | { sitePasskeys: 'abort', id: string } | { sitePasskeys: 'taken' }
 /** Its reply. After `wait`, a `ToBridge` follows. */
-export type AskReply = 'browser' | 'wait'
+export type AskReply = 'browser' | { until: number }
 export interface ToBridge { sitePasskeys: 'answer', id: string, answer: SiteAnswer }
 
 export type SiteCredentialJSON = RegistrationResponseJSON | AuthenticationResponseJSON

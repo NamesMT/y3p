@@ -22,6 +22,8 @@ export interface LabOptions {
   host?: string
   /** The RP ID in the options. Without it, the host. */
   rpId?: string
+  /** Serve the website’s exact origin at the RP’s /.well-known/webauthn. */
+  publishOrigin?: boolean
   /** The host of another website, which shows the pages of the lab in frames. */
   embedder?: string
   /** https, with a certificate that the browser must be told to accept, or http. */
@@ -119,7 +121,7 @@ function clientData(json: any): any {
   }
 }
 
-export async function startLab({ host = 'shop.localhost', rpId = host, embedder = 'news.localhost', secure = true }: LabOptions = {}): Promise<Lab> {
+export async function startLab({ host = 'shop.localhost', rpId = host, publishOrigin = false, embedder = 'news.localhost', secure = true }: LabOptions = {}): Promise<Lab> {
   const scheme = secure
     ? 'https'
     : 'http'
@@ -324,6 +326,11 @@ export async function startLab({ host = 'shop.localhost', rpId = host, embedder 
       response.writeHead(status, { 'content-type': type, 'cache-control': 'no-store', 'access-control-allow-origin': '*' }).end(body)
     }
     const json = (body: unknown) => send(200, JSON.stringify(body), 'application/json')
+    if (publishOrigin && host === rpId && request.method === 'GET' && pathname === '/.well-known/webauthn') {
+      return json({
+        origins: [origin],
+      })
+    }
     const inner = `${origin}${searchParams.get('inner') ?? '/button'}`
     if (here === embedderOrigin) {
       const frames: Record<string, string> = {

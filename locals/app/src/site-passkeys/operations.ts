@@ -29,8 +29,8 @@ export function shortened(text: string): string {
   return text.toWellFormed().slice(0, read)
 }
 
-async function ceremonyOf({ call, asker: { origin, topOrigin } }: WaitingCall, credentialId?: string): Promise<Ceremony> {
-  const rpId = await rpIdOf(call, origin)
+async function ceremonyOf({ call, related, asker: { origin, topOrigin } }: WaitingCall, credentialId?: string): Promise<Ceremony> {
+  const rpId = await rpIdOf(call, origin, related)
   if (!rpId)
     throw new VaultError('InvalidValue')
   const prf = prfOf(call, credentialId)
@@ -39,6 +39,7 @@ async function ceremonyOf({ call, asker: { origin, topOrigin } }: WaitingCall, c
     challenge: bytesOf(call.challenge),
     origin,
     topOrigin,
+    ...(related && { relatedOrigin: true }),
     prf: prf && {
       first: bytesOf(prf.first),
       second: prf.second === null

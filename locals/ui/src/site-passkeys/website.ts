@@ -1,7 +1,7 @@
 import { address } from '../entry/texts'
 
 /** The app knows the public suffixes. Without a registrable domain, emphasize the whole host. */
-export type PasskeyWebsite = string | { host: string, domain: string }
+export type PasskeyWebsite = string | { host: string, domain: string, relatedRpId?: string }
 
 export function websiteParts(website: PasskeyWebsite) {
   const host = address(typeof website === 'string'

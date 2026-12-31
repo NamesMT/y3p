@@ -1,12 +1,17 @@
 import type { EntryView } from '@local/ui'
-import type { PrfAsked, SiteCall, SiteCreate, SiteGet } from './types'
+import type { PrfAsked, SiteCall, SiteCreate, SiteGet, WaitingCall } from './types'
 import { coversRpId, coversWebsite } from '@y3p/core'
 import { publicSuffixes } from '../fill/match'
 
 // Which passkeys fit what a website asks for. The origin has to come from the browser.
 
 /** The website that the passkey is for. `null`: not for y3p, and the browser then says what is wrong. */
-export async function rpIdOf(call: SiteCall, origin: string): Promise<string | null> {
+export async function rpIdOf(call: SiteCall, origin: string, related?: WaitingCall['related']): Promise<string | null> {
+  if (related) {
+    return related.origin === origin && origin.startsWith('https://') && related.rpId === call.rpId
+      ? related.rpId
+      : null
+  }
   const host = URL.parse(origin)?.hostname
   if (!host)
     return null

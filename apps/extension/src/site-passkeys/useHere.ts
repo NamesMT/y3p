@@ -33,7 +33,7 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
     const waiting = tabId.value === undefined
       ? null
       : await heldFor(tabId.value)
-    const rpId = waiting && await rpIdOf(waiting.call, waiting.asker.origin)
+    const rpId = waiting && await rpIdOf(waiting.call, waiting.asker.origin, waiting.related)
     if (held.value?.waiting.id !== waiting?.id) {
       held.value = waiting && rpId
         ? { waiting, rpId }
@@ -136,6 +136,7 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
   }
 
   return {
+    origin,
     website,
     state,
     matching,

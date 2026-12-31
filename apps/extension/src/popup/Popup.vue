@@ -17,10 +17,11 @@ import { useUnlock } from '@local/app/useUnlock'
 import { useVaults } from '@local/app/useVaults'
 import { entryGone } from '@local/app/vault/texts'
 import { t } from '@local/locales'
-import { AddEntry, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
+import { AddEntry, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PasskeySignal, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { goToFullPage, openFullPage } from '../open'
 import { useHere } from '../site-passkeys/useHere'
+import { useSignals } from '../site-passkeys/useSignals'
 import { useFill } from '../useFill'
 
 const { vaults } = defineProps<{ vaults: Vaults }>()
@@ -42,6 +43,7 @@ const allCodes = useAllCodes(vaults, current, entries)
 const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, locked, current)
 /** Passkeys for the page */
 const { website: passkeyWebsite, state: passkeyState, matching: passkeysHere, answering, ...here } = useHere(vaults)
+const { notice, dismiss: dismissSignal } = useSignals(here.origin, entries)
 const fitting = computed(() => [
   ...matching.value,
   ...passkeysHere.value.get(current.value?.number ?? 0)?.filter(id => !matching.value.includes(id)) ?? [],
@@ -265,6 +267,15 @@ function settle() {
           <AddEntry :kind="kind" @add="add(kind)" />
         </template>
         <template #top>
+          <PasskeySignal
+            v-if="notice && passkeyState !== 'signIn'"
+            :key="notice.signal.id"
+            :entries="notice.affected"
+            :origin="notice.signal.origin"
+            :details="notice.signal.kind === 'details' ? notice.signal : undefined"
+            @review="openEntry"
+            @dismiss="dismissSignal(notice.signal.id)"
+          />
           <PasskeyHere v-if="passkeyState && passkeyWebsite" :website="passkeyWebsite" :state="passkeyState" @sign-in="here.signIn" @reload="here.reload" />
           <ChooseToFill v-if="filler.picksKind(kind)" :website="website!" :no-match="filler.hasNoMatch(kind)" />
           <DraftFound v-if="drafts.length" :drafts="drafts" @open="openDraft" @discard="discardDraft" />
