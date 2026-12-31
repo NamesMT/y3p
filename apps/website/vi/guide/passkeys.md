@@ -13,7 +13,7 @@ Trang web có thể yêu cầu khóa truy cập bất cứ lúc nào. y3p nhận
 | **Một cú nhấp** | Mở y3p trên trang, trước khi nhấn nút khóa truy cập của trang web | Chrome: trong thẻ này, chừng nào bạn còn ở cùng trang web. Firefox: chỉ cho đến khi trang được tải lại |
 | **Mọi trang web** | Bật **Hoạt động trên mọi trang web** khi thiết lập hoặc sau đó trong **Cài đặt → Điền vào trang web** | Trên mọi trang web. Hãy tải lại những trang đang mở |
 
-Ban đầu, **Hoạt động trên mọi trang web** đang tắt. Khi bạn bật, trình duyệt sẽ hỏi quyền truy cập vào mọi trang web. y3p chỉ dùng quyền đó để nhận biết yêu cầu khóa truy cập. [Những gì y3p đọc](../privacy.md#websites-screen-and-camera) được ghi trong chính sách quyền riêng tư (tiếng Anh).
+Ban đầu, **Hoạt động trên mọi trang web** đang tắt. Khi bạn bật, trình duyệt sẽ hỏi quyền truy cập vào mọi trang web. y3p dùng quyền đó cho các yêu cầu khóa truy cập, kiểm tra tên miền và các thông báo về khóa truy cập của bạn. [Những gì y3p đọc](../privacy.md#websites-screen-and-camera) được ghi trong chính sách quyền riêng tư (tiếng Anh).
 
 Nếu bạn tắt đi, y3p trả lại quyền này. Nếu bạn [đồng bộ](./sync.md) qua máy chủ hoặc S3, trình duyệt có thể hỏi lại về địa chỉ của nơi đó. Hãy cho phép, nếu không việc đồng bộ sẽ tạm dừng.
 
@@ -62,6 +62,20 @@ Khóa truy cập cũng có thể có [lớp khóa bổ sung](./extra-lock.md). K
 
 Chỉ chuyển vào thùng rác thì chưa đủ: trang web vẫn chấp nhận khóa này, và người có bản sao cũ của kho có thể dùng nó.
 
+## Một khóa truy cập cho nhiều tên miền {#related-origins}
+
+Một công ty có thể cho phép bạn dùng khóa truy cập của `example.com` trên `https://shop.example.org`. Khi bật **Hoạt động trên mọi trang web**, y3p sẽ kiểm tra danh sách công khai tại `https://example.com/.well-known/webauthn` trước khi đề nghị tạo hoặc dùng khóa truy cập đó. Danh sách phải có đúng địa chỉ của trang yêu cầu, kể cả cổng đặc biệt nếu có.
+
+Hãy kiểm tra cả hai tên trong cửa sổ y3p trước khi đồng ý. Nếu bạn không nhận ra tên nào, hãy hủy.
+
+Tính năng này chỉ hoạt động trên trang HTTPS cấp cao nhất. Trong Firefox, bạn cũng cần cấp các quyền dữ liệu dành cho đồng bộ. Nếu việc kiểm tra thất bại hoặc mất quá lâu, trình duyệt sẽ xử lý yêu cầu.
+
+## Khi trang web báo có thay đổi {#signals}
+
+Một số trang web báo cho trình duyệt khi họ ngừng chấp nhận một khóa truy cập hoặc đổi tên của tài khoản. Trên những trình duyệt hỗ trợ thông báo này, hãy mở y3p trên cùng trang web đó trong vòng 15 phút và mở khóa kho tương ứng. Nhấn **Xem lại** để xem mục hoặc **Đóng** để bỏ qua thông báo. Bản thân thông báo không bao giờ tự đổi tên hay xóa thứ gì.
+
+Hãy kiểm tra tài khoản trên trang web trước khi xóa khóa truy cập. Đảm bảo bạn còn cách đăng nhập khác.
+
 ## Những gì không dùng được {#limits}
 
 - **Yêu cầu bắt đầu trước khi bạn mở y3p.** Hãy đóng cửa sổ khóa truy cập của trình duyệt, mở y3p một lần, rồi nhấn lại nút trên trang web.
@@ -69,7 +83,6 @@ Chỉ chuyển vào thùng rác thì chưa đủ: trang web vẫn chấp nhận 
 - **Ô đăng nhập của trang web khác nằm bên trong một trang.** Chỉ dùng được trong Chrome, chỉ khi bật **Hoạt động trên mọi trang web**, và chỉ để đăng nhập.
 - **Trình quản lý mật khẩu thứ hai.** Trên một trang chỉ có một trình trả lời được. Nếu y3p báo **Tiện ích khác đang xử lý khóa truy cập ở đây**, hãy tắt khóa truy cập ở tiện ích đó.
 - **Trang web đòi một thiết bị nhất định.** Một số ngân hàng và công ty từ chối khóa truy cập có thể sao chép, và khóa trong y3p thuộc loại này.
-- **Một khóa truy cập cho nhiều tên miền.** Một số công ty dùng chung một khóa trên `example.com` và `example.net`. y3p chỉ tìm thấy nó trên tên miền nơi khóa được tạo.
 - **Ứng dụng ngoài trình duyệt,** và những trang mà tiện ích không được phép chạy, như Chrome Web Store.
 - **Khóa truy cập từ nơi khác.** y3p có thể nhập chúng từ [Bitwarden](./import.md#bitwarden) và từ [tệp JSON của y3p](./import.md#json). Với mọi khóa khác, hãy tạo khóa mới trên trang web.
 

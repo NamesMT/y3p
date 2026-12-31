@@ -13,7 +13,7 @@ Eine Website kann jederzeit nach einem Passkey fragen. y3p bemerkt das auf einem
 | **Ein Klick** | Öffne y3p auf der Seite, bevor du auf die Passkey-Schaltfläche der Website klickst | Chrome: in diesem Tab, solange du auf derselben Website bleibst. Firefox: nur, bis die Seite neu lädt |
 | **Jede Website** | Schalte **Auf jeder Website aktiv** während der Einrichtung oder später unter **Einstellungen → Ausfüllen** ein | Auf allen Websites. Lade bereits geöffnete Seiten neu |
 
-**Auf jeder Website aktiv** ist zunächst ausgeschaltet. Wenn du es einschaltest, fragt dein Browser nach Zugriff auf alle Websites. y3p nutzt ihn nur, um Passkey-Anfragen zu bemerken. [Was es dabei liest](../privacy.md#websites-screen-and-camera), steht in der Datenschutzerklärung (auf Englisch).
+**Auf jeder Website aktiv** ist zunächst ausgeschaltet. Wenn du es einschaltest, fragt dein Browser nach Zugriff auf alle Websites. y3p nutzt diesen Zugriff für Passkey-Anfragen, Domain-Prüfungen und Meldungen zu deinen Passkeys. [Was es dabei liest](../privacy.md#websites-screen-and-camera), steht in der Datenschutzerklärung (auf Englisch).
 
 Wenn du es ausschaltest, gibt y3p den Zugriff zurück. Wenn du über einen Server oder S3 [synchronisierst](./sync.md), fragt dein Browser danach vielleicht noch einmal nach dessen Adresse. Erlaube sie, sonst pausiert der Sync.
 
@@ -62,6 +62,20 @@ Der [Sync](./sync.md) bringt deine Passkeys auf deine anderen Geräte, wie alles
 
 Der Papierkorb allein reicht nicht: Die Website nimmt diesen Passkey weiterhin an, und jemand mit einer alten Kopie deines Tresors könnte ihn verwenden.
 
+## Ein Passkey für mehrere Domains {#related-origins}
+
+Manche Firmen lassen dich einen Passkey für `example.com` auf `https://shop.example.org` verwenden. Ist **Auf jeder Website aktiv** eingeschaltet, prüft y3p die öffentliche Liste unter `https://example.com/.well-known/webauthn`, bevor es dir anbietet, diesen Passkey zu erstellen oder zu verwenden. Die Liste muss die genaue Adresse der anfragenden Website enthalten, einschließlich eines etwaigen besonderen Ports.
+
+Prüfe beide Namen im Fenster von y3p, bevor du bestätigst. Wenn dir einer davon nicht bekannt vorkommt, brich ab.
+
+Das funktioniert nur auf einer obersten HTTPS-Seite. In Firefox braucht es außerdem die für den Sync erteilten Datenberechtigungen. Wenn die Prüfung fehlschlägt oder zu lange dauert, übernimmt der Browser die Anfrage.
+
+## Wenn eine Website eine Änderung meldet {#signals}
+
+Manche Websites teilen dem Browser mit, wenn sie einen Passkey nicht mehr annehmen oder den Namen eines Kontos ändern. In Browsern, die diese Meldungen unterstützen, öffne y3p innerhalb von 15 Minuten auf derselben Website und entsperre den passenden Tresor. Klicke auf **Ansehen**, um den Eintrag zu öffnen, oder auf **Schließen**, um den Hinweis auszublenden. Die Meldung allein benennt nichts um und löscht nichts.
+
+Prüfe das Konto auf der Website, bevor du einen Passkey entfernst. Stelle sicher, dass du eine weitere Anmeldemöglichkeit hast.
+
 ## Was nicht geht {#limits}
 
 - **Eine Anfrage, die begann, bevor du y3p geöffnet hast.** Schließe das Passkey-Fenster des Browsers, öffne y3p einmal und klicke noch einmal auf die Schaltfläche der Website.
@@ -69,7 +83,6 @@ Der Papierkorb allein reicht nicht: Die Website nimmt diesen Passkey weiterhin a
 - **Ein Anmeldefeld einer anderen Website innerhalb einer Seite.** Das geht nur in Chrome, nur mit **Auf jeder Website aktiv** und nur zum Anmelden.
 - **Ein zweiter Passwortmanager.** Auf einer Seite kann nur einer antworten. Wenn y3p sagt **Hier verwaltet eine andere Erweiterung Passkeys**, schalte Passkeys in der anderen aus.
 - **Websites, die ein bestimmtes Gerät verlangen.** Manche Banken und Arbeitgeber lehnen Passkeys ab, die sich kopieren lassen, und das gilt für die in y3p.
-- **Ein Passkey für mehrere Domains.** Manche Firmen verwenden denselben Passkey auf `example.com` und `example.net`. y3p findet ihn nur auf der Domain, auf der er erstellt wurde.
 - **Apps außerhalb des Browsers** und Seiten, auf denen keine Erweiterungen laufen dürfen, etwa der Chrome Web Store.
 - **Passkeys von anderswo.** y3p kann sie aus [Bitwarden](./import.md#bitwarden) und aus [seiner eigenen JSON-Datei](./import.md#json) übernehmen. Für alle anderen erstelle auf der Website einen neuen.
 

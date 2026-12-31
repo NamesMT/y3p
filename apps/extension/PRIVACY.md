@@ -1,6 +1,6 @@
 # Privacy policy of y3p
 
-Last changed on 31 December 2026.
+Last changed on 1 January 2027.
 
 y3p is a vault for passwords, passkeys and two-factor codes. **We get none of your data.** There is no account and no advertising, and y3p has no server that all users share. By default there are no analytics and no crash reports: this version can’t send any.
 
@@ -56,7 +56,9 @@ Only if you choose it for sync:
 ## Websites, screen and camera
 
 - **Filling in websites:** y3p looks at the login fields of a page only when you open its popup or use its shortcut or right-click item there. It reads the address, to find the entries that fit, and the login fields, to fill the one that you chose. It adds the website to an entry only if you agree.
-- **Passkeys for websites:** when you open y3p on a page, or on every page if you turned on **Work on every website**, y3p notices when the website asks for a passkey. It reads that request and the address, on your computer, and nothing else on the page. A request that waits is only in the memory of the browser, at the longest until you close it. y3p doesn’t save which websites you visit.
+- **Passkeys for websites:** when you open y3p on a page, or on every page if you turned on **Work on every website**, y3p notices when the website asks for a passkey. It reads the request, the address and any passkey reports the site gives the browser. A request that waits is only in the memory of the browser, at the longest until you close it. y3p keeps no browsing history.
+- **A passkey for another domain:** with **Work on every website** on, a website can ask for a passkey belonging to another domain. Before showing a prompt, even with a locked vault, y3p checks that domain’s public list at `https://<domain>/.well-known/webauthn`. The domain sees your IP address and the time of the request. y3p sends no cookies, referring page, account details or vault data. In Firefox this check also needs the data permissions granted for sync.
+- **Passkey reports:** websites can report changed account names and which passkeys they accept. y3p keeps up to 16 reports in browser session memory, outside the encrypted vault. They can include the site address, account names, account ID and passkey IDs. Reports stop appearing after 15 minutes. y3p discards expired reports the next time it reads them or receives another, or when the browser session ends. They never sync or change your entries.
 - **What a website gets:** when you create or use a passkey, a public key or a signature, the account id that it chose itself, and the information that you use y3p. If it asks for that, also a secret made from the passkey, for encryption. It never gets the private key. Where y3p is active, a website can also find out that you use y3p, and by asking for a passkey, whether you may have one for it.
 - **Screen:** if you press **Scan this page for a QR code**, y3p takes one picture of the visible page, looks for a code in it on your computer, and throws the picture away.
 - **Camera:** it is used only after you press a button for it. The pictures are read on your computer and never saved.

@@ -13,7 +13,7 @@ Un site web peut demander une clé d’accès à tout moment. y3p le remarque de
 | **Un clic** | Ouvrez y3p sur la page, avant de cliquer sur le bouton de clé d’accès du site web | Chrome : dans cet onglet, tant que vous restez sur le même site web. Firefox : seulement jusqu’au prochain chargement de la page |
 | **Tous les sites** | Activez **Fonctionner sur tous les sites** lors de la configuration ou plus tard dans **Paramètres → Remplissage** | Sur tous les sites web. Rechargez les pages déjà ouvertes |
 
-**Fonctionner sur tous les sites** est désactivé au départ. Quand vous l’activez, votre navigateur demande l’accès à tous les sites web. y3p ne s’en sert que pour remarquer les demandes de clés d’accès. [Ce qu’il lit](../privacy.md#websites-screen-and-camera) est dans la politique de confidentialité (en anglais).
+**Fonctionner sur tous les sites** est désactivé au départ. Quand vous l’activez, votre navigateur demande l’accès à tous les sites web. y3p se sert de cet accès pour les demandes de clés d’accès, les vérifications de domaines et les signalements concernant vos clés d’accès. [Ce qu’il lit](../privacy.md#websites-screen-and-camera) est dans la politique de confidentialité (en anglais).
 
 Si vous le désactivez, y3p rend cet accès. Si vous [synchronisez](./sync.md) par un serveur ou S3, votre navigateur peut alors redemander l’accès à son adresse. Autorisez-le, sinon la synchronisation se met en pause.
 
@@ -62,6 +62,20 @@ La [synchronisation](./sync.md) apporte vos clés d’accès à vos autres appar
 
 La corbeille seule ne suffit pas : le site web accepte encore cette clé d’accès, et une personne qui a une ancienne copie de votre coffre pourrait l’utiliser.
 
+## Une clé d’accès pour plusieurs domaines {#related-origins}
+
+Une entreprise peut vous permettre d’utiliser une clé d’accès de `example.com` sur `https://shop.example.org`. Lorsque **Fonctionner sur tous les sites** est activé, y3p vérifie la liste publique à l’adresse `https://example.com/.well-known/webauthn` avant de vous proposer de créer ou d’utiliser cette clé d’accès. La liste doit contenir l’adresse exacte du site qui fait la demande, y compris tout port particulier.
+
+Vérifiez les deux noms dans la fenêtre de y3p avant d’approuver. Si vous ne reconnaissez pas l’un d’eux, annulez.
+
+Cela ne fonctionne que sur une page HTTPS de premier niveau. Dans Firefox, il faut aussi que les autorisations de données accordées pour la synchronisation soient actives. Si la vérification échoue ou prend trop de temps, le navigateur traite la demande.
+
+## Quand un site signale un changement {#signals}
+
+Certains sites web préviennent le navigateur lorsqu’ils cessent d’accepter une clé d’accès ou changent le nom d’un compte. Dans les navigateurs qui prennent en charge ces signalements, ouvrez y3p sur le même site dans les 15 minutes et déverrouillez le coffre correspondant. Cliquez sur **Vérifier** pour voir l’entrée ou sur **Fermer** pour masquer l’avis. Le signalement seul ne renomme et ne supprime jamais rien.
+
+Vérifiez le compte sur le site web avant de supprimer une clé d’accès. Assurez-vous d’avoir un autre moyen de vous connecter.
+
 ## Ce qui ne fonctionne pas {#limits}
 
 - **Une demande commencée avant que vous ouvriez y3p.** Fermez la fenêtre de clés d’accès du navigateur, ouvrez y3p une fois, et cliquez de nouveau sur le bouton du site web.
@@ -69,7 +83,6 @@ La corbeille seule ne suffit pas : le site web accepte encore cette clé d’acc
 - **Un cadre de connexion d’un autre site web dans une page.** Cela ne marche que dans Chrome, seulement avec **Fonctionner sur tous les sites**, et seulement pour se connecter.
 - **Un second gestionnaire de mots de passe.** Un seul peut répondre sur une page. Si y3p affiche **Une autre extension gère les clés d’accès ici**, désactivez-les dans l’autre.
 - **Les sites web qui exigent un appareil précis.** Certaines banques et certains employeurs refusent les clés d’accès qui peuvent être copiées, comme celles de y3p.
-- **Une clé d’accès pour plusieurs domaines.** Certaines entreprises utilisent la même sur `example.com` et `example.net`. y3p ne la trouve que sur le domaine où elle a été créée.
 - **Les applications hors du navigateur,** et les pages où les extensions n’ont pas le droit de fonctionner, comme le Chrome Web Store.
 - **Les clés d’accès venues d’ailleurs.** y3p peut les reprendre de [Bitwarden](./import.md#bitwarden) et de [son propre fichier JSON](./import.md#json). Pour toutes les autres, créez-en une nouvelle sur le site web.
 

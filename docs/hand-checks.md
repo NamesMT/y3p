@@ -197,4 +197,8 @@ For each one: create a passkey, sign out, and sign in with it. Then sign in from
 | [passkeys.io](https://www.passkeys.io) | Signing in without a user name |
 | A WordPress site with a plugin for security keys | y3p stays away, and the security key works |
 
+On a site with related origins, check that the requesting site and the domain of the passkey appear together, including when the vault needs unlocking. Cancel and verify that no sign-in takes place. With **Work on every website** off, the browser handles the request.
+
+On a site that reports renamed accounts or removed passkeys, open the popup on that site. Check that **Review** opens the right entry, **Close** dismisses the report, and neither action changes the passkey.
+
 Write down for each: created, signed in, whether it needed **Confirm it’s you**, whether it shows “y3p” in its list of passkeys, and which message it gave if it refused.

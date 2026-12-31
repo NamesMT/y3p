@@ -13,7 +13,7 @@ Un sitio web puede pedir una llave de acceso en cualquier momento. y3p se da cue
 | **Un clic** | Abre y3p en la página antes de pulsar el botón de llave de acceso del sitio web | Chrome: en esta pestaña, mientras sigas en el mismo sitio web. Firefox: solo hasta que la página se vuelva a cargar |
 | **Todos los sitios** | Activa **Funcionar en todos los sitios** durante la configuración o más tarde en **Configuración → Rellenar** | En todos los sitios web. Vuelve a cargar las páginas que ya estaban abiertas |
 
-**Funcionar en todos los sitios** está desactivado al principio. Cuando lo activas, tu navegador pide acceso a todos los sitios web. y3p lo usa solo para detectar solicitudes de llaves de acceso. [Qué lee](../privacy.md#websites-screen-and-camera) está en la política de privacidad (en inglés).
+**Funcionar en todos los sitios** está desactivado al principio. Cuando lo activas, tu navegador pide acceso a todos los sitios web. y3p usa ese acceso para las solicitudes de llaves de acceso, las comprobaciones de dominios y los avisos sobre tus llaves de acceso. [Qué lee](../privacy.md#websites-screen-and-camera) está en la política de privacidad (en inglés).
 
 Si lo desactivas, y3p devuelve el acceso. Si [sincronizas](./sync.md) a través de un servidor o S3, puede que tu navegador vuelva a preguntar por su dirección. Permítela, o la sincronización se detiene.
 
@@ -62,6 +62,20 @@ La [sincronización](./sync.md) lleva tus llaves de acceso a tus otros dispositi
 
 La papelera sola no basta: el sitio web sigue aceptando esa llave de acceso, y alguien con una copia antigua de tu bóveda podría usarla.
 
+## Una llave de acceso para varios dominios {#related-origins}
+
+Una empresa puede permitirte usar una llave de acceso de `example.com` en `https://shop.example.org`. Con **Funcionar en todos los sitios** activado, y3p comprueba la lista pública en `https://example.com/.well-known/webauthn` antes de ofrecerte crear o usar esa llave de acceso. La lista debe incluir la dirección exacta del sitio que hace la solicitud, incluido cualquier puerto especial.
+
+Comprueba ambos nombres en la ventana de y3p antes de aprobar. Si no reconoces alguno de los dos, cancela.
+
+Esto solo funciona en una página HTTPS de nivel superior. En Firefox también requiere los permisos de datos concedidos para la sincronización. Si la comprobación falla o tarda demasiado, el navegador se encarga de la solicitud.
+
+## Cuando un sitio informa de un cambio {#signals}
+
+Algunos sitios web avisan al navegador cuando dejan de aceptar una llave de acceso o cambian el nombre de una cuenta. En los navegadores compatibles con estos avisos, abre y3p en el mismo sitio antes de que pasen 15 minutos y desbloquea la bóveda correspondiente. Pulsa **Revisar** para ver la entrada o **Cerrar** para descartar el aviso. El aviso por sí solo nunca cambia nombres ni elimina nada.
+
+Revisa la cuenta en el sitio web antes de eliminar una llave de acceso. Asegúrate de tener otra forma de iniciar sesión.
+
 ## Qué no funciona {#limits}
 
 - **Una solicitud que empezó antes de que abrieras y3p.** Cierra la ventana de llaves de acceso del navegador, abre y3p una vez y pulsa de nuevo el botón del sitio web.
@@ -69,7 +83,6 @@ La papelera sola no basta: el sitio web sigue aceptando esa llave de acceso, y a
 - **Un recuadro de inicio de sesión de otro sitio web dentro de una página.** Solo funciona en Chrome, solo con **Funcionar en todos los sitios** y solo para iniciar sesión.
 - **Un segundo gestor de contraseñas.** En una página solo puede responder uno. Si y3p dice **Otra extensión gestiona las llaves de acceso aquí**, desactívalas en la otra.
 - **Sitios web que exigen un dispositivo concreto.** Algunos bancos y empresas rechazan las llaves de acceso que se pueden copiar, como las de y3p.
-- **Una llave de acceso para varios dominios.** Algunas empresas usan la misma en `example.com` y `example.net`. y3p la encuentra solo en el dominio donde se creó.
 - **Apps fuera del navegador** y páginas donde no pueden funcionar extensiones, como la Chrome Web Store.
 - **Llaves de acceso de otros lugares.** y3p puede traerlas de [Bitwarden](./import.md#bitwarden) y de [su propio archivo JSON](./import.md#json). Para todas las demás, crea una nueva en el sitio web.
 

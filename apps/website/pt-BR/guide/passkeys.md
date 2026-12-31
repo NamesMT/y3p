@@ -13,7 +13,7 @@ Um site pode pedir uma chave de acesso a qualquer momento. O y3p percebe isso de
 | **Um clique** | Abra o y3p na página antes de clicar no botão de chave de acesso do site | Chrome: nesta aba, enquanto você ficar no mesmo site. Firefox: só até a página ser carregada de novo |
 | **Todos os sites** | Ative **Funcionar em todos os sites** durante a configuração ou depois em **Configurações → Preenchimento** | Em todos os sites. Recarregue as páginas que já estão abertas |
 
-**Funcionar em todos os sites** vem desativado. Quando você ativa, seu navegador pede acesso a todos os sites. O y3p usa isso só para perceber pedidos de chaves de acesso. [O que ele lê](../privacy.md#websites-screen-and-camera) está na política de privacidade (em inglês).
+**Funcionar em todos os sites** vem desativado. Quando você ativa, seu navegador pede acesso a todos os sites. O y3p usa esse acesso para pedidos de chaves de acesso, verificações de domínios e avisos sobre suas chaves de acesso. [O que ele lê](../privacy.md#websites-screen-and-camera) está na política de privacidade (em inglês).
 
 Se você desativar, o y3p devolve o acesso. Se você [sincroniza](./sync.md) por um servidor ou S3, seu navegador pode então pedir de novo o acesso ao endereço dele. Permita, ou a sincronização fica pausada.
 
@@ -62,6 +62,20 @@ A [sincronização](./sync.md) leva suas chaves de acesso aos seus outros dispos
 
 Só a lixeira não basta: o site continua aceitando essa chave de acesso, e alguém com uma cópia antiga do seu cofre poderia usá-la.
 
+## Uma chave de acesso para vários domínios {#related-origins}
+
+Uma empresa pode deixar você usar uma chave de acesso de `example.com` em `https://shop.example.org`. Com **Funcionar em todos os sites** ativado, o y3p verifica a lista pública em `https://example.com/.well-known/webauthn` antes de oferecer a criação ou o uso dessa chave de acesso. A lista precisa incluir o endereço exato do site que fez o pedido, incluindo qualquer porta especial.
+
+Confira os dois nomes na janela do y3p antes de aprovar. Se não reconhecer qualquer um deles, cancele.
+
+Isso só funciona em uma página HTTPS de nível superior. No Firefox, também é preciso ter as permissões de dados concedidas para a sincronização. Se a verificação falhar ou demorar demais, o navegador assume o pedido.
+
+## Quando um site informa uma mudança {#signals}
+
+Alguns sites avisam o navegador quando deixam de aceitar uma chave de acesso ou mudam o nome de uma conta. Nos navegadores compatíveis com esses avisos, abra o y3p no mesmo site em até 15 minutos e desbloqueie o cofre correspondente. Clique em **Revisar** para ver o item ou em **Fechar** para dispensar o aviso. O aviso sozinho nunca renomeia nem exclui nada.
+
+Confira a conta no site antes de remover uma chave de acesso. Garanta que você tem outra forma de entrar.
+
 ## O que não funciona {#limits}
 
 - **Um pedido que começou antes de você abrir o y3p.** Feche a janela de chaves de acesso do navegador, abra o y3p uma vez e clique de novo no botão do site.
@@ -69,7 +83,6 @@ Só a lixeira não basta: o site continua aceitando essa chave de acesso, e algu
 - **Uma caixa de login de outro site dentro de uma página.** Só funciona no Chrome, só com **Funcionar em todos os sites** e só para fazer login.
 - **Um segundo gerenciador de senhas.** Só um pode responder em uma página. Se o y3p disser **Outra extensão gerencia as chaves de acesso aqui**, desative as chaves de acesso na outra.
 - **Sites que exigem um dispositivo específico.** Alguns bancos e empregadores recusam chaves de acesso que podem ser copiadas, como as do y3p.
-- **Uma chave de acesso para vários domínios.** Algumas empresas usam a mesma em `example.com` e `example.net`. O y3p só a encontra no domínio em que ela foi criada.
 - **Apps fora do navegador** e páginas em que extensões não podem funcionar, como a Chrome Web Store.
 - **Chaves de acesso de outros lugares.** O y3p pode trazê-las do [Bitwarden](./import.md#bitwarden) e do [próprio arquivo JSON](./import.md#json). Para todas as outras, crie uma nova no site.
 

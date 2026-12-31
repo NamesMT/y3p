@@ -23,7 +23,7 @@ y3p keeps your sign-in codes, passwords and passkeys on your own devices, and sy
 ## What you get
 
 - **Quick every day.** Copy with one click, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to fill in the page you are on.
-- **Passkeys for websites.** The extension creates them, keeps them in your vault and signs in with them. [What works, and what doesn’t](https://y3p.app/guide/passkeys).
+- **Passkeys for websites.** The extension creates them, keeps them in your vault and signs in with them. It checks related domains and shows reports from websites about changed accounts or passkeys for you to review. [What works, and what doesn’t](https://y3p.app/guide/passkeys).
 - **Your storage, your choice.** Four kinds of places work today, and you can move to another one later. Or don't sync at all: y3p works offline.
 - **Two devices, no fights.** If both change the same password, code, token or note, y3p keeps both versions and shows you.
 - **An extra lock for what matters most.** Put it on your bank or email, and y3p asks each time before it uses their secrets, even while the vault is open.

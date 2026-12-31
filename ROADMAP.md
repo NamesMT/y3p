@@ -40,8 +40,6 @@ Smaller improvements can ship while we work on the phone apps.
 ## 5. Longer term
 
 - **Move passkeys and passwords between apps** with FIDO Credential Exchange. First test the [exchange format](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-errata-20260309.html) against the Bitwarden and y3p imports. Report anything that would be lost before saving. Test [direct transfers](https://fidoalliance.org/specs/cx/cxp-v1.0-wd-20241003.html) separately with another provider.
-- **Passkeys that count on several domains.** Some companies use one passkey on all of their domains (“related origins”). Before offering a passkey across domains, check the [list published by the original domain](https://web.dev/articles/webauthn-related-origin-requests). Show both domains for approval. Today, y3p leaves these requests to the browser.
-- **Listen when a website says that a passkey is gone or renamed** (“signals”). Use [WebAuthn signals](https://www.w3.org/TR/webauthn-3/#sctn-signal-methods) to flag credentials the site no longer accepts and suggest account name changes. Ask before changing anything. Never delete a passkey automatically.
 - **Import from 1Password and KeePass.** Add custom fields and separate notes.
 - **Save encrypted backups automatically** to a folder you choose, where the browser allows it. Keep earlier backups and tell you if a save fails.
 - **Explore an offline backup reader** you can keep with your backups, so you can get your entries out without installing y3p. The same kit and password rules would apply.

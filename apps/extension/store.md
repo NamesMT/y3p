@@ -34,7 +34,8 @@ BRING YOUR OWN STORAGE
 QUICK EVERY DAY
 • Copy a code or password with one click
 • Fill it into the page, only when you ask
-• Create passkeys for websites and sign in with them
+• Create passkeys for websites and sign in with them, even across domains that share passkeys
+• Review reports from websites about renamed accounts or passkeys they no longer accept
 • Add codes from a QR code on the page, a picture or your camera
 • Import from Google Authenticator, 2FAS, authenticator.cc, Bitwarden (also passkeys) and CSV files with passwords
 
@@ -62,16 +63,16 @@ No independent security expert has audited y3p yet.
 
 | Permission | Text |
 |---|---|
-| `storage` | Keeps the settings, and only in memory (`chrome.storage.session`) the keys and times of open vaults, so that the popup and the full page show the same, and the short login of Google Drive or OneDrive if the user chose one. |
+| `storage` | Keeps the settings, and only in memory (`chrome.storage.session`) the keys and times of open vaults, so that the popup and the full page show the same, and the short login of Google Drive or OneDrive if the user chose one. Session storage also holds up to 16 passkey reports from sites, including account names and IDs, for local review. |
 | `unlimitedStorage` | The encrypted vault is stored on the computer. Without this, Chrome could delete it when the disk gets full, and the user would lose their passwords. |
 | `alarms` | Locks open vaults when their time is over or the computer slept, and clears a copied password or code from the clipboard after a while. |
 | `idle` | Locks the vault when the computer is locked. |
 | `activeTab` | Only after the user opens the popup, or uses the shortcut or right-click item: reads the address of this tab to find entries for it, fills the entry that the user chose, scans the visible page for a QR code if the user presses that button, and lets this page use a passkey from the vault, which the user confirms in y3p. |
-| `scripting` | Puts the chosen username, password or one-time code into the fields of the current page, after the user asked for it. Passes the passkey requests of a page (`navigator.credentials`) to y3p, and its answers back: in the page that the user opened y3p on, or on all websites if the user turned that on. All of these scripts are in the package. |
+| `scripting` | Puts the chosen username, password or one-time code into the fields of the current page, after the user asked for it. Passes the passkey requests of a page (`navigator.credentials`) to y3p, and its answers back: in the page that the user opened y3p on, or on all websites if the user turned that on. Also relays site reports about passkeys for review in the popup. All of these scripts are in the package. |
 | `clipboardWrite` | Copies a password or code when the user clicks it, and clears it later. |
 | `contextMenus` (optional) | The right-click item “Fill with y3p”, which is off until the user turns it on in the settings. |
 | `identity` (optional) | Only if the user chooses Google Drive or OneDrive for sync: opens the sign-in page of Google or Microsoft, so that y3p can keep the encrypted vault in a folder of its own there. It is given back when no vault is there any more. |
-| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Work on every website”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It reads nothing else there. The website gets an answer only after the user has confirmed it in y3p, and nobody else gets anything. Off by default, and given back when it is turned off. |
+| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Work on every website”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It also receives passkey reports for local review. For a passkey on another domain it first checks that domain’s public /.well-known/webauthn list without cookies or a referrer. Sending a credential requires confirmation in y3p. Off by default, and given back when it is turned off. |
 
 **Remote code:** No. All code, also the WebAssembly, is in the package.
 

@@ -13,7 +13,7 @@ A website can ask for a passkey at any moment. y3p notices that in one of two wa
 | **One click** | Open y3p on the page, before you press the website’s passkey button | Chrome: in this tab, as long as you stay on the same website. Firefox: only until the page loads again |
 | **Every website** | Turn on **Work on every website** during setup or later in **Settings → Filling** | On all websites. Reload pages that are already open |
 
-**Work on every website** is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that only to notice requests for passkeys. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
+**Work on every website** is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that access for passkey requests, domain checks and reports about your passkeys. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
 
 If you turn it off, y3p gives the access back. If you [sync](./sync.md) through a server or S3, your browser may then ask for its address again. Allow it, or sync pauses.
 
@@ -62,6 +62,20 @@ A passkey can have the [extra lock](./extra-lock.md) too. y3p then asks each tim
 
 The trash alone is not enough: the website still accepts this passkey, and somebody with an old copy of your vault could use it.
 
+## One passkey for several domains {#related-origins}
+
+A company may let you use a passkey for `example.com` on `https://shop.example.org`. With **Work on every website** on, y3p checks the public list at `https://example.com/.well-known/webauthn` before offering to create or use that passkey. The list must include the exact address of the requesting site, including any special port.
+
+Check both names in the y3p window before you approve. If you don’t recognize either one, cancel.
+
+This works only on a top-level HTTPS page. In Firefox it also needs the data permissions granted for sync. If the check fails or takes too long, the browser handles the request.
+
+## When a site reports a change {#signals}
+
+Some websites tell the browser when they stop accepting a passkey or change the name on an account. In browsers that support these reports, open y3p on the same site within 15 minutes and unlock the matching vault. Press **Review** to see the entry or **Close** to dismiss the notice. The report alone never renames or deletes anything.
+
+Check the account on the website before removing a passkey. Make sure you have another way to sign in.
+
 ## What doesn’t work {#limits}
 
 - **A request that began before you opened y3p.** Close the browser’s window for passkeys, open y3p once, and press the button on the website again.
@@ -69,7 +83,6 @@ The trash alone is not enough: the website still accepts this passkey, and someb
 - **A login box from another website inside a page.** This works only in Chrome, only with **Work on every website**, and only to sign in.
 - **A second password manager.** Only one can answer on a page. If y3p says **Another extension handles passkeys here**, turn passkeys off in the other one.
 - **Websites that want a certain device.** Some banks and employers refuse passkeys that can be copied, as those in y3p can.
-- **One passkey for several domains.** Some companies use the same passkey on `example.com` and `example.net`. y3p finds it only on the domain where it was made.
 - **Apps outside of the browser,** and pages where extensions may not run, such as the Chrome Web Store.
 - **Passkeys from elsewhere.** y3p can take them from [Bitwarden](./import.md#bitwarden) and from [its own JSON file](./import.md#json). For all others, create a new one on the website.
 

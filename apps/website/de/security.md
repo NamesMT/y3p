@@ -52,7 +52,7 @@ Ein Gerät, das du entfernst, kann nicht von selbst zurückkommen, und was es sp
 
 Die Erweiterung [füllt](./guide/fill.md) nur aus, wenn du es verlangst, nur auf Websites, die du für diesen Eintrag dauerhaft oder einmal erlaubt hast, und nie in ein Feld, das eine Seite von einer anderen Website anzeigt.
 
-Sie meldet dich nur dann mit einem [Passkey](./guide/passkeys.md) an, wenn du in y3p auf eine Schaltfläche klickst, und nur auf der Website, für die der Passkey gedacht ist. Der Browser nennt die anfragende Website, nicht die Seite selbst. Die Website bekommt eine Signatur, nie den privaten Schlüssel.
+Sie meldet dich nur dann mit einem [Passkey](./guide/passkeys.md) an, wenn du in y3p auf eine Schaltfläche klickst, und nur auf der ursprünglichen Website oder einer von ihr ausdrücklich zugelassenen [weiteren Website](./guide/passkeys.md#related-origins). Der Browser nennt die anfragende Website, nicht die Seite selbst. Die Website bekommt eine Signatur, nie den privaten Schlüssel.
 
 QR-Codes und Dateien anderer Apps werden getrennt vom Rest gelesen, ohne Zugriff auf das Netzwerk. Dieser Teil bekommt nie dein Master-Passwort oder einen offenen Tresor, und er sieht dein Kit nur, wenn du es scannst oder ein Bild davon öffnest.
 
