@@ -108,6 +108,15 @@ describe('adding the lock', () => {
     await expect.poll(() => isOpen(page, '[role=dialog]')).toBe(false)
   })
 
+  it('cannot be cancelled once the entry is being changed', async () => {
+    await open('locking')
+    await click('Continue')
+    await expect.poll(() => page.eval(() => Array.from(document.querySelectorAll<HTMLButtonElement>('[role=dialog] [data-back]'), button => button.disabled))).toEqual([true, true])
+    await page.key('Escape')
+    expect(await isOpen(page, '[role=dialog]')).toBe(true)
+    expect(await events()).toEqual([])
+  })
+
   it('says that the lock is as weak as the master password', async () => {
     await lockWith('right')
     await expect.poll(() => text()).toContain('Your master password is easy to guess')

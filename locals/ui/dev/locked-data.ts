@@ -64,6 +64,7 @@ export interface State {
   hasPasskey?: boolean
   onlyKit?: 'normal' | 'strict'
   error?: string
+  isFinal?: boolean
   problem?: string
   result?: { unsealedCopies: number, copies: string[] }
   unreadable?: 'password'[]
@@ -85,6 +86,7 @@ export const lockedStates: Record<string, State> = {
   passkey: { shows: 'ask', hasPasskey: true },
   wrong: { shows: 'ask', hasPasskey: true, error: wrong },
   lock: { shows: 'lock' },
+  locking: { shows: 'lock', isFinal: true },
   lockFailed: { shows: 'lock', problem: full },
   copies: {
     shows: 'lock',

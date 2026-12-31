@@ -9,7 +9,7 @@ const emit = defineEmits<{
   /** The user wants to pick a version of this entry first. */
   versions: [entry: string]
 }>()
-const { question, working, wrong, failed, result } = locked
+const { question, working, changing, wrong, failed, result } = locked
 
 const shared = computed(() => question.value && {
   name: question.value.name,
@@ -17,6 +17,7 @@ const shared = computed(() => question.value && {
   hasPasskey: question.value.hasPasskey,
   canUseKit: question.value.canUseKit,
   isBusy: working.value,
+  isFinal: changing.value,
   error: wrong.value?.(),
   onPassword: locked.withPassword,
   onKit: locked.withKit,

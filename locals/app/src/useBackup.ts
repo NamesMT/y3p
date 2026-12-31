@@ -48,7 +48,7 @@ export type BackupStep
   /** `isCopying`: the page for the new vault that everything in it goes to. `kit`: what opened it, and its extra lock. */
     | { type: 'readOnly', preview: ReadOnlyPreview, isCopying: boolean, kit: 'normal' | 'strict' }
     | { type: 'copies', number: number, copies: EarlierCopyView[] }
-    | { type: 'compare', number: number, source: Source, kind: CopyKind, comparison: Comparison }
+    | { type: 'compare', number: number, source: Source, kind: CopyKind, comparison: Comparison, /** Keeps the key of the extra lock. */ owner: object }
     | { type: 'done', done: Done }
 
 /** What goes on when a vault is open. Without a source, that is the state of its backup. */
@@ -84,6 +84,9 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
   const isOpen = (number: number) => !!viewOf(number)?.open
   const tell = (number: number, text: (name: string) => string) => toastNamed(vaults, number, text)
 
+  /** Of the comparison that is open, or opens now */
+  let comparing = {}
+
   // Steps
 
   const { attempt, giveUp } = attempts(working, () => {
@@ -104,11 +107,14 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
     if (before && 'preview' in before && !(next && 'preview' in next && next.preview === before.preview))
       before.preview.cancel()
     // The extra lock was opened for the page as a whole.
-    if (before && (before.type === 'plain' || before.type === 'compare') && !(next?.type === before.type && next.number === before.number))
+    if (before?.type === 'compare' && !(next?.type === 'compare' && next.owner === before.owner))
+      locked.letGo(before.owner)
+    if (before?.type === 'plain' && !(next?.type === 'plain' && next.number === before.number))
       void vaults.closeAll(before.number).catch(() => {})
   }
   function leave(): void {
     giveUp()
+    locked.letGo(comparing)
     set(null)
   }
 
@@ -211,6 +217,7 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
           source: file,
           kind: 'backup',
           comparison: result.comparison,
+          owner: {},
         })
       case 'restore':
         set({
@@ -360,7 +367,7 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
   // Comparing
 
   /** Asks for the extra lock once, and then the page has it. */
-  const withLock = <T>(number: number, run: () => Promise<T>) => locked.withAll([number], { keeps: true }, run)
+  const withLock = <T>(number: number, owner: object, run: () => Promise<T>) => locked.withAll([number], { keeps: owner }, run)
 
   async function sourceOf(number: number, source: Source | 'newest'): Promise<Source> {
     if (source !== 'newest')
@@ -373,11 +380,15 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
   }
 
   async function compare(number: number, from: Source | 'newest', kind: CopyKind, why: CompareProblem | null = null): Promise<void> {
+    const before = step.value
+    const owner = comparing = before?.type === 'compare' && before.number === number
+      ? before.owner
+      : {}
     await attempt(async () => {
       const source = await sourceOf(number, from)
-      return { source, comparison: await withLock(number, () => vaults.run(number, 'compare', source)) }
+      return { source, comparison: await withLock(number, owner, () => vaults.run(number, 'compare', source)) }
     }, {
-      late: () => void vaults.closeAll(number).catch(() => {}),
+      late: () => locked.letGo(owner),
       done({ source, comparison }) {
         set({
           type: 'compare',
@@ -385,6 +396,7 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
           source,
           kind,
           comparison,
+          owner,
         })
         compareProblem.value = why
       },
@@ -400,9 +412,9 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
 
   async function bringBack(picks: ComparePick[]): Promise<void> {
     const now = step.value as CompareStep
-    const { number, source, comparison } = now
+    const { number, source, comparison, owner } = now
     const [only, ...more] = picks
-    await attempt(() => withLock(number, () => vaults.run(number, 'bringBack', source, comparison.save, picks)), {
+    await attempt(() => withLock(number, owner, () => vaults.run(number, 'bringBack', source, comparison.save, picks)), {
       done(unsealed) {
         set(null)
         tell(number, vault => t('compare.savedTo', { vault }))
@@ -440,7 +452,7 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
     const now = step.value as CompareStep
     const place = { id, key, side }
     try {
-      const value = await withLock(now.number, () => vaults.run(now.number, 'revealCopy', now.source, now.comparison.save, place))
+      const value = await withLock(now.number, now.owner, () => vaults.run(now.number, 'revealCopy', now.source, now.comparison.save, place))
       if (step.value !== now)
         return
       hide(place)

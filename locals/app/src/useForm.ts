@@ -13,6 +13,8 @@ export interface Editing {
   /** Another one for each form */
   key: number
   form: OpenForm
+  /** Keeps the key of an entry with the extra lock, until the form is gone. */
+  owner: object
   /** As it was when the form was opened. `null` for a new entry. */
   entry: EntryView | null
   /** Whether it is in the trash or erased now. */
@@ -59,7 +61,7 @@ function tell(error: unknown): void {
 }
 
 /** One form at a time, for a page that shows one vault. */
-export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { current, entries, use }: {
+export function useForm(forms: Forms, { withKey, letGo }: Pick<Locked, 'withKey' | 'letGo'>, { current, entries, use }: {
   current: Readonly<Ref<VaultView | null>>
   entries: Readonly<Ref<EntryView[]>>
   use: (number: number) => void
@@ -68,7 +70,9 @@ export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { cu
   const editing = computed(() => opened.value?.form.begin.value
     ? opened.value
     : null)
-  watch(editing, (now) => {
+  watch(editing, (now, before) => {
+    if (before)
+      letGo(before.owner)
     // With what was typed
     if (!now)
       opened.value = null
@@ -76,11 +80,12 @@ export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { cu
   let last = 0
   let isLeaving = false
 
-  function put(form: OpenForm, changes = form.begin.value?.changes ?? {}): void {
+  function put(form: OpenForm, owner = {}, changes = form.begin.value?.changes ?? {}): void {
     isLeaving = false
     const now: Editing = {
       key: ++last,
       form,
+      owner,
       entry: form.entry === null
         ? null
         : entries.value.find(({ id }) => id === form.entry) ?? erased(form),
@@ -95,10 +100,11 @@ export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { cu
   }
 
   let opening: Promise<void> | undefined
-  async function start(open: (vault: number) => Promise<OpenForm>): Promise<void> {
+  async function start(open: (vault: number, owner: object) => Promise<OpenForm>): Promise<void> {
     if (!await leave() || !current.value?.open)
       return
-    opening = open(current.value.number).then(form => put(form), tell).finally(() => opening = undefined)
+    const owner = {}
+    opening = open(current.value.number, owner).then(form => put(form, owner), tell).finally(() => opening = undefined)
     await opening
   }
 
@@ -171,8 +177,8 @@ export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { cu
     edit: entry => start(vault => forms.edit(vault, entry)),
     async openDraft(id) {
       const entry = drafts.value.find(draft => draft.id === id)?.entry
-      await start(vault => entry
-        ? withKey(vault, { entry, keeps: true }, () => forms.open(vault, id))
+      await start((vault, owner) => entry
+        ? withKey(vault, { entry, keeps: owner }, () => forms.open(vault, id))
         : forms.open(vault, id))
       await look()
     },
@@ -193,7 +199,7 @@ export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { cu
           return await next.discard()
         const { changes } = before
         next.change(changes)
-        put(next, changes)
+        put(next, {}, changes)
         use(number)
         await before.form.discard()
       }

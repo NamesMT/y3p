@@ -36,7 +36,7 @@ interface VersionsOfPage {
 }
 
 /** The earlier versions of one entry of the current vault. With the extra lock, the page has its key until it is closed. */
-export function useVersions(vaults: Vaults, { withKey, tell }: Pick<Locked, 'withKey' | 'tell'>, current: Readonly<Ref<VaultView | null>>, entries: Readonly<Ref<EntryView[]>>): VersionsOfPage {
+export function useVersions(vaults: Vaults, { withKey, letGo, tell }: Pick<Locked, 'withKey' | 'letGo' | 'tell'>, current: Readonly<Ref<VaultView | null>>, entries: Readonly<Ref<EntryView[]>>): VersionsOfPage {
   const id = ref<string | null>(null)
   const entry = computed(() => entries.value.find(entry => entry.id === id.value && entry.inTrashSince === null) ?? null)
   const fields = shallowRef<VersionsView[] | null>(null)
@@ -49,6 +49,8 @@ export function useVersions(vaults: Vaults, { withKey, tell }: Pick<Locked, 'wit
   let copies = 0
   let reads = 0
   let vault: number | null = null
+  /** Keeps the key: another one each time that the page is opened. */
+  let owner = {}
 
   function hide(): void {
     wanted = null
@@ -58,12 +60,11 @@ export function useVersions(vaults: Vaults, { withKey, tell }: Pick<Locked, 'wit
     reads++
     copies++
     hide()
-    if (id.value && vault !== null)
-      void vaults.closeEntry(vault, id.value).catch(() => {})
     id.value = null
     fields.value = null
     problem.value = null
     unread.value = null
+    letGo(owner)
   }
 
   // Before anything is drawn: a locked vault leaves nothing here.
@@ -74,7 +75,7 @@ export function useVersions(vaults: Vaults, { withKey, tell }: Pick<Locked, 'wit
 
   function withLock<T>(run: (vault: number, entry: string) => Promise<T>): Promise<T> {
     const [number, entry] = [vault!, id.value!]
-    return withKey(number, { entry, keeps: true }, () => run(number, entry))
+    return withKey(number, { entry, keeps: owner }, () => run(number, entry))
   }
 
   /** `asks`: only for what the user has just clicked */
@@ -195,6 +196,7 @@ export function useVersions(vaults: Vaults, { withKey, tell }: Pick<Locked, 'wit
     open(entry) {
       close()
       id.value = entry
+      owner = {}
       vault = current.value!.number
       void read()
     },

@@ -138,9 +138,6 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
     function close(): void {
       stopTimer()
       begin.value = null
-      // It may have needed the key of an entry with the extra lock.
-      if (entry !== null)
-        void vaults.closeEntry(vault, entry).catch(() => {})
       changes = {}
       start = null
       last = {

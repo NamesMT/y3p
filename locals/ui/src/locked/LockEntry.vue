@@ -20,6 +20,8 @@ const { name, result = null } = defineProps<{
   hasPasskey?: boolean
   canUseKit?: boolean
   isBusy?: boolean
+  /** What was given is right, and the entry is being changed: that can't be cancelled any more. */
+  isFinal?: boolean
   /** Why the last try failed. Nothing before each new one. */
   error?: string
   /**
@@ -76,7 +78,7 @@ watch(() => result, async (result) => {
 </script>
 
 <template>
-  <Dialog open :title="title" @update:open="result ? $emit('done') : $emit('cancel')">
+  <Dialog open :fixed="isFinal" :title="title" @update:open="result ? $emit('done') : $emit('cancel')">
     <template v-if="result">
       <Notice v-if="isWeak" warning :title="t('locked.weak')">
         {{ t('locked.weakAbout') }}
@@ -107,6 +109,7 @@ watch(() => result, async (result) => {
         :has-passkey="hasPasskey"
         :can-use-kit="canUseKit"
         :is-busy="isBusy"
+        :is-final="isFinal"
         :error="error"
         @password="usePassword"
         @kit="code => useOther(() => $emit('kit', code))"

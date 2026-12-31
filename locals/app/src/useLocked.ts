@@ -6,7 +6,7 @@ import type { FromPasskey, Typed } from './vault/protocol'
 import { t } from '@local/locales'
 import { addedText, removedText, toast, vaultName } from '@local/ui'
 import { toUtf8 } from '@y3p/core'
-import { onScopeDispose, ref, shallowRef } from 'vue'
+import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { triesText } from './page/backup/texts'
 import { askPasskey, hasPasskeys } from './passkey'
 import { toastOf } from './toast'
@@ -37,7 +37,10 @@ export interface Question {
 type About = Pick<Question, 'type' | 'entry' | 'name' | 'host' | 'count' | 'number'> & Partial<Question>
 
 /** A key in the vault worker, from the moment when the user gives what opens it */
-export interface Key {
+interface Key {
+  id: string
+  /** The vault, or `null` for a backup that is only shown */
+  number: number | null
   open: (given: Typed | FromPasskey) => Promise<UnlockAnswer>
   close: () => Promise<unknown>
   /** Comes when nobody can use it any more */
@@ -48,8 +51,8 @@ export interface ForEntry {
   entry: string
   /** The address of the page, if a secret is filled there */
   host?: string
-  /** For a form, or a page about the entry: whoever asks closes the key, unless `run` fails. */
-  keeps?: boolean
+  /** A form or a page that keeps the key until `letGo` */
+  keeps?: object
 }
 
 /** In milliseconds */
@@ -78,6 +81,8 @@ async function focused(): Promise<void> {
 export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'passkey' | 'run' | 'openEntry' | 'closeEntry' | 'openAll' | 'closeAll' | 'holdsAll'>) {
   const question = shallowRef<Question | null>(null)
   const working = ref(false)
+  /** The answer was right, and the entry is being changed: nobody can cancel that any more. */
+  const changing = ref(false)
   /** Why what the user gave did not open it. A function, so that it follows the language. */
   const wrong = shallowRef<() => string>()
   /** Why the rest did not work, although it was right */
@@ -86,7 +91,7 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
   const result = shallowRef<Unsealed | null>(null)
 
   let turn = 0
-  let asked: { key: Key, use?: () => Promise<void>, end: (isRight: boolean) => void } | null = null
+  let asked: { key: Key, owner?: object, use?: () => Promise<void>, end: (isRight: boolean) => void } | null = null
   let passkey: Passkey | null = null
   /** Ends the question of the browser. */
   let asking = new AbortController()
@@ -98,18 +103,53 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
     asked = null
     asking.abort()
     question.value = null
-    working.value = false
+    working.value = changing.value = false
     wrong.value = failed.value = undefined
     result.value = null
     before?.end(isRight)
   }
   onScopeDispose(end)
 
+  /** By key: the forms, pages and actions that need it. It goes with the last of them. */
+  const holdings = new Map<string, { key: Key, owners: Set<object>, isOpen: boolean }>()
+  function take(key: Key, owner: object): void {
+    const holding = holdings.get(key.id) ?? {
+      key,
+      owners: new Set(),
+      isOpen: false,
+    }
+    holding.owners.add(owner)
+    holdings.set(key.id, holding)
+  }
+  function letGo(owner: object): void {
+    for (const [id, { key, owners, isOpen }] of [...holdings]) {
+      if (!owners.delete(owner) || owners.size)
+        continue
+      holdings.delete(id)
+      if (isOpen)
+        void key.close().catch(() => {})
+    }
+    if (asked?.owner === owner)
+      end()
+  }
+  /** One that nobody holds */
+  async function closeUnheld(key: Key): Promise<void> {
+    if (!holdings.get(key.id)?.isOpen)
+      await key.close().catch(() => {})
+  }
+  // A locked vault has no keys, and the forms and pages of it are gone.
+  watch(vaults.views, (views) => {
+    for (const [id, { key }] of [...holdings]) {
+      if (key.number !== null && !views.some(({ number, open }) => number === key.number && open))
+        holdings.delete(id)
+    }
+  }, { flush: 'sync' })
+
   const find = (number: number, entry: string) => vaults.entries(number).value.find(({ id }) => id === entry)
   const nameIn = (number: number, entry: string) => find(number, entry)?.name ?? ''
 
-  /** Resolves when the key is there. `use` runs before that, while the question still stands. */
-  async function ask(about: About, key: Key, use?: () => Promise<void>): Promise<void> {
+  /** Resolves when the key is there. `use` runs before that, while the question still stands. It ends if its `owner` lets go. */
+  async function ask(about: About, key: Key, { owner, use }: { owner?: object, use?: () => Promise<void> } = {}): Promise<void> {
     end()
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     const { number } = about
@@ -118,6 +158,7 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
       : untilLocked(vaults, number)
     const mine = asked = {
       key,
+      owner,
       use,
       end(isRight: boolean) {
         stop.abort()
@@ -186,9 +227,14 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
           : triesText(answered))
       }
       if (asked !== mine)
-        return void await mine.key.close().catch(() => {})
-      if (!mine.use)
+        return await closeUnheld(mine.key)
+      if (!mine.use) {
+        const holding = holdings.get(mine.key.id)
+        if (holding)
+          holding.isOpen = true
         return end(true)
+      }
+      changing.value = true
       try {
         await mine.use()
       }
@@ -197,33 +243,45 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
           failed.value = () => errorText(codeOf(error))
       }
       finally {
-        await mine.key.close().catch(() => {})
+        await closeUnheld(mine.key)
       }
     }
     catch (error) {
+      // The worker can have it all the same.
+      await closeUnheld(mine.key)
       say(() => unlockText(codeOf(error), how))
     }
     finally {
       resolve()
       if (asked === mine)
-        working.value = false
+        working.value = changing.value = false
     }
   }
 
   const keyOf = (number: number, entry: string): Key => ({
+    id: `${number}/${entry}`,
+    number,
     open: given => vaults.openEntry(number, entry, given),
     close: () => vaults.closeEntry(number, entry),
   })
 
-  /** `asks` gives `false` if there is nothing to ask for. */
-  async function opened<T>(run: () => Promise<T>, asks: () => Promise<boolean>, close: () => void, { keeps = false, asksFirst = false } = {}): Promise<T> {
-    let hasAsked = false
+  /** `missing` gives what to ask for after `run` threw `Locked`. */
+  async function opened<T>(run: () => Promise<T>, keys: Key[], about: (key: Key) => About, { keeps, asksFirst = false, missing = () => keys }: { keeps?: object, asksFirst?: boolean, missing?: () => Key[] } = {}): Promise<T> {
+    const owner = keeps ?? {}
+    const isNew = !keys.some(({ id }) => holdings.get(id)?.owners.has(owner))
     let isDone = false
-    try {
-      if (asksFirst) {
-        hasAsked = true
-        await asks()
+    keys.forEach(key => take(key, owner))
+    async function askFor(keys: Key[]): Promise<void> {
+      for (const key of keys) {
+        // It let go meanwhile, or the vault is locked.
+        if (!holdings.get(key.id)?.owners.has(owner))
+          throw new VaultError('GivenUp')
+        await ask(about(key), key, { owner })
       }
+    }
+    try {
+      if (asksFirst)
+        await askFor(missing())
       for (;;) {
         try {
           const given = await run()
@@ -231,97 +289,99 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
           return given
         }
         catch (error) {
-          if (codeOf(error) !== 'Locked')
+          const needed = codeOf(error) === 'Locked'
+            ? missing()
+            : []
+          if (!needed.length)
             throw error
-          hasAsked = true
-          if (!await asks())
-            throw error
+          await askFor(needed)
         }
       }
     }
     finally {
-      if (hasAsked && !(keeps && isDone))
-        close()
+      if (!keeps || (isNew && !isDone))
+        letGo(owner)
     }
   }
 
   return {
     question,
     working,
+    changing,
     wrong,
     failed,
     result,
 
-    /** Runs it, and if it throws `Locked`, once more with the key of this entry, which goes right after it. */
-    withKey: <T>(number: number, { entry, host, keeps }: ForEntry, run: () => Promise<T>): Promise<T> => {
-      const key = keyOf(number, entry)
-      return opened(run, async () => {
-        await ask({
-          type: 'ask',
-          entry,
-          name: nameIn(number, entry),
-          host,
-          number,
-        }, key)
-        return true
-      }, () => void key.close().catch(() => {}), { keeps })
-    },
+    /**
+     * Runs it, and if it throws `Locked`, once more with the key of this entry. That goes right after it, or with the last
+     * one that `keeps` it. Whoever got nothing the first time keeps nothing.
+     */
+    withKey: <T>(number: number, { entry, host, keeps }: ForEntry, run: () => Promise<T>): Promise<T> => opened(run, [
+      keyOf(number, entry),
+    ], () => ({
+      type: 'ask',
+      entry,
+      name: nameIn(number, entry),
+      host,
+      number,
+    }), { keeps }),
 
     /**
      * The same for something that needs the keys of all entries of these vaults. `entry`, of the first one: if it is about
      * one only. `asksFirst`: it takes long, and needs the keys for everything that is locked.
      */
-    withAll<T>(numbers: number[], { entry, keeps, asksFirst }: { entry?: string, keeps?: boolean, asksFirst?: boolean }, run: () => Promise<T>): Promise<T> {
+    withAll<T>(numbers: number[], { entry, keeps, asksFirst }: { entry?: string, keeps?: object, asksFirst?: boolean }, run: () => Promise<T>): Promise<T> {
       const countIn = (number: number) => vaults.entries(number).value.filter(({ locked, sealed }) => locked || sealed.length).length
-      return opened(run, async () => {
-        const missing = numbers.filter(number => !vaults.holdsAll(number))
-        for (const number of missing) {
-          await ask({
-            type: 'ask',
-            entry: entry ?? null,
-            name: entry
-              ? nameIn(numbers[0]!, entry)
-              : '',
-            // Also only an earlier version can have it, or the other side of a comparison.
-            count: entry
-              ? undefined
-              : Math.max(1, countIn(number)),
-            number,
-          }, {
-            open: given => vaults.openAll(number, given),
-            close: () => vaults.closeAll(number),
-          })
-        }
-        return missing.length > 0
-      }, () => numbers.forEach(number => void vaults.closeAll(number).catch(() => {})), {
+      const keys = numbers.map((number): Key => ({
+        id: String(number),
+        number,
+        open: given => vaults.openAll(number, given),
+        close: () => vaults.closeAll(number),
+      }))
+      return opened(run, keys, ({ number }) => ({
+        type: 'ask',
+        entry: entry ?? null,
+        name: entry
+          ? nameIn(numbers[0]!, entry)
+          : '',
+        // Also only an earlier version can have it, or the other side of a comparison.
+        count: entry
+          ? undefined
+          : Math.max(1, countIn(number!)),
+        number,
+      }), {
         keeps,
         asksFirst: asksFirst && numbers.some(countIn),
+        missing: () => keys.filter(({ number }) => !vaults.holdsAll(number!)),
       })
     },
 
     /** For a backup that is only shown: with its kit. */
     withBackup: <T>(preview: ReadOnlyPreview, onlyKit: 'normal' | 'strict', entry: string | null, run: () => Promise<T>): Promise<T> => {
       const { entries, vault, signal } = preview
-      const close = () => preview.closeBackupLock()
-      return opened(run, async () => {
-        await ask({
-          type: 'ask',
-          entry,
-          name: entries.find(({ id }) => id === entry)?.name ?? '',
-          count: entry === null
-            ? Math.max(1, entries.filter(({ locked, sealed }) => locked || sealed.length).length)
-            : undefined,
+      return opened(run, [
+        {
+          id: 'backup',
           number: null,
-          vaultName: vault,
-          onlyKit,
-        }, {
           open: given => preview.openBackupLock(given as Typed),
-          close,
+          close: () => preview.closeBackupLock(),
           signal,
-        })
-        return true
-      }, () => void close().catch(() => {}))
+        },
+      ], () => ({
+        type: 'ask',
+        entry,
+        name: entries.find(({ id }) => id === entry)?.name ?? '',
+        count: entry === null
+          ? Math.max(1, entries.filter(({ locked, sealed }) => locked || sealed.length).length)
+          : undefined,
+        number: null,
+        vaultName: vault,
+        onlyKit,
+      }))
     },
+
+    /** This form or page is gone, or needs no key any more. If it is asking for one, the question goes too. */
+    letGo,
 
     /** Puts the extra lock on an entry. */
     lock(number: number, entry: string): void {
@@ -330,11 +390,13 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
         entry,
         name: nameIn(number, entry),
         number,
-      }, keyOf(number, entry), async () => {
-        const mine = asked
-        const made = await vaults.run(number, 'lockEntry', entry)
-        if (asked === mine)
-          result.value = made
+      }, keyOf(number, entry), {
+        async use() {
+          const mine = asked
+          const made = await vaults.run(number, 'lockEntry', entry)
+          if (asked === mine)
+            result.value = made
+        },
       }).catch(() => {})
     },
 
@@ -361,12 +423,14 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
         entry,
         name,
         number,
-      }, keyOf(number, entry), async () => {
-        const mine = asked
-        await vaults.run(number, 'unlockEntry', entry)
-        if (asked === mine)
-          end(true)
-        toastOf(vaults, [number], removedText(name))
+      }, keyOf(number, entry), {
+        async use() {
+          const mine = asked
+          await vaults.run(number, 'unlockEntry', entry)
+          if (asked === mine)
+            end(true)
+          toastOf(vaults, [number], removedText(name))
+        },
       }).catch(() => {})
     },
 
@@ -385,6 +449,8 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
           : '',
         number,
       }, {
+        id: '',
+        number,
         open: () => Promise.reject(new VaultError('Unknown')),
         close: () => Promise.resolve(),
       }).catch(() => {})
@@ -441,7 +507,10 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
         ? secret
         : { passkey: secret }
     }),
-    giveUp: () => end(),
+    giveUp(): void {
+      if (!changing.value)
+        end()
+    },
   }
 }
 

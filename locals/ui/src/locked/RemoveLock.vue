@@ -16,6 +16,8 @@ const { name } = defineProps<{
   hasPasskey?: boolean
   canUseKit?: boolean
   isBusy?: boolean
+  /** What was given is right, and the entry is being changed: that can't be cancelled any more. */
+  isFinal?: boolean
   /** Why the last try failed. Nothing before each new one. */
   error?: string
   /** Why the lock is still there although `error` is empty */
@@ -37,7 +39,7 @@ const title = computed(() => name
 </script>
 
 <template>
-  <Dialog open :title="title" :description="t(hasConflict ? 'locked.removeConflict' : 'locked.removeAbout')" @update:open="$emit('cancel')">
+  <Dialog open :fixed="isFinal" :title="title" :description="t(hasConflict ? 'locked.removeConflict' : 'locked.removeAbout')" @update:open="$emit('cancel')">
     <Problem :title="t('locked.notRemoved')" :text="problem" />
     <OwnerForm
       v-if="!hasConflict"
@@ -46,6 +48,7 @@ const title = computed(() => name
       :has-passkey="hasPasskey"
       :can-use-kit="canUseKit"
       :is-busy="isBusy"
+      :is-final="isFinal"
       :error="error"
       @password="password => $emit('password', password)"
       @kit="code => $emit('kit', code)"

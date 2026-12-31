@@ -1,8 +1,10 @@
-import type { VaultView } from '@local/ui'
+import type { EntryView, VaultView } from '@local/ui'
+import type { Ref } from 'vue'
 import type { UnlockAnswer, Vaults } from './vault/client-types'
 import { expect, it, vi } from 'vitest'
-import { effectScope, nextTick, ref } from 'vue'
+import { computed, effectScope, nextTick, ref } from 'vue'
 import { useLocked } from './useLocked'
+import { useVersions } from './useVersions'
 import { codeOf, VaultError } from './vault/protocol'
 
 const toasts: string[] = []
@@ -46,6 +48,7 @@ function setUp() {
       {
         id: 'aa',
         name: 'Bank',
+        inTrashSince: null,
         locked: true,
         sealed: ['password'],
         conflicts: [],
@@ -117,16 +120,18 @@ it('asks only if a key is missing, and drops it after the action', async () => {
 it('leaves the key to a form, unless the action fails', async () => {
   const { locked, held, needs } = setUp()
   const run = needs('1/aa')
-  const running = locked.withKey(1, { entry: 'aa', keeps: true }, run)
+  const form = {}
+  const running = locked.withKey(1, { entry: 'aa', keeps: form }, run)
   await vi.waitFor(() => expect(locked.question.value).not.toBeNull())
   await locked.withPassword(RIGHT)
   await running
   expect(held).toContain('1/aa')
   await locked.withKey(1, { entry: 'aa' }, run)
   expect(held).toContain('1/aa')
-  held.clear()
+  locked.letGo(form)
+  expect(held.size).toBe(0)
 
-  const failing = locked.withKey(1, { entry: 'aa', keeps: true }, async () => {
+  const failing = locked.withKey(1, { entry: 'aa', keeps: {} }, async () => {
     await run()
     throw new VaultError('Busy')
   })
@@ -134,6 +139,76 @@ it('leaves the key to a form, unless the action fails', async () => {
   await locked.withPassword(RIGHT)
   expect(await codeIn(failing)).toBe('Busy')
   expect(held.size).toBe(0)
+})
+
+it('keeps a key until the last form or page lets go', async () => {
+  const { locked, held, needs } = setUp()
+  const run = needs('1/aa')
+  const [versions, form] = [{}, {}]
+  const running = locked.withKey(1, { entry: 'aa', keeps: versions }, run)
+  await vi.waitFor(() => expect(locked.question.value).not.toBeNull())
+  await locked.withPassword(RIGHT)
+  await running
+  // A draft of the same entry opens without a question, and then the versions close.
+  await locked.withKey(1, { entry: 'aa', keeps: form }, run)
+  locked.letGo(versions)
+  expect(held).toContain('1/aa')
+  locked.letGo(form)
+  expect(held.size).toBe(0)
+})
+
+it('ends the question of a page that closes, and nobody has its key', async () => {
+  const { locked, vaults, views, held, needs } = setUp()
+  const versions = useVersions({
+    ...vaults,
+    run: needs('1/aa'),
+  } as unknown as Vaults, locked, computed(() => views.value[0]!), vaults.entries() as unknown as Ref<EntryView[]>)
+  versions.open('aa')
+  await vi.waitFor(() => expect(locked.question.value).not.toBeNull())
+  versions.close()
+  expect(locked.question.value).toBeNull()
+
+  // Also while the answer is being checked.
+  versions.open('aa')
+  await vi.waitFor(() => expect(locked.question.value).not.toBeNull())
+  const trying = locked.withPassword(RIGHT)
+  versions.close()
+  await trying
+  expect(held.size).toBe(0)
+})
+
+it('has no key left if the worker opened it, but the answer failed', async () => {
+  const { locked, vaults, held } = setUp()
+  vaults.openEntry.mockImplementationOnce(async (number, entry) => {
+    held.add(`${number}/${entry}`)
+    throw new VaultError('Unknown')
+  })
+  locked.lock(1, 'aa')
+  await vi.waitFor(() => expect(locked.question.value).not.toBeNull())
+  await locked.withPassword(RIGHT)
+  expect(locked.wrong.value).toBeDefined()
+  expect(held.size).toBe(0)
+})
+
+it('cannot be cancelled once the entry is being locked', async () => {
+  const { locked, vaults } = setUp()
+  const { promise, resolve } = Promise.withResolvers<void>()
+  vaults.run.mockImplementationOnce(async () => {
+    await promise
+    return { unsealedCopies: 1, copies: [] }
+  })
+  locked.lock(1, 'aa')
+  await vi.waitFor(() => expect(locked.question.value).not.toBeNull())
+  const trying = locked.withPassword(RIGHT)
+  await vi.waitFor(() => expect(vaults.run).toHaveBeenCalled())
+  expect(locked.changing.value).toBe(true)
+  locked.giveUp()
+  resolve()
+  await trying
+  expect(locked.result.value).toEqual({ unsealedCopies: 1, copies: [] })
+  expect(locked.changing.value).toBe(false)
+  locked.giveUp()
+  expect(locked.question.value).toBeNull()
 })
 
 it('asks for each vault', async () => {

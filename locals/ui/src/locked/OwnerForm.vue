@@ -16,6 +16,8 @@ const { isBusy = false, onlyKit, error } = defineProps<{
   /** Nothing else opens it. A strict kit needs the master password too. */
   onlyKit?: 'normal' | 'strict'
   isBusy?: boolean
+  /** What was given is right, and the entry is being changed: that can't be cancelled any more. */
+  isFinal?: boolean
   /** Why the last try failed. Nothing before each new one. */
   error?: string
 }>()
@@ -125,7 +127,7 @@ function usePasskey() {
         {{ submit }}
       </Button>
       <!-- Also while it is busy: the browser may still ask for the passkey. -->
-      <Button kind="quiet" data-back @click="$emit('cancel')">
+      <Button kind="quiet" data-back :disabled="isFinal" @click="$emit('cancel')">
         {{ t('common.cancel') }}
       </Button>
     </div>

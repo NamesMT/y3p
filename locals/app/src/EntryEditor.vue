@@ -33,7 +33,7 @@ defineEmits<{
   camera: [number: number]
 }>()
 
-const { form, entry, changes: before } = editing
+const { form, entry, owner, changes: before } = editing
 const { values } = form.begin.value!
 const { isSaving, isKept } = form
 
@@ -57,7 +57,7 @@ let given: FormChanges = {}
 function withLock<T>(run: () => Promise<T>): Promise<T> {
   return form.entry === null
     ? run()
-    : locked.withKey(form.vault, { entry: form.entry, keeps: true }, run)
+    : locked.withKey(form.vault, { entry: form.entry, keeps: owner }, run)
 }
 
 async function finish(save: () => Promise<FormResult>, asNew = false) {

@@ -10,7 +10,7 @@ import ToastHost from './ToastHost.vue'
  * Escape, the X and a click beside it all only ask to close it, with `update:open`. The focus starts on the
  * first control, and goes back to where it was.
  */
-defineProps<{ title: string, description?: string }>()
+defineProps<{ title: string, description?: string, /** Nothing closes it now. */ fixed?: boolean }>()
 const open = defineModel<boolean>('open', { required: true })
 
 let before: Element | null = null
@@ -29,7 +29,7 @@ function returnFocus() {
 </script>
 
 <template>
-  <DialogRoot v-model:open="open">
+  <DialogRoot :open="open" @update:open="now => fixed || (open = now)">
     <DialogPortal>
       <DialogOverlay class="fixed inset-0 z-50 bg-black/50 data-[state=closed]:animate-hide data-[state=open]:animate-show" />
       <DialogContent
@@ -51,7 +51,7 @@ function returnFocus() {
             <slot name="actions" />
           </div>
           <DialogClose as-child>
-            <IconButton :label="t('common.close')" data-back class="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground">
+            <IconButton :label="t('common.close')" :disabled="fixed" data-back class="absolute right-2.5 top-2.5 text-muted-foreground hover:text-foreground">
               <X />
             </IconButton>
           </DialogClose>

@@ -121,7 +121,8 @@ const values = {
         :name="entry.name"
         vault-name="Personal"
         can-use-kit
-        :is-busy="isBusy"
+        :is-busy="isBusy || state.isFinal"
+        :is-final="state.isFinal"
         :error="error"
         :problem="problem"
         :result="result"
