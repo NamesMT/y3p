@@ -21,7 +21,7 @@ y3p는 양식을 절대 제출하지 않아요. 웹사이트의 버튼은 직접
 
 **마우스 오른쪽 버튼을 쓰려면** 먼저 **설정 → 자동 입력 → 마우스 오른쪽 버튼 메뉴로 입력**을 켜 두세요.
 
-**Windows에서는** Alt+Shift로 키보드 언어가 바뀔 수도 있어요. `chrome://extensions/shortcuts`에서 다른 키를 선택하세요.
+**Windows에서는** Alt+Shift로 키보드 언어가 바뀔 수도 있어요. `chrome://extensions/shortcuts`에서 다른 키를 선택하세요. Firefox에서는 [여기](./firefox.md#differences)를 보세요.
 
 ### 새 웹사이트에서 {#new-website}
 

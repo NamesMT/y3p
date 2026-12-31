@@ -21,7 +21,7 @@ y3p n’envoie jamais de formulaire : cliquez vous-même sur le bouton du site 
 
 **Pour le bouton droit de la souris**, activez d’abord **Paramètres → Remplissage → Remplir depuis le menu du clic droit**.
 
-**Sous Windows**, Alt+Maj peut aussi changer la langue du clavier. Choisissez d’autres touches sur `chrome://extensions/shortcuts`.
+**Sous Windows**, Alt+Maj peut aussi changer la langue du clavier. Choisissez d’autres touches sur `chrome://extensions/shortcuts`. Dans Firefox, voyez [ici](./firefox.md#differences).
 
 ### Sur un nouveau site web {#new-website}
 

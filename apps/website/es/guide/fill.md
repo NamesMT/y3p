@@ -21,7 +21,7 @@ y3p nunca envía un formulario: pulsa tú el botón del sitio web.
 
 **Para el botón derecho del ratón**, activa primero **Configuración → Rellenar → Rellenar desde el menú del clic derecho**.
 
-**En Windows**, Alt+Mayús también puede cambiar el idioma del teclado. Elige otras teclas en `chrome://extensions/shortcuts`.
+**En Windows**, Alt+Mayús también puede cambiar el idioma del teclado. Elige otras teclas en `chrome://extensions/shortcuts`. En Firefox, mira [aquí](./firefox.md#differences).
 
 ### En un sitio web nuevo {#new-website}
 

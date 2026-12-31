@@ -4,8 +4,10 @@
 
 | 应用 | 适用对象 |
 |---|---|
-| **Chrome 扩展程序** | 电脑上的 Chrome 157 或更高版本。只有它能[填充网站](./fill.md)，而且保险库在那里被 Chrome 删除的可能性更小。[从文件夹加载](#load-it-from-a-folder) |
+| **Chrome 扩展程序** | 电脑上的 Chrome 157 或更高版本。它能[填充网站](./fill.md)，而且保险库在那里被 Chrome 删除的可能性更小。[从文件夹加载](#load-it-from-a-folder) |
 | **网页应用** | 手机、Firefox 和 Safari，或无法安装扩展程序时使用。在 iPhone、iPad 或 Mac 上的 Safari 中，请**先**安装再创建保险库。[安装网页应用](./web.md#install) |
+
+**在电脑上使用 Firefox？** 也有适用于它的扩展程序：[在 Firefox 中使用 y3p](./firefox.md)说明了目前的进展和不同之处。
 
 **已经有保险库了吗？** 先获取应用，然后在首页选择：
 

@@ -4,8 +4,10 @@
 
 | App | Para quem é |
 |---|---|
-| **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Só ela consegue [preencher sites](./fill.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
+| **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Ela consegue [preencher sites](./fill.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
 | **App web** | Celulares, Firefox e Safari, ou se você não puder instalar a extensão. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
+
+**Firefox no computador?** Também existe uma extensão para ele: [y3p no Firefox](./firefox.md) diz em que ponto ela está e o que muda.
 
 **Já tem um cofre?** Baixe o app primeiro. Depois, na primeira página dele, escolha:
 

@@ -21,7 +21,7 @@ y3p 绝不会提交表单：请自己点击网站的按钮。
 
 **使用鼠标右键前，** 请先开启**设置 → 填充 → 通过右键菜单填充**。
 
-**在 Windows 上，** Alt+Shift 也可能会切换键盘语言。请在 `chrome://extensions/shortcuts` 设置其他快捷键。
+**在 Windows 上，** Alt+Shift 也可能会切换键盘语言。请在 `chrome://extensions/shortcuts` 设置其他快捷键。在 Firefox 中，请看[这里](./firefox.md#differences)。
 
 ### 在新网站上 {#new-website}
 

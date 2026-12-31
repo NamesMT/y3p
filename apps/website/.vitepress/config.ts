@@ -9,6 +9,8 @@ import { defineConfig } from 'vitepress'
 const root = path.resolve(import.meta.dirname, '../../..')
 const REPOSITORY = 'https://github.com/NamesMT/y3p'
 const site = 'https://y3p.app'
+/** The page of y3p on addons.mozilla.org. While it is empty, the guide says that the extension is not there yet. */
+const FIREFOX_STORE = ''
 
 type Texts = Record<`site.${string}`, string>
 
@@ -101,6 +103,10 @@ function localeOf(code: Language): LocaleConfig<DefaultTheme.Config>[string] {
             {
               text: t('webApp'),
               link: `${at}guide/web`,
+            },
+            {
+              text: t('firefox'),
+              link: `${at}guide/firefox`,
             },
             {
               text: t('backup'),
@@ -332,6 +338,7 @@ export default defineConfig({
   ])),
   transformPageData(page) {
     const code = codeOf(page.relativePath)
+    page.frontmatter.firefoxStore = FIREFOX_STORE || undefined
     if (page.frontmatter.layout === 'page') {
       page.frontmatter.texts = {
         ...textsOf(code),

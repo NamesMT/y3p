@@ -21,7 +21,7 @@ y3p がフォームを送信することはありません。ウェブサイト�
 
 **マウスの右ボタンで使う場合は、** 先に**設定 → 入力 → 右クリックメニューから入力**をオンにしてください。
 
-**Windows では、** Alt+Shift でキーボードの言語が切り替わることがあります。`chrome://extensions/shortcuts` で別のキーを選んでください。
+**Windows では、** Alt+Shift でキーボードの言語が切り替わることがあります。`chrome://extensions/shortcuts` で別のキーを選んでください。Firefox の場合は[こちら](./firefox.md#differences)をご覧ください。
 
 ### 新しいウェブサイトの場合 {#new-website}
 

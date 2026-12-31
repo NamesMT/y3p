@@ -21,7 +21,7 @@ y3p sendet nie ein Formular ab: Klicke selbst auf die Schaltfläche der Website.
 
 **Für die rechte Maustaste** schalte zuerst **Einstellungen → Ausfüllen → Über das Kontextmenü ausfüllen** ein.
 
-**Unter Windows** kann Alt+Umschalt auch die Tastatursprache wechseln. Wähle unter `chrome://extensions/shortcuts` andere Tasten.
+**Unter Windows** kann Alt+Umschalt auch die Tastatursprache wechseln. Wähle unter `chrome://extensions/shortcuts` andere Tasten. Für Firefox steht es [hier](./firefox.md#differences).
 
 ### Auf einer neuen Website {#new-website}
 

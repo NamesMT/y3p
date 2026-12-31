@@ -4,8 +4,10 @@
 
 | App | Who it is for |
 |---|---|
-| **Chrome extension** | Chrome 157 or later on a computer. Only it can [fill in websites](./fill.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
+| **Chrome extension** | Chrome 157 or later on a computer. It can [fill in websites](./fill.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
 | **Web app** | Phones, Firefox and Safari, or if you can’t install the extension. On an iPhone or iPad, or in Safari on a Mac, install it **before** you make a vault. [Install the web app](./web.md#install) |
+
+**Firefox on a computer?** There is an extension for it too: [y3p in Firefox](./firefox.md) says how far it is, and what is different.
 
 **Do you have a vault already?** Get the app first. Then, on its first page, choose:
 

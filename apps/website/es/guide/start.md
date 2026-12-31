@@ -4,8 +4,10 @@
 
 | App | Para quién es |
 |---|---|
-| **Extensión de Chrome** | Chrome 157 o posterior en un equipo. Solo ella puede [rellenar sitios web](./fill.md), y es menos probable que Chrome elimine tu bóveda ahí. [Cargarla desde una carpeta](#load-it-from-a-folder) |
+| **Extensión de Chrome** | Chrome 157 o posterior en un equipo. Puede [rellenar sitios web](./fill.md), y es menos probable que Chrome elimine tu bóveda ahí. [Cargarla desde una carpeta](#load-it-from-a-folder) |
 | **App web** | Teléfonos, Firefox y Safari, o si no puedes instalar la extensión. En un iPhone o iPad, o en Safari en un Mac, instálala **antes** de crear una bóveda. [Instalar la app web](./web.md#install) |
+
+**¿Firefox en un equipo?** También hay una extensión para él: [y3p en Firefox](./firefox.md) explica en qué punto está y qué cambia.
 
 **¿Ya tienes una bóveda?** Consigue primero la app. Luego, en su primera página, elige:
 

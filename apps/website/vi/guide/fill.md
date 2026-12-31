@@ -21,7 +21,7 @@ y3p không bao giờ gửi biểu mẫu: hãy tự nhấn nút trên trang web.
 
 **Với nút chuột phải**, trước tiên hãy bật **Cài đặt → Điền vào trang web → Điền từ trình đơn chuột phải**.
 
-**Trên Windows**, Alt+Shift cũng có thể đổi ngôn ngữ bàn phím. Hãy chọn phím khác tại `chrome://extensions/shortcuts`.
+**Trên Windows**, Alt+Shift cũng có thể đổi ngôn ngữ bàn phím. Hãy chọn phím khác tại `chrome://extensions/shortcuts`. Với Firefox, hãy xem [tại đây](./firefox.md#differences).
 
 ### Trên trang web mới {#new-website}
 

@@ -21,7 +21,7 @@ O y3p nunca envia um formulário: clique você mesmo no botão do site.
 
 **Para o botão direito do mouse**, ative primeiro **Configurações → Preenchimento → Preencher pelo menu do botão direito**.
 
-**No Windows**, Alt+Shift também pode mudar o idioma do teclado. Escolha outras teclas em `chrome://extensions/shortcuts`.
+**No Windows**, Alt+Shift também pode mudar o idioma do teclado. Escolha outras teclas em `chrome://extensions/shortcuts`. No Firefox, veja [aqui](./firefox.md#differences).
 
 ### Em um site novo {#new-website}
 

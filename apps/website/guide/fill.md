@@ -21,7 +21,7 @@ y3p never sends a form: press the button of the website yourself.
 
 **For the right mouse button**, first turn on **Settings → Filling → Fill from the right-click menu**.
 
-**On Windows**, Alt+Shift can also change the keyboard language. Choose other keys at `chrome://extensions/shortcuts`.
+**On Windows**, Alt+Shift can also change the keyboard language. Choose other keys at `chrome://extensions/shortcuts`. In Firefox, look [here](./firefox.md#differences).
 
 ### On a new website {#new-website}
 
