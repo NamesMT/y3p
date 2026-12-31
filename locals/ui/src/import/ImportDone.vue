@@ -8,7 +8,7 @@ import { speak } from '../lib/speak'
 import { sentences } from '../lib/texts'
 import { Button, Notice } from '../parts'
 import MissingParts from './MissingParts.vue'
-import { hasOthers, missingParts, nameOf, statusText, withoutText } from './texts'
+import { hasOthers, kindText, missingParts, nameOf, statusText, withoutText } from './texts'
 import UnreadColumns from './UnreadColumns.vue'
 
 /** After saving. It speaks of deleting the old file only when a backup has the new codes. */
@@ -51,36 +51,40 @@ const openTexts = {
   password: 'import.openPasswords',
   token: 'import.openTokens',
 } as const
+/** What the file has of an entry and the vault does not, also if the entry was there before */
+function lostOf(row: ImportRow): string {
+  const isHere = isAdded.value.has(row.index)
+  return isHere || row.already === 'same' || row.already === 'repeated'
+    ? withoutText(row, isHere)
+    : ''
+}
+function statusOf(row: ImportRow): string {
+  if (isAdded.value.has(row.index))
+    return ''
+  return !row.trashed && !row.archived && (row.already === 'no' || row.already === 'sameName')
+    ? t('import.youLeftOut')
+    : statusText(row)
+}
 const left = computed(() => rows.flatMap((row) => {
-  if (!isAdded.value.has(row.index)) {
-    const why = !row.trashed && (row.already === 'no' || row.already === 'sameName')
-      ? t('import.youLeftOut')
-      : statusText(row)
-    return [
-      {
-        index: row.index,
-        name: nameOf(row),
-        account: row.account,
-        why,
-      },
-    ]
-  }
-  const without = withoutText(row, true)
-  return without
+  const why = [
+    statusOf(row),
+    lostOf(row),
+  ].filter(Boolean).join(' · ')
+  return why
     ? [
         {
           index: row.index,
           name: nameOf(row),
+          kind: hasOthers(rows) && kindText(row),
           account: row.account,
-          why: without,
+          why,
         },
       ]
     : []
 }))
 /** Whether the old file or the pictures may be the only copy of something */
-const isPartial = computed(() => !!(parts && missingParts(parts)) || unread.length > 0 || rows.some(row => isAdded.value.has(row.index)
-  ? withoutText(row, true)
-  : row.differs.length || (row.already !== 'same' && row.already !== 'repeated')))
+const isPartial = computed(() => !!(parts && missingParts(parts)) || unread.length > 0 || rows.some(row => lostOf(row)
+  || (!isAdded.value.has(row.index) && (row.differs.length || (row.already !== 'same' && row.already !== 'repeated')))))
 const showsAll = ref(false)
 const shown = computed(() => showsAll.value
   ? left.value
@@ -96,9 +100,9 @@ watch(() => backedUp, now => now && speak(t('backup.saved')))
         {{ t('import.leftTitle') }}
       </h2>
       <ul class="grid gap-1.5">
-        <li v-for="{ index, name, account, why } in shown" :key="index">
+        <li v-for="{ index, name, kind, account, why } in shown" :key="index">
           <bdi class="font-semibold">{{ name }}</bdi>
-          <span class="block text-small text-muted-foreground"><template v-if="account"><bdi>{{ account }}</bdi> · </template>{{ why }}</span>
+          <span class="block text-small text-muted-foreground"><template v-if="kind">{{ kind }} · </template><template v-if="account"><bdi>{{ account }}</bdi> · </template>{{ why }}</span>
         </li>
       </ul>
       <Button v-if="left.length > SHOWN" kind="link" class="justify-self-start" @click="showsAll = !showsAll">

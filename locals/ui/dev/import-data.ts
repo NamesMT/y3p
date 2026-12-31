@@ -101,6 +101,21 @@ export const bitwarden: ImportRow[] = [
     account: null,
     reason,
   })),
+  row(8, 'Old bank', {
+    kind: 'password',
+    archived: true,
+    chosen: false,
+  }),
+  // The vault has it, but not its passkey.
+  row(9, 'Shop', {
+    kind: 'password',
+    already: 'same',
+    withEntry: 'Shop',
+    chosen: false,
+    leftOut: ['http://shop.example'],
+    lostVersions: 2,
+    lacks: ['passkeys'],
+  }),
 ]
 
 /** From a file of y3p */

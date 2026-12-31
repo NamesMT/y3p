@@ -314,6 +314,15 @@ const screens: Record<string, () => [Component, object]> = {
       backedUp: true,
     },
   ],
+  'done-bitwarden': () => [
+    ImportDone,
+    {
+      into,
+      rows: bitwarden,
+      added: [0, 1],
+      backedUp: true,
+    },
+  ],
   'done-tokens': () => [
     ImportDone,
     {
@@ -392,6 +401,7 @@ Object.assign(globalThis, {
   target,
   rows,
   passwords,
+  bitwarden,
   withPasswords,
   website,
   show: (screen: string) => {

@@ -507,6 +507,8 @@ export interface ImportRow {
   leftOut: string[]
   /** It was in the trash of the vault that the file is from. */
   trashed?: boolean
+  /** It was archived in the app that the file is from. */
+  archived?: boolean
   /** Without one it is a code. */
   kind?: EntryType
   /** How many of its earlier versions a vault does not keep. */

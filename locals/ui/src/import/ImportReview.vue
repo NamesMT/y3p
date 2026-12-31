@@ -8,7 +8,7 @@ import { speak } from '../lib/speak'
 import { isolated, listText } from '../lib/texts'
 import { Button, Checkbox, Field, Notice, SecretInput } from '../parts'
 import MissingParts from './MissingParts.vue'
-import { hasOthers, nameOf, sourceName, statusText, withoutText } from './texts'
+import { hasOthers, kindText, nameOf, sourceName, statusText, withoutText } from './texts'
 import UnreadColumns from './UnreadColumns.vue'
 
 /** What was read, before anything is saved. */
@@ -53,6 +53,7 @@ defineExpose({ chosen })
 
 function describe(row: ImportRow): string {
   return [
+    hasOthers(offered.value) && kindText(row),
     row.account && isolated(row.account),
     row.websites.map(isolated).join(', '),
     statusText(row),

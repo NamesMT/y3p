@@ -67,7 +67,7 @@ Your real codes come into this test vault, so do check 16 at the end.
 ## 7. A real backup of 2FAS
 
 1. Export one with a password from the phone, as in the [guide](../apps/website/guide/import.md).
-2. Open it in y3p with a wrong password. It says **This password does not open the file.**
+2. Open it in y3p with a wrong password. It says **The password is wrong, or the file is damaged.**
 3. Open it with the right one. The number of entries is right. What y3p can't take is named with a reason.
 4. Import it, and compare three codes.
 

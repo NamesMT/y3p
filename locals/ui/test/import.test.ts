@@ -779,6 +779,56 @@ describe('after an import', () => {
     expect(await events()).toContainEqual(['open', 'token'])
   })
 
+  it('tells the password of a login from its code', async () => {
+    await show('review-bitwarden')
+    const offered = await text('#offered')
+    expect(offered).toMatch(/Forum\s+Password · .*Forum\s+One-time code · .*Old bank\s+Password · .*Archived in the other app/s)
+    expect(await page.eval(() => document.querySelector('[data-index="8"] [role=checkbox]')!.ariaChecked)).toBe('false')
+    await show('done-bitwarden')
+    expect(await text('#left')).toMatch(/Forum\s+Password · /)
+    // Without others, nobody needs it.
+    await show('review')
+    expect(await text('#offered')).not.toContain('One-time code')
+  })
+
+  it('names what is lost of an entry that was there before, and does not say to delete its file at once', async () => {
+    await show('done-bitwarden')
+    await press('Show all 9')
+    expect(await text('#left')).toMatch(/Shop\s+Password · alex@example.com · Already there · Without the website http:\/\/shop.example: .*Without 2 earlier versions: .*Without its passkey/)
+    expect(await text('#left')).toMatch(/Old bank\s+Password · alex@example.com · Archived in the other app/)
+    const rows: any[] = await page.eval(() => (globalThis as any).bitwarden)
+    const shop = rows[9]
+    const nothing = { leftOut: [], lostVersions: 0, lacks: [] }
+    const cleanup = async (change: object) => {
+      await give({
+        rows: [
+          rows[1],
+          {
+            ...shop,
+            ...nothing,
+            ...change,
+          },
+        ],
+        added: [1],
+      })
+      await settle(page)
+      return await text('#cleanup')
+    }
+    expect(await cleanup({})).toContain('After that, delete the exported file')
+    for (const already of ['same', 'repeated']) {
+      for (const change of [
+        {
+          leftOut: ['http://shop.example'],
+        },
+        { lostVersions: 1 },
+        {
+          lacks: ['fields'],
+        },
+      ])
+        expect(await cleanup({ already, ...change })).toContain('may be the only copy')
+    }
+  })
+
   it('names what was left out, and why', async () => {
     await show('done')
     await press('Show all 6')
@@ -809,7 +859,7 @@ describe('the password of a file', () => {
     await give({ opening: true })
     await page.key('Enter')
     await give({ opening: false, wrong: true })
-    await expect.poll(spoken).toContain('This password does not open the file.')
+    await expect.poll(spoken).toContain('The password is wrong, or the file is damaged.')
     expect(await events()).toHaveLength(1)
   })
 })

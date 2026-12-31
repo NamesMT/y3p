@@ -53,8 +53,21 @@ export function withoutText({ leftOut, lostVersions, lacks = [] }: ImportRow, is
 /** Whether not all of them are codes, so that the texts speak of entries and passwords. */
 export const hasOthers = (rows: readonly ImportRow[]): boolean => rows.some(({ kind = 'code' }) => kind !== 'code')
 
+const kindTexts = {
+  code: 'field.oneTimeCode',
+  password: 'field.password',
+  token: 'field.token',
+} as const
+
+/** Tells the password of a login from its code. Nothing for one that was refused: that says why instead. */
+export function kindText({ already, kind = 'code' }: ImportRow): string {
+  return already === 'invalid'
+    ? ''
+    : t(kindTexts[kind])
+}
+
 /** What becomes of an entry, or why it cannot be imported. */
-export function statusText({ already, name, withEntry, inTrash, differs, reason, trashed, kind }: ImportRow): string {
+export function statusText({ already, name, withEntry, inTrash, differs, reason, trashed, archived, kind }: ImportRow): string {
   const values = {
     named: withEntry && withEntry !== name
       ? 'yes'
@@ -65,8 +78,11 @@ export function statusText({ already, name, withEntry, inTrash, differs, reason,
       : 'no',
     details: differs.map(what => t('import.detail', { what })).join(', '),
   }
-  if (trashed && (already === 'no' || already === 'sameName'))
-    return t('import.inTrashOfFile')
+  if ((trashed || archived) && (already === 'no' || already === 'sameName')) {
+    return t(trashed
+      ? 'import.inTrashOfFile'
+      : 'import.archivedInFile')
+  }
   switch (already) {
     case 'no':
       return t('import.new')

@@ -27,6 +27,7 @@ export interface Review {
 interface Prepared {
   entry: ImportEntry
   trashed: boolean
+  archived: boolean
   lostVersions: number
   lacks: Lack[]
   leftOut: string[]
@@ -128,12 +129,13 @@ function prepare(item: Item): Prepared {
       : entry,
     leftOut,
     trashed: item.extra?.inTrash ?? false,
+    archived: item.extra?.archived ?? false,
     lostVersions: item.extra?.leftOut ?? 0,
     lacks: item.extra?.lacks ?? [],
   }
 }
 
-function rowOf(index: number, { entry, leftOut, trashed, lostVersions, lacks }: Prepared, { already, withEntry, inTrash, differs, error }: Looked): ImportRow {
+function rowOf(index: number, { entry, leftOut, trashed, archived, lostVersions, lacks }: Prepared, { already, withEntry, inTrash, differs, error }: Looked): ImportRow {
   const { name, account, websites } = valuesOf(entry)
   return {
     index,
@@ -142,7 +144,7 @@ function rowOf(index: number, { entry, leftOut, trashed, lostVersions, lacks }: 
     already,
     withEntry,
     inTrash,
-    chosen: !trashed && (already === 'no' || already === 'sameName'),
+    chosen: !trashed && !archived && (already === 'no' || already === 'sameName'),
     reason: error && (error === 'TooLarge'
       ? 'tooLong'
       : 'unreadable'),
@@ -150,6 +152,7 @@ function rowOf(index: number, { entry, leftOut, trashed, lostVersions, lacks }: 
     differs,
     leftOut,
     ...(trashed && { trashed }),
+    ...(archived && { archived }),
     ...(entry.kind !== 'code' && { kind: entry.kind }),
     ...(lostVersions && { lostVersions }),
     ...(lacks.length && { lacks }),

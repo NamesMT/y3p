@@ -301,7 +301,7 @@ describe('import', () => {
     await hasTitle(page, 'This file has a password')
     await fill(page, 'Password of the file', 'wrong')
     await press(page, 'Open')
-    await shows(page, 'This password does not open the file.')
+    await shows(page, 'The password is wrong, or the file is damaged.')
     await fill(page, 'Password of the file', 'synthetic-password-a')
     await press(page, 'Open')
     await hasTitle(page, 'Review')
@@ -396,6 +396,7 @@ describe('import', () => {
     await press(page, 'Import 5 entries')
     await hasTitle(page, '5 entries added')
     await shows(page, 'Without its passkey')
+    await shows(page, 'Northwind Password')
     await expect.poll(saved).toEqual([
       'Game Store',
       'Northwind',
@@ -413,7 +414,43 @@ describe('import', () => {
       }
     }, number)
     expect(northwind).toMatchObject({ hasHue: true, versions: 3 })
-    expect(northwind.subdomains.toSorted()).toEqual([false, false, true, true])
+    expect(northwind.subdomains.toSorted()).toEqual([false, false, false, true])
+  })
+
+  it('leaves archived logins of Bitwarden out at first, and names what is lost of one that is there already', async () => {
+    const login = (name: string, change: object) => ({
+      type: 1,
+      name,
+      login: { username: 'alex', password: name },
+      ...change,
+    })
+    const exported = new TextEncoder().encode(JSON.stringify({
+      encrypted: false,
+      items: [
+        login('Forum', {
+          fields: [
+            { name: 'PIN', value: '0000', type: 1 },
+          ],
+        }),
+        login('Old bank', { archivedDate: '2026-03-04T09:15:00.000Z' }),
+      ],
+    }))
+    const source = 'Bitwarden Open an export with passwords and codes'
+    let page = await startImport(source)
+    await give(page, 'bitwarden.json', exported)
+    await hasTitle(page, 'Review 2 entries')
+    await shows(page, 'Archived in the other app')
+    expect(await chosen(page)).toEqual(['Forum'])
+    await press(page, 'Import 1 entry')
+    await hasTitle(page, '1 entry added')
+    await page.close()
+    page = await startImport(source)
+    await give(page, 'bitwarden.json', exported)
+    await hasTitle(page, 'Review 2 entries')
+    await toggle(page, 1)
+    await press(page, 'Import 1 entry')
+    await hasTitle(page, '1 entry added')
+    await shows(page, 'Already there · Without its custom fields')
   })
 
   it('takes back a file that y3p exported', async () => {

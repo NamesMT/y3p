@@ -88,6 +88,14 @@ describe('what is said about an entry', () => {
       { already: 'invalid', reason: 'tooLong' },
       'Too long for a vault',
     ],
+    [
+      { archived: true },
+      'Archived in the other app',
+    ],
+    [
+      { archived: true, already: 'same', withEntry: 'GitHub' },
+      'Already there',
+    ],
   ])('%j', (change, text) => {
     expect(statusText({
       ...row,
