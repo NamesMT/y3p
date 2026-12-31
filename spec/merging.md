@@ -99,7 +99,7 @@ join(H1, H2):
   cleared  = join of both cleared lists
   versions = all versions of both sides
              same stamp on both sides: keep the one whose encoded [stamp, value, seen list] is greater
-             (fields 5 to 8 of an entry: a sealed value first, lock.md, section 3)
+             (secret fields of an entry, format.md, section 8: a sealed value first, lock.md, section 3)
   drop every version whose stamp is covered by cleared
 ```
 
@@ -123,7 +123,7 @@ If both devices had typed "red" in steps 1 and 2, there would be two unreplaced 
 
 Two versions can replace each other, because a seen list can cover later stamps. Then no version is left that is not replaced, and that is no conflict either.
 
-A conflict in a field that does not fit the entry's type (section 6) is not shown, because the user could not end it. That can happen after two types were merged. The versions stay.
+A conflict in a field that does not fit the entry's type (section 6), or that this version does not know, is not shown, because the user could not end it. The first can happen after two types were merged. The versions stay. In an unknown secret, such a conflict also keeps an entry from being unlocked for good (lock.md, section 4).
 
 ### Kind 2, mark
 
@@ -772,7 +772,7 @@ An **unknown field** has another value than here if one of these is true. What o
 
 - It has another kind here.
 - Kind 0, or an item of kind 3: the value is another one. Missing and `null` are equal here too.
-- Kind 1: something would be listed for it if it were a password (below).
+- Kind 1: something would be listed for it if it were a password (below). The sealed values of an unknown secret (format.md, section 8) were opened before, like all others (lock.md, section 6).
 - Kind 2: the mark is another one, or is missing here.
 
 Any other entry in the trash of the copy that is here is not listed, also if its values differ. Neither is one that only this vault has.
@@ -861,6 +861,7 @@ Each entry of the open vault that is not in the trash is one of these. The first
 | Another change | The list of the mark does not cover its included list |
 | No change | None of these |
 
+- A new version in an unknown secret (format.md, section 8) is important by the third row: its stamp is in the included list too.
 - Putting an entry in the trash and erasing it take no tick. The backup then has more than the vault, so they do not count.
 - The names of the vault and its devices, new passwords and new kits do not count here. The client knows itself which kit and password the backup opens with.
 - After this device took a new id (section 7), its mark no longer says what the backup lacks. The other copy goes on with the old id, so the mark can cover an edit of that copy that the backup does not have: a new password would be missing from the answer. Edits that the backup has can also count once more. So the client deletes the mark in the transaction that saves the new id. Until the next backup it says that it does not know how far the last one is behind.
