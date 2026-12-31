@@ -369,11 +369,11 @@ Without Docker, stop the server, run `y3p-server restore <file> --data <folder>`
 
 A device whose access has ended still has its vault, but needs a new code. Its owner needs the newest recovery kit, and with a strict kit also the master password. **After a restore, these are the ones from the time of the backup.**
 
-1. On the device, [export an encrypted backup](https://y3p.app/guide/backup#export).
+1. On the device, save or discard any drafts first. Neither backups nor **Compare** include them. Then [export an encrypted backup](https://y3p.app/guide/backup#export).
 2. In **Settings → Manage vaults**, remove the vault. It moves to **Removed vaults** and stays there, encrypted. Before that, the app cannot join it again.
 3. On the server, find the id of the vault with `people`, and make a code with `device-code <vault>`.
 4. In **Settings → Manage vaults**, or on the first page, press **Join a synced vault**. Choose **With the recovery kit**, then **On a y3p server**. Type the address, the **Device code** and then the **Kit code**, and press **Join**. All of this must be done within 10 minutes, so have the kit ready.
-5. In **Settings → Manage vaults → Removed vaults**, press **Compare** and bring back what is missing. After a restore, the server does not have what was changed since the backup.
+5. In **Settings → Manage vaults → Removed vaults**, press **Compare** and bring back what is missing. Keep the removed copy until you’ve compared everything. After a restore, the server does not have what was changed since the backup.
 
 If another device of the vault still has access, a pairing code from **Settings → Sync → Add a device** there can replace steps 3 and 4. It needs the master password, not the kit.
 
