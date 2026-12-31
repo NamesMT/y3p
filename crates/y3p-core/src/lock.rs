@@ -12,7 +12,7 @@ use crate::crypto::{
     Derived, LABEL_PREFIX, LockKey, TAG_BYTES, VaultKey, clear_stack_after, derive, open,
     seal_in_place,
 };
-use crate::edit::{is_known, is_secret};
+use crate::edit::{can_have_any_value, is_secret};
 use crate::limits::MAX_CBOR_DEPTH;
 use crate::{
     Entry, EntryId, Env, Error, Field, History, HistoryField, Shared, VaultId, fingerprint,
@@ -152,7 +152,7 @@ impl EntryLock {
     /// The plain value in a sealed one. One that is plain already is given back.
     ///
     /// `Damaged` if it does not open, and `InvalidContents` if something else is in it than a
-    /// value of this field.
+    /// value of this field. From field 17 on, that is any value which can be sealed.
     pub(crate) fn open(&self, field: u64, value: &Value) -> Result<Value, Error> {
         let Value::Bytes(sealed) = value else {
             return Ok(value.clone());
@@ -163,7 +163,7 @@ impl EntryLock {
             Error::OutOfMemory => error,
             _ => Error::InvalidContents,
         })?;
-        if needs_seal(&value) && (!is_known(field) || is_entry_value(field, &value)) {
+        if needs_seal(&value) && (can_have_any_value(field) || is_entry_value(field, &value)) {
             Ok(value)
         } else {
             Err(Error::InvalidContents)
@@ -475,7 +475,7 @@ mod tests {
         assert_eq!(other_vault.open(PASSWORD, &value), damaged);
         let other_entry = lock(vault()).entry(EntryId([7; 16]));
         assert_eq!(other_entry.open(PASSWORD, &value), damaged);
-        for field in [5, 6, 8, 17] {
+        for field in [5, 6, 8, 17, 18] {
             assert_eq!(key().open(field, &value), damaged);
         }
         for at in 0..hex(SEALED).len() {

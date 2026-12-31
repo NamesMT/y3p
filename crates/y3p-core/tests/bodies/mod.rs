@@ -224,21 +224,39 @@ fn device_record() -> BoxedStrategy<Value> {
     .boxed()
 }
 
-/// Fields with a number that is reserved for secrets of a later version. A history there has no byte
-/// strings but sealed ones, which nobody can open here.
-fn later_secrets() -> impl Strategy<Value = BTreeMap<u64, Field>> {
+/// Any plain value, or something with the form of a sealed one.
+fn any_secret() -> BoxedStrategy<Value> {
     let plain = anything().prop_map(|value| match value {
         Value::Bytes(_) => Value::Null,
         value => value,
     });
     let sealed = prop::sample::select(vec![104, 168]).prop_flat_map(some_bytes);
+    prop_oneof![plain, sealed].boxed()
+}
+
+/// What field 257 has of a passkey, and sometimes field 17 with it.
+fn passkey_info() -> BoxedStrategy<Value> {
+    tuple([
+        number(1..=65_535_u64),
+        (1..=20_usize).prop_flat_map(some_bytes).boxed(),
+        "[a-z]{1,9}".prop_map(Value::Text).boxed(),
+        (0..=64_usize).prop_flat_map(some_bytes).boxed(),
+        text(),
+        text(),
+        number(date()),
+    ])
+}
+
+/// Fields with a number that is reserved for secrets of a later version. A history there has no byte
+/// strings but sealed ones, which nobody can open here.
+fn later_secrets() -> impl Strategy<Value = BTreeMap<u64, Field>> {
     let field = prop_oneof![
-        4 => history(prop_oneof![plain, sealed].boxed()),
+        4 => history(any_secret()),
         1 => single(anything()),
         1 => mark(anything()),
         1 => items(anything(), anything()),
     ];
-    btree_map(prop::sample::select(vec![17, 18, 255]), field, 0..3)
+    btree_map(prop::sample::select(vec![18, 19, 255]), field, 0..3)
 }
 
 /// Its included list too.
@@ -261,6 +279,8 @@ fn entry() -> impl Strategy<Value = (List, Value)> {
         (8, history(text())),
         (9, single(or_null(number(any::<u64>())))),
         (10, items(text(), number(0..2_u64))),
+        (17, history(any_secret())),
+        (257, single(passkey_info())),
     ]);
     let lock = option::of(single(number(0..2_u64)));
     let fields = (fields, lock, later_secrets()).prop_map(|(mut fields, lock, later)| {

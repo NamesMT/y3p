@@ -156,6 +156,7 @@ names! {
         Otp = "otp",
         Password = "password",
         Token = "token",
+        SitePasskey = "sitePasskey",
     }
     KitKind: y3p_core::KitKind {
         Normal = "normal",

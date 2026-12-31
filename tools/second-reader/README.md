@@ -27,6 +27,7 @@ pnpm -F @local/second-reader lint
 | `src/pairing.ts` | codes.md, section 4 |
 | `src/local-secret.ts` | codes.md, section 5 |
 | `src/totp.ts` | codes.md, section 6, and lock.md, section 5 |
+| `src/site-passkey.ts` | format.md, section 8: "Passkeys of websites" |
 | `src/passkey.ts` | codes.md, section 7, and lock.md, section 2 |
 | `src/lock.ts` | lock.md, sections 3 to 7 |
 | `src/fields.ts` | merging.md, sections 1, 3 and 6, and lock.md, section 3 |

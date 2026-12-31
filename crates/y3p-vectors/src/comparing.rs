@@ -87,6 +87,7 @@ pub fn compare() -> Cases {
     comparing_locked(&mut cases);
     bringing_back_locked(&mut cases);
     comparing_later_secrets(&mut cases);
+    crate::site_passkeys::comparing(&mut cases);
     cases
 }
 
@@ -256,12 +257,12 @@ fn bringing_back_locked(cases: &mut Cases) {
     cases.stops(COMPARE, name, with(input, there), TooLarge);
 }
 
-/// The secrets of later versions, fields 17 to 255 (format.md, section 8).
+/// The secrets of later versions, fields 18 to 255 (format.md, section 8).
 fn comparing_later_secrets(cases: &mut Cases) {
     let both = json!({ "lock_key": hex(&lock_key()), "copy_lock_key": hex(&lock_key()) });
-    let of = |field: Json| entry(2, "A:9", record([(17, field)]));
+    let of = |field: Json| entry(2, "A:9", record([(18, field)]));
     let one = |value: Json| history("", [("A:5", value, "")]);
-    let x = |nonce| one(sealed(17, nonce, &text("x")));
+    let x = |nonce| one(sealed(18, nonce, &text("x")));
     let same = || json!({ "/differences": [] });
     let listed = || {
         json!({
@@ -283,7 +284,7 @@ fn comparing_later_secrets(cases: &mut Cases) {
         (
             "another value",
             x(1),
-            one(sealed(17, 2, &text("y"))),
+            one(sealed(18, 2, &text("y"))),
             listed(),
         ),
         (
@@ -318,7 +319,7 @@ fn comparing_later_secrets(cases: &mut Cases) {
         ),
         (
             "sealed null and plain null",
-            one(sealed(17, 1, &Json::Null)),
+            one(sealed(18, 1, &Json::Null)),
             one(Json::Null),
             same(),
         ),
@@ -359,7 +360,7 @@ fn comparing_later_secrets(cases: &mut Cases) {
             of(one(text("x"))),
             same(),
         ),
-        ("a single value 17", none(), of(as_single()), same()),
+        ("a single value 18", none(), of(as_single()), same()),
         ("history 256", none(), numbered(256, one(text("x"))), same()),
     ] {
         let input = compare(mine, trashed(theirs, 9, "A:9"));
@@ -427,8 +428,8 @@ fn copying_locked(cases: &mut Cases) {
     let name = "left out, a sealed value that does not open";
     cases.runs(COPY, name, input, hand.clone());
 
-    let later = sealed_there(&[1; 16], 17, 1, &text("x"));
-    let later = record([(17, history("", [("A:5", later, "")]))]);
+    let later = sealed_there(&[1; 16], 18, 1, &text("x"));
+    let later = record([(18, history("", [("A:5", later, "")]))]);
     let mut input = source(entry(2, "A:7", later));
     input["new_ids"] = json!([]);
     let name = "left out, a locked entry with an unknown secret: no key is needed";
@@ -1467,5 +1468,6 @@ pub fn copy() -> Cases {
         json!({ "/copied": [], "/left": [], "/shared": null }),
     );
     copying_locked(&mut cases);
+    crate::site_passkeys::copying(&mut cases);
     cases
 }

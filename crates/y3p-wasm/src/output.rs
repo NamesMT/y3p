@@ -5,7 +5,8 @@ use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
 use y3p_core::{
     Already, Copied, DeviceId, DeviceInfo, EntryId, EntrySummary, FinishedUpload, RemovedEntries,
-    RevealedVersion, RoundOutcome, SavedState, Stamp, ToSave, UploadNeed, write_kit,
+    RevealedVersion, RoundOutcome, SavedState, SitePasskeyInfo, Stamp, ToSave, UploadNeed,
+    write_kit,
 };
 use zeroize::Zeroizing;
 
@@ -207,6 +208,22 @@ pub fn summary(entry: &EntrySummary) -> JsValue {
             "sealed",
             array(entry.sealed.iter().copied(), HistoryField::name),
         ),
+        (
+            "sitePasskey",
+            or_null(entry.site_passkey.as_ref().map(site_passkey)),
+        ),
+    ])
+}
+
+fn site_passkey(info: &SitePasskeyInfo) -> JsValue {
+    object([
+        ("credentialId", bytes(&info.credential_id)),
+        ("algorithm", info.algorithm.into()),
+        ("rpId", info.rp_id.as_str().into()),
+        ("userHandle", bytes(&info.user_handle)),
+        ("userName", text(&info.user_name)),
+        ("displayName", text(&info.display_name)),
+        ("createdMs", info.created_ms.into()),
     ])
 }
 
@@ -237,6 +254,10 @@ pub fn revealed(version: &RevealedVersion) -> JsValue {
         ("stamp", stamp(version.stamp)),
         ("value", text(&version.value)),
         ("otp", or_null(otp)),
+        (
+            "sitePasskey",
+            or_null(version.site_passkey.as_ref().map(site_passkey)),
+        ),
         ("current", version.current.into()),
         ("conflicting", version.conflicting.into()),
         ("unreadable", version.unreadable.into()),

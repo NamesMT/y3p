@@ -17,6 +17,7 @@ mod ids;
 pub mod limits;
 mod lock;
 mod shared;
+mod site_passkey;
 mod slots;
 mod stamp;
 #[cfg(feature = "test-tools")]
@@ -41,6 +42,7 @@ pub use file::{Header, NewHeader, fingerprint, open_file, read_header, seal_file
 pub use ids::{DeviceId, EntryId, SlotId, VaultId};
 pub use lock::{EntryLock, Lock, Locks};
 pub use shared::{Entry, Record, Shared};
+pub use site_passkey::{SitePasskey, SitePasskeyInfo};
 pub use slots::{KeysToWrap, Slot, Slots, unwrap_password, unwrap_recovery};
 pub use stamp::{Seen, Stamp, next_tick};
 pub use totp::{Algorithm, OtpSettings, read_setup_key, totp};

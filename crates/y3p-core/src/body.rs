@@ -11,10 +11,11 @@ use zeroize::Zeroizing;
 use crate::cbor::{Value, bytes, compare, decode, encode, encode_parts, items};
 use crate::codes::is_kit_id;
 use crate::crypto::{LABEL_PREFIX, clear_stack_after};
-use crate::edit::is_secret;
+use crate::edit::{SITE_PASSKEY, SITE_PASSKEY_INFO, can_have_any_value, is_known, is_secret};
 use crate::limits::{MAX_KNOWN_UPLOADS, MAX_OTP_SECRET_BYTES, MAX_OWN_UPLOADS, MAX_TICK};
 use crate::lock::{LOCKED, can_be_sealed, is_sealed};
 use crate::shared::is_erased;
+use crate::site_passkey::{is_info, is_secret_value};
 use crate::{DeviceId, Entry, EntryId, Error, Field, Record, Seen, Shared, Slots, Stamp, Version};
 
 /// A file with a greater minimum reader version has parts that this version does
@@ -485,12 +486,14 @@ impl Table {
             (Self::Device, 3, Field::Single(_, version)) => is_uint(version, ..=0xffff),
             (Self::Device, 4, Field::Mark(removed)) => is_removal(removed),
 
-            (Self::Entry, 1..=4 | 9, Field::Single(_, value)) => is_entry_value(number, value),
+            (Self::Entry, 1..=4 | 9 | SITE_PASSKEY_INFO, Field::Single(_, value)) => {
+                is_entry_value(number, value)
+            }
             (Self::Entry, _, Field::History(history)) if is_secret(number) => {
                 let mut versions = history.versions.values();
                 versions.all(|Version { value, .. }| match is_sealed(value) {
                     true => can_be_sealed(value),
-                    false => !self.knows(number) || is_entry_value(number, value),
+                    false => can_have_any_value(number) || is_entry_value(number, value),
                 })
             }
             (Self::Entry, 10, Field::Items(websites)) => websites
@@ -507,7 +510,7 @@ impl Table {
         match self {
             Self::Settings => matches!(number, 1 | 3),
             Self::Device => (1..=4).contains(&number),
-            Self::Entry => (1..=10).contains(&number) || number == LOCKED,
+            Self::Entry => is_known(number),
             Self::Unknown => false,
         }
     }
@@ -533,6 +536,8 @@ pub(crate) fn is_entry_value(number: u64, value: &Value) -> bool {
         6 => is_one_time_code(value),
         9 => is_null_or(value, |day| is_uint(day, ..)),
         10 => is_null_or(value, |value| is_uint(value, ..=1)),
+        SITE_PASSKEY => is_secret_value(value),
+        SITE_PASSKEY_INFO => is_info(value),
         _ => false,
     }
 }

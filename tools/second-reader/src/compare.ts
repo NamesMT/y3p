@@ -10,7 +10,7 @@ import { compareValues, decode, encode } from './cbor.ts'
 import { greatestTick, nextTick, noteTime } from './clock.ts'
 import { putEntry, putField, putWebsite, restored, setLocked, writeVersion } from './edit.ts'
 import { check, VaultError } from './errors.ts'
-import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, isReservedForSecrets, joinLists, readHistory, versionsOf } from './fields.ts'
+import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, isReservedForSecrets, joinLists, PASSKEY, PASSKEY_INFO, readHistory, versionsOf } from './fields.ts'
 import { entryLock, hasSealed, isLocked, isLockedInCopies, openEntry, sealEntry, secretFields, SECRETS } from './lock.ts'
 import { bytes, list, must, sorted } from './shapes.ts'
 import { checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf } from './vault.ts'
@@ -63,7 +63,7 @@ function whereIs(here: CborMap, id: Uint8Array): Here {
 }
 
 const isEmpty = (value: Value | undefined): boolean => value === undefined || value === null || value === ''
-/** In an unknown secret, `null` is a value. */
+/** From field 17 on, `null` is a value. */
 const isEmptyVersion = (field: bigint, value: Value | undefined): boolean => isEmpty(value) && !(value === null && isReservedForSecrets(field))
 function isSame(a: Value | undefined, b: Value | undefined): boolean {
   return isEmpty(a)
@@ -152,6 +152,7 @@ function differencesOf(here: CborMap, copy: CborMap): Difference[] {
     if (mine.get(address) !== theirs.get(address))
       differences.push({ address, value: theirs.get(address) ?? null })
   }
+  differences.push(...historyDifferences(here, copy, PASSKEY, false))
   return differences
 }
 
@@ -162,7 +163,7 @@ export function hasOnlyItsFields(entry: CborMap): boolean {
   ].every(field => canHave(type, field))
 }
 
-const unknownFields = (record: CborMap): [bigint, Value][] => [...record].filter(([field]) => field < 1n || (field > 10n && field !== 16n))
+const unknownFields = (record: CborMap): [bigint, Value][] => [...record].filter(([field]) => field < 1n || (field > 10n && ![16n, PASSKEY, PASSKEY_INFO].includes(field)))
 
 /** Whether the copy has a type or an unknown field with another value than here. */
 function hasOtherParts(here: CborMap, copy: CborMap): boolean {
@@ -221,7 +222,8 @@ export function compareWith(vault: Vault, copy: Copy, input: CompareInput): Comp
         return []
     }
     const canBeTaken = !copy.needsNewer && hasOnlyItsFields(theirs) && !hasSealed(theirs) && (!mine
-      || (!hasSealed(mine) && mine.get(1n) === theirs.get(1n) && unknownFields(recordOf(mine)).length === 0))
+      || (!hasSealed(mine) && mine.get(1n) === theirs.get(1n) && unknownFields(recordOf(mine)).length === 0
+        && !differences.some(difference => 'field' in difference && difference.field === PASSKEY)))
     return [
       {
         id,

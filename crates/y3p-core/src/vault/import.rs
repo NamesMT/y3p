@@ -9,6 +9,7 @@ use crate::cbor::Value;
 use crate::crypto::clear_stack_after;
 use crate::edit::{ACCOUNT, NAME, OpenVersions, fits, new_entry};
 use crate::limits::MAX_IMPORTED_BYTES;
+use crate::site_passkey::credential_id;
 use crate::{
     DeviceId, Edit, Entry, EntryId, EntryType, Env, Error, History, HistoryField, ItemKey, Stamp,
 };
@@ -25,8 +26,8 @@ pub struct NewEntry {
 pub enum Already {
     No,
     /// The vault has the same one-time code with the same settings, the same token, or the same
-    /// password for the same account and websites. If there is no website, the name is the same
-    /// too. If another value differs, such as the notes, name, account, websites or expiry
+    /// password and passkey for the same account and websites. If there is no website, the name is the
+    /// same too. If another value differs, such as the notes, name, account, websites or expiry
     /// date, the client shows it. It can be in the trash: then the client offers to restore it.
     Same(EntryId),
     /// Only type, name and account are the same. The client adds it, and says so.
@@ -159,8 +160,10 @@ fn comparable(text: Option<&Value>) -> ItemKey {
 #[derive(PartialEq, Eq, PartialOrd, Ord)]
 struct Identity<'a> {
     kind: u64,
-    /// The one in use.
+    /// The one in use. Can be empty if there is a passkey.
     secret: &'a [u8],
+    /// Of the passkey, so that one that the vault does not have is not left out.
+    credential: Option<&'a [u8]>,
     /// Algorithm, digits and period of a one-time code.
     settings: (u64, u64, u64),
     /// Only of a password, because people use one more than once. The name only if there is no
@@ -175,10 +178,13 @@ fn identity<'a>(entry: &'a Entry, (kind, name, account): &Names) -> Option<Ident
         // Every type has notes.
         *field != HistoryField::Notes && fits(*kind, field.number())
     })?;
-    let (_, version) = entry.history(field).and_then(History::current)?;
-    let (secret, settings) = match &version.value {
-        Value::Text(text) => (text.as_bytes(), (0, 0, 0)),
-        Value::Array(parts) => match &parts[..] {
+    let current = |field| {
+        let (_, version) = entry.history(field).and_then(History::current)?;
+        Some(&version.value)
+    };
+    let (secret, settings) = match current(field) {
+        Some(Value::Text(text)) => (text.as_bytes(), (0, 0, 0)),
+        Some(Value::Array(parts)) => match &parts[..] {
             [
                 Value::Bytes(secret),
                 Value::Uint(algorithm),
@@ -187,16 +193,21 @@ fn identity<'a>(entry: &'a Entry, (kind, name, account): &Names) -> Option<Ident
             ] => (&secret[..], (*algorithm, *digits, *period)),
             _ => return None,
         },
-        _ => return None,
+        // Missing or sealed.
+        _ => (&[][..], (0, 0, 0)),
     };
-    let place = (field == HistoryField::Password).then(|| {
+    let is_password = field == HistoryField::Password;
+    let passkey = current(HistoryField::SitePasskey).filter(|_| is_password);
+    let credential = passkey.and_then(credential_id);
+    let place = is_password.then(|| {
         let websites: Vec<_> = entry.websites().map(|(address, _)| address).collect();
         let name = websites.is_empty().then(|| name.clone());
         (account.clone(), websites, name)
     });
-    (!secret.is_empty()).then_some(Identity {
+    (!secret.is_empty() || credential.is_some()).then_some(Identity {
         kind: *kind,
         secret,
+        credential,
         settings,
         place,
     })

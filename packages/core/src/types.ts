@@ -8,7 +8,7 @@ export type Bytes = Uint8Array<ArrayBuffer>
 export type EntryType = 'code' | 'password' | 'token'
 
 /** The fields that keep older versions. All of them are secrets. */
-export type HistoryField = 'notes' | 'otp' | 'password' | 'token'
+export type HistoryField = 'notes' | 'otp' | 'password' | 'token' | 'sitePasskey'
 
 /** The hash of a one-time code. */
 export type Algorithm = 'sha1' | 'sha256' | 'sha512'
@@ -283,6 +283,24 @@ export interface EntrySummary {
    * unlocked: the client asks for the credential by this list, never by `locked` alone.
    */
   sealed: HistoryField[]
+  /** The passkey of a website, also while its private key has the extra lock. `null` if there is none. */
+  sitePasskey: SitePasskeyInfo | null
+}
+
+/** What can be read of the passkey of a website. Nothing here is secret. */
+export interface SitePasskeyInfo {
+  /** 1 to 1,023 bytes. */
+  credentialId: Bytes
+  /** 1 is ES256. This version cannot sign with others. */
+  algorithm: number
+  /** The domain of the website. */
+  rpId: string
+  /** At most 64 bytes. Empty: only the credential id finds the passkey. */
+  userHandle: Bytes
+  /** As the website gave it. */
+  userName: string
+  displayName: string
+  createdMs: bigint
 }
 
 /** What a file says about itself. Anybody can write that: a hint until the file was opened. */
@@ -327,15 +345,23 @@ export interface Stamp {
 export interface RevealedVersion {
   /** Picks this version in `Vault.chooseVersion`. */
   stamp: Stamp
-  /** The text, or the secret of a one-time code in base32. JavaScript cannot wipe it. */
+  /**
+   * The text, or the secret of a one-time code in base32. JavaScript cannot wipe it. Empty for a
+   * passkey: nothing shows its private key.
+   */
   value: string
   /** Only of a one-time code. */
   otp: OtpInfo | null
+  /** Only of a passkey of a website. */
+  sitePasskey: SitePasskeyInfo | null
   /** Whether it is the newest version, the one in use. */
   current: boolean
   /** Whether it is one of the versions that were changed on two devices. */
   conflicting: boolean
-  /** Whether it has the extra lock and does not open, although the key is right. Then `value` is empty. */
+  /**
+   * Whether it has the extra lock and does not open, although the key is right, or is a passkey that
+   * cannot be used. Then `value` is empty.
+   */
   unreadable: boolean
   /** Whether it has the extra lock and nobody gave the key. Then `value` is empty. */
   locked: boolean

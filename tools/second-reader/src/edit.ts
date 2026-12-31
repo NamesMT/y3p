@@ -13,11 +13,12 @@ import { compareValues, encode } from './cbor.ts'
 import { knownFiles, nextTick, noteTime, trashDate } from './clock.ts'
 import { secretKeyOf, sha256 } from './crypto.ts'
 import { check } from './errors.ts'
-import { canHave, compareStamps, covers, hasField, isHistory, isKnownType, joinByKey, joinFields, joinLists, readHistory, versionsOf } from './fields.ts'
+import { canPick, compareStamps, covers, hasField, isHistory, isKnownType, joinByKey, joinFields, joinLists, PASSKEY, PASSKEY_INFO, readHistory, versionsOf } from './fields.ts'
 import { randomSymbols } from './kit.ts'
 import { entryLock, isLocked, openValue, sealEntry, secretsOf } from './lock.ts'
 import { joinTrash } from './merge.ts'
 import { nfkc } from './nfkc.ts'
+import { hasShape, passkeySecret } from './site-passkey.ts'
 import { emptyRecoverySlot, isLaterPassword, makeSlot, slotKey } from './slots.ts'
 import { addStamp, checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf, valueOf, withoutId, withPair } from './vault.ts'
 
@@ -70,14 +71,17 @@ function isAllowed(change: Change): boolean {
 function isTooLong(change: Change): boolean {
   if ('address' in change)
     return change.value !== null && byteLength(change.address) > MAX_ADDRESS
+  if ('value' in change && change.field === PASSKEY_INFO)
+    return (change.value as Value[]).slice(4, 6).some(name => byteLength(name) > KIB)
   return 'value' in change && byteLength(change.value) > (LIMITS.get(change.field) ?? Infinity)
 }
 
 /** Checks 3 to 6 for the values of one entry. */
 function checkChanges(type: bigint, record: CborMap, changes: Change[], isNew: boolean): void {
+  const isWrittenOnce = (field: bigint): boolean => field === PASSKEY || field === PASSKEY_INFO
   check(changes.every(change => 'pick' in change
-    ? isHistory(change.field) && canHave(type, change.field)
-    : hasField(type, fieldOf(change))), 'NotAllowedForType') // 3
+    ? canPick(type, change.field)
+    : hasField(type, fieldOf(change)) || (isNew && type === 2n && isWrittenOnce(fieldOf(change)))), 'NotAllowedForType') // 3
   const items = itemsOf(record) // 4
   for (const change of changes) {
     if ('pick' in change)
@@ -312,7 +316,7 @@ export function clearHistory(vault: Vault, id: Uint8Array, field: bigint): Vault
   checkCanEdit(vault)
   const entry = lookUp(entriesOf(vault.shared), id)
   check(entry !== undefined && !isInTrash(entry), 'NotFound')
-  check(canHave(entry.get(1n) as bigint, field) && isHistory(field), 'NotAllowedForType')
+  check(canPick(entry.get(1n) as bigint, field), 'NotAllowedForType')
   const history = recordOf(entry).get(field)
   const replaced = history === undefined
     ? []
@@ -401,9 +405,20 @@ function summaryOf(type: bigint, single: (field: bigint) => Value | undefined, s
     plain(single(2n)),
   ]
   const value = secret(type + 5n)
+  const passkey = type === 2n
+    ? secret(PASSKEY)
+    : undefined
+  const credentialId = passkey !== undefined && hasShape(passkey, passkeySecret)
+    ? (passkey as Value[])[1]!
+    : null
+  const hasValue = value !== undefined && value !== '' && !(value instanceof Uint8Array)
   let parts: Value[] = []
-  if (value !== undefined && value !== '' && !(value instanceof Uint8Array)) {
-    parts = [type, value]
+  if (hasValue || credentialId !== null) {
+    parts = [
+      type,
+      hasValue ? value : '',
+      credentialId,
+    ]
     if (type === 2n) {
       parts.push(account, addresses.sort(compareValues), addresses.length === 0
         ? name

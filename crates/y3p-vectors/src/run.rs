@@ -17,9 +17,10 @@ use y3p_core::{
     Algorithm, Already, Answer, Answers, Approval, ClockCheck, ClockReport, Credential, DeviceId,
     Edit, EntryId, EntryRemoval, EntryType, Env, Error, FieldName, FinishedUpload, Here,
     HistoryField, Join, KitKind, Lock, Locks, NewEntry, NewHeader, NewVault, Notice, OtherCopy,
-    OtpSettings, Pairing, Pick, Report, Restored, RoundOutcome, Saved, SavedState, Slots, Stamp,
-    Storage, StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, VaultId,
-    check_clock, decode_body, fingerprint, next_tick, open_file, seal_file,
+    OtpSettings, Pairing, Pick, Report, Restored, RoundOutcome, Saved, SavedState, SitePasskey,
+    SitePasskeyInfo, Slots, Stamp, Storage, StoredFile, ToSave, UploadCheck, UploadMark,
+    UploadNeed, UploadStart, Vault, VaultId, check_clock, decode_body, fingerprint, next_tick,
+    open_file, seal_file,
 };
 
 use crate::notation::{bytes, value};
@@ -525,9 +526,58 @@ fn otp(value: Value) -> OtpSettings {
     }
 }
 
-/// One change of an entry: `{field, value}` or `{address, value}`.
+/// The parts of field 17, and then what only field 257 has.
+fn site_passkey(value: Value) -> SitePasskey {
+    let parts = value.into_array().unwrap();
+    let [
+        Value::Uint(algorithm),
+        Value::Bytes(credential_id),
+        Value::Text(rp_id),
+        Value::Bytes(user_handle),
+        Value::Bytes(private_key),
+        prf_secret,
+        Value::Uint(counter),
+        Value::Text(user_name),
+        Value::Text(display_name),
+        Value::Uint(created_ms),
+    ] = &parts[..]
+    else {
+        panic!("not a passkey");
+    };
+    SitePasskey {
+        credential_id: credential_id.clone(),
+        algorithm: (*algorithm).try_into().unwrap(),
+        private_key: private_key.clone().into(),
+        prf_secret: prf_secret.clone().into_bytes(),
+        counts_by_time: *counter == 1,
+        rp_id: rp_id.clone(),
+        user_handle: user_handle.clone(),
+        user_name: user_name.clone().into(),
+        display_name: display_name.clone().into(),
+        created_ms: *created_ms,
+    }
+}
+
+/// What is readable of a passkey, as field 257 has it.
+fn passkey_info(info: &SitePasskeyInfo) -> Json {
+    json!([
+        info.algorithm.to_string(),
+        format!("h:{}", hex(&info.credential_id)),
+        format!("t:{}", info.rp_id),
+        format!("h:{}", hex(&info.user_handle)),
+        format!("t:{}", *info.user_name),
+        format!("t:{}", *info.display_name),
+        info.created_ms.to_string(),
+    ])
+}
+
+/// One change of an entry: `{field, value}`, `{address, value}` or `{passkey}`.
 fn edit(json: Json) -> Edit {
     let mut fields = object(json);
+    if let Some(parts) = fields.remove("passkey") {
+        assert!(fields.is_empty(), "{fields:?}");
+        return Edit::SitePasskey(site_passkey(field_value(&parts)));
+    }
     let new = field_value(&take(&mut fields, "value"));
     let string = |value: Value| value.into_text().unwrap();
     let optional = |value: Value| match value {
@@ -582,6 +632,7 @@ fn history_field(json: &Json) -> HistoryField {
         6 => HistoryField::Otp,
         7 => HistoryField::Password,
         8 => HistoryField::Token,
+        17 => HistoryField::SitePasskey,
         field => panic!("no history in field {field}"),
     }
 }
@@ -709,7 +760,10 @@ fn edit_case(fields: &mut Fields) -> Result<Json, Error> {
         };
         let versions = versions.iter().map(|version| {
             let is_shown = !version.unreadable && !version.locked;
-            let value = is_shown.then(|| format!("t:{}", *version.value));
+            let value = is_shown.then(|| match &version.site_passkey {
+                Some(info) => passkey_info(info),
+                None => format!("t:{}", *version.value).into(),
+            });
             json!([stamp_json(version.stamp), value])
         });
         return Ok(json!({ "versions": versions.collect::<Json>() }));
@@ -1250,6 +1304,7 @@ fn field_json(field: &FieldName) -> (&'static str, Json) {
         FieldName::Secret(HistoryField::Otp) => 6,
         FieldName::Secret(HistoryField::Password) => 7,
         FieldName::Secret(HistoryField::Token) => 8,
+        FieldName::Secret(HistoryField::SitePasskey) => 17,
     };
     ("field", number.into())
 }

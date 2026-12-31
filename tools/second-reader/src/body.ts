@@ -7,10 +7,11 @@ import { equal, isZero, join, label, MAX_NUMBER } from './bytes.ts'
 import { decode, encode } from './cbor.ts'
 import { sha256 } from './crypto.ts'
 import { check } from './errors.ts'
-import { covers, isUnknownSecret } from './fields.ts'
+import { covers, isReservedForSecrets, isUnknownSecret } from './fields.ts'
 import { SYMBOLS } from './kit.ts'
 import { isErased } from './merge.ts'
 import { anything, asArray, asMap, bytes, date, deviceId, list, must, number, numbered, orNull, sequence, sorted, stamp, text, tick, tuple } from './shapes.ts'
+import { hasShape, passkeyInfo, passkeySecret } from './site-passkey.ts'
 
 // Known fields
 
@@ -69,17 +70,13 @@ const ENTRY_RECORD = numbered({
   9: single(orNull(number(0n, MAX_NUMBER))),
   10: items(text, number(0n, 1n)),
   16: single(number(0n, 1n)),
+  17: history(passkeySecret),
+  257: single(passkeyInfo),
 })
 
 /** Whether an entry may hold this plain value in a field. For an item, `null` means removed. */
 export function isEntryValue(field: bigint, value: Value): boolean {
-  try {
-    ENTRY_RECORD.get(field)!.value(value)
-    return true
-  }
-  catch {
-    return false
-  }
+  return hasShape(value, ENTRY_RECORD.get(field)!.value)
 }
 
 const NO_KNOWN_FIELDS = numbered<KnownField>({})
@@ -94,7 +91,7 @@ function checkHistory(field: Value[], value: Shape): void {
   must(versions.every(([stamp]) => !covers(cleared, stamp)))
 }
 
-function checkField(field: Value[], known: KnownField | undefined, isSecret: boolean): void {
+function checkField(field: Value[], known: KnownField | undefined, isSecret: boolean, canBeAnything: boolean): void {
   const kind = field[0]
   const { value, key = anything } = known ?? { value: anything }
   must(known === undefined || kind === known.kind)
@@ -105,7 +102,7 @@ function checkField(field: Value[], known: KnownField | undefined, isSecret: boo
     checkHistory(field, (item) => {
       if (isSecret && item instanceof Uint8Array)
         must(item.length >= 104 && (item.length - 40) % 64 === 0)
-      else
+      else if (!canBeAnything)
         value(item)
     })
   }
@@ -128,7 +125,7 @@ function checkRecord(value: Value | undefined, known: Map<bigint, KnownField>, i
     if (isNewer && typeof field[0] === 'bigint' && field[0] > ITEMS)
       record.delete(number)
     else
-      checkField(field, known.get(number), known === ENTRY_RECORD && (known.has(number) || isUnknownSecret(number, field)))
+      checkField(field, known.get(number), known === ENTRY_RECORD && (known.has(number) || isUnknownSecret(number, field)), isReservedForSecrets(number))
   }
   return record
 }

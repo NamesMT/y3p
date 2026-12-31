@@ -123,7 +123,7 @@ If both devices had typed "red" in steps 1 and 2, there would be two unreplaced 
 
 Two versions can replace each other, because a seen list can cover later stamps. Then no version is left that is not replaced, and that is no conflict either.
 
-A conflict in a field that does not fit the entry's type (section 6), or that this version does not know, is not shown, because the user could not end it. The first can happen after two types were merged. The versions stay. In an unknown secret, such a conflict also keeps an entry from being unlocked for good (lock.md, section 4).
+A conflict in a field that does not fit the entry's type (section 6), or that this version does not know, is not shown, because the user could not end it. The first can happen after two types were merged. The versions stay. In an unknown secret, such a conflict also keeps an entry from being unlocked for good (lock.md, section 4). A conflict in field 17 is shown in every known type, because it does the same. It can only be one of sealed values: two devices that lock the same passkey make different bytes.
 
 ### Kind 2, mark
 
@@ -220,7 +220,9 @@ Entry E has included list `{A:5}`.
 | 3 token | 1 to 5, 8, 9 |
 | Unknown | None: `NotAllowedForType` |
 
-Picking a version of a field and clearing its history are possible for the same fields, and also for field 6 of type 2 (format.md, section 8): nothing new is entered there. `null` can be written to fields 2, 3, 4 and 9. For the name and all others it gives `InvalidValue`.
+**A new entry** of type 2 can also have fields 17 and 257, the passkey of a website (format.md, section 8). A client writes both or none, for the same passkey, so that they fit each other. In an entry that exists already, both give `NotAllowedForType`.
+
+Picking a version of a field and clearing its history are possible for the same fields, and also for field 6 of type 2 (format.md, section 8) and for field 17 of types 1 to 3: nothing new is entered there. A later version does the same with every field from 17 to 255 that it knows. `null` can be written to fields 2, 3, 4 and 9. For the name and all others it gives `InvalidValue`.
 
 ### What each edit writes
 
@@ -293,9 +295,10 @@ Two entries **are the same** if they have the same type, a secret that is not em
 | Type | Equal |
 |---|---|
 | 1 code | The secret, the algorithm, the digits and the period |
-| 2 password | The password, the account, and the addresses of the websites. If there is no website, also the name |
+| 2 password | The password, the credential id of the passkey, the account, and the addresses of the websites. If there is no website, also the name |
 | 3 token | The token |
 
+- The secret of type 2 can be the password, the passkey or both. A password or passkey that is missing on both sides is equal there. One that is missing on one side only is not: otherwise a passkey that the vault does not have would be left out. The credential id is that of field 17. A passkey there that is sealed or has not its form is the same as none.
 - Of an entry in the vault, only the current version counts. An entry with an earlier version, or with the other value of a conflict, can only have the same name.
 - Secrets and addresses are compared as they are. Names and accounts are compared without white space (the Unicode property White_Space) at both ends, then in NFKC (codes.md, section 1), then with each character in lower case. Missing, `null` and empty are equal.
 - Entries in the trash count too. If more than one entry fits, one that is not in the trash comes first, then the one with the smallest id.
@@ -749,7 +752,7 @@ A vault can be compared with another copy of it: a backup, an earlier copy on th
 
 ### Comparing
 
-Values are compared, never stamps: two copies can hold different values with the same stamp. Missing, `null` and empty text are equal, and mean "no value". Only in an unknown secret (format.md, section 8), `null` is a value like any other. One-time codes are equal only if the secret, the algorithm, the digits and the period are.
+Values are compared, never stamps: two copies can hold different values with the same stamp. Missing, `null` and empty text are equal, and mean "no value". Only in field 17 and in an unknown secret (format.md, section 8), `null` is a value like any other. One-time codes are equal only if the secret, the algorithm, the digits and the period are.
 
 An entry of the copy is compared with the one that has the same id here:
 
@@ -784,14 +787,16 @@ Any other entry in the trash of the copy that is here is not listed, also if its
 | Name | It is another one. Not if it is empty in the copy |
 | Account, icon, icon hue, token expiry | The value is another one, or is empty on one side |
 | Website | For each address: its value is another one, or it is only on one side |
-| Notes, one-time code, password, token | The current versions have other values. Not if that of the copy is empty |
+| Notes, one-time code, password, token, passkey (field 17) | The current versions have other values. Not if that of the copy is empty |
 | The same | Also each version of the copy that is not replaced and not current there, is not empty, and whose value is in no version here. Of equal ones, the newest |
+
+Field 257 is not compared for an entry that is here: a passkey never changes, and so the two cannot differ unless somebody forged one.
 
 A name and a secret that are empty in the copy are left out because "no value" cannot be written there. If the value of the copy is an earlier version here, the comparison says which one. Versions that were replaced in the copy are not compared. The client can show them, with all others of that entry.
 
-**What can be taken.** Nothing, if the copy needs a newer version. Otherwise every entry except these: it has an unknown type, or a field that its type does not have, in the copy; or here it has another type or unknown fields. Such an entry is only shown.
+**What can be taken.** Nothing, if the copy needs a newer version. Otherwise every entry except these: it has an unknown type, or a field that its type does not have, in the copy; or here it has another type or unknown fields; or it is here and its passkey differs. Such an entry is only shown. The passkey of an entry never changes, so nothing writes another one over it: a user who wants the one of the copy erases the entry here, and takes the whole one.
 
-The fields that a type has are here those of the table in section 6, field 16 (lock.md, section 4), and field 6 for type 2. A field that this version does not know is never one of them. Section 13 means the same.
+The fields that a type has are here those of the table in section 6, field 16 (lock.md, section 4), and fields 6, 17 and 257 for type 2. A field that this version does not know is never one of them. Section 13 means the same.
 
 A copy that holds something unknown outside of its entries (format.md, section 10) has more than what is listed. So can one that needs a newer version, because something can have been left out when it was opened (format.md, section 8). The client says that.
 
@@ -856,7 +861,7 @@ Each entry of the open vault that is not in the trash is one of these. The first
 | Answer | Meaning |
 |---|---|
 | Important | Its id is not in the mark: it is new, or was erased or in the trash in the file |
-| Important | A version in its fields 5 to 8 has a stamp that the list of the mark does not cover. It need not be the current one |
+| Important | A version in its fields 5 to 8 or 17 has a stamp that the list of the mark does not cover. It need not be the current one |
 | Important | It cannot be taken by this version (above), because of its type or a field, and the list of the mark does not cover its included list: the change can be a new secret |
 | Another change | The list of the mark does not cover its included list |
 | No change | None of these |
@@ -886,7 +891,7 @@ The checks are these, in this order. A failed copy changes nothing:
 
 **Each other entry** becomes a new entry of the target (section 6), with a new random id, or its own if ids are kept, and the type of the source. The entries are written in the order in which they were picked, or by ascending id if all are taken. Every value gets a new tick of the target, in ascending order of field number, then address, then stamp in the source:
 
-- Single values and websites are written as they are. What is `null` is left out.
+- Single values and websites are written as they are. What is `null` is left out. A version is not, whatever its value is.
 - Of each history, at most 11 versions go along: first the current one, then those that are not replaced in the source, then the newest (section 12). Each is written with `write` (section 6). So the current value stays current, the others are earlier versions, and there is no conflict any more.
 - An entry in the trash gets key 4: its trash date in the source, and a copy of its new included list. Every other entry has no key 4.
 

@@ -12,12 +12,14 @@ use crate::body::{entry_length, is_entry_value};
 use crate::cbor::{Value, compare};
 use crate::limits::{
     MAX_ACCOUNT_BYTES, MAX_ADDRESS_BYTES, MAX_ICON_BYTES, MAX_NAME_BYTES, MAX_NOTES_BYTES,
-    MAX_PASSWORD_BYTES, MAX_TOKEN_BYTES, MAX_WEBSITES,
+    MAX_PASSWORD_BYTES, MAX_TOKEN_BYTES, MAX_USER_NAME_BYTES, MAX_WEBSITES,
 };
 use crate::lock::{EntryLock, LOCKED, is_sealed, needs_seal};
+use crate::site_passkey::{fit, names};
 use crate::totp::{Algorithm, OtpSettings, base32, totp};
 use crate::{
-    DeviceId, Entry, EntryId, Error, Field, History, ItemKey, Record, Seen, Shared, Stamp,
+    DeviceId, Entry, EntryId, Error, Field, History, ItemKey, Record, Seen, Shared, SitePasskey,
+    SitePasskeyInfo, Stamp,
 };
 
 // Fields of an entry (section 8 of the format).
@@ -31,6 +33,9 @@ const PASSWORD: u64 = 7;
 const TOKEN: u64 = 8;
 pub(crate) const TOKEN_EXPIRY: u64 = 9;
 pub(crate) const WEBSITES: u64 = 10;
+pub(crate) const SITE_PASSKEY: u64 = 17;
+/// What is needed to find the passkey. Readable in a locked entry.
+pub(crate) const SITE_PASSKEY_INFO: u64 = 257;
 
 /// The entry type with one-time codes.
 const CODE: u64 = 1;
@@ -65,6 +70,9 @@ pub enum Edit {
         subdomains: bool,
     },
     RemoveWebsite(Zeroizing<String>),
+    /// The passkey of a website. Only in a new password entry: it never changes, so none can get
+    /// lost in a merge.
+    SitePasskey(SitePasskey),
 }
 
 /// Shows only what is edited.
@@ -82,6 +90,7 @@ impl fmt::Debug for Edit {
             Self::TokenExpiry(_) => "TokenExpiry",
             Self::AddWebsite { .. } => "AddWebsite",
             Self::RemoveWebsite(_) => "RemoveWebsite",
+            Self::SitePasskey(_) => "SitePasskey",
         })
     }
 }
@@ -93,6 +102,8 @@ pub enum HistoryField {
     Otp,
     Password,
     Token,
+    /// All its versions are the same passkey, unless somebody forged one.
+    SitePasskey,
 }
 
 /// Gives the stamp of the next change, or `ClockExhausted`. An edit calls it once
@@ -140,6 +151,8 @@ pub struct EntrySummary {
     pub partly_locked: bool,
     /// The secrets whose value in use needs a key ([`EntryLock`]). Not only in a locked entry.
     pub sealed: Vec<HistoryField>,
+    /// The passkey of a website, also if it has the extra lock.
+    pub site_passkey: Option<SitePasskeyInfo>,
 }
 
 /// Leaves out everything that people typed.
@@ -177,15 +190,17 @@ impl fmt::Debug for Code {
 pub struct RevealedVersion {
     /// Picks this version in [`Shared::choose_version`].
     pub stamp: Stamp,
-    /// The text, or the secret of a one-time code in base32.
+    /// The text, or the secret of a one-time code in base32. Empty for a passkey: nothing shows its
+    /// private key.
     pub value: Zeroizing<String>,
     /// Algorithm, digits and period of a one-time code.
     pub otp: Option<(Algorithm, u8, u16)>,
+    pub site_passkey: Option<SitePasskeyInfo>,
     /// Whether it is the newest version, the one in use.
     pub current: bool,
     /// Whether it is one of the versions that were changed on two devices.
     pub conflicting: bool,
-    /// Its sealed value does not open, and `value` is empty.
+    /// Its sealed value does not open, or it is a passkey that cannot be used. `value` is empty.
     pub unreadable: bool,
     /// It has the extra lock and nobody gave the key, so `value` is empty.
     pub locked: bool,
@@ -203,7 +218,14 @@ impl fmt::Debug for RevealedVersion {
 }
 
 impl HistoryField {
-    pub(crate) const ALL: [Self; 4] = [Self::Notes, Self::Otp, Self::Password, Self::Token];
+    /// By ascending number.
+    pub(crate) const ALL: [Self; 5] = [
+        Self::Notes,
+        Self::Otp,
+        Self::Password,
+        Self::Token,
+        Self::SitePasskey,
+    ];
 
     pub(crate) fn number(self) -> u64 {
         match self {
@@ -211,6 +233,7 @@ impl HistoryField {
             Self::Otp => OTP,
             Self::Password => PASSWORD,
             Self::Token => TOKEN,
+            Self::SitePasskey => SITE_PASSKEY,
         }
     }
 }
@@ -226,11 +249,11 @@ pub(crate) struct Write {
     pub copied: Option<Stamp>,
 }
 
-impl From<Edit> for Write {
-    fn from(edit: Edit) -> Self {
+impl Edit {
+    fn into_writes(self) -> Vec<Write> {
         let text = |mut text: Zeroizing<String>| Value::Text(take(&mut *text));
         let or_null = |value: Option<_>| value.map_or(Value::Null, text);
-        let (field, address, value) = match edit {
+        let (field, address, value) = match self {
             Edit::Name(name) => (NAME, None, text(name)),
             Edit::Account(account) => (ACCOUNT, None, or_null(account)),
             Edit::Icon(icon) => (ICON, None, or_null(icon)),
@@ -255,17 +278,32 @@ impl From<Edit> for Write {
                 Value::Uint(subdomains.into()),
             ),
             Edit::RemoveWebsite(address) => (WEBSITES, Some(text(address)), Value::Null),
+            Edit::SitePasskey(passkey) => {
+                let fields = [SITE_PASSKEY, SITE_PASSKEY_INFO].into_iter();
+                let writes = fields.zip(passkey.into_values());
+                return writes
+                    .map(|(field, value)| Write::new(field, value))
+                    .collect();
+            }
         };
-        Self {
-            field,
+        vec![Write {
             address: address.map(ItemKey),
-            value,
-            copied: None,
-        }
+            ..Write::new(field, value)
+        }]
     }
 }
 
 impl Write {
+    /// A new value of a field that is no website.
+    pub(crate) fn new(field: u64, value: Value) -> Self {
+        Self {
+            field,
+            address: None,
+            value,
+            copied: None,
+        }
+    }
+
     /// What it writes to. An entry gets its values in this order.
     fn place(&self) -> (u64, Option<&ItemKey>) {
         (self.field, self.address.as_ref())
@@ -280,21 +318,26 @@ impl Write {
             PASSWORD => MAX_PASSWORD_BYTES,
             TOKEN => MAX_TOKEN_BYTES,
             WEBSITES => MAX_ADDRESS_BYTES,
+            SITE_PASSKEY_INFO => MAX_USER_NAME_BYTES,
             _ => return false,
         };
+        let is_too_long = |text: &Value| matches!(text, Value::Text(text) if text.len() > limit);
         let text = match (&self.address, &self.value) {
             // A longer address from a file can still be removed.
             (Some(_), Value::Null) => return false,
             (Some(address), _) => &address.0,
             (None, value) => value,
         };
-        matches!(text, Value::Text(text) if text.len() > limit)
+        is_too_long(text) || names(text).any(is_too_long)
     }
 }
 
 /// Whether this version understands a field of an entry.
 pub(crate) fn is_known(field: u64) -> bool {
-    (NAME..=WEBSITES).contains(&field) || field == LOCKED
+    matches!(
+        field,
+        NAME..=WEBSITES | LOCKED | SITE_PASSKEY | SITE_PASSKEY_INFO
+    )
 }
 
 /// Whether a history with this number in an entry is a secret, which the extra lock seals: one that
@@ -303,7 +346,13 @@ pub(crate) fn is_secret(field: u64) -> bool {
     matches!(field, NOTES..=TOKEN | 17..=255)
 }
 
-/// The table of section 6 of merging: which fields an entry of a type has.
+/// Whether a secret with this number can have any value in a file, also if this version knows it: one
+/// that it cannot use must not take the whole vault with it (section 8 of the format).
+pub(crate) fn can_have_any_value(field: u64) -> bool {
+    matches!(field, 17..=255)
+}
+
+/// The table of section 6 of merging: which fields of an entry of a type can get a new value.
 pub(crate) fn fits(kind: u64, field: u64) -> bool {
     match kind {
         CODE => matches!(field, 1..=6 | 10),
@@ -313,12 +362,19 @@ pub(crate) fn fits(kind: u64, field: u64) -> bool {
     }
 }
 
-/// Whether this version can use a field of an entry of this type. A password can have a one-time
-/// code beside it: nothing here makes such an entry, but a later version can.
+/// Whether an entry of this type can have a field. A password can have a one-time code beside it:
+/// nothing here makes such an entry, but a later version can. Its passkey is only written with the
+/// entry.
 pub(crate) fn holds(kind: u64, field: u64) -> bool {
     fits(kind, field)
-        || (kind == LOGIN && field == HistoryField::Otp.number())
+        || (kind == LOGIN && matches!(field, OTP | SITE_PASSKEY | SITE_PASSKEY_INFO))
         || (field == LOCKED && fits(kind, NAME))
+}
+
+/// Whether the user can pick a version of a field and clear its history. A passkey counts for the
+/// lock of every type, so its conflict can be ended in every known type.
+fn can_pick(kind: u64, field: HistoryField) -> bool {
+    holds(kind, field.number()) || (field == HistoryField::SitePasskey && fits(kind, NAME))
 }
 
 /// The value of a version. `Locked` if it is sealed and there is no key.
@@ -338,10 +394,10 @@ pub(crate) type OpenVersions = BTreeMap<u64, Vec<Stamp>>;
 
 impl Entry {
     /// What these edits write, in the order of [`Entry::put_all`], if all checks allow it.
-    fn checked(&self, edits: Vec<Edit>) -> Result<Vec<Write>, Error> {
-        let mut writes: Vec<_> = edits.into_iter().map(Write::from).collect();
+    fn checked(&self, edits: Vec<Edit>, is_new: bool) -> Result<Vec<Write>, Error> {
+        let mut writes: Vec<_> = edits.into_iter().flat_map(Edit::into_writes).collect();
         writes.sort_by(|a, b| a.place().cmp(&b.place()));
-        self.check(&writes)?;
+        self.check(&writes, is_new)?;
         Ok(writes)
     }
 
@@ -373,8 +429,12 @@ impl Entry {
 
     /// Checks 3 to 6 of section 6 of merging, each for all values before the
     /// next one. The values are in the order of their places.
-    fn check(&self, writes: &[Write]) -> Result<(), Error> {
-        if !writes.iter().all(|write| fits(self.kind, write.field)) {
+    fn check(&self, writes: &[Write], is_new: bool) -> Result<(), Error> {
+        let is_allowed = |field| match field {
+            SITE_PASSKEY | SITE_PASSKEY_INFO => is_new && self.kind == LOGIN,
+            _ => fits(self.kind, field),
+        };
+        if !writes.iter().all(|write| is_allowed(write.field)) {
             return Err(Error::NotAllowedForType);
         }
 
@@ -516,12 +576,12 @@ impl Entry {
             })
     }
 
-    /// Those that its type has. Every type has every secret that this version does not know, or two
-    /// versions would not agree on whether an entry is locked.
+    /// Those that count for its lock: the ones that its type has. Every type has every secret from 17
+    /// on, or two versions would not agree on whether an entry is locked.
     pub(crate) fn own_secrets(&self) -> impl Iterator<Item = (u64, &History)> {
         let kind = self.kind;
         let secrets = self.secrets();
-        secrets.filter(move |(number, _)| !is_known(*number) || holds(kind, *number))
+        secrets.filter(move |(number, _)| can_have_any_value(*number) || holds(kind, *number))
     }
 
     /// The fields that were changed on two devices. Leaves out those that its type
@@ -529,7 +589,7 @@ impl Entry {
     pub(crate) fn conflicts(&self) -> Vec<HistoryField> {
         let conflict = |field: &HistoryField| {
             let history = self.history(*field);
-            holds(self.kind, field.number()) && history.is_some_and(History::conflict)
+            can_pick(self.kind, *field) && history.is_some_and(History::conflict)
         };
         HistoryField::ALL.into_iter().filter(conflict).collect()
     }
@@ -573,7 +633,15 @@ impl Entry {
             locked: self.is_locked(),
             partly_locked: self.is_partly_locked(),
             sealed: self.sealed_now(),
+            site_passkey: self.site_passkey(),
         }
+    }
+
+    /// What a list shows of its passkey.
+    fn site_passkey(&self) -> Option<SitePasskeyInfo> {
+        let info = self.single(SITE_PASSKEY_INFO);
+        info.filter(|_| holds(self.kind, SITE_PASSKEY_INFO))
+            .and_then(SitePasskeyInfo::from_value)
     }
 
     /// The websites that are not removed.
@@ -601,7 +669,7 @@ pub(crate) fn new_entry(kind: EntryType, edits: Vec<Edit>) -> Result<(Entry, Vec
         fields: Record::new(),
         trash: None,
     };
-    let writes = entry.checked(edits)?;
+    let writes = entry.checked(edits, true)?;
     Ok((entry, writes))
 }
 
@@ -649,7 +717,7 @@ impl Shared {
             if edits.is_empty() {
                 return Err(Error::InvalidValue);
             }
-            let writes = entry.checked(edits)?;
+            let writes = entry.checked(edits, false)?;
             if !has_key && entry.is_locked() && writes.iter().any(|write| entry.needs_key(write)) {
                 return Err(Error::Locked);
             }
@@ -680,7 +748,7 @@ impl Shared {
         has_key: bool,
     ) -> Result<(), Error> {
         self.change(id, |entry| {
-            if !holds(entry.kind, field.number()) {
+            if !can_pick(entry.kind, field) {
                 return Err(Error::NotAllowedForType);
             }
             let versions = entry.history(field).map(|history| &history.versions);
@@ -690,12 +758,7 @@ impl Shared {
             if !has_key && entry.is_locked() && needs_seal(&picked.value) {
                 return Err(Error::Locked);
             }
-            let write = Write {
-                field: field.number(),
-                address: None,
-                value: picked.value.clone(),
-                copied: None,
-            };
+            let write = Write::new(field.number(), picked.value.clone());
             let stamp = entry.next_stamp(next)?;
             entry.put(write, stamp, &OpenVersions::new())
         })
@@ -710,7 +773,7 @@ impl Shared {
         field: HistoryField,
     ) -> Result<(), Error> {
         self.change(id, |entry| {
-            if !holds(entry.kind, field.number()) {
+            if !can_pick(entry.kind, field) {
                 return Err(Error::NotAllowedForType);
             }
             if let Some(Field::History(history)) = entry.fields.get_mut(&field.number())
@@ -791,7 +854,8 @@ impl Shared {
     }
 
     /// The versions of a secret field, newest first, also of an entry in the trash.
-    /// Empty if there are none. Those with the extra lock are listed without their value.
+    /// Empty if there are none. Those with the extra lock are listed without their value, and a
+    /// passkey never shows its private key.
     pub fn reveal(&self, id: EntryId, field: HistoryField) -> Result<Vec<RevealedVersion>, Error> {
         self.reveal_with(id, field, None)
     }
@@ -821,17 +885,31 @@ impl Shared {
                     Err(error) => return Err(error),
                 };
                 let locked = opened.is_none() && key.is_none();
-                let unreadable = opened.is_none() && !locked;
-                let otp = opened.as_ref().and_then(OtpSettings::from_value);
-                let value = match (&otp, opened) {
-                    (Some(settings), _) => base32(&settings.secret),
-                    (None, Some(value)) => value.into_text().ok_or(Error::InvalidContents)?,
-                    (None, None) => Zeroizing::default(),
+                let mut unreadable = opened.is_none() && !locked;
+                let mut otp = None;
+                let mut site_passkey = None;
+                let value = match opened {
+                    None => Zeroizing::default(),
+                    Some(value) if field == HistoryField::SitePasskey => {
+                        let info = entry.single(SITE_PASSKEY_INFO);
+                        let info = info.filter(|info| fit(&value, info));
+                        site_passkey = info.and_then(SitePasskeyInfo::from_value);
+                        unreadable = site_passkey.is_none();
+                        Zeroizing::default()
+                    }
+                    Some(value) => {
+                        otp = OtpSettings::from_value(&value);
+                        match &otp {
+                            Some(settings) => base32(&settings.secret),
+                            None => value.into_text().ok_or(Error::InvalidContents)?,
+                        }
+                    }
                 };
                 Ok(RevealedVersion {
                     stamp: *stamp,
                     value,
                     otp: otp.map(|otp| (otp.algorithm, otp.digits, otp.period)),
+                    site_passkey,
                     current: current == Some(stamp),
                     conflicting: conflicting
                         .binary_search_by_key(&stamp, |(stamp, _)| stamp)
@@ -2378,6 +2456,7 @@ mod tests {
             // Base32 of `12345678901234567890`.
             value: string("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"),
             otp: Some((Algorithm::Sha1, 6, 30)),
+            site_passkey: None,
             current,
             conflicting: false,
             unreadable: false,
