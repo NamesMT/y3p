@@ -14,6 +14,8 @@ export interface KeptSettings extends VaultSettings {
   typedAt?: number
   /** In hex, for `makePasskey` */
   passkeyUser?: string
+  /** It has passkeys for websites: see `site-passkeys/known.ts`. */
+  hasSitePasskeys?: boolean
 }
 
 export const VAULT_SETTINGS: KeptSettings = {
