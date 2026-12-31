@@ -1,5 +1,5 @@
 import type { Edit, NewEntry } from '@y3p/core'
-import type { Algorithm, CodeItem, Earlier, Found, Importer, ImportError, ImportErrorCode, Item, loadImport, MissingItem, Otp, Own, Part, PasswordItem, PictureKind, Reason, Refused, TokenItem, toNewEntry } from './index'
+import type { Algorithm, CodeItem, Earlier, Extra, Found, Importer, ImportError, ImportErrorCode, Item, Lack, loadImport, Look, MissingItem, Otp, Part, PasswordItem, PictureKind, Reason, Refused, TokenItem, toNewEntry } from './index'
 import { expectTypeOf, it } from 'vitest'
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -20,18 +20,20 @@ it('types are those that the clients use', () => {
     account: Bytes | null
     notes: Bytes | null
     websites: Bytes[]
-    own?: Own
+    extra?: Extra
     password: Bytes
   }>()
-  expectTypeOf<Own>().toEqualTypeOf<{
+  expectTypeOf<Extra>().toEqualTypeOf<{
     subdomains: boolean[]
-    icon: Bytes | null
-    iconHue: number | null
+    look: Look | null
     expiresOn: number | null
     inTrash: boolean
     earlier: Earlier[]
     leftOut: number
+    lacks: Lack[]
   }>()
+  expectTypeOf<Look>().toEqualTypeOf<{ icon: Bytes | null, iconHue: number | null }>()
+  expectTypeOf<Lack>().toEqualTypeOf<'fields' | 'passkeys' | 'websiteRules'>()
   expectTypeOf<Earlier>().toEqualTypeOf<Otp | { password: Bytes } | { token: Bytes } | { notes: Bytes }>()
   expectTypeOf<Otp>().toEqualTypeOf<{
     secret: Bytes
@@ -42,8 +44,8 @@ it('types are those that the clients use', () => {
   expectTypeOf<typeof toNewEntry>().toEqualTypeOf<(item: Item) => { entry: NewEntry, leftOut: string[], earlier: Edit[] }>()
   expectTypeOf<Algorithm>().toEqualTypeOf<'sha1' | 'sha256' | 'sha512'>()
   expectTypeOf<Refused>().toEqualTypeOf<{ position: number, name: Bytes | null, reason: Reason }>()
-  expectTypeOf<Reason>().toEqualTypeOf<'counter' | 'steam' | 'algorithm' | 'digits' | 'period' | 'secret' | 'unknownType' | 'noPassword' | 'tooLong' | 'unreadable'>()
+  expectTypeOf<Reason>().toEqualTypeOf<'counter' | 'steam' | 'algorithm' | 'digits' | 'period' | 'secret' | 'unknownType' | 'noPassword' | 'passkey' | 'note' | 'card' | 'identity' | 'sshKey' | 'document' | 'tooLong' | 'unreadable'>()
   expectTypeOf<Part>().toEqualTypeOf<{ export: number, index: number, count: number }>()
   expectTypeOf<ImportError['code']>().toEqualTypeOf<ImportErrorCode>()
-  expectTypeOf<ImportErrorCode>().toEqualTypeOf<'NotRecognised' | 'RecoveryKit' | 'NeedsPassword' | 'WrongPassword' | 'NeedsNewerVersion' | 'TooLarge' | 'Damaged' | 'OutOfMemory' | 'ImportStopped'>()
+  expectTypeOf<ImportErrorCode>().toEqualTypeOf<'NotRecognised' | 'RecoveryKit' | 'NeedsPassword' | 'OnlyForAccount' | 'WrongPassword' | 'NeedsNewerVersion' | 'TooLarge' | 'Damaged' | 'OutOfMemory' | 'ImportStopped'>()
 })

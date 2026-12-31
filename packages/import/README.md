@@ -1,6 +1,6 @@
 # @y3p/import
 
-Reads what other apps export, for a y3p vault: QR codes in pictures and camera frames, setup links, exports of Google Authenticator, backups of 2FAS and authenticator.cc, lists of passwords as CSV, and the JSON of y3p itself. The work is done by the Rust crate [`y3p-import`](../../crates/y3p-import), compiled to WebAssembly. That module knows nothing of vaults. This package does no other I/O than loading it, and stores nothing.
+Reads what other apps export, for a y3p vault: QR codes in pictures and camera frames, setup links, exports of Google Authenticator, backups of 2FAS and authenticator.cc, exports of Bitwarden, lists of passwords as CSV, and the JSON of y3p itself. The work is done by the Rust crate [`y3p-import`](../../crates/y3p-import), compiled to WebAssembly. That module knows nothing of vaults. This package does no other I/O than loading it, and stores nothing.
 
 It is not on npm yet, and its functions can still change. The extension and the web app of y3p use it.
 
@@ -45,7 +45,8 @@ vault.addEntries(chosen.map(({ entry }) => entry))
 
 - `entries` can be added. Their texts and secrets are bytes, because JavaScript cannot wipe a string: use `bytes.fill(0)` when they are no longer needed.
 - `leftOut` of `toNewEntry` has the websites that cannot be stored, such as an address with `http`. Name them.
-- `earlier` of `toNewEntry` has older versions of the secrets, which only our own export has: see its documentation.
+- `earlier` of `toNewEntry` has older versions of the secrets, which only our own export and Bitwarden have: see its documentation.
+- `extra.lacks` of an entry has what else a vault can't hold, such as its passkey. Name it too.
 - `same` of `lookFor` says nothing about the name and notes of an entry, and of a code also nothing about the account and websites. Show which of them differ, because such an entry is not chosen at first.
 - `refused` has what cannot be imported, with its name and the reason. Nothing is ever replaced by a usual value, because that would give wrong codes.
 - `part` says which part of a Google Authenticator export this is. Collect all parts with the same `export` first.
@@ -59,6 +60,7 @@ Every error of a call is an `ImportError` with a `code`, and never has anything 
 | `NotRecognised` | It is nothing that this package reads |
 | `RecoveryKit` | It is the code of a recovery kit, not a login code |
 | `NeedsPassword` | The file is encrypted |
+| `OnlyForAccount` | Only the Bitwarden account that the file is from can open it. The user has to export another one |
 | `WrongPassword` | The password opens nothing in the file, or the file was changed |
 | `NeedsNewerVersion` | A later version of the other app wrote the file |
 | `TooLarge` | Over a limit, or a picture whose length does not fit its size |

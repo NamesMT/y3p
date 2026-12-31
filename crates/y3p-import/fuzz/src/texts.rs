@@ -28,7 +28,21 @@ pub fn file(data: &[u8]) -> bool {
     let length = input.byte().into();
     let password = String::from_utf8_lossy(input.bytes(length)).into_owned();
     let password = (length > 0).then_some(&*password);
+    if is_slow(input.0) {
+        return false;
+    }
     is_right(&read_file(input.0, password))
+}
+
+/// A file of Bitwarden may ask for 1 GiB and 10 passes, which takes longer than the time limit of
+/// the fuzzer and shows nothing new.
+fn is_slow(file: &[u8]) -> bool {
+    let file = String::from_utf8_lossy(file);
+    let mut settings = file.split("\"kdfMemory\"").skip(1);
+    settings.any(|rest| {
+        let number = rest.trim_start_matches([' ', ':', '\t', '\r', '\n']);
+        number.bytes().take_while(u8::is_ascii_digit).count() > 2
+    })
 }
 
 /// Checks what the documentation of [`Found`] says. Gives whether something was read.
@@ -50,12 +64,14 @@ fn is_right(result: &Result<Found, Error>) -> bool {
             }
             Secret::Password(password) => assert!((1..=4096).contains(&password.len())),
             Secret::Token(token) => assert!((1..=65_536).contains(&token.len())),
-            Secret::Missing(_) => assert!(item.own.is_some()),
+            Secret::Missing(_) => assert!(item.extra.is_some()),
         }
-        if let Some(own) = &item.own {
-            assert_eq!(own.subdomains.len(), item.websites.len());
-            assert!(own.icon_hue.is_none_or(|hue| hue < 360));
-            assert!(own.earlier.len() <= 20);
+        if let Some(extra) = &item.extra {
+            assert_eq!(extra.subdomains.len(), item.websites.len());
+            let hue = extra.look.as_ref().and_then(|look| look.icon_hue);
+            assert!(hue.is_none_or(|hue| hue < 360));
+            assert!(extra.earlier.len() <= 20);
+            assert!(extra.lacks.len() <= 3);
         }
     }
     let positions = found.refused.iter().map(|refused| refused.position);
@@ -86,7 +102,7 @@ pub(crate) fn add_seeds(add: &mut Add<'_>) {
     );
     add("text", "bad_export", &[&[EXPORT], accounts]);
 
-    let plain: [(&str, &[u8]); 6] = [
+    let plain: [(&str, &[u8]); 9] = [
         (
             "twofas_1",
             include_bytes!("../../tests/files/twofas-schema-1.2fas"),
@@ -108,6 +124,18 @@ pub(crate) fn add_seeds(add: &mut Add<'_>) {
             include_bytes!("../../tests/files/authenticator-8.0.2.json"),
         ),
         ("links", links.as_bytes()),
+        (
+            "bitwarden",
+            include_bytes!("../../tests/files/bitwarden.json"),
+        ),
+        (
+            "bitwarden_organisation",
+            include_bytes!("../../tests/files/bitwarden-organisation.json"),
+        ),
+        (
+            "bitwarden_csv",
+            include_bytes!("../../tests/files/bitwarden.csv"),
+        ),
     ];
     for (name, file) in plain {
         add("file", name, &[&[0], file]);
@@ -124,8 +152,10 @@ pub(crate) fn add_seeds(add: &mut Add<'_>) {
         {"field":"password","value":"two"},{"field":"notes","value":""},{"field":"token","value":"c"}]},
         {"type":"token","token":"d","expiresOn":"2027-01-31"},{"type":"unknown","name":"E"}]}"#;
     add("file", "own", &[&[0], own]);
+    let account = include_bytes!("../../tests/files/bitwarden-account.json");
+    add("file", "bad_bitwarden_account", &[&[0], account]);
     let cafe = "Caf\u{e9} au lait ";
-    let locked: [(&str, &str, &[u8]); 6] = [
+    let locked: [(&str, &str, &[u8]); 8] = [
         (
             "twofas_android",
             cafe,
@@ -155,6 +185,16 @@ pub(crate) fn add_seeds(add: &mut Add<'_>) {
             "authenticator_two",
             "synthetic-password-a",
             include_bytes!("../../tests/files/authenticator-two-passwords.json"),
+        ),
+        (
+            "bitwarden_pbkdf2",
+            cafe,
+            include_bytes!("../../tests/files/bitwarden-password.json"),
+        ),
+        (
+            "bitwarden_argon2",
+            cafe,
+            include_bytes!("../../tests/files/bitwarden-password-argon2.json"),
         ),
     ];
     for (name, password, file) in locked {

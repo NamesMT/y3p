@@ -1542,6 +1542,8 @@ dependencies = [
  "argon2",
  "base64ct",
  "cbc",
+ "hkdf",
+ "hmac",
  "md-5",
  "pbkdf2",
  "qrcodegen-no-heap",

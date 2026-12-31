@@ -1,5 +1,5 @@
 //! Reads setup links, Google Authenticator exports, backups from 2FAS and
-//! authenticator.cc, passwords in CSV files and our own JSON export.
+//! authenticator.cc, exports of Bitwarden, passwords in CSV files and our own JSON export.
 //! Also finds QR codes in pictures.
 //!
 //! This crate knows nothing of vaults and does no I/O. Its input may be hostile.
@@ -9,6 +9,7 @@
 
 mod authenticator;
 mod base32;
+mod bitwarden;
 mod csv;
 mod export;
 mod found;
@@ -23,7 +24,8 @@ mod testing;
 mod twofas;
 
 pub use found::{
-    Algorithm, Earlier, EntryKind, Error, Found, Item, Otp, Own, Part, Reason, Refused, Secret,
+    Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Lack, Look, Otp, Part, Reason,
+    Refused, Secret,
 };
 pub use picture::{Kind, pixels, read_picture};
 
@@ -87,6 +89,8 @@ pub fn read_file(bytes: &[u8], password: Option<&str>) -> Result<Found, Error> {
         export::read(&file)
     } else if twofas::is_backup(&file) {
         twofas::read(&file, password)
+    } else if bitwarden::is_export(&file) {
+        bitwarden::read(&file, password)
     } else if authenticator::is_backup(&file) {
         authenticator::read(&file, password)
     } else {
@@ -241,7 +245,8 @@ mod tests {
             r#"{"schemaVersion":4}"#,
             // Another app of the same company.
             r#"{"schemaVersion":1,"origin":{},"vault":{}}"#,
-            r#"{"encrypted":false,"items":[]}"#,
+            r#"{"encrypted":false}"#,
+            r#"{"items":[]}"#,
         ] {
             for password in [None, Some("x")] {
                 let result = read_file(file.as_bytes(), password);

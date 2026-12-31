@@ -3,7 +3,9 @@
 
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
-use y3p_import::{Algorithm, Earlier, EntryKind, Found, Item, Own, Part, Reason, Refused, Secret};
+use y3p_import::{
+    Algorithm, Earlier, EntryKind, Extra, Found, Item, Lack, Look, Part, Reason, Refused, Secret,
+};
 use zeroize::Zeroizing;
 
 fn object(fields: &[(&str, JsValue)]) -> JsValue {
@@ -56,8 +58,8 @@ fn item(item: &Item) -> JsValue {
         ),
     ];
     fields.append(&mut secret(&item.secret));
-    if let Some(value) = &item.own {
-        fields.push(("own", own(value)));
+    if let Some(value) = &item.extra {
+        fields.push(("extra", extra(value)));
     }
     object(&fields)
 }
@@ -83,25 +85,40 @@ fn secret(secret: &Secret) -> Vec<(&'static str, JsValue)> {
     }
 }
 
-fn own(own: &Own) -> JsValue {
+fn extra(extra: &Extra) -> JsValue {
     object(&[
-        ("subdomains", array(&own.subdomains, |is| (*is).into())),
-        ("icon", text_or_null(own.icon.as_ref())),
-        ("iconHue", own.icon_hue.map_or(JsValue::NULL, Into::into)),
+        ("subdomains", array(&extra.subdomains, |is| (*is).into())),
+        ("look", extra.look.as_ref().map_or(JsValue::NULL, look)),
         (
             "expiresOn",
-            own.expires_on.map_or(JsValue::NULL, Into::into),
+            extra.expires_on.map_or(JsValue::NULL, Into::into),
         ),
-        ("inTrash", own.in_trash.into()),
-        ("leftOut", own.left_out.into()),
+        ("inTrash", extra.in_trash.into()),
+        ("leftOut", extra.left_out.into()),
         (
             "earlier",
-            array(&own.earlier, |version| match version {
+            array(&extra.earlier, |version| match version {
                 Earlier::Notes(notes) => object(&[("notes", bytes(notes.as_str()))]),
                 Earlier::Secret(value) => object(&secret(value)),
             }),
         ),
+        ("lacks", array(&extra.lacks, |lack| lack_name(*lack).into())),
     ])
+}
+
+fn look(look: &Look) -> JsValue {
+    object(&[
+        ("icon", text_or_null(look.icon.as_ref())),
+        ("iconHue", look.icon_hue.map_or(JsValue::NULL, Into::into)),
+    ])
+}
+
+fn lack_name(lack: Lack) -> &'static str {
+    match lack {
+        Lack::Fields => "fields",
+        Lack::Passkeys => "passkeys",
+        Lack::WebsiteRules => "websiteRules",
+    }
 }
 
 fn algorithm(algorithm: Algorithm) -> &'static str {
@@ -122,6 +139,12 @@ fn refused(refused: &Refused) -> JsValue {
         Reason::Secret => "secret",
         Reason::UnknownType => "unknownType",
         Reason::NoPassword => "noPassword",
+        Reason::Passkey => "passkey",
+        Reason::Note => "note",
+        Reason::Card => "card",
+        Reason::Identity => "identity",
+        Reason::SshKey => "sshKey",
+        Reason::Document => "document",
         Reason::TooLong => "tooLong",
         Reason::Unreadable => "unreadable",
     };

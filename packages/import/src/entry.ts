@@ -9,12 +9,12 @@ const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
  * Makes what `Vault.lookFor` and `Vault.addEntries` of `@y3p/core` take. It needs no vault, and neither
  * of the two modules.
  *
- * - Websites get their written form with `websiteAddress`, and count without their subdomains, unless our own
- *   export says so. `leftOut` has those that cannot have it, or are too long with it, as they were in the file:
+ * - Websites get their written form with `websiteAddress`, and count without their subdomains, unless the file
+ *   says so. `leftOut` has those that cannot have it, or are too long with it, as they were in the file:
  *   the client names them.
  * - The secret, the password and the notes are the bytes of `item`, not copies. The client wipes them when
  *   they are added, or when the user stops.
- * - `earlier` has older versions, which only our own export has: the oldest first for each type of edit. An
+ * - `earlier` has older versions, which only our own export and Bitwarden have: the oldest first for each type of edit. An
  *   entry has only one value of each at a time. So to keep them, the client adds the entry with the oldest of
  *   each, and then writes the later ones with `Vault.edit`, in the end the value in use.
  *
@@ -24,7 +24,7 @@ const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
  * stay behind without a word.
  */
 export function toNewEntry(item: Item): { entry: NewEntry, leftOut: string[], earlier: Edit[] } {
-  const { name, account, notes, websites, own } = item
+  const { name, account, notes, websites, extra } = item
   const secret = 'missing' in item
     ? null
     : editOf(item)
@@ -44,18 +44,18 @@ export function toNewEntry(item: Item): { entry: NewEntry, leftOut: string[], ea
   }
   if (notes)
     edits.push({ type: 'notes', value: notes })
-  if (own?.icon) {
+  if (extra?.look?.icon) {
     edits.push({
       type: 'icon',
-      value: decoder.decode(own.icon),
+      value: decoder.decode(extra.look.icon),
     })
   }
-  if (own && own.iconHue !== null)
-    edits.push({ type: 'iconHue', value: own.iconHue })
-  if (own && own.expiresOn !== null) {
+  if (extra?.look && extra.look.iconHue !== null)
+    edits.push({ type: 'iconHue', value: extra.look.iconHue })
+  if (extra && extra.expiresOn !== null) {
     edits.push({
       type: 'tokenExpiry',
-      value: BigInt(own.expiresOn),
+      value: BigInt(extra.expiresOn),
     })
   }
 
@@ -69,7 +69,7 @@ export function toNewEntry(item: Item): { entry: NewEntry, leftOut: string[], ea
     if (address === null || address.length > 2048)
       leftOut.push(text)
     else
-      addresses.set(address, addresses.get(address) || (own?.subdomains[at] ?? false))
+      addresses.set(address, addresses.get(address) || (extra?.subdomains[at] ?? false))
   })
   addresses.forEach((subdomains, address) => edits.push({ type: 'addWebsite', address, subdomains }))
   return {
@@ -78,7 +78,7 @@ export function toNewEntry(item: Item): { entry: NewEntry, leftOut: string[], ea
       edits,
     },
     leftOut,
-    earlier: own?.earlier.map(editOf).reverse() ?? [],
+    earlier: extra?.earlier.map(editOf).reverse() ?? [],
   }
 }
 

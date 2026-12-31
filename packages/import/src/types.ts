@@ -15,17 +15,16 @@ interface AnyItem {
   notes: Bytes | null
   /** As they stand in the file: these can be anything. */
   websites: Bytes[]
-  /** Only from our own export: see `spec/export.md`. */
-  own?: Own
+  /** Only from our own export (see `spec/export.md`) and from Bitwarden. */
+  extra?: Extra
 }
 
-/** What only our own export says about an entry. */
-export interface Own {
+/** What only some files say about an entry. */
+export interface Extra {
   /** For each of `websites`, whether its subdomains count too. */
   subdomains: boolean[]
-  icon: Bytes | null
-  /** 0 to 359. */
-  iconHue: number | null
+  /** `null` if the file says nothing about it: then the client chooses. */
+  look: Look | null
   /** In days since 1970. */
   expiresOn: number | null
   inTrash: boolean
@@ -36,7 +35,25 @@ export interface Own {
   earlier: Earlier[]
   /** How many more there were in the file. The client says so. */
   leftOut: number
+  /** What else of the entry stays behind, each at most once. The client says so. */
+  lacks: Lack[]
 }
+
+/** The picture of an entry. */
+export interface Look {
+  icon: Bytes | null
+  /** 0 to 359. */
+  iconHue: number | null
+}
+
+/**
+ * A part of an entry that no vault can hold.
+ *
+ * - `fields`: fields that the user has made.
+ * - `passkeys`
+ * - `websiteRules`: websites that are a regular expression, or on which nothing may be filled in.
+ */
+export type Lack = 'fields' | 'passkeys' | 'websiteRules'
 
 export type Earlier = Otp | { password: Bytes } | { token: Bytes } | { notes: Bytes }
 
@@ -63,7 +80,7 @@ export interface TokenItem extends AnyItem {
   token: Bytes
 }
 
-/** An entry of our own export that has no secret in use. `missing` is its type. */
+/** An entry of our own export or of Bitwarden that has no secret in use. `missing` is its type. */
 export interface MissingItem extends AnyItem {
   missing: 'code' | 'password' | 'token'
 }
@@ -81,6 +98,9 @@ export type Item = CodeItem | PasswordItem | TokenItem | MissingItem
  * - `secret`: missing, or not readable.
  * - `unknownType`: a kind of code that is not known.
  * - `noPassword`: an entry of a list of passwords that has none.
+ * - `passkey`: it has a passkey, and neither a password nor a code.
+ * - `note`, `card`, `identity`, `sshKey`, and `document` for a bank account, a driver’s license or a passport:
+ *   what other apps keep beside logins.
  * - `tooLong`: a text or the secret is over the limits of a vault.
  * - `unreadable`: anything else, also an encrypted entry that needs another password.
  */
@@ -93,6 +113,12 @@ export type Reason
     | 'secret'
     | 'unknownType'
     | 'noPassword'
+    | 'passkey'
+    | 'note'
+    | 'card'
+    | 'identity'
+    | 'sshKey'
+    | 'document'
     | 'tooLong'
     | 'unreadable'
 
@@ -126,7 +152,10 @@ export interface Found {
   refused: Refused[]
   /** Only for a Google Authenticator export. */
   part: Part | null
-  /** The names of columns of a list of passwords that have values and are not read. The client shows them. */
+  /**
+   * The names of columns of a list of passwords that have values and are not read. Of a file of Bitwarden also
+   * those of its lists, `folders` and `collections`. The client shows them.
+   */
   unread?: Bytes[]
 }
 
@@ -151,12 +180,16 @@ export interface Importer {
    */
   readText: (text: Uint8Array) => Found
   /**
-   * Reads a backup of 2FAS or authenticator.cc, a file of setup links, a list of passwords as CSV, or our own
-   * export as JSON. At most 16 MiB.
+   * Reads a backup of 2FAS or authenticator.cc, an export of Bitwarden, a file of setup links, a list of
+   * passwords as CSV, or our own export as JSON. At most 16 MiB.
    *
    * The CSV has the names of its columns in the first line, as Chrome, Firefox, Safari and 1Password write
    * them: `password`, and `name`, `title` or `url`. Also read are `username`, `note` or `notes`, and `otpauth` or
    * `totp`, which becomes an entry of its own. Rows that differ only in the website are one entry.
+   * The columns of Bitwarden are read too, where a code can also be only its key.
+   *
+   * A login of Bitwarden with a password and a code becomes two entries, each with the name, the account and the
+   * websites. A website counts with its subdomains if Bitwarden compares only the domain.
    *
    * The password is that of the file, in UTF-8 and exactly as it was typed. It is only used if the file
    * needs one. Hashing it can take some seconds.

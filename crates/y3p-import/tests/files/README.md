@@ -16,6 +16,19 @@ All accounts, names and secrets are invented. One file comes from another projec
 
 A real backup of schema 4 with a password is in [2fas-backup-decryptor](https://github.com/elliotwutingfeng/2fas-backup-decryptor/tree/49b759ad0dad54fe2e896745070fc9bad94f0b9c/test), `encrypted_test.2fas` with the password `example.com`. It is under the GPL, so there is no copy here. `read_file` read it correctly on 2026-12-27.
 
+## Bitwarden
+
+`bitwarden*` were written by a script for these tests, from the published source of its [clients](https://github.com/bitwarden/clients/tree/bedbaa638f4e44d9e75c8ceb802ac0d495b1bd7c/libs/tools/export-vault-core). That is under the GPL, so nothing is copied from it. No app wrote the files. The encryption is from Node.js, not from the crates that read it here. Those with `password` in their name need `Café au lait `, with `é` as U+00E9 and a space at the end.
+
+| File | What it is |
+|---|---|
+| `bitwarden.json` | A personal vault with one of every kind of item. One is in the trash, which the clients leave out |
+| `bitwarden-organisation.json` | Of an organisation, with a collection |
+| `bitwarden-password.json` | The personal vault with a password, PBKDF2 with 100,000 rounds |
+| `bitwarden-password-argon2.json` | The same, Argon2id with 16 MiB, 3 passes and 4 lanes |
+| `bitwarden-account.json` | For one account only, so nobody else can open it |
+| `bitwarden.csv` | The personal vault as CSV, which has only logins and notes |
+
 ## authenticator.cc
 
 `authenticator-5*`, `-6*` and `-8*` were written by that app itself: its published [releases](https://github.com/Authenticator-Extension/Authenticator/releases) for Chrome, run in Chrome 120 without a network and with an empty profile. The number is the release. Only the line break at the end of the JSON files was added. Later, one account name was replaced by another of the same length, also in what is encrypted, with the same keys, salts and settings. Those with `password` in their name need `Café au lait `, with `é` as U+00E9 and a space at the end.

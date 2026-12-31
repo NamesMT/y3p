@@ -6,12 +6,10 @@ use zeroize::Zeroizing;
 
 use crate::base32;
 use crate::found::{
-    Algorithm, Earlier, EntryKind, Error, Found, Item, Otp, Own, Reason, Refusal, Secret,
+    Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Look, MAX_EARLIER, Otp, Reason,
+    Refusal, Secret,
 };
 use crate::json::{present, text};
-
-/// What a vault keeps of each secret, without the one in use.
-const MAX_EARLIER: usize = 10;
 
 pub(crate) fn is_export(file: &Value) -> bool {
     file.get("format").and_then(Value::as_str) == Some("y3p-export")
@@ -102,10 +100,12 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
         notes: if is_own { owned("notes")? } else { None },
         websites,
         secret: secret.unwrap_or(Secret::Missing(kind)),
-        own: Some(Own {
+        extra: Some(Extra {
             subdomains,
-            icon: owned("icon")?,
-            icon_hue: hue.transpose()?,
+            look: Some(Look {
+                icon: owned("icon")?,
+                icon_hue: hue.transpose()?,
+            }),
             expires_on: if kind == EntryKind::Token {
                 match present(entry, "expiresOn") {
                     Some(date) => {
@@ -120,6 +120,7 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
             in_trash: entry.get("inTrash").and_then(Value::as_bool) == Some(true),
             earlier,
             left_out,
+            lacks: vec![],
         }),
     }))
 }
@@ -268,12 +269,13 @@ mod tests {
         assert_eq!(item.websites[0].as_str(), "https://forum.example");
         let password = |text: &str| Secret::Password(text.to_owned().into());
         assert_eq!(item.secret, password("one"));
-        let own = item.own.as_ref().unwrap();
-        assert_eq!(own.subdomains, [true]);
-        assert_eq!(own.icon.as_ref().unwrap().as_str(), "star");
-        assert_eq!((own.icon_hue, own.in_trash), (Some(359), true));
+        let extra = item.extra.as_ref().unwrap();
+        assert_eq!(extra.subdomains, [true]);
+        let look = extra.look.as_ref().unwrap();
+        assert_eq!(look.icon.as_ref().unwrap().as_str(), "star");
+        assert_eq!((look.icon_hue, extra.in_trash), (Some(359), true));
         assert_eq!(
-            own.earlier,
+            extra.earlier,
             [
                 Earlier::Secret(password("newer")),
                 Earlier::Secret(password("older")),
@@ -316,7 +318,7 @@ mod tests {
             entry(|entry| entry["password"] = Value::Null),
         ]))
         .unwrap();
-        let expires_on = found.entries[0].own.as_ref().unwrap().expires_on.as_ref();
+        let expires_on = found.entries[0].extra.as_ref().unwrap().expires_on.as_ref();
         assert_eq!(expires_on, Some(&20_849));
         assert_eq!(
             found.entries[1].secret,
@@ -334,9 +336,9 @@ mod tests {
         };
         let all = [versions("notes", 12), versions("password", 12)].concat();
         let found = read(&file(&[entry(|entry| entry["earlier"] = all.into())])).unwrap();
-        let earlier = &found.entries[0].own.as_ref().unwrap().earlier;
+        let earlier = &found.entries[0].extra.as_ref().unwrap().earlier;
         assert_eq!(earlier.len(), 20);
-        assert_eq!(found.entries[0].own.as_ref().unwrap().left_out, 4);
+        assert_eq!(found.entries[0].extra.as_ref().unwrap().left_out, 4);
         assert_eq!(
             earlier[9],
             Earlier::Secret(Secret::Password("9".to_owned().into()))

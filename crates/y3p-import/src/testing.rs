@@ -22,7 +22,7 @@ pub(crate) fn item(
             digits,
             period,
         }),
-        own: None,
+        extra: None,
     }
 }
 

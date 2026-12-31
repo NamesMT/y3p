@@ -230,6 +230,29 @@ describe('a list of passwords', () => {
   })
 })
 
+it('brings a login of Bitwarden into a vault, with its earlier passwords', () => {
+  const { entries: [login] } = importer.readFile(file('bitwarden.json'), null)
+  const { entry, leftOut, earlier } = toNewEntry(login!)
+  expect(leftOut).toEqual([
+    'androidapp://example.northwind.app',
+  ])
+  expect(earlier).toEqual(['the oldest', 'the one before'].map(value => ({
+    type: 'password',
+    value: toUtf8(value),
+  })))
+  expect(entry.edits.some(({ type }) => type === 'iconHue')).toBe(false)
+  vault.addEntries([entry])
+  // One address can have two rules. The wider one counts.
+  expect(vault.list()[0]!.websites.toSorted((a, b) => a.address < b.address
+    ? -1
+    : 1)).toMatchObject([
+    { address: 'https://exact.northwind.example', subdomains: false },
+    { address: 'https://host.northwind.example:8443', subdomains: false },
+    { address: 'https://mail.northwind.example', subdomains: true },
+    { address: 'https://northwind.example', subdomains: true },
+  ])
+})
+
 it('reads the kits that the core draws', () => {
   const approval = {
     credential: {

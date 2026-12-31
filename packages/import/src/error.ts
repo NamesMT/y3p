@@ -6,6 +6,8 @@ export type ImportErrorCode
     | 'RecoveryKit'
   /** The file is encrypted. The client asks for its password, and reads it again with that. */
     | 'NeedsPassword'
+  /** Only the account that the file is from can open it. The client says how to export another one. */
+    | 'OnlyForAccount'
   /** The password opens nothing in the file, or the file was changed. */
     | 'WrongPassword'
   /** A later version of the other app wrote it. */

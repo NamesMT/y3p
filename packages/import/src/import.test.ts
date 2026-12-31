@@ -147,8 +147,56 @@ describe('readFile', () => {
     expect(importer.readFile(file('authenticator-8.0.2.txt'), null).entries).toHaveLength(2)
   })
 
+  it('reads an export of Bitwarden', () => {
+    const plain = importer.readFile(file('bitwarden.json'), null)
+    expect(importer.readFile(file('bitwarden-password.json'), PASSWORD)).toEqual(plain)
+    expect(importer.readFile(file('bitwarden-password-argon2.json'), PASSWORD)).toEqual(plain)
+    expect(plain.unread).toEqual([
+      bytes('folders'),
+    ])
+    expect(plain.entries[0]!.extra).toEqual({
+      subdomains: [
+        true,
+        true,
+        false,
+        false,
+        false,
+        true,
+      ],
+      look: null,
+      expiresOn: null,
+      inTrash: false,
+      earlier: [
+        {
+          password: bytes('the one before'),
+        },
+        {
+          password: bytes('the oldest'),
+        },
+      ],
+      leftOut: 0,
+      lacks: ['websiteRules', 'passkeys', 'fields'],
+    })
+    expect(plain.refused.map(({ reason }) => reason)).toEqual([
+      'steam',
+      'passkey',
+      'noPassword',
+      'note',
+      'card',
+      'identity',
+      'sshKey',
+      'document',
+    ])
+    expect(importer.readFile(file('bitwarden.csv'), null).entries).toHaveLength(5)
+  })
+
   it('takes a password exactly as it is', () => {
-    for (const name of ['twofas-android-password.2fas', 'authenticator-8.0.2-password.json']) {
+    for (const name of [
+      'twofas-android-password.2fas',
+      'authenticator-8.0.2-password.json',
+      'bitwarden-password.json',
+      'bitwarden-password-argon2.json',
+    ]) {
       for (const password of [
         PASSWORD.subarray(0, -1),
         bytes('Cafe\u0301 au lait '),
@@ -263,6 +311,7 @@ describe('errors', () => {
     expect(readFile('{')).toBe('Damaged')
     expect(readFile('{"schemaVersion":5,"services":[]}')).toBe('NeedsNewerVersion')
     expect(codeOf(() => importer.readFile(file('twofas-android-password.2fas'), null))).toBe('NeedsPassword')
+    expect(codeOf(() => importer.readFile(file('bitwarden-account.json'), PASSWORD))).toBe('OnlyForAccount')
   })
 
   it('refuse what has another type', () => {
@@ -304,7 +353,7 @@ describe('memory of the module', () => {
     const link = 'otpauth://totp/turquoise-shop:magpie-account?secret=MRSWCZTTORUWGYLM'
     const { entries: [item] } = importer.readText(bytes(link))
     const password = 'violet-umbrella-stand'
-    for (const name of ['twofas-android-password.2fas', 'authenticator-8.0.2-password.json'])
+    for (const name of ['twofas-android-password.2fas', 'authenticator-8.0.2-password.json', 'bitwarden-password-argon2.json'])
       expect(codeOf(() => importer.readFile(file(name), bytes(password)))).toBe('WrongPassword')
     const all = memory()
     for (const secret of [

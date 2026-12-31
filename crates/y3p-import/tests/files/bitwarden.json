@@ -1,0 +1,414 @@
+{
+  "encrypted": false,
+  "folders": [
+    {
+      "id": "00000000-0000-4000-8000-000000000700",
+      "name": "Work"
+    }
+  ],
+  "items": [
+    {
+      "passwordHistory": [
+        {
+          "lastUsedDate": "2026-03-01T08:00:00.000Z",
+          "password": "the one before"
+        },
+        {
+          "lastUsedDate": "2025-11-20T08:00:00.000Z",
+          "password": "the oldest"
+        }
+      ],
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000001",
+      "organizationId": null,
+      "folderId": "00000000-0000-4000-8000-000000000700",
+      "type": 1,
+      "reprompt": 0,
+      "name": "Northwind",
+      "notes": "Second line:\nask Alex",
+      "favorite": true,
+      "fields": [
+        {
+          "name": "Customer",
+          "value": "1234",
+          "type": 0,
+          "linkedId": null
+        },
+        {
+          "name": "PIN",
+          "value": "0000",
+          "type": 1,
+          "linkedId": null
+        },
+        {
+          "name": "Newsletter",
+          "value": "false",
+          "type": 2,
+          "linkedId": null
+        },
+        {
+          "name": "User",
+          "value": null,
+          "type": 3,
+          "linkedId": 100
+        }
+      ],
+      "login": {
+        "fido2Credentials": [
+          {
+            "credentialId": "00000000-0000-4000-8000-000000000800",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "aW52ZW50ZWQ",
+            "rpId": "passkey.example",
+            "userHandle": "YWxleA",
+            "userName": "alex",
+            "counter": "0",
+            "rpName": "Passkey",
+            "userDisplayName": "Alex",
+            "discoverable": "true",
+            "creationDate": "2026-03-04T09:15:00.000Z"
+          }
+        ],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://northwind.example/login"
+          },
+          {
+            "match": 0,
+            "uri": "https://mail.northwind.example"
+          },
+          {
+            "match": 1,
+            "uri": "https://host.northwind.example:8443"
+          },
+          {
+            "match": 2,
+            "uri": "https://northwind.example/start"
+          },
+          {
+            "match": 3,
+            "uri": "https://exact.northwind.example/"
+          },
+          {
+            "match": 4,
+            "uri": "^https://[a-z]+\\.northwind\\.example$"
+          },
+          {
+            "match": 5,
+            "uri": "https://never.northwind.example"
+          },
+          {
+            "match": null,
+            "uri": "androidapp://example.northwind.app"
+          }
+        ],
+        "username": "alex@example.com",
+        "password": " correct \"horse\", ",
+        "totp": "otpauth://totp/Northwind%20Inc.:alex?secret=GEZDGNBVGY3TQOJQ&issuer=Northwind%20Inc.&algorithm=SHA256&digits=8&period=60"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000002",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Only a code",
+      "notes": "Backup codes: 1111",
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://code.example"
+          }
+        ],
+        "username": "alex",
+        "password": null,
+        "totp": "gezd gnbv"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000003",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Game Store",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [],
+        "username": "alex",
+        "password": "three",
+        "totp": "steam://GEZDGNBV"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000004",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Passkey",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [
+          {
+            "credentialId": "00000000-0000-4000-8000-000000000800",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "aW52ZW50ZWQ",
+            "rpId": "passkey.example",
+            "userHandle": "YWxleA",
+            "userName": "alex",
+            "counter": "0",
+            "rpName": "Passkey",
+            "userDisplayName": "Alex",
+            "discoverable": "true",
+            "creationDate": "2026-03-04T09:15:00.000Z"
+          }
+        ],
+        "uris": [],
+        "username": "alex",
+        "password": null,
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000005",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [
+          {
+            "match": null,
+            "uri": "https://alex@forum.example/a"
+          }
+        ],
+        "username": "alex",
+        "password": "four",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000006",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Nothing",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [],
+        "username": null,
+        "password": null,
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": "2026-03-04T09:15:00.000Z",
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000007",
+      "organizationId": null,
+      "folderId": null,
+      "type": 1,
+      "reprompt": 0,
+      "name": "Old shop",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "login": {
+        "fido2Credentials": [],
+        "uris": [],
+        "username": "alex",
+        "password": "five",
+        "totp": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000008",
+      "organizationId": null,
+      "folderId": null,
+      "type": 2,
+      "reprompt": 0,
+      "name": "Wi-Fi",
+      "notes": "invented",
+      "favorite": false,
+      "fields": [],
+      "secureNote": {
+        "type": 0
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000009",
+      "organizationId": null,
+      "folderId": null,
+      "type": 3,
+      "reprompt": 0,
+      "name": "Card",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "card": {
+        "cardholderName": "Alex Example",
+        "brand": "Visa",
+        "number": "4111111111111111",
+        "expMonth": "1",
+        "expYear": "2032",
+        "code": "123"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000010",
+      "organizationId": null,
+      "folderId": null,
+      "type": 4,
+      "reprompt": 0,
+      "name": "Me",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "identity": {
+        "title": null,
+        "firstName": "Alex",
+        "middleName": null,
+        "lastName": "Example",
+        "address1": null,
+        "address2": null,
+        "address3": null,
+        "city": null,
+        "state": null,
+        "postalCode": null,
+        "country": null,
+        "company": null,
+        "email": "alex@example.com",
+        "phone": null,
+        "ssn": null,
+        "username": "alex",
+        "passportNumber": null,
+        "licenseNumber": null
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000011",
+      "organizationId": null,
+      "folderId": null,
+      "type": 5,
+      "reprompt": 0,
+      "name": "Server key",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "sshKey": {
+        "privateKey": "-----BEGIN OPENSSH PRIVATE KEY-----\ninvented\n-----END OPENSSH PRIVATE KEY-----",
+        "publicKey": "ssh-ed25519 invented",
+        "keyFingerprint": "SHA256:invented"
+      },
+      "collectionIds": null
+    },
+    {
+      "passwordHistory": null,
+      "revisionDate": "2026-03-04T09:15:00.000Z",
+      "creationDate": "2026-03-04T09:15:00.000Z",
+      "deletedDate": null,
+      "archivedDate": null,
+      "id": "00000000-0000-4000-8000-000000000012",
+      "organizationId": null,
+      "folderId": null,
+      "type": 6,
+      "reprompt": 0,
+      "name": "Bank account",
+      "notes": null,
+      "favorite": false,
+      "fields": [],
+      "bankAccount": {
+        "bankName": "Example Bank",
+        "nameOnAccount": "Alex Example",
+        "accountNumber": "0000"
+      },
+      "collectionIds": null
+    }
+  ]
+}

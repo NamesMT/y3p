@@ -1,0 +1,12 @@
+folder,favorite,type,name,notes,fields,reprompt,archivedDate,login_uri,login_username,login_password,login_totp
+Work,1,login,Northwind,"Second line:
+ask Alex","Customer: 1234
+PIN: 0000
+Newsletter: false
+User: ",0,,"https://northwind.example/login,https://mail.northwind.example,https://host.northwind.example:8443,https://northwind.example/start,https://exact.northwind.example/,^https://[a-z]+\.northwind\.example$,https://never.northwind.example,androidapp://example.northwind.app",alex@example.com," correct ""horse"", ",otpauth://totp/Northwind%20Inc.:alex?secret=GEZDGNBVGY3TQOJQ&issuer=Northwind%20Inc.&algorithm=SHA256&digits=8&period=60
+,,login,Only a code,Backup codes: 1111,,0,,https://code.example,alex,,gezd gnbv
+,,login,Game Store,,,0,,,alex,three,steam://GEZDGNBV
+,,login,Passkey,,,0,,,alex,,
+,,login,,,,0,,https://alex@forum.example/a,alex,four,
+,,login,Nothing,,,0,,,,,
+,,note,Wi-Fi,invented,,0,,,,,

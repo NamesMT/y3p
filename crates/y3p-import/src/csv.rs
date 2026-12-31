@@ -1,16 +1,16 @@
 //! Lists of passwords as CSV, with the names of the columns in the first line. That is how
-//! Chrome, Edge, Firefox, Safari, 1Password and y3p itself write them.
+//! Chrome, Edge, Firefox, Safari, 1Password, Bitwarden and y3p itself write them.
 
 use zeroize::Zeroizing;
 
 use crate::after_scheme;
-use crate::found::{Error, Found, Item, MAX_ADDRESS_BYTES, MAX_WEBSITES, Reason, Secret};
-use crate::link;
+use crate::found::{Error, Found, Item, MAX_ADDRESS_BYTES, MAX_WEBSITES, Reason, Refusal, Secret};
+use crate::{bitwarden, link};
 
 const MAX_COLUMNS: usize = 100;
 
 /// What browsers and password managers write for themselves. Nobody misses it.
-const TECHNICAL: [&str; 10] = [
+const TECHNICAL: [&str; 12] = [
     "httpRealm",
     "formActionOrigin",
     "guid",
@@ -21,6 +21,8 @@ const TECHNICAL: [&str; 10] = [
     "favorite",
     "fav",
     "archived",
+    "archivedDate",
+    "reprompt",
 ];
 
 /// Which column has what.
@@ -34,6 +36,9 @@ struct Columns {
     email: Option<usize>,
     notes: Option<usize>,
     otp: Option<usize>,
+    /// Only of Bitwarden: its secure notes are in the list too.
+    kind: Option<usize>,
+    is_bitwarden: bool,
     unread: Vec<usize>,
 }
 
@@ -58,15 +63,18 @@ impl Columns {
                 names.iter().any(|name| field.eq_ignore_ascii_case(name))
             })
         };
+        let is_bitwarden = find(&["login_password"]).is_some();
         let mut columns = Self {
             count: header.count,
-            password: find(&["password"])?,
+            password: find(&["password", "login_password"])?,
             name: find(&["name", "title"]),
-            url: find(&["url", "website"]),
-            username: find(&["username"]),
+            url: find(&["url", "website", "login_uri"]),
+            username: find(&["username", "login_username"]),
             email: find(&["email"]),
             notes: find(&["note", "notes", "extra"]),
-            otp: find(&["otpauth", "totp", "otpsecret"]),
+            otp: find(&["otpauth", "totp", "otpsecret", "login_totp"]),
+            kind: find(&["type"]).filter(|_| is_bitwarden),
+            is_bitwarden,
             unread: vec![],
         };
         let read = [
@@ -113,6 +121,12 @@ fn rows(mut rest: &str, header: &Record, columns: &Columns) -> Result<Found, Err
         for (has_value, column) in has_values.iter_mut().zip(&columns.unread) {
             *has_value |= !value(Some(*column)).trim().is_empty();
         }
+        if columns.is_bitwarden {
+            for item in bitwarden_row(columns, value) {
+                found.add(item)?;
+            }
+            continue;
+        }
         let item = login(columns, value);
         // Proton Pass writes the address there, and has a user name beside it only sometimes.
         let has_two = columns.username.is_some() && !value(columns.username).trim().is_empty();
@@ -154,6 +168,26 @@ fn add(found: &mut Found, item: Option<Item>) -> Result<(), Error> {
     item.map_or(Ok(()), |item| found.add(Ok(item)))
 }
 
+fn bitwarden_row<'a>(
+    columns: &Columns,
+    value: impl Fn(Option<usize>) -> &'a str,
+) -> Vec<Result<Item, Refusal>> {
+    let is_note = value(columns.kind).trim().eq_ignore_ascii_case("note");
+    let otp = value(columns.otp);
+    let mut item = login(columns, value);
+    if is_note {
+        return vec![Err((Some(item.name), Reason::Note))];
+    }
+    // All of them are in one value. A comma can also belong to a path: then the list shows a
+    // website that is none.
+    let websites = item.websites.iter().flat_map(|all| all.split(','));
+    let websites = websites
+        .map(str::trim)
+        .filter(|website| !website.is_empty());
+    item.websites = websites.map(|website| website.to_owned().into()).collect();
+    bitwarden::with_code(item, otp)
+}
+
 fn login<'a>(columns: &Columns, value: impl Fn(Option<usize>) -> &'a str) -> Item {
     let owned = |text: &str| Zeroizing::new(text.to_owned());
     let url = value(columns.url).trim();
@@ -174,7 +208,7 @@ fn login<'a>(columns: &Columns, value: impl Fn(Option<usize>) -> &'a str) -> Ite
         websites: some(url).into_iter().collect(),
         // As it stands there: a space can belong to it.
         secret: Secret::Password(owned(value(Some(columns.password)))),
-        own: None,
+        extra: None,
     }
 }
 
@@ -196,7 +230,7 @@ fn is_same(last: &Item, item: &Item) -> bool {
 }
 
 /// The name for an entry that has none, as in Firefox.
-fn host(url: &str) -> &str {
+pub(crate) fn host(url: &str) -> &str {
     let rest = url.split_once("://").map_or(url, |(_, rest)| rest);
     let host = rest.split(['/', '?', '#']).next().unwrap_or(rest);
     host.rsplit('@').next().unwrap_or(host)
@@ -501,7 +535,7 @@ mod tests {
             "password\none\n",
             "username,password\nalex,one\n",
             "name;url;username;password\nA;b;c;d\n",
-            "folder,favorite,type,name,login_uri,login_username,login_password\n",
+            "folder,favorite,type,name,login_uri,login_username\n",
             "\"name,url,username,password\n",
             &format!("name,password{}", ",".repeat(99)),
         ] {

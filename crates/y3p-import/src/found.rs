@@ -14,6 +14,8 @@ const MAX_PASSWORD_BYTES: usize = 4 * 1024;
 const MAX_NOTES_BYTES: usize = 64 * 1024;
 const MAX_TOKEN_BYTES: usize = 64 * 1024;
 const MAX_ICON_BYTES: usize = 64;
+/// What a vault keeps of each secret, without the one in use.
+pub(crate) const MAX_EARLIER: usize = 10;
 pub(crate) const MAX_ADDRESS_BYTES: usize = 2 * 1024;
 pub(crate) const MAX_WEBSITES: usize = 100;
 
@@ -25,7 +27,8 @@ pub struct Found {
     pub refused: Vec<Refused>,
     /// Only for an export of Google Authenticator.
     pub part: Option<Part>,
-    /// The names of columns of a list of passwords that have values and are not read.
+    /// The names of columns of a list of passwords that have values and are not read. Of a file
+    /// of Bitwarden also those of its lists.
     pub unread: Vec<Zeroizing<String>>,
 }
 
@@ -38,8 +41,8 @@ pub struct Item {
     pub notes: Option<Zeroizing<String>>,
     pub websites: Vec<Zeroizing<String>>,
     pub secret: Secret,
-    /// Only from our own export.
-    pub own: Option<Own>,
+    /// Only from our own export and from Bitwarden.
+    pub extra: Option<Extra>,
 }
 
 /// The secret in use, or its kind if the entry has none in use.
@@ -72,14 +75,13 @@ impl Secret {
     }
 }
 
-/// What only our own export says about an entry.
-#[derive(Debug, PartialEq, Eq)]
-pub struct Own {
+/// What only some files say about an entry.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub struct Extra {
     /// Of each website, whether its subdomains count too.
     pub subdomains: Vec<bool>,
-    pub icon: Option<Zeroizing<String>>,
-    /// 0 to 359.
-    pub icon_hue: Option<u16>,
+    /// `None` if the file says nothing about it.
+    pub look: Option<Look>,
     /// In days since 1970.
     pub expires_on: Option<u32>,
     pub in_trash: bool,
@@ -87,6 +89,26 @@ pub struct Own {
     pub earlier: Vec<Earlier>,
     /// How many more there were.
     pub left_out: usize,
+    /// What else of it stays behind. Each at most once.
+    pub lacks: Vec<Lack>,
+}
+
+/// The picture of an entry.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Look {
+    pub icon: Option<Zeroizing<String>>,
+    /// 0 to 359.
+    pub icon_hue: Option<u16>,
+}
+
+/// A part of an entry that no vault can hold.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lack {
+    /// Fields that the user has made.
+    Fields,
+    Passkeys,
+    /// Websites that are a regular expression, or on which nothing may be filled in.
+    WebsiteRules,
 }
 
 /// A version that is not in use any more.
@@ -154,6 +176,14 @@ pub enum Reason {
     UnknownType,
     /// An entry of a list of passwords has none.
     NoPassword,
+    /// It has a passkey, and neither a password nor a code.
+    Passkey,
+    Note,
+    Card,
+    Identity,
+    SshKey,
+    /// A bank account, a driver's license or a passport.
+    Document,
     TooLong,
     Unreadable,
 }
@@ -177,6 +207,8 @@ pub enum Error {
     RecoveryKit,
     /// The backup is encrypted and no password was supplied.
     NeedsPassword,
+    /// Only the account that it is from can open it, so no password helps.
+    OnlyForAccount,
     /// The supplied password could not open the backup.
     WrongPassword,
     /// The export or backup uses a newer version of its format.
@@ -195,6 +227,7 @@ impl fmt::Display for Error {
             Self::NotRecognised => "not recognised",
             Self::RecoveryKit => "code of a recovery kit",
             Self::NeedsPassword => "needs a password",
+            Self::OnlyForAccount => "opens only in its account",
             Self::WrongPassword => "wrong password",
             Self::NeedsNewerVersion => "needs a newer version of y3p",
             Self::TooLarge => "too large",
@@ -236,7 +269,7 @@ fn check(item: Item) -> Result<Item, Refusal> {
     let is_empty = matches!(&item.secret, Secret::Password(password) if password.is_empty());
     let reason = if is_empty {
         Reason::NoPassword
-    } else if let Some(reason) = wrong(&item.secret).or_else(|| wrong_own(item.own.as_ref()?)) {
+    } else if let Some(reason) = wrong(&item.secret).or_else(|| wrong_extra(item.extra.as_ref()?)) {
         reason
     } else if item.name.len() > MAX_NAME_BYTES
         || is_over(&item.account, MAX_ACCOUNT_BYTES)
@@ -266,14 +299,14 @@ fn wrong(secret: &Secret) -> Option<Reason> {
     }
 }
 
-fn wrong_own(own: &Own) -> Option<Reason> {
+fn wrong_extra(extra: &Extra) -> Option<Reason> {
     let is_over = |text: &Option<Zeroizing<String>>, limit| {
         text.as_ref().is_some_and(|text| text.len() > limit)
     };
-    if is_over(&own.icon, MAX_ICON_BYTES) {
+    if (extra.look.as_ref()).is_some_and(|look| is_over(&look.icon, MAX_ICON_BYTES)) {
         return Some(Reason::TooLong);
     }
-    own.earlier.iter().find_map(|version| match version {
+    extra.earlier.iter().find_map(|version| match version {
         Earlier::Notes(notes) => (notes.len() > MAX_NOTES_BYTES).then_some(Reason::TooLong),
         Earlier::Secret(secret) => wrong(secret),
     })
@@ -300,7 +333,7 @@ pub(crate) fn entry((name, account): Names, otp: Result<Otp, Reason>) -> Result<
             notes: None,
             websites: Vec::new(),
             secret: Secret::Otp(otp),
-            own: None,
+            extra: None,
         }),
         Err(reason) => Err((Some(name), reason)),
     }
