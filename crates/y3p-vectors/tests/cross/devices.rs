@@ -8,8 +8,12 @@ use proptest::prelude::*;
 use proptest::strategy::ValueTree;
 use proptest::test_runner::TestRunner;
 use serde_json::{Value as Json, json};
-use y3p_core::crypto::VaultKey;
-use y3p_core::{Entry, Field, Shared, decode_body, fingerprint, open_file};
+use y3p_core::cbor::{Value, encode};
+use y3p_core::crypto::{VaultKey, derive, seal};
+use y3p_core::{
+    DeviceId, Entry, EntryId, Field, Notes, Shared, Stamp, decode_body, encode_body, fingerprint,
+    next_tick, open_file,
+};
 
 use crate::bodies::{body, encoded};
 use crate::notation::unhex;
@@ -57,11 +61,30 @@ fn key() -> Vec<u8> {
     (0x20..0x40).collect()
 }
 
+fn lock_key() -> Vec<u8> {
+    (0x40..0x60).collect()
+}
+
+/// A value of an unknown secret, sealed as in section 3 of lock.md.
+fn sealed(id: &EntryId, field: u8, nonce: &[u8], value: &Value) -> Value {
+    let key = derive(&[&lock_key()], &[], &[b"y3p/1/lock", &VAULT.0, &id.0]);
+    let encoded = encode(value).unwrap();
+    let length = u32::try_from(encoded.len()).unwrap().to_be_bytes();
+    let mut plain = [&length[..], &encoded].concat();
+    plain.resize(plain.len().next_multiple_of(64), 0);
+    let sealed = seal(&key, nonce.try_into().unwrap(), &[field], &plain).unwrap();
+    Value::Bytes([nonce, &sealed].concat())
+}
+
 /// Shared contents of a file of the vault.
 fn look(file: &str) -> Shared {
+    look_inside(file).0
+}
+
+fn look_inside(file: &str) -> (Shared, Notes) {
     let key = VaultKey::from_bytes(&key()).unwrap();
     let (header, contents) = open_file(&unhex(file), &key, None).unwrap();
-    decode_body(&contents, 1, header.device).unwrap().0
+    decode_body(&contents, 1, header.device).unwrap()
 }
 
 struct Device {
@@ -85,6 +108,8 @@ pub struct World {
     now_ms: u64,
     devices: Vec<Device>,
     storage: BTreeMap<String, String>,
+    /// What the device with a later version wrote last.
+    later: Option<Shared>,
     /// Every file that was once saved or exported, with the id of its device.
     old: Vec<(String, String)>,
     pub steps: Vec<Step>,
@@ -104,6 +129,7 @@ impl World {
             now_ms: START,
             devices: vec![],
             storage: BTreeMap::new(),
+            later: None,
             old: vec![],
             steps: vec![],
             counts: BTreeMap::new(),
@@ -197,7 +223,8 @@ impl World {
             };
             let at = self.random.below(self.devices.len());
             match self.random.below(100) {
-                0..=37 => self.edit(at),
+                0..=35 => self.edit(at),
+                36 | 37 => self.write_later(at),
                 38 | 39 => self.clean_up(at),
                 40..=74 => self.sync(at),
                 75..=78 => self.export(at),
@@ -208,7 +235,8 @@ impl World {
                 90..=93 => self.bring_back(at),
                 94..=95 => self.leave(at),
                 96..=97 => self.remove(at),
-                _ => self.forge(),
+                98 => self.forge(),
+                _ => self.write_later(at),
             }
         }
     }
@@ -237,7 +265,7 @@ impl World {
         let action = &input["do"];
         let is_lock = action.get("lock").or(action.get("unlock")).is_some();
         if self.random.percent(80) || is_lock {
-            input["lock_key"] = hex(&(0x40..0x60).collect::<Vec<u8>>()).into();
+            input["lock_key"] = hex(&lock_key()).into();
             input["nonces"] = (0..300).map(|_| self.random.hex(24)).collect();
             input["spare_nonces"] = true.into();
         }
@@ -334,14 +362,14 @@ impl World {
         }
         let histories: Vec<_> = { entry.fields.iter() }
             .filter_map(|(number, field)| match field {
-                Field::History(history) => Some((*number, history)),
+                Field::History(history) if (5..=8).contains(number) => Some((*number, history)),
                 _ => None,
             })
             .collect();
         let kind = usize::try_from(entry.kind).unwrap_or(2);
         match (self.random.below(16), self.random.pick(&histories)) {
             (0, Some((field, _))) => json!({ "clear": { "id": id, "field": field } }),
-            (1 | 2, Some((field, history))) if (5..=8).contains(&field) => {
+            (1 | 2, Some((field, history))) => {
                 let stamps: Vec<_> = history
                     .unreplaced()
                     .iter()
@@ -536,10 +564,17 @@ impl World {
 
     /// Compares with an old file, and brings back all that can be.
     fn bring_back(&mut self, at: usize) {
-        let (device, file) = self.random.pick(&self.old).unwrap();
-        let copy = json!({ "device_id": device, "file": file });
+        let copy = if self.random.percent(40) {
+            self.locked_copy(at)
+        } else {
+            let (device, file) = self.random.pick(&self.old).unwrap();
+            json!({ "device_id": device, "file": file })
+        };
         let mut input = json!({ "copy": copy });
         self.unlock_values(&mut input);
+        if input.get("lock_key").is_some() && !self.random.percent(10) {
+            input["copy_lock_key"] = hex(&lock_key()).into();
+        }
         let mut picked = input.clone();
         // Only bringing back seals something.
         for name in ["nonces", "spare_nonces"] {
@@ -567,9 +602,149 @@ impl World {
             self.count("brought back");
         }
         picked["picks"] = json!(picks);
+        let locked = |world: &Self| {
+            let shared = world.shared(at);
+            let is_locked = |entry: &&Entry| {
+                matches!(
+                    entry.fields.get(&16),
+                    Some(Field::Single(_, Value::Uint(1)))
+                )
+            };
+            shared.entries.values().filter(is_locked).count()
+        };
+        let before = locked(self);
         self.step(at, "compare", picked);
+        if locked(self) > before + 1 {
+            self.count("brought back: locked several");
+        }
         let mark = found["mark"].clone();
         self.step(at, "compare", json!({ "mark": mark }));
+    }
+
+    /// What this device would have if it had changed and locked some entries.
+    fn locked_copy(&mut self, at: usize) -> Json {
+        let ahead_ms = self.devices[at].ahead_ms;
+        let mut copy = self.devices[at].saved.clone();
+        let entries = self.shared(at).entries;
+        let live = entries.iter().filter(|(_, entry)| !entry.in_trash());
+        for (id, entry) in live.take(3) {
+            let kind = usize::try_from(entry.kind).unwrap_or(2);
+            let id = hex(&id.0);
+            let change = self.change(kind, true);
+            for action in [
+                json!({ "change": { "id": id, "changes": [change] } }),
+                json!({ "lock": id }),
+            ] {
+                let mut input = json!({ "vault": copy, "do": action });
+                input["lock_key"] = hex(&lock_key()).into();
+                input["nonces"] = (0..300).map(|_| self.random.hex(24)).collect();
+                input["spare_nonces"] = true.into();
+                let result = self.run("edit", input, self.now_ms + ahead_ms);
+                if let Some(saved) = result
+                    .get("saved")
+                    .filter(|saved| saved.get("file").is_some())
+                {
+                    copy = cleaned(saved.clone());
+                }
+            }
+        }
+        json!({ "device_id": copy["device_id"], "file": copy["file"] })
+    }
+
+    /// A device with a later version writes secrets that nobody else knows into entries.
+    fn write_later(&mut self, at: usize) {
+        let device = DeviceId([0x77; 8]);
+        let (mut shared, notes) = look_inside(text(&self.devices[at].saved["file"]));
+        if let Some(before) = &self.later {
+            shared = shared.merge(before);
+        }
+        let mut last = notes.last_tick;
+        let ids: Vec<_> = { shared.entries.iter() }
+            .filter(|(_, entry)| !entry.in_trash())
+            .map(|(id, _)| *id)
+            .collect();
+        for _ in 0..3 {
+            let Some(id) = self.random.pick(&ids) else {
+                return;
+            };
+            let entry = shared.entries.get_mut(&id).unwrap();
+            let number = [17_u8, 18, 255][self.random.below(3)];
+            let word = self.word();
+            let value = match self.random.below(6) {
+                0 => Value::Null,
+                1 => Value::Text(String::new()),
+                2 => Value::Array(vec![Value::Bytes(word.into_bytes()), Value::Uint(1)]),
+                _ => Value::Text(word),
+            };
+            // Mostly as the entry is, but it can also be a device that had not heard of the lock.
+            let is_locked = entry
+                .fields
+                .get(&16)
+                .is_some_and(|field| matches!(field, Field::Single(_, Value::Uint(1))));
+            let seals = is_locked != self.random.percent(15) && value != Value::Text(String::new());
+            let value = if seals {
+                sealed(&id, number, &unhex(&self.random.hex(24)), &value)
+            } else {
+                value
+            };
+            self.count(if seals {
+                "later: sealed"
+            } else {
+                "later: plain"
+            });
+            let number = u64::from(number);
+            if let Some(Field::History(history)) = entry.fields.get(&number)
+                && let Some((stamp, _)) = history.current()
+            {
+                last = last.max(stamp.tick);
+            }
+            last = next_tick(Some(self.now_ms), last).unwrap();
+            let stamp = Stamp { tick: last, device };
+            let empty = || Value::Array(vec![]);
+            let new = Value::Array(vec![Value::Uint(1), empty(), empty()]);
+            let Field::History(mut new) = Field::from_value(new).unwrap() else {
+                panic!("not a history");
+            };
+            match entry.fields.get_mut(&number) {
+                Some(Field::History(history)) if !self.random.percent(20) => {
+                    history.write(stamp, value).unwrap();
+                }
+                before => {
+                    // At the same time as somebody else, if there is a history.
+                    new.write(stamp, value).unwrap();
+                    let new = Field::History(new);
+                    let joined = match before {
+                        Some(before @ Field::History(_)) => before.join(&new),
+                        _ => new,
+                    };
+                    entry.fields.insert(number, joined);
+                }
+            }
+            entry.included.add(&stamp);
+        }
+        let contents = encode_body(&shared, &Notes::default(), device).unwrap();
+        self.later = Some(shared);
+        self.store(
+            device.0,
+            u64::try_from(self.steps.len()).unwrap(),
+            contents.to_vec(),
+        );
+    }
+
+    /// Puts a file into the storage that no step wrote.
+    fn store(&mut self, device: [u8; 8], sequence: u64, contents: Vec<u8>) {
+        let source = Source {
+            vault: VAULT.0,
+            key: key().try_into().unwrap(),
+            device,
+            sequence,
+            min_reader: 1,
+            salt: [1; 32],
+            nonce: [2; 24],
+            slots: unhex(SMALL_SLOTS),
+            contents,
+        };
+        self.storage.insert(hex(&device), hex(&source.file()));
     }
 
     /// The device leaves this storage, with a notice.
@@ -603,19 +778,8 @@ impl World {
         while contents.is_empty() || contents.windows(7).any(|bytes| bytes == LAST_TICKS) {
             contents = encoded(&body().new_tree(&mut self.runner).unwrap().current());
         }
-        let device = [0x99; 8];
-        let source = Source {
-            vault: VAULT.0,
-            key: key().try_into().unwrap(),
-            device,
-            sequence: 1 + self.random.next() % 100,
-            min_reader: 1,
-            salt: [1; 32],
-            nonce: [2; 24],
-            slots: unhex(SMALL_SLOTS),
-            contents,
-        };
-        self.storage.insert(hex(&device), hex(&source.file()));
+        let sequence = 1 + self.random.next() % 100;
+        self.store([0x99; 8], sequence, contents);
     }
 }
 

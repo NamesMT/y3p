@@ -589,6 +589,19 @@ fn look(counts: &mut BTreeMap<&'static str, usize>, files: &[Source; 2], merged:
         "unknown field",
         fields().any(|(number, _)| !(1..=10).contains(number)),
     );
+    let secrets = || {
+        let later = fields().filter(|(number, _)| (17..=255).contains(*number));
+        later.filter_map(|(_, field)| match field {
+            Field::History(history) => Some(history.unreplaced()),
+            _ => None,
+        })
+    };
+    let has = |is_sealed: bool| {
+        let mut versions = secrets().flatten();
+        versions.any(|(_, version)| matches!(version.value, Value::Bytes(_)) == is_sealed)
+    };
+    add("sealed unknown secret", has(true));
+    add("plain unknown secret", has(false));
     add("settings field 2", merged.settings.contains_key(&2));
     let is_filled = |(_, records): (_, &BTreeMap<_, _>)| !records.is_empty();
     add("unknown collection", merged.unknown.iter().any(is_filled));
