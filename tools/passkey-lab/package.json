@@ -1,0 +1,26 @@
+{
+  "name": "@local/passkey-lab",
+  "type": "module",
+  "version": "0.0.0",
+  "private": true,
+  "description": "A website for the tests of site passkeys, which verifies every answer with a library that has nothing of our code. Never published",
+  "exports": {
+    ".": "./src/lab.ts"
+  },
+  "scripts": {
+    "lint": "eslint .",
+    "test:browser": "vitest run",
+    "test:types": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@simplewebauthn/server": "catalog:"
+  },
+  "devDependencies": {
+    "@local/browser-tests": "workspace:*",
+    "@local/tsconfig": "workspace:*",
+    "@types/node": "catalog:",
+    "playwright": "catalog:",
+    "typescript": "catalog:",
+    "vitest": "catalog:"
+  }
+}
