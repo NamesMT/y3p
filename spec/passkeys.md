@@ -17,6 +17,7 @@ A **request** has:
 | Origin | Of the page or frame that asks. **It comes from the browser**, never from the page |
 | Top origin | Only if the page or frame is inside of a page of another origin: the origin of the outermost one, from the browser. It can be the same as the origin, if something else is between the two |
 | Prf inputs | None, or one or two byte strings of any length, also empty |
+| Backed up | Only for a sign-in. The client has checked that a recoverable backup or synced copy includes this passkey. False if unknown. The website has no say in this |
 
 A request is **valid** if all of this is true, and gives `InvalidValue` otherwise:
 
@@ -64,10 +65,10 @@ The second form is for a request with a top origin, `P`. `T` is `webauthn.create
 | User present | `01` | Always |
 | User verified | `04` | Only as section 1 says |
 | Can be backed up | `08` | Always. A website can refuse a passkey for which this changes |
-| Is backed up | `10` | Always |
+| Is backed up | `10` | Only on a sign-in with a confirmed backup, as in section 1 |
 | Has a new passkey | `40` | Only for a new passkey |
 
-The other three are never set. So the flags of a sign-in are `19` or `1d`, and those of a new passkey `59` or `5d`.
+The other three are never set. A new passkey has flags `49` or `4d`. At creation no other copy has been confirmed yet. A sign-in has `09` or `0d`, or `19` or `1d` when backed up. [WebAuthn section 6.1.3](https://www.w3.org/TR/webauthn-3/#sctn-credential-backup) distinguishes permission to back up a passkey from its current backup state.
 
 **Counter:** 0 if the last part of field 17 is 0, and for every new passkey. If it is 1: the seconds since 1970-01-01, rounded down, at most 2^32−1. Only a passkey from another app has that, because the website has seen a counter that is not 0. It would refuse a smaller one, and devices that do not know of each other cannot count together.
 

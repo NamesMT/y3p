@@ -126,12 +126,16 @@ describe('passkeys of websites', () => {
     const lock = vault.openLock(ownerOf(vault))
     const flags = ({ authenticatorData }: { authenticatorData: Uint8Array }) => authenticatorData[32]
     const { entry, attestation } = vault.createSitePasskey(EDITS, WITH_PRF, USER, lock)
-    expect(flags(attestation)).toBe(0x5D)
+    expect(flags(attestation)).toBe(0x4D)
     const verified = vault.signIn(entry, WITH_PRF, lock)
-    expect(flags(verified)).toBe(0x1D)
+    expect(flags(verified)).toBe(0x0D)
     expect(isValid(attestation.publicKey, verified)).toBe(true)
-    expect(flags(vault.createSitePasskey(EDITS, REQUEST, USER, null).attestation)).toBe(0x59)
-    expect(flags(vault.signIn(entry, REQUEST, null))).toBe(0x19)
+    expect(flags(vault.createSitePasskey(EDITS, REQUEST, USER, null).attestation)).toBe(0x49)
+    expect(flags(vault.signIn(entry, REQUEST, null))).toBe(0x09)
+    const backedUp = { ...REQUEST, backedUp: true }
+    expect(flags(vault.createSitePasskey(EDITS, backedUp, USER).attestation)).toBe(0x49)
+    expect(flags(vault.signIn(entry, backedUp))).toBe(0x19)
+    expect(flags(vault.signIn(entry, backedUp, lock))).toBe(0x1D)
 
     // The values are the same each time, and what WebAuthn wants.
     expect(verified.prf).toEqual(attestation.prf)

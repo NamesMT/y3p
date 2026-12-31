@@ -342,6 +342,8 @@ export interface Ceremony {
    * Also from the browser. `null` if not.
    */
   topOrigin: string | null
+  /** Only on sign-in, from a verified backup that includes this passkey. Defaults to false. */
+  backedUp?: boolean
   /** The inputs of the `prf` extension, as the page gave them. They need a `Lock`. */
   prf: { first: Uint8Array, second: Uint8Array | null } | null
 }
