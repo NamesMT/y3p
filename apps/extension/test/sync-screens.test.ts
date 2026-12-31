@@ -30,7 +30,8 @@ let tablet: Page
 let kitCode: string
 
 beforeAll(async () => {
-  [server, other] = [await startServer(), await startServer()]
+  // Nobody clicks as fast as these tests.
+  [server, other] = [await startServer({ requests: 5000 }), await startServer()]
   proxy = await startProxy(server.address);
   [first, second] = await Promise.all((['test', 'shipped'] as const).map(extension => launch({
     extension,
@@ -294,6 +295,39 @@ it('removes a device', async () => {
   await add(app, 1, 'After it is gone')
   await shows(tablet, 'Sync is paused')
   expect(await text(tablet)).not.toContain('After it is gone')
+})
+
+it('lets a device that the server refuses join again, once its vault has made room', async () => {
+  await press(tablet, 'Sync is paused')
+  await shows(tablet, 'The server refuses this device')
+  expect(await text(tablet)).not.toContain('Join as a new device')
+  await press(tablet, 'Manage vaults')
+  await press(tablet, 'Remove Home')
+  await fill(tablet, 'Type Home to confirm', 'Home')
+  await press(tablet, 'Move to Removed vaults')
+  await press(laptop, 'Add a device')
+  await isOwner(laptop, CHANGED)
+  const { code, password } = await pairingOn(laptop)
+  await press(laptop, 'Done')
+  await press(tablet, 'Join a synced vault')
+  await fill(tablet, 'Pairing code', code)
+  await fill(tablet, 'Pairing password', password)
+  await press(tablet, 'Continue')
+  await fill(tablet, 'Master password', CHANGED)
+  await fill(tablet, 'Name of this device', 'Tablet again')
+  await press(tablet, 'Join')
+  await shows(tablet, 'After it is gone')
+  // What only the old one has can still be brought back.
+  await goToSettings(tablet, 'Manage vaults')
+  await press(tablet, 'Removed vaults')
+  await shows(tablet, 'Compare')
+
+  await press(laptop, 'Devices')
+  await press(laptop, 'Remove Tablet again')
+  await press(laptop, 'It is lost or stolen')
+  await press(laptop, 'Remove')
+  await shows(laptop, 'Tablet again was removed')
+  await press(laptop, 'Done')
 })
 
 it('moves to another storage, and the other computer follows with a code', async () => {

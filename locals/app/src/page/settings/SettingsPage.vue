@@ -95,6 +95,7 @@ function whenOpen(run: () => void): void {
       @allow="sync.allow(vault.number)"
       @sign-in="sync.signInAgain(vault.number)"
       @join="sync.startJoin"
+      @manage="section = 'vaults'"
       @dismiss="type => vaults.dismissNote(vault.number, type)"
       @stop="sync.startStop(vault.number)"
       @devices="sync.showDevices(vault.number)"

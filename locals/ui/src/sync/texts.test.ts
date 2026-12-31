@@ -94,6 +94,18 @@ describe('sync texts', () => {
     })
   })
 
+  it('offers no new device to one that the server refuses: the vault has to go first', () => {
+    const { address } = lines.refused!
+    expect(pauseText('refused', { type: 'server', address })).toMatchObject({
+      title: 'The server refuses this device',
+      action: 'manage',
+    })
+    expect(pauseText('refused', { type: 's3', address }).action).toBe('fix')
+    // The new vault can stand beside the one that is here.
+    for (const why of ['removed', 'freshKeys'] as const)
+      expect(pauseText(why, { type: 'server', address }).action).toBe('join')
+  })
+
   it('has words for every reason', () => {
     for (const line of Object.values(lines)) {
       if (line?.state.type !== 'paused')

@@ -178,7 +178,7 @@ export interface PauseText {
   title: string
   text: string
   /** What the main button does. Without it, the user can only try again. */
-  action?: 'review' | 'allow' | 'signIn' | 'join' | 'follow' | 'fix'
+  action?: 'review' | 'allow' | 'signIn' | 'join' | 'manage' | 'follow' | 'fix'
 }
 
 /** Why sync is paused, and what helps. */
@@ -250,13 +250,19 @@ export function pauseText(why: SyncPause, { address, type }: Pick<SyncView, 'add
           action: 'signIn',
         }
       }
-      return {
-        title: t('sync.refusedTitle', { storage: type }),
-        text: t('sync.refusedNow', { storage: type }),
-        action: type === 'server'
-          ? 'join'
-          : 'fix',
-      }
+      // The server never says why: another device removed this one, or the database is an older or a new one. While the
+      // vault is here, joining it again changes nothing, and can use up the code.
+      return type === 'server'
+        ? {
+            title: t('sync.refusedTitle', { storage: type }),
+            text: t('sync.accessEnded'),
+            action: 'manage',
+          }
+        : {
+            title: t('sync.refusedTitle', { storage: type }),
+            text: t('sync.refusedNow'),
+            action: 'fix',
+          }
     case 'gone':
       return {
         title: t('sync.goneTitle'),

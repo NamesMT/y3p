@@ -37,6 +37,8 @@ defineEmits<{
   allow: []
   signIn: []
   join: []
+  /** To the page where the vault can be removed */
+  manage: []
   /** The user has read what sync found out. */
   dismiss: [type: SyncNote['type']]
   /** Who has the vault */
@@ -122,13 +124,16 @@ const asksForAccess = computed(() => !!sync && (sync.newPassword || sync.newKit)
           <Button v-else-if="pause.action === 'join'" @click="$emit('join')">
             {{ t('sync.joinAsNew') }}
           </Button>
+          <Button v-else-if="pause.action === 'manage'" @click="$emit('manage')">
+            {{ t('vaults.manage') }}
+          </Button>
           <Button v-else-if="pause.action === 'follow'" @click="$emit('move', true)">
             {{ t('sync.typeUpdateCode') }}
           </Button>
           <Button v-else-if="pause.action === 'fix'" @click="$emit('move', false)">
             {{ t('sync.changeAccess') }}
           </Button>
-          <Button v-if="!pause.action || pause.action === 'fix'" :kind="pause.action ? 'quiet' : 'main'" :loading="sync.isBusy" @click="$emit('now')">
+          <Button v-if="!pause.action || ['fix', 'manage'].includes(pause.action)" :kind="pause.action ? 'quiet' : 'main'" :loading="sync.isBusy" @click="$emit('now')">
             {{ t('common.tryAgain') }}
           </Button>
         </template>
