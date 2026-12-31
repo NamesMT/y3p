@@ -10,7 +10,7 @@ Tu dispositivo cifra tus entradas antes de guardarlas o sincronizarlas. y3p nunc
 |---|---|
 | **Un archivo de tu almacenamiento** | No puede leer tus entradas ni adivinar tu contraseña: le falta la [clave secreta](#master-password). |
 | **Tu dispositivo o una copia de su disco** | No puede leer tus entradas mientras la bóveda está bloqueada. Pero puede intentar adivinar tu contraseña sin límite. |
-| **Tu bóveda mientras está abierta** | Puede leerlo y cambiarlo todo. |
+| **Tu bóveda mientras está abierta** | Puede leerlo y cambiarlo todo. Solo los secretos con [bloqueo adicional](./guide/extra-lock.md) no puede leerlos, pero sí reemplazarlos o eliminarlos. |
 | **Un kit normal y una copia de seguridad o un archivo de tu almacenamiento** | Puede leerlo todo, sin tu contraseña. |
 | **Un kit estricto y una copia de seguridad o un archivo de tu almacenamiento** | No puede leer tus entradas sin la contraseña que tenía la bóveda cuando se guardó ese archivo. Pero puede intentar adivinarla sin límite. |
 
@@ -64,4 +64,4 @@ Los códigos QR y los archivos de otras apps se leen aparte del resto, sin acces
 
 **Lo que falta:** una auditoría de expertos en seguridad independientes. [Puedes ayudar](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (en inglés).
 
-El formato es público, así que tus datos no dependen de esta app. Es poco probable que cambie antes de la versión 1.0, y todo y3p más nuevo sigue abriendo las bóvedas anteriores.
+El formato es público, así que tus datos no dependen de esta app. Hasta la primera versión publicada todavía puede cambiar. A partir de entonces, todo y3p más nuevo abre las bóvedas anteriores.

@@ -62,7 +62,7 @@ pnpm -F @local/extension run pack
 2. Write commits as [Conventional Commits](https://www.conventionalcommits.org/): `fix(sync): …`.
 3. Run `pnpm run check`, and open a pull request.
 
-A change of the vault format starts in [`spec/`](./spec/README.md). Vaults and backups that people already have must always open.
+A change of the vault format starts in [`spec/`](./spec/README.md). From the first release on, vaults and backups that people have must always open. Until then, a change replaces the format.
 
 ## Languages
 

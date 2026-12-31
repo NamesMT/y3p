@@ -10,7 +10,7 @@ Thiết bị của bạn mã hóa các mục trước khi lưu hoặc đồng b�
 |---|---|
 | **Một tệp từ nơi lưu trữ của bạn** | Không đọc được các mục, và không đoán được mật khẩu: họ thiếu [khóa bí mật](#master-password). |
 | **Thiết bị của bạn, hoặc bản sao ổ đĩa của nó** | Không đọc được các mục khi kho đang khóa. Nhưng có thể đoán mật khẩu không giới hạn. |
-| **Kho của bạn khi đang mở** | Đọc và thay đổi mọi thứ. |
+| **Kho của bạn khi đang mở** | Đọc và thay đổi mọi thứ. Riêng các giá trị bí mật có [lớp khóa bổ sung](./guide/extra-lock.md) thì họ không đọc được, nhưng có thể thay thế hoặc xóa. |
 | **Bộ khôi phục thường, và bản sao lưu hoặc một tệp từ nơi lưu trữ** | Đọc mọi thứ, không cần mật khẩu của bạn. |
 | **Bộ khôi phục nghiêm ngặt, và bản sao lưu hoặc một tệp từ nơi lưu trữ** | Không đọc được các mục nếu thiếu mật khẩu vào thời điểm tạo tệp đó. Nhưng có thể đoán mật khẩu không giới hạn. |
 
@@ -64,4 +64,4 @@ Mã QR và tệp của ứng dụng khác được đọc tách biệt với ph�
 
 **Còn thiếu:** một cuộc kiểm định bởi các chuyên gia bảo mật độc lập. [Bạn có thể giúp](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (tiếng Anh).
 
-Định dạng này được công khai, nên dữ liệu của bạn không phụ thuộc vào ứng dụng này. Định dạng khó có thể thay đổi trước phiên bản 1.0, và mọi bản y3p mới hơn vẫn mở được các kho cũ.
+Định dạng này được công khai, nên dữ liệu của bạn không phụ thuộc vào ứng dụng này. Cho đến bản phát hành đầu tiên, định dạng vẫn có thể thay đổi. Từ đó trở đi, mọi bản y3p mới hơn đều mở được các kho cũ.

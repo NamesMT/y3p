@@ -1,6 +1,6 @@
 # Checks by hand
 
-What no test can see: real keys, real windows of Chrome and Windows, a real camera and a real printer. Checks 1 to 15 are for Windows with Chrome. Check 16 is for an iPhone.
+What no test can see: real keys, real windows of Chrome and Windows, a real camera and a real printer. Checks 1 to 16 are for Windows with Chrome, and check 15 also for a Mac and an Android phone. Check 17 is for an iPhone.
 
 Use invented entries only, except in checks 6 and 7. Write down for each check: passed, or what happened instead, with the versions of Chrome (`chrome://version`) and Windows.
 
@@ -113,6 +113,7 @@ With Narrator: Control+Windows+Enter turns it on and off. Don't look at the scre
 2. Press the arrow down. Narrator says the name of the entry. It never says the code by itself.
 3. Press Enter. It says **Code copied.**
 4. Press the plus sign, type a name, and press **Save** without a setup key. It says what is wrong, and the field has the focus.
+5. In the full page, press **Add extra lock** on the entry, and go on to the end. In the list, Narrator now says **Extra lock** with its name. Press Enter there in the popup: it says that the entry has the extra lock, and names the field for the password. Then press **Remove extra lock**.
 
 ## 13. Sync between two computers
 
@@ -145,8 +146,12 @@ On a Windows computer with Windows Hello, a Mac with Touch ID and an Android pho
 1. In **Settings**, **Unlocking**, turn on **Unlock with biometrics/passkey**. Cancel the question of the browser once: y3p says **Not turned on**. Then press **Turn on** again and answer it.
 2. Lock the vault, and press **Unlock with biometrics/passkey**. It opens. In the extension, do the same in the popup: it stays open while the system asks.
 3. On the phone, the keyboard does not open by itself on the lock screen.
-4. Change the master password. The lock screen asks for the new one, and the button is gone.
-5. Turn it on again, then off. The lock screen only asks for the password.
+4. Open an entry with a website in the full page, press **Add extra lock**, **Continue**, then **Use biometrics/passkey**. The system asks once, and the entry has the extra lock.
+5. Copy its password, and answer the question of the system. Paste it into another program at once: it is there. Copy it again: y3p asks again. Cancel the question of the system, then the one of y3p: nothing is copied.
+6. In the extension, do step 5 in the popup too: it stays open while the system asks. Then fill the entry into its website from the popup. The question names the website, and after the answer the fields are filled.
+7. On the phone, do step 5 in the web app. The keyboard does not open by itself over the question.
+8. Change the master password. The lock screen asks for the new one, and the button is gone. The question for the locked entry also asks for the new password only.
+9. Turn it on again, then off. The lock screen only asks for the password.
 
 ## 16. Update and clean up
 

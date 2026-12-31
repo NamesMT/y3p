@@ -21,7 +21,7 @@ A program of its own, without the app, would have to open a synced copy or a bac
 - **The app asks you for each terminal,** and says which program wants what. The permission ends after some minutes without use, after some hours in any case, and when the vault locks.
 - **One entry, or none:** if a name fits several entries, it lists them and gives no code.
 - **For scripts:** `--json`, with codes as text so that zeros at the start stay, and the time when the code ends. Results go to stdout, and everything else to stderr. It has clear exit codes, and `--no-input` fails instead of asking.
-- **Entries with the extra lock** of the roadmap ask each time, whatever the terminal may do.
+- **Entries with the [extra lock](../spec/lock.md)** ask each time, whatever the terminal may do.
 
 ### Not in it
 

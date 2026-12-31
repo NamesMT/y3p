@@ -10,7 +10,7 @@ Your device encrypts your entries before it saves or syncs them. y3p never sends
 |---|---|
 | **A file from your storage** | Not read your entries, and not guess your password: they lack the [secret key](#master-password). |
 | **Your device, or a copy of its disk** | Not read your entries while the vault is locked. But they can guess your password without limit. |
-| **Your vault while it is open** | Read and change everything. |
+| **Your vault while it is open** | Read and change everything. Only the secrets behind an [extra lock](./guide/extra-lock.md) they can’t read, but replace or delete. |
 | **A normal kit, and a backup or a file from your storage** | Read everything, without your password. |
 | **A strict kit, and a backup or a file from your storage** | Not read your entries without the password from the time of that file. But they can guess it without limit. |
 
@@ -64,4 +64,4 @@ QR codes and files of other apps are read apart from the rest, without access to
 
 **Still missing:** an audit by independent security experts. [You can help](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it).
 
-The format is public, so your data does not depend on this app. It is unlikely to change before version 1.0, and every newer y3p still opens older vaults.
+The format is public, so your data does not depend on this app. Until the first release it can still change. From then on, every newer y3p opens older vaults.

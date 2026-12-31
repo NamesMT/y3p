@@ -27,4 +27,4 @@ Use a clean profile with the unmodified build. Check toolbar sizing and focus, t
 
 ## A key that scripts can't copy
 
-We looked into keeping the key of an open vault as a `CryptoKey` that the browser doesn't hand out, and decided against it. Whoever can run a script in our pages can put such a key into IndexedDB, and Chrome then writes its bytes to the disk: we tried it. What would be left is little, for a large change where vaults are opened and saved. The extra lock of the [roadmap](../ROADMAP.md) helps more: chosen entries stay encrypted while the vault is open.
+We looked into keeping the key of an open vault as a `CryptoKey` that the browser doesn't hand out, and decided against it. Whoever can run a script in our pages can put such a key into IndexedDB, and Chrome then writes its bytes to the disk: we tried it. What would be left is little, for a large change where vaults are opened and saved. The [extra lock](../spec/lock.md) helps more: the secrets of chosen entries stay encrypted while the vault is open.

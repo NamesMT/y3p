@@ -17,9 +17,13 @@ function textsOf(code: string): Texts {
   return JSON.parse(readFileSync(path.join(root, `locals/locales/dist/site/${code}.json`), 'utf8'))
 }
 
+function appTexts(code: string): Record<string, string> {
+  return JSON.parse(readFileSync(path.join(root, `locals/locales/dist/${code}.json`), 'utf8'))
+}
+
 /** Words of the app that the scenes of `EveryDay.vue` show, so that they are the same */
 function demoTexts(code: string): Record<`demo.${string}`, string> {
-  const texts = JSON.parse(readFileSync(path.join(root, `locals/locales/dist/${code}.json`), 'utf8')) as Record<string, string>
+  const texts = appTexts(code)
   // Has both kinds in one text
   const kits = [
     ...texts['kit.kind']!.matchAll(/(strict|other) \{([^}]*)\}/g),
@@ -118,6 +122,10 @@ function localeOf(code: Language): LocaleConfig<DefaultTheme.Config>[string] {
             {
               text: t('filling'),
               link: `${at}guide/fill`,
+            },
+            {
+              text: appTexts(code)['locked.name']!,
+              link: `${at}guide/extra-lock`,
             },
           ],
         },

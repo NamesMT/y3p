@@ -14,7 +14,7 @@ Zu einem Eintrag gehören Websites, und dort füllt y3p ihn aus. Auf jeder ander
 | Womit | Tu dies |
 |---|---|
 | **Mit dem Popup** | Klicke auf **Auf … ausfüllen** mit dem Namen der Website. |
-| **Mit der Tastatur** | Drücke <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>. Das füllt sofort aus, wenn genau ein Eintrag passt. Sonst öffnet sich das Popup: Tippe, um zu suchen, wähle mit den Pfeiltasten und drücke die Eingabetaste. |
+| **Mit der Tastatur** | Drücke <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>. Das füllt sofort aus, wenn genau ein Eintrag passt und er keine [Zusatzsperre](./extra-lock.md) hat. Sonst öffnet sich das Popup: Tippe, um zu suchen, wähle mit den Pfeiltasten und drücke die Eingabetaste. |
 | **Mit der rechten Maustaste** | Klicke in das Feld und wähle **Mit y3p ausfüllen**. Das Popup öffnet sich: Klicke auf einen Eintrag. |
 
 y3p sendet nie ein Formular ab: Klicke selbst auf die Schaltfläche der Website.
@@ -39,6 +39,6 @@ Du hast das Popup mit der Tastatur oder der rechten Maustaste geöffnet und wäh
 - **Das Anmeldefeld gehört zu einer anderen Website.** Manche Seiten betten ein solches Feld ein. y3p füllt es nicht aus.
 - **y3p hat nichts zum Ausfüllen gefunden.** Felder, bei denen es sich nicht sicher ist, lässt es aus. Kopiere stattdessen.
 - **Es ist eine Seite von Chrome selbst.** Erweiterungen können dort nicht ausfüllen.
-- **Mehrere Einträge passen, oder der Tresor ist gesperrt.** Dann öffnen die Tasten das Popup, wo du entsperrst und auswählst.
+- **Mehrere Einträge passen, der Tresor ist gesperrt, oder der Eintrag hat die Zusatzsperre.** Dann öffnen die Tasten das Popup, wo du entsperrst und auswählst.
 
 Kopieren funktioniert immer, auch auf einer gefälschten Website. **Sieh dir die Adresse an, bevor du einfügst.**

@@ -10,7 +10,7 @@ Seu dispositivo criptografa seus itens antes de salvá-los ou sincronizá-los. O
 |---|---|
 | **Um arquivo do seu armazenamento** | Não pode ler seus itens nem adivinhar sua senha: falta a [chave secreta](#master-password). |
 | **Seu dispositivo, ou uma cópia do disco dele** | Não pode ler seus itens enquanto o cofre estiver bloqueado. Mas pode tentar adivinhar sua senha sem limite. |
-| **Seu cofre enquanto está aberto** | Pode ler e alterar tudo. |
+| **Seu cofre enquanto está aberto** | Pode ler e alterar tudo. Só não pode ler os segredos com [bloqueio extra](./guide/extra-lock.md), mas pode substituí-los ou excluí-los. |
 | **Um kit normal, e um backup ou um arquivo do seu armazenamento** | Pode ler tudo, sem sua senha. |
 | **Um kit estrito, e um backup ou um arquivo do seu armazenamento** | Não pode ler seus itens sem a senha da época daquele arquivo. Mas pode tentar adivinhá-la sem limite. |
 
@@ -64,4 +64,4 @@ QR codes e arquivos de outros apps são lidos separados do resto, sem acesso à 
 
 **O que ainda falta:** uma auditoria feita por especialistas em segurança independentes. [Você pode ajudar](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (em inglês).
 
-O formato é público, então seus dados não dependem deste app. É pouco provável que ele mude antes da versão 1.0, e todo y3p mais novo continua abrindo os cofres anteriores.
+O formato é público, então seus dados não dependem deste app. Até o primeiro lançamento, ele ainda pode mudar. A partir daí, todo y3p mais novo abre os cofres anteriores.

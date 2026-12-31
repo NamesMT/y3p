@@ -14,7 +14,7 @@ An entry has its own websites, and y3p fills it there. On any other website, [it
 | With | Do this |
 |---|---|
 | **The popup** | Press **Fill on** with the name of the website. |
-| **The keyboard** | Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. This fills at once if exactly one entry fits. Otherwise the popup opens: type to search, choose with the arrow keys and press Enter. |
+| **The keyboard** | Press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. This fills at once if exactly one entry fits and it has no [extra lock](./extra-lock.md). Otherwise the popup opens: type to search, choose with the arrow keys and press Enter. |
 | **The right mouse button** | Click into the field and choose **Fill with y3p**. The popup opens: click an entry. |
 
 y3p never sends a form: press the button of the website yourself.
@@ -39,6 +39,6 @@ You opened the popup with the keyboard or the right mouse button, and choose an 
 - **The login box belongs to another website.** Some pages show one inside of them. y3p doesn’t fill it.
 - **y3p found nothing to fill.** It leaves out fields that it is not sure about. Copy instead.
 - **It is a page of Chrome itself.** Extensions can’t fill there.
-- **Several entries fit, or the vault is locked.** Then the keys open the popup, where you unlock and choose.
+- **Several entries fit, the vault is locked, or the entry has the extra lock.** Then the keys open the popup, where you unlock and choose.
 
 Copying always works, also on a false website. **Look at the address before you paste.**

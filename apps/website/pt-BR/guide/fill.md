@@ -14,7 +14,7 @@ Cada item tem os próprios sites, e é neles que o y3p preenche. Em qualquer out
 | Com | Faça isto |
 |---|---|
 | **O pop-up** | Clique no botão **Preencher em**, que mostra o nome do site. |
-| **O teclado** | Pressione <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Isso preenche na hora se exatamente um item servir. Caso contrário, o pop-up é aberto: digite para pesquisar, escolha com as setas e pressione Enter. |
+| **O teclado** | Pressione <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Isso preenche na hora se exatamente um item servir e ele não tiver o [bloqueio extra](./extra-lock.md). Caso contrário, o pop-up é aberto: digite para pesquisar, escolha com as setas e pressione Enter. |
 | **O botão direito do mouse** | Clique no campo e escolha **Preencher com o y3p**. O pop-up é aberto: clique em um item. |
 
 O y3p nunca envia um formulário: clique você mesmo no botão do site.
@@ -39,6 +39,6 @@ Você abriu o pop-up com o teclado ou o botão direito e escolhe um item que ain
 - **A caixa de login pertence a outro site.** Algumas páginas exibem uma dentro delas. O y3p não a preenche.
 - **O y3p não encontrou nada para preencher.** Ele deixa de fora campos sobre os quais não tem certeza. Nesse caso, copie.
 - **É uma página do próprio Chrome.** Extensões não podem preencher lá.
-- **Vários itens servem ou o cofre está bloqueado.** Então as teclas abrem o pop-up, onde você desbloqueia e escolhe.
+- **Vários itens servem, o cofre está bloqueado ou o item tem o bloqueio extra.** Então as teclas abrem o pop-up, onde você desbloqueia e escolhe.
 
 Copiar sempre funciona, inclusive em um site falso. **Confira o endereço antes de colar.**

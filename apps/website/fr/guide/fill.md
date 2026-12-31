@@ -14,7 +14,7 @@ Une entrée a ses propres sites web, et y3p la remplit là. Sur tout autre site,
 | Avec | Faites ceci |
 |---|---|
 | **Le pop-up** | Cliquez sur **Remplir sur** suivi du nom du site web. |
-| **Le clavier** | Appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>. La page est remplie aussitôt si une seule entrée convient. Sinon, le pop-up s’ouvre : tapez pour rechercher, choisissez avec les flèches et appuyez sur Entrée. |
+| **Le clavier** | Appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>. La page est remplie aussitôt si une seule entrée convient et qu’elle n’a pas le [verrou supplémentaire](./extra-lock.md). Sinon, le pop-up s’ouvre : tapez pour rechercher, choisissez avec les flèches et appuyez sur Entrée. |
 | **Le bouton droit de la souris** | Cliquez dans le champ et choisissez **Remplir avec y3p**. Le pop-up s’ouvre : cliquez sur une entrée. |
 
 y3p n’envoie jamais de formulaire : cliquez vous-même sur le bouton du site web.
@@ -39,6 +39,6 @@ Vous avez ouvert le pop-up avec le clavier ou le bouton droit, et vous choisisse
 - **Le champ de connexion appartient à un autre site web.** Certaines pages en affichent un en leur sein. y3p ne le remplit pas.
 - **y3p n’a rien trouvé à remplir.** Il laisse de côté les champs dont il n’est pas sûr. Copiez plutôt.
 - **C’est une page de Chrome lui-même.** Les extensions ne peuvent pas y remplir.
-- **Plusieurs entrées conviennent, ou le coffre est verrouillé.** Le raccourci ouvre alors le pop-up, où vous déverrouillez et choisissez.
+- **Plusieurs entrées conviennent, le coffre est verrouillé, ou l’entrée a le verrou supplémentaire.** Le raccourci ouvre alors le pop-up, où vous déverrouillez et choisissez.
 
 La copie fonctionne toujours, y compris sur un faux site web. **Regardez l’adresse avant de coller.**

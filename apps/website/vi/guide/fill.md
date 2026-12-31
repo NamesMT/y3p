@@ -14,7 +14,7 @@ Mỗi mục có các trang web riêng, và y3p điền ở đó. Trên trang web
 | Bằng | Làm thế này |
 |---|---|
 | **Cửa sổ bật lên** | Nhấn **Điền trên** kèm tên trang web. |
-| **Bàn phím** | Nhấn <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Nếu có đúng một mục phù hợp, y3p điền ngay. Nếu không, cửa sổ bật lên sẽ mở: gõ để tìm, chọn bằng phím mũi tên rồi nhấn Enter. |
+| **Bàn phím** | Nhấn <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Nếu có đúng một mục phù hợp và mục đó không có [lớp khóa bổ sung](./extra-lock.md), y3p điền ngay. Nếu không, cửa sổ bật lên sẽ mở: gõ để tìm, chọn bằng phím mũi tên rồi nhấn Enter. |
 | **Nút chuột phải** | Nhấp vào ô rồi chọn **Điền bằng y3p**. Cửa sổ bật lên sẽ mở: nhấp vào một mục. |
 
 y3p không bao giờ gửi biểu mẫu: hãy tự nhấn nút trên trang web.
@@ -39,6 +39,6 @@ Bạn mở cửa sổ bật lên bằng bàn phím hoặc nút chuột phải, r
 - **Ô đăng nhập thuộc về một trang web khác.** Một số trang hiển thị ô như vậy bên trong trang của mình. y3p không điền vào ô đó.
 - **y3p không tìm thấy ô nào để điền.** y3p bỏ qua các ô mà nó không chắc chắn. Khi đó, hãy sao chép rồi dán.
 - **Đó là trang của chính Chrome.** Các tiện ích không điền ở đó được.
-- **Có nhiều mục phù hợp, hoặc kho đang khóa.** Khi đó phím tắt sẽ mở cửa sổ bật lên để bạn mở khóa và chọn.
+- **Có nhiều mục phù hợp, kho đang khóa, hoặc mục có lớp khóa bổ sung.** Khi đó phím tắt sẽ mở cửa sổ bật lên để bạn mở khóa và chọn.
 
 Sao chép thì lúc nào cũng được, kể cả trên trang web giả mạo. **Hãy xem kỹ địa chỉ trước khi dán.**

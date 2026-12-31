@@ -48,7 +48,7 @@ Bộ khôi phục là một mã trên giấy. Không có nó, bản sao lưu ch�
 1. Mở **Cài đặt**, rồi **Mở khóa**, và bật **Mở khóa bằng sinh trắc học/khóa truy cập**.
 2. Nhập mật khẩu chính của bạn, rồi nhấn **Bật**. Trình duyệt sẽ hỏi nơi lưu khóa truy cập, và yêu cầu vân tay, khuôn mặt hoặc mã PIN của bạn.
 
-- **Bất kỳ ai mở khóa được thiết bị của bạn đều có thể mở kho.** Hãy để tùy chọn này tắt nếu người khác biết mã PIN của thiết bị hoặc của khóa truy cập, hoặc có vân tay lưu trên thiết bị.
+- **Bất kỳ ai mở khóa được thiết bị của bạn đều có thể mở kho,** kể cả các mục có [lớp khóa bổ sung](./extra-lock.md). Hãy để tùy chọn này tắt nếu người khác biết mã PIN của thiết bị hoặc của khóa truy cập, hoặc có vân tay lưu trên thiết bị.
 - y3p vẫn hỏi mật khẩu chính hai tuần một lần để bạn không quên.
 - Tùy chọn này chỉ áp dụng cho một kho trên một thiết bị. Mật khẩu chính mới sẽ tắt nó đi.
 - Nếu bạn tắt đi, một khóa truy cập tên “y3p” có thể vẫn nằm trong trình quản lý mật khẩu của bạn. Khóa đó không còn mở được gì nữa, và bạn có thể xóa nó ở đó.

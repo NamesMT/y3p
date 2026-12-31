@@ -10,7 +10,7 @@ Votre appareil chiffre vos entrées avant de les enregistrer ou de les synchroni
 |---|---|
 | **Un fichier de votre stockage** | Il ne peut ni lire vos entrées, ni deviner votre mot de passe : il lui manque la [clé secrète](#master-password). |
 | **Votre appareil, ou une copie de son disque** | Il ne peut pas lire vos entrées tant que le coffre est verrouillé. Mais il peut faire des essais sans limite pour deviner votre mot de passe. |
-| **Votre coffre tant qu’il est ouvert** | Tout lire et tout modifier. |
+| **Votre coffre tant qu’il est ouvert** | Tout lire et tout modifier. Seuls les secrets protégés par un [verrou supplémentaire](./guide/extra-lock.md) restent illisibles, mais il est possible de les remplacer ou de les supprimer. |
 | **Un kit normal, et une sauvegarde ou un fichier de votre stockage** | Tout lire, sans votre mot de passe. |
 | **Un kit strict, et une sauvegarde ou un fichier de votre stockage** | Il ne peut pas lire vos entrées sans le mot de passe de l’époque de ce fichier. Mais il peut faire des essais sans limite pour le deviner. |
 
@@ -64,4 +64,4 @@ Les codes QR et les fichiers d’autres applications sont lus à part du reste, 
 
 **Ce qui manque encore :** un audit par des experts en sécurité indépendants. [Vous pouvez aider](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (en anglais).
 
-Le format est public, donc vos données ne dépendent pas de cette application. Il a peu de chances de changer avant la version 1.0, et toute version plus récente de y3p ouvre encore les anciens coffres.
+Le format est public, donc vos données ne dépendent pas de cette application. Il peut encore changer jusqu’à la première version publiée. Ensuite, toute version plus récente de y3p ouvre les anciens coffres.

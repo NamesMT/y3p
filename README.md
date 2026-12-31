@@ -25,6 +25,7 @@ y3p keeps your sign-in codes and passwords on your own devices, and syncs them t
 - **Quick every day.** Copy with one click, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to fill in the page you are on.
 - **Your storage, your choice.** Four kinds of places work today, and you can move to another one later. Or don't sync at all: y3p works offline.
 - **Two devices, no fights.** If both change the same password, code, token or note, y3p keeps both versions and shows you.
+- **An extra lock for what matters most.** Put it on your bank or email, and y3p asks each time before it uses their secrets, even while the vault is open.
 - **A way back.** A recovery kit on paper, encrypted backups, earlier versions of each entry, and a trash.
 - **Codes and passwords, together or apart.** One vault for everything, or two with different master passwords.
 - **Easy to move in, easy to leave.** Bring your codes from Google Authenticator, 2FAS or authenticator.cc, and your passwords from a CSV file. Export everything whenever you want.
@@ -68,7 +69,7 @@ Read [how it protects you](https://y3p.app/security), and [what it can't protect
 
 ## A format, not just an app
 
-Your passwords should outlive any app, this one too. So the vault, its merging and its sync are [written down](./spec/README.md), with [test vectors](./vectors/README.md), and the format of today's vaults will always open. A second program, written only from that text, has to read and write the same bytes as ours.
+Your passwords should outlive any app, this one too. So the vault, its merging and its sync are [written down](./spec/README.md), with [test vectors](./vectors/README.md), and from the first release on, every later version opens your vaults and backups. A second program, written only from that text, has to read and write the same bytes as ours.
 
 Build your own client on it, or use our core: [`y3p-core`](./crates/y3p-core) for Rust, and [`@y3p/core`](./packages/core/README.md) for JavaScript.
 

@@ -10,7 +10,7 @@ Dein Gerät verschlüsselt deine Einträge, bevor es sie speichert oder synchron
 |---|---|
 | **Eine Datei aus deinem Speicher** | Deine Einträge nicht lesen und dein Passwort nicht erraten: Ihm fehlt der [geheime Schlüssel](#master-password). |
 | **Dein Gerät oder eine Kopie seiner Festplatte** | Deine Einträge nicht lesen, solange der Tresor gesperrt ist. Aber er kann unbegrenzt versuchen, dein Passwort zu erraten. |
-| **Deinen Tresor, während er offen ist** | Alles lesen und ändern. |
+| **Deinen Tresor, während er offen ist** | Alles lesen und ändern. Nur Geheimnisse hinter einer [Zusatzsperre](./guide/extra-lock.md) kann er nicht lesen, aber ersetzen oder löschen. |
 | **Ein normales Kit und ein Backup oder eine Datei aus deinem Speicher** | Alles lesen, ohne dein Passwort. |
 | **Ein strenges Kit und ein Backup oder eine Datei aus deinem Speicher** | Deine Einträge nicht lesen ohne das Passwort aus der Zeit dieser Datei. Aber er kann unbegrenzt versuchen, es zu erraten. |
 
@@ -64,4 +64,4 @@ QR-Codes und Dateien anderer Apps werden getrennt vom Rest gelesen, ohne Zugriff
 
 **Was noch fehlt:** eine Prüfung durch unabhängige Sicherheitsexperten. [Du kannst helfen](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (auf Englisch).
 
-Das Format ist öffentlich, sodass deine Daten nicht von dieser App abhängen. Vor Version 1.0 ändert es sich höchstens in seltenen Fällen, und jedes neuere y3p öffnet ältere Tresore weiterhin.
+Das Format ist öffentlich, sodass deine Daten nicht von dieser App abhängen. Bis zur ersten Veröffentlichung kann es sich noch ändern. Danach öffnet jedes neuere y3p auch ältere Tresore.

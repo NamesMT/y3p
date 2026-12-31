@@ -14,7 +14,7 @@ Cada entrada tiene sus propios sitios web, y ahí la rellena y3p. En cualquier o
 | Con | Haz esto |
 |---|---|
 | **La ventana emergente** | Pulsa **Rellenar en** con el nombre del sitio web. |
-| **El teclado** | Pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. Si encaja exactamente una entrada, se rellena enseguida. Si no, se abre la ventana emergente: escribe para buscar, elige con las flechas y pulsa Intro. |
+| **El teclado** | Pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. Si encaja exactamente una entrada y no tiene el [bloqueo adicional](./extra-lock.md), se rellena enseguida. Si no, se abre la ventana emergente: escribe para buscar, elige con las flechas y pulsa Intro. |
 | **El botón derecho del ratón** | Haz clic en el campo y elige **Rellenar con y3p**. Se abre la ventana emergente: haz clic en una entrada. |
 
 y3p nunca envía un formulario: pulsa tú el botón del sitio web.
@@ -39,6 +39,6 @@ Abriste la ventana emergente con el teclado o el botón derecho y eliges una ent
 - **El recuadro de inicio de sesión pertenece a otro sitio web.** Algunas páginas muestran uno dentro de sí mismas. y3p no lo rellena.
 - **y3p no encontró nada que rellenar.** Deja fuera los campos de los que no está seguro. En ese caso, copia y pega.
 - **Es una página del propio Chrome.** Las extensiones no pueden rellenar ahí.
-- **Encajan varias entradas o la bóveda está bloqueada.** Entonces las teclas abren la ventana emergente, donde desbloqueas y eliges.
+- **Encajan varias entradas, la bóveda está bloqueada o la entrada tiene el bloqueo adicional.** Entonces las teclas abren la ventana emergente, donde desbloqueas y eliges.
 
 Copiar funciona siempre, también en un sitio web falso. **Mira la dirección antes de pegar.**
