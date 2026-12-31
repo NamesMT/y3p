@@ -175,7 +175,7 @@ async function run() {
           },
         })
         const passkeys = async () => (await devtools.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length
-        const passkey = page.getByRole('switch', { name: /^Unlock with fingerprint/ })
+        const passkey = page.getByRole('switch', { name: /^Unlock with biometrics\/passkey/ })
         await press('Settings')
         await press('Unlocking')
         await passkey.click()
@@ -186,7 +186,7 @@ async function run() {
         assert.equal(await passkeys(), 1)
         await kind(/^Codes/)
         await page.reload()
-        await press('Use fingerprint, face or key')
+        await press('Unlock with biometrics/passkey')
         await page.getByRole('row').first().waitFor()
         await press('Settings')
         await press('Unlocking')

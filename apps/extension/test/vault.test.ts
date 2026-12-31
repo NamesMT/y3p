@@ -34,7 +34,11 @@ describe('one browser', () => {
     }
     expect((await views(page)).at(-1)).toEqual(view)
     expect(await problems(page)).toEqual([])
-    await expect.poll(async () => (await views(other)).at(-1)).toEqual({ ...view, name: null, open: false })
+    // It opens there too if that page hears of the key after the vault was saved.
+    await expect.poll(async () => (await views(other)).at(-1)).toBeOneOf([
+      { ...view, name: null, open: false },
+      view,
+    ])
     // A page that opens now finds the key.
     expect((await views(await openApp(browser))).at(-1)).toEqual(view)
   })
