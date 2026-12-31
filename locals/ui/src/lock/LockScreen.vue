@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { LockAfter, VaultView } from '../model'
 import { t } from '@local/locales'
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, useSlots, useTemplateRef, watch } from 'vue'
 import Problem from '../lib/Problem.vue'
 import { speak } from '../lib/speak'
 import T from '../lib/T.vue'
@@ -42,6 +42,8 @@ const vault = computed(() => vaults.find(({ number }) => number === current)!)
 const password = ref('')
 const shown = ref(false)
 const id = useId()
+const slots = useSlots()
+const heading = useTemplateRef('heading')
 
 const about = computed(() => {
   if (vaults.length === 1)
@@ -81,7 +83,10 @@ onMounted(() => {
     : t('common.lockedVault', {
         vault: vaultName(vault.value),
       }))
-  focus()
+  if (slots.request)
+    heading.value?.focus()
+  else
+    focus()
 })
 // It is not true any more.
 onBeforeUnmount(() => stopSaying?.())
@@ -118,7 +123,7 @@ function submit() {
   <div class="size-full flex flex-col overflow-y-auto px-5.5 py-5">
     <form data-unlock class="m-auto pointer-coarse:mt-0 max-w-105 w-full flex flex-col gap-3" @submit.prevent="submit">
       <div>
-        <h1 class="flex flex-wrap items-baseline gap-x-[0.35em] text-title font-650 leading-tight">
+        <h1 ref="heading" :tabindex="$slots.request ? -1 : undefined" class="focus-visible:(shadow-none outline-none) flex flex-wrap items-baseline gap-x-[0.35em] text-title font-650 leading-tight">
           <T v-if="vaults.length > 1" k="lock.titleOf" :v="{ vault: vaultName(vault) }">
             <template #vault>
               <VaultSwitcher in-title :vaults="vaults" :current="current" @switch="$emit('switch', $event)" />
@@ -128,6 +133,7 @@ function submit() {
             {{ t('lock.title') }}
           </template>
         </h1>
+        <slot name="request" />
         <p class="mt-2 text-small text-muted-foreground">
           {{ about }}
         </p>
@@ -160,6 +166,7 @@ function submit() {
       <Button kind="link" class="self-center" @click="$emit('recover')">
         {{ t('lock.recover') }}
       </Button>
+      <slot name="alternative" />
     </form>
   </div>
 </template>

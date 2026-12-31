@@ -1,20 +1,25 @@
 <script setup lang="ts">
+import type { PasskeyWebsite } from '../site-passkeys/website'
 import { t } from '@local/locales'
-import { computed } from 'vue'
+import { computed, useTemplateRef, watch } from 'vue'
 import { address } from '../entry/texts'
 import { isolated } from '../lib/texts'
 import { Dialog } from '../parts'
+import { useSafeWindow } from '../site-passkeys/safe'
+import SiteName from '../site-passkeys/SiteName.vue'
 import OwnerForm from './OwnerForm.vue'
 
 /**
  * Before a secret with the extra lock is used, each time. It is open as long as it is there: the app takes it away
  * after a right answer and after `cancel`.
  */
-const { name = '', host, count } = defineProps<{
+const { name = '', host, count, website } = defineProps<{
   /** Of the entry. Empty if it has none. */
   name?: string
   /** Only for filling: the address of the page */
   host?: string
+  /** Confirming a website passkey request, in its own window. */
+  website?: PasskeyWebsite
   /** In place of an entry: how many of the vault are needed for one action, such as an export */
   count?: number
   vaultName: string
@@ -29,7 +34,14 @@ const { name = '', host, count } = defineProps<{
 }>()
 defineEmits<{ password: [password: string], kit: [code: string, password?: string], passkey: [], cancel: [] }>()
 
+if (website)
+  useSafeWindow()
+const heading = useTemplateRef('heading')
+// After the dialog and OwnerForm have placed the focus.
+watch(heading, element => element && setTimeout(() => element.focus()))
 const title = computed(() => {
+  if (website)
+    return t('sitePasskeys.confirmYou')
   if (count !== undefined)
     return t('locked.askAll', { number: count })
   if (host === undefined) {
@@ -39,23 +51,28 @@ const title = computed(() => {
         })
       : t('locked.askUnnamed')
   }
-  const website = isolated(address(host))
+  const filling = isolated(address(host))
   return name
     ? t('locked.askFill', {
         name: isolated(name),
-        website,
+        website: filling,
       })
-    : t('locked.askFillUnnamed', { website })
+    : t('locked.askFillUnnamed', { website: filling })
 })
-const about = computed(() => count === undefined
-  ? t(host === undefined
-      ? 'locked.askAbout'
-      : 'locked.askFillAbout')
-  : t('locked.askAllAbout'))
+const about = computed(() => website
+  ? undefined
+  : count === undefined
+    ? t(host === undefined
+        ? 'locked.askAbout'
+        : 'locked.askFillAbout')
+    : t('locked.askAllAbout'))
 </script>
 
 <template>
   <Dialog open :title="title" :description="about" @update:open="$emit('cancel')">
+    <h3 v-if="website" ref="heading" tabindex="-1" class="focus-visible:(shadow-none outline-none)">
+      <SiteName :website="website" />
+    </h3>
     <OwnerForm
       :vault-name="vaultName"
       :submit="t('common.continue')"

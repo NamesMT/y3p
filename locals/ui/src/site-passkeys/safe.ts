@@ -1,0 +1,49 @@
+import { onBeforeUnmount, onMounted } from 'vue'
+
+/** A click intended for the website must not accept its request when this window appears over it. */
+export function activationGuard() {
+  let since = Infinity
+  let heldSpace = false
+  function focus() {
+    since = performance.now()
+  }
+  function capture(event: MouseEvent | KeyboardEvent | SubmitEvent) {
+    if ('key' in event && !['Enter', ' ', 'Escape'].includes(event.key))
+      return
+    if ('key' in event && event.key === ' ' && event.target instanceof HTMLInputElement)
+      return
+    const blocked = performance.now() - since < 500 || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
+    // Space activates a button on release.
+    if ('key' in event && event.key === ' ' && event.type === 'keydown')
+      heldSpace = blocked
+    if (blocked || ('key' in event && event.key === ' ' && heldSpace)) {
+      event.preventDefault()
+      event.stopImmediatePropagation()
+    }
+  }
+  return { focus, capture }
+}
+
+/** The request has the whole window, including dialogs and menus. In the popup, protect only its own controls. */
+export function useSafeButtons() {
+  const { focus, capture } = activationGuard()
+  onMounted(() => {
+    focus()
+    window.addEventListener('focus', focus)
+  })
+  onBeforeUnmount(() => window.removeEventListener('focus', focus))
+  return capture
+}
+
+export function useSafeWindow() {
+  const capture = useSafeButtons()
+  const controller = new AbortController()
+  onMounted(() => {
+    const options = { capture: true, signal: controller.signal }
+    window.addEventListener('click', capture, options)
+    window.addEventListener('keydown', capture, options)
+    window.addEventListener('keyup', capture, options)
+    window.addEventListener('submit', capture, options)
+  })
+  onBeforeUnmount(() => controller.abort())
+}

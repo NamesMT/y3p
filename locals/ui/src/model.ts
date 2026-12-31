@@ -268,6 +268,8 @@ export interface EntryView {
   sealed: HistoryField[]
   /** What can be read of its passkey for a website, also while the entry is locked */
   sitePasskey?: SitePasskeyView | null
+  /** An entry with a site passkey can also have a password. */
+  hasPassword?: boolean
 }
 
 export interface SitePasskeyView {
