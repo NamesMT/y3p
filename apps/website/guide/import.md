@@ -115,7 +115,7 @@ Anybody who gets one can read it. Don’t save it in a folder that is synced or 
 
 | Choose | It has | It lacks |
 |---|---|---|
-| **Everything, as JSON** | Passwords, passkeys, codes, tokens, notes, earlier versions and the trash | The kit and the devices |
+| **Everything, as JSON** | Passwords, passkeys, codes, tokens, notes, earlier versions and the trash | The kit, devices and extra locks |
 | **Only the passwords, as CSV** | Passwords with names, accounts, websites and notes | Passkeys, codes, tokens, earlier versions and the trash |
 | **Only the codes, as setup links** | One `otpauth://` link for each code, with its name and account | Everything else, also notes and websites |
 

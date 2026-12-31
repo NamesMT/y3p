@@ -115,7 +115,7 @@ Qualquer pessoa que obtiver um deles pode lê-lo. Não o salve em uma pasta sinc
 
 | Escolha | Contém | Não contém |
 |---|---|---|
-| **Tudo, em JSON** | Senhas, chaves de acesso, códigos, tokens, notas, versões anteriores e a lixeira | O kit e os dispositivos |
+| **Tudo, em JSON** | Senhas, chaves de acesso, códigos, tokens, notas, versões anteriores e a lixeira | O kit, os dispositivos e os bloqueios extras |
 | **Só as senhas, em CSV** | Senhas com nomes, contas, sites e notas | Chaves de acesso, códigos, tokens, versões anteriores e a lixeira |
 | **Só os códigos, como links de configuração** | Um link `otpauth://` para cada código, com o nome e a conta dele | Todo o resto, inclusive notas e sites |
 

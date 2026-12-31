@@ -115,7 +115,7 @@ Bất kỳ ai lấy được tệp đều đọc được. Đừng lưu tệp tr
 
 | Chọn | Có | Thiếu |
 |---|---|---|
-| **Mọi thứ, dạng JSON** | Mật khẩu, khóa truy cập, mã, token, ghi chú, các phiên bản trước và thùng rác | Bộ khôi phục và các thiết bị |
+| **Mọi thứ, dạng JSON** | Mật khẩu, khóa truy cập, mã, token, ghi chú, các phiên bản trước và thùng rác | Bộ khôi phục, các thiết bị và lớp khóa bổ sung |
 | **Chỉ mật khẩu, dạng CSV** | Mật khẩu kèm tên, tài khoản, trang web và ghi chú | Khóa truy cập, mã, token, các phiên bản trước và thùng rác |
 | **Chỉ mã, dạng liên kết thiết lập** | Một liên kết `otpauth://` cho mỗi mã, kèm tên và tài khoản của mã | Mọi thứ còn lại, kể cả ghi chú và trang web |
 

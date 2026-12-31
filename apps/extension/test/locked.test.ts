@@ -26,10 +26,13 @@ const valuesIn = (page: Page) => page.eval(() => Object.fromEntries(Array.from(d
 // The old page already says "Locked". Wait for the new document before inspecting its contents.
 async function reload(page: Page): Promise<void> {
   const before = await page.eval(() => {
+    const origin = performance.timeOrigin
     location.reload()
-    return performance.timeOrigin
+    return origin
   })
-  await expect.poll(() => page.eval(() => document.readyState === 'complete' && performance.timeOrigin).catch(() => false), { timeout: 15_000 }).toBeGreaterThan(before)
+  await expect.poll(() => page.eval(() => document.readyState === 'complete'
+    ? performance.timeOrigin
+    : 0).catch(() => 0), { timeout: 15_000 }).toBeGreaterThan(before)
 }
 
 async function addPassword(page: Page, number: number, name: string, website?: string): Promise<string> {

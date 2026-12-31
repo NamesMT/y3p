@@ -115,7 +115,7 @@ Toute personne qui en obtient un peut le lire. Ne l’enregistrez pas dans un do
 
 | Choix | Il contient | Il lui manque |
 |---|---|---|
-| **Tout, en JSON** | Mots de passe, clés d’accès, codes, jetons, notes, versions antérieures et corbeille | Le kit et les appareils |
+| **Tout, en JSON** | Mots de passe, clés d’accès, codes, jetons, notes, versions antérieures et corbeille | Le kit, les appareils et les verrous supplémentaires |
 | **Seulement les mots de passe, en CSV** | Mots de passe avec noms, comptes, sites web et notes | Clés d’accès, codes, jetons, versions antérieures et corbeille |
 | **Seulement les codes, en liens de configuration** | Un lien `otpauth://` pour chaque code, avec son nom et son compte | Tout le reste, y compris notes et sites web |
 
