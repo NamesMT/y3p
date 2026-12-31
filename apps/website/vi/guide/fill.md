@@ -1,6 +1,6 @@
 # Điền vào trang web
 
-Chỉ tiện ích mới điền vào trang web được. Trong ứng dụng web, hãy sao chép rồi dán.
+Chỉ tiện ích mới điền vào trang web được. Trong ứng dụng web, hãy sao chép rồi dán. Để đăng nhập không cần mật khẩu, xem [Khóa truy cập cho trang web](./passkeys.md).
 
 ## Cho phép một trang web {#allow}
 

@@ -52,6 +52,8 @@ Un dispositivo que quitas no puede volver por sí solo, y y3p incorpora lo que g
 
 La extensión [rellena](./guide/fill.md) solo cuando lo pides, solo en sitios web que permitiste para esa entrada, para siempre o una vez, y nunca en un recuadro que una página muestra desde otro sitio web.
 
+Inicia sesión con una [llave de acceso](./guide/passkeys.md) solo después de que pulses un botón en y3p, y solo en el sitio web para el que es esa llave. Quien dice qué sitio web pregunta es el navegador, no la página. El sitio web recibe una firma, nunca la clave privada.
+
 Los códigos QR y los archivos de otras apps se leen aparte del resto, sin acceso a la red. Esa parte nunca recibe tu contraseña maestra ni una bóveda abierta, y ve tu kit solo si lo escaneas o abres una imagen de él.
 
 ## Cómo se comprueba {#checked}

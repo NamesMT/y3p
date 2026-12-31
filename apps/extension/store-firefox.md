@@ -24,7 +24,7 @@ Whoever adds a permission, or sends something new, changes this file too.
 - **Name:** Mozilla takes it from the manifest, for each language.
 - **Add-on URL:** `y3p`, if it is free. Put the address into `FIREFOX_STORE` in [`config.ts`](../website/.vitepress/config.ts) of the website once the page is public.
 - **Summary:** `chrome.description` of [`chrome.csv`](../../locals/locales/src/sheets/chrome.csv), for each language. At most 250 characters.
-- **Description:** that of the [Chrome Web Store](./store.md#store-listing), and those of [`store`](./store) for the other languages. They say what leaves the computer, as Mozilla’s policies ask.
+- **Description:** that of the [Chrome Web Store](./store.md#store-listing), and those of [`store`](./store) for the other languages. Leave out the line about unlocking with biometrics or a passkey: Firefox doesn’t offer that to extensions. They say what leaves the computer, as Mozilla’s policies ask.
 - **Experimental:** no. **Requires payment:** no.
 - **Category:** Privacy & Security.
 - **Support website:** `https://github.com/NamesMT/y3p/issues`. The email address is optional, and public.
@@ -45,7 +45,7 @@ Mozilla’s limit for this field may be shorter: then send the rest by a reply t
 
 ```text
 WHAT IT DOES
-y3p is a vault for passwords and two-factor codes. Everything is encrypted on the computer. It needs no account.
+y3p is a vault for passwords, passkeys and two-factor codes. Everything is encrypted on the computer. It needs no account.
 
 HOW TO BUILD
 Source zip: BUILD-FIREFOX.md at the top has the exact steps for a clean Ubuntu 24.04 on x86-64, with Node.js 26, pnpm 12.30.1 and Rust 1.101.0. Please note that Node.js 24 does not work. After installing these, one command builds it:
@@ -56,24 +56,28 @@ HOW TO TEST
 1. Click the y3p button, then "Set up y3p" and "Create a vault". Type any names and a master password. Show the kit, write it down, and type the group that y3p asks for.
 2. "Add a code": Name "Test", Setup key "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ". Click it in the popup to copy a code.
 3. Under "Passwords", add a password with the address of any https website with a login form. Open that website and the popup, and press "Fill on ...".
-4. Sync, optional, without an account anywhere. Our server is in the source. In two terminals:
+4. Passkeys: open https://webauthn.io, then the popup of y3p, and press "Register" on the website. A window of y3p asks "Create a passkey?". Press "Create passkey". Open the popup again and press "Authenticate". With Settings, Filling, "Work on every website", it works without opening the popup first.
+5. Sync, optional, without an account anywhere. Our server is in the source. In two terminals:
    cargo run --locked -p y3p-server -- serve --data /tmp/y3p-data
    cargo run --locked -p y3p-server -- invite --data /tmp/y3p-data
    In y3p: Settings, Sync, "Set up sync", "A y3p server". Address: http://127.0.0.1:8420, and the invite. Firefox then asks for the address and for the data collection.
 
 DATA
-Without sync, y3p sends nothing. With sync, it sends the encrypted vault to the storage that the user chose, and nowhere else: a server of their own, S3-compatible storage, Google Drive or OneDrive. We have no server and receive nothing. The optional data collection permissions authenticationInfo and personallyIdentifyingInfo are requested in the click that connects the first storage. For Google Drive and OneDrive, y3p also reads the name or email address of the account, to show it, and keeps it encrypted.
+Without sync, y3p sends nothing itself. A website gets a filled login or the answer to its own passkey request, only after the user has confirmed it. With sync, it sends the encrypted vault to the storage that the user chose, and nowhere else: a server of their own, S3-compatible storage, Google Drive or OneDrive. We have no server and receive nothing. The optional data collection permissions authenticationInfo and personallyIdentifyingInfo are requested in the click that connects the first storage. For Google Drive and OneDrive, y3p also reads the name or email address of the account, to show it, and keeps it encrypted.
 
 PERMISSIONS
 storage: settings, and only in memory (storage.session) the keys of open vaults.
 unlimitedStorage: the encrypted vaults, in IndexedDB.
 alarms: locks vaults after a time, and clears the clipboard.
 idle: locks vaults with the computer.
-activeTab, scripting: fills the login form of the current page, or takes a picture of it to read a QR code, only after the user asked for it in the popup, with the shortcut or the right-click item. No content scripts are registered.
+activeTab, scripting: fills the login form of the current page, or takes a picture of it to read a QR code, only after the user asked for it in the popup, with the shortcut or the right-click item. The same click lets the open page use passkeys: see below.
 clipboardWrite: copies a password or code after a click, and clears it later.
 contextMenus: an item "Fill with y3p", which is off until the user turns it on in the settings.
 identity: only for signing in to Google Drive or OneDrive.
-optional_host_permissions: only the one address of the user's own storage is requested. It can be any address, because people run their own servers. http is possible only for this computer.
+optional_host_permissions: for sync, only the one address of the user's own storage is requested. It can be any address, because people run their own servers. http is possible only for this computer. All websites (https://*/* and http://localhost/*) are requested only when the user turns on "Work on every website" for passkeys. It is off by default, and turning it off gives the permission back.
+
+PASSKEYS
+passkey-page.js and passkey-bridge.js are put into the page that the user opened y3p on, or registered with scripting.registerContentScripts for all websites if the user turned that on. Firefox has no API with which an extension can answer passkey requests, so passkey-page.js runs with world: 'MAIN' and stands in front of navigator.credentials.get and create, and of two functions of PublicKeyCredential that say what is available. It has no secrets and no extension APIs. What y3p doesn't take goes unchanged to the function of Firefox. passkey-bridge.js runs in the isolated world and passes the request on. The origin is taken from the browser (sender.origin), never from the page. A signature needs a click in a window or popup of y3p. Nothing is drawn into the page, nothing else of it is read, and no list of visited websites is kept.
 
 CODE
 No remote code is loaded, and nothing is obfuscated. The JavaScript is TypeScript and Vue, bundled and minified by Vite.

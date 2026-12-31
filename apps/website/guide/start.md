@@ -4,7 +4,7 @@
 
 | App | Who it is for |
 |---|---|
-| **Chrome extension** | Chrome 157 or later on a computer. It can [fill in websites](./fill.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
+| **Chrome extension** | Chrome 157 or later on a computer. It can [fill in websites](./fill.md) and [sign in with passkeys](./passkeys.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
 | **Web app** | Phones, Firefox and Safari, or if you can’t install the extension. On an iPhone or iPad, or in Safari on a Mac, install it **before** you make a vault. [Install the web app](./web.md#install) |
 
 **Firefox on a computer?** There is an extension for it too: [y3p in Firefox](./firefox.md) says how far it is, and what is different.
@@ -46,6 +46,8 @@ A recovery kit is a code on paper. Without it, a backup opens only on this devic
 ## Unlock with biometrics/passkey {#passkey}
 
 The web app and the Chrome extension can also unlock with biometrics or a passkey. Your fingerprint, your face or a PIN is then enough. The passkey can be in Windows Hello, Google Password Manager or iCloud Keychain, for example, or on a security key.
+
+This passkey only opens y3p. [Passkeys for websites](./passkeys.md) are others: y3p keeps those in the vault, and signs you in to websites with them.
 
 1. Open **Settings**, then **Unlocking**, and turn on **Unlock with biometrics/passkey**.
 2. Type your master password, and press **Turn on**. Your browser asks where to keep the passkey, and for your fingerprint, face or PIN.

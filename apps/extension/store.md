@@ -24,34 +24,39 @@ What the owner types into the developer dashboard. `pnpm -F @local/extension run
 ```text
 y3p = yep, another authenticator, cross-platform
 
-A free and open-source vault for your two-factor codes (TOTP), passwords and tokens. It is encrypted on your computer, and you choose where it syncs. Use it as a browser extension and as a web app. Desktop and mobile apps are planned.
+A free and open-source vault for your two-factor codes (TOTP), passwords, passkeys and tokens. It is encrypted on your computer, and you choose where it syncs. Use it as a browser extension and as a web app. Desktop and mobile apps are planned.
 
 BRING YOUR OWN STORAGE
 • Sync your devices through your own y3p server, S3-compatible storage, Google Drive or OneDrive
 • End-to-end encrypted: whoever runs the storage can't read your vault
-• Sync is optional: without it, nothing leaves your computer. With it, y3p sends the encrypted vault to the storage you chose, and nowhere else
+• Sync is optional: without it, your vault never leaves your computer. With it, y3p sends the encrypted vault to the storage you chose, and nowhere else
 
 QUICK EVERY DAY
 • Copy a code or password with one click
 • Fill it into the page, only when you ask
+• Create passkeys for websites and sign in with them
 • Add codes from a QR code on the page, a picture or your camera
-• Import from Google Authenticator, 2FAS, authenticator.cc, Bitwarden and CSV files with passwords
+• Import from Google Authenticator, 2FAS, authenticator.cc, Bitwarden (also passkeys) and CSV files with passwords
 
 YOURS ALONE
 • No account, no ads, no analytics by default
 • Recovery kit and encrypted backups
+• Extra lock for the entries that matter most: y3p asks each time before it uses their secrets, even while the vault is open
+• Unlock with biometrics or a passkey, if you turn that on
 • No lock-in: export everything as a plain file, whenever you want
 • Keep passwords in a separate vault if you like
 
 GOOD TO KNOW
 Nobody can reset your master password, not even us. So save your recovery kit and export a backup. With the normal kit, that backup opens even if you forget your password or lose this computer. The strict kit also needs your password.
+Passkeys don't work on every website. y3p leaves what it can't do to your browser.
+No independent security expert has audited y3p yet.
 ```
 
 ## Privacy
 
 **Single purpose:**
 
-> y3p is a vault: it stores the user's passwords and two-factor codes encrypted, and copies or fills them when the user asks.
+> y3p is a vault: it stores the user's passwords, passkeys and two-factor codes encrypted, and copies, fills or signs in with them when the user asks.
 
 **Why each permission is needed:**
 
@@ -61,16 +66,16 @@ Nobody can reset your master password, not even us. So save your recovery kit an
 | `unlimitedStorage` | The encrypted vault is stored on the computer. Without this, Chrome could delete it when the disk gets full, and the user would lose their passwords. |
 | `alarms` | Locks open vaults when their time is over or the computer slept, and clears a copied password or code from the clipboard after a while. |
 | `idle` | Locks the vault when the computer is locked. |
-| `activeTab` | Only after the user opens the popup, or uses the shortcut or right-click item: reads the address of this tab to find entries for it, fills the entry that the user chose, and scans the visible page for a QR code if the user presses that button. |
-| `scripting` | Puts the chosen username, password or one-time code into the fields of the current page, after the user asked for it. |
+| `activeTab` | Only after the user opens the popup, or uses the shortcut or right-click item: reads the address of this tab to find entries for it, fills the entry that the user chose, scans the visible page for a QR code if the user presses that button, and lets this page use a passkey from the vault, which the user confirms in y3p. |
+| `scripting` | Puts the chosen username, password or one-time code into the fields of the current page, after the user asked for it. Passes the passkey requests of a page (`navigator.credentials`) to y3p, and its answers back: in the page that the user opened y3p on, or on all websites if the user turned that on. All of these scripts are in the package. |
 | `clipboardWrite` | Copies a password or code when the user clicks it, and clears it later. |
 | `contextMenus` (optional) | The right-click item “Fill with y3p”, which is off until the user turns it on in the settings. |
 | `identity` (optional) | Only if the user chooses Google Drive or OneDrive for sync: opens the sign-in page of Google or Microsoft, so that y3p can keep the encrypted vault in a folder of its own there. It is given back when no vault is there any more. |
-| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. |
+| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Work on every website”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It reads nothing else there. The website gets an answer only after the user has confirmed it in y3p, and nobody else gets anything. Off by default, and given back when it is turned off. |
 
 **Remote code:** No. All code, also the WebAssembly, is in the package.
 
-**Data usage:** tick **Authentication information** and **Personally identifiable information**, because account names can be email addresses, and **Website content**, because y3p reads the login fields of a page when asked. Then tick all three certifications.
+**Data usage:** tick **Authentication information** and **Personally identifiable information**, because account names can be email addresses, and **Website content**, because y3p reads the login fields of a page when asked, and its requests for passkeys. Then tick all three certifications.
 
 **Privacy policy:** `https://y3p.app/privacy`, which is [`PRIVACY.md`](./PRIVACY.md).
 

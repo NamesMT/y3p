@@ -2,18 +2,18 @@
 
 Last changed on 31 December 2026.
 
-y3p is a vault for passwords and two-factor codes. **We get none of your data.** There is no account and no advertising, and y3p has no server that all users share. By default there are no analytics and no crash reports: this version can’t send any.
+y3p is a vault for passwords, passkeys and two-factor codes. **We get none of your data.** There is no account and no advertising, and y3p has no server that all users share. By default there are no analytics and no crash reports: this version can’t send any.
 
 ## What y3p stores on your computer
 
-- **Your vault:** passwords, setup keys of two-factor codes, tokens, account names, websites, notes, and the names of your vault and devices. It is always encrypted, with a key that your master password or recovery kit opens. We have neither, so nobody can get your vault back without them.
-- **What is not encrypted:** your settings, a secret key of each vault, which opens nothing without your master password, technical details such as random ids, counts and the times of the last save, export and sync and of when you last typed your master password, the address of your storage, and the name of a vault if you choose to show it while it is locked.
-- **If you unlock with biometrics or a passkey:** your browser makes a passkey, and asks for your fingerprint, face or PIN. y3p keeps the keys of the vault, encrypted with secrets that only this passkey gives. y3p never sees your fingerprint or face. Whoever keeps the passkey, such as Google, Apple or Microsoft, may copy it to your account there, under the name “y3p” and the number of the vault. It opens nothing without what is on this device.
+- **Your vault:** passwords, passkeys for websites, setup keys of two-factor codes, tokens, account names, websites, notes, and the names of your vault and devices. A passkey also has the website, the account name and id that the website gave it, and the time when it was created. The vault is always encrypted, with a key that your master password or recovery kit opens. We have neither, so nobody can get your vault back without them.
+- **What is not encrypted:** your settings, whether a vault has any passkeys for websites, a secret key of each vault, which opens nothing without your master password, technical details such as random ids, counts and the times of the last save, export and sync and of when you last typed your master password, the address of your storage, and the name of a vault if you choose to show it while it is locked.
+- **If you unlock y3p with biometrics or a passkey:** this passkey is another one than those for websites. Your browser makes a passkey, and asks for your fingerprint, face or PIN. y3p keeps the keys of the vault, encrypted with secrets that only this passkey gives. y3p never sees your fingerprint or face. Whoever keeps the passkey, such as Google, Apple or Microsoft, may copy it to your account there, under the name “y3p” and the number of the vault. It opens nothing without what is on this device.
 - **While a vault is open,** its key is in the memory of the browser, until the vault locks. The key for entries with the extra lock is there only while you use them.
 
 ## What leaves your computer
 
-**Nothing, unless you set up sync or save a file yourself.**
+**Nothing, unless you set up sync, save a file yourself, or use y3p on a website.** When you fill in a login or use a passkey, that website gets what it needs to sign you in: see [Websites, screen and camera](#websites-screen-and-camera).
 
 With sync, y3p sends the encrypted vault to the one place that you choose: a y3p server, S3-compatible storage, your Google Drive, or your OneDrive. Whoever runs that place can't read the vault. They can see your internet (IP) address, when you sync, how many devices you have, and how large the files are. The start of each file is not encrypted: it has random ids, how often each device has saved, whether there is a normal recovery kit, and about when the password or kit last changed. Their own privacy policy applies to that.
 
@@ -23,7 +23,7 @@ Files that you export are saved where you choose. A backup is encrypted. An **ex
 
 What this policy says about Chrome also holds for Firefox, except for what follows.
 
-When you connect your first storage for sync, Firefox asks whether y3p may collect “authentication information” and “personally identifying information”. It calls everything that leaves the browser so. y3p sends only what the section above says, and only to the storage that you chose. We get none of it. When no vault syncs any more, y3p gives this permission back.
+When you connect your first storage for sync, Firefox asks whether y3p may collect “authentication information” and “personally identifying information”. It calls everything that leaves the browser so. For sync, y3p sends only what the section above says, and only to the storage that you chose. We get none of it. When no vault syncs any more, y3p gives this permission back.
 
 Firefox keeps downloaded backups in your downloads unless you move or delete them.
 
@@ -55,7 +55,9 @@ Only if you choose it for sync:
 
 ## Websites, screen and camera
 
-- **Websites:** y3p looks at a page only when you open its popup or use its shortcut or right-click item there. It reads the address, to find the entries that fit, and the login fields, to fill the one that you chose. It adds the website to an entry only if you agree. It keeps no history.
+- **Filling in websites:** y3p looks at the login fields of a page only when you open its popup or use its shortcut or right-click item there. It reads the address, to find the entries that fit, and the login fields, to fill the one that you chose. It adds the website to an entry only if you agree.
+- **Passkeys for websites:** when you open y3p on a page, or on every page if you turned on **Work on every website**, y3p notices when the website asks for a passkey. It reads that request and the address, on your computer, and nothing else on the page. A request that waits is only in the memory of the browser, at the longest until you close it. y3p doesn’t save which websites you visit.
+- **What a website gets:** when you create or use a passkey, a public key or a signature, the account id that it chose itself, and the information that you use y3p. If it asks for that, also a secret made from the passkey, for encryption. It never gets the private key. Where y3p is active, a website can also find out that you use y3p, and by asking for a passkey, whether you may have one for it.
 - **Screen:** if you press **Scan this page for a QR code**, y3p takes one picture of the visible page, looks for a code in it on your computer, and throws the picture away.
 - **Camera:** it is used only after you press a button for it. The pictures are read on your computer and never saved.
 - **Clipboard:** y3p writes to it what you copy, and clears it after the time that you set, while Chrome runs. It reads from it only what you paste into y3p, such as a picture of a QR code.
@@ -68,7 +70,7 @@ Your browser keeps the app files for offline use. It stores the same encrypted v
 
 Sync goes directly to the storage you choose. No server of ours sits in between. The sections above on Google Drive and OneDrive describe the same access and files for both apps. In the web app you sign in again in a separate window about once an hour. There, the login that Google gives stays in the history of your browser too. It ends after an hour, and reaches only the files of y3p.
 
-The web app can’t read other tabs or fill in websites. Camera pictures stay on your device. It can clear the clipboard only while the tab stays open.
+The web app can’t read other tabs, fill in websites or sign in to them with passkeys. Camera pictures stay on your device. It can clear the clipboard only while the tab stays open.
 
 Clearing the site’s data deletes your local vaults and settings. Keep a backup and recovery kit elsewhere. Files you exported or synced stay where you put them.
 

@@ -4,7 +4,7 @@
 
 | Ứng dụng | Dành cho ai |
 |---|---|
-| **Tiện ích Chrome** | Chrome 157 trở lên trên máy tính. Tiện ích có thể [điền vào trang web](./fill.md), và Chrome cũng ít có khả năng xóa kho của bạn ở đó hơn. [Tải từ một thư mục](#load-it-from-a-folder) |
+| **Tiện ích Chrome** | Chrome 157 trở lên trên máy tính. Tiện ích có thể [điền vào trang web](./fill.md) và [đăng nhập bằng khóa truy cập](./passkeys.md), và Chrome cũng ít có khả năng xóa kho của bạn ở đó hơn. [Tải từ một thư mục](#load-it-from-a-folder) |
 | **Ứng dụng web** | Điện thoại, Firefox và Safari, hoặc khi bạn không cài được tiện ích. Trên iPhone hoặc iPad, hoặc trong Safari trên Mac, hãy cài đặt **trước** khi tạo kho. [Cài đặt ứng dụng web](./web.md#install) |
 
 **Dùng Firefox trên máy tính?** Cũng có tiện ích cho Firefox: [y3p trong Firefox](./firefox.md) nói rõ tiện ích đang ở giai đoạn nào và có gì khác.
@@ -46,6 +46,8 @@ Bộ khôi phục là một mã trên giấy. Không có nó, bản sao lưu ch�
 ## Mở khóa bằng sinh trắc học/khóa truy cập {#passkey}
 
 Ứng dụng web và tiện ích Chrome cũng có thể mở khóa bằng sinh trắc học hoặc khóa truy cập. Khi đó chỉ cần vân tay, khuôn mặt hoặc mã PIN là đủ. Khóa truy cập có thể lưu trong Windows Hello, Trình quản lý mật khẩu của Google hoặc Chuỗi khóa iCloud chẳng hạn, hoặc trên khóa bảo mật.
+
+Khóa truy cập này chỉ dùng để mở y3p. [Khóa truy cập cho trang web](./passkeys.md) là khóa khác: y3p giữ chúng trong kho và dùng chúng để đăng nhập vào trang web.
 
 1. Mở **Cài đặt**, rồi **Mở khóa**, và bật **Mở khóa bằng sinh trắc học/khóa truy cập**.
 2. Nhập mật khẩu chính của bạn, rồi nhấn **Bật**. Trình duyệt sẽ hỏi nơi lưu khóa truy cập, và yêu cầu vân tay, khuôn mặt hoặc mã PIN của bạn.

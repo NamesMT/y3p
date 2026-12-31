@@ -1,6 +1,6 @@
 # Preencher sites
 
-Só a extensão consegue preencher sites. No app web, você precisa copiar.
+Só a extensão consegue preencher sites. No app web, você precisa copiar. Para entrar sem senha, veja [Chaves de acesso para sites](./passkeys.md).
 
 ## Permita um site {#allow}
 

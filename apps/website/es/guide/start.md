@@ -4,7 +4,7 @@
 
 | App | Para quién es |
 |---|---|
-| **Extensión de Chrome** | Chrome 157 o posterior en un equipo. Puede [rellenar sitios web](./fill.md), y es menos probable que Chrome elimine tu bóveda ahí. [Cargarla desde una carpeta](#load-it-from-a-folder) |
+| **Extensión de Chrome** | Chrome 157 o posterior en un equipo. Puede [rellenar sitios web](./fill.md) e [iniciar sesión con llaves de acceso](./passkeys.md), y es menos probable que Chrome elimine tu bóveda ahí. [Cargarla desde una carpeta](#load-it-from-a-folder) |
 | **App web** | Teléfonos, Firefox y Safari, o si no puedes instalar la extensión. En un iPhone o iPad, o en Safari en un Mac, instálala **antes** de crear una bóveda. [Instalar la app web](./web.md#install) |
 
 **¿Firefox en un equipo?** También hay una extensión para él: [y3p en Firefox](./firefox.md) explica en qué punto está y qué cambia.
@@ -46,6 +46,8 @@ Un kit de recuperación es un código en papel. Sin él, una copia de seguridad 
 ## Desbloquear con biometría/llave de acceso {#passkey}
 
 La app web y la extensión de Chrome también se pueden desbloquear con biometría o una llave de acceso. Con eso te bastan tu huella, tu rostro o un PIN. La llave de acceso puede estar, por ejemplo, en Windows Hello, el Gestor de contraseñas de Google o el Llavero de iCloud, o en una llave de seguridad.
+
+Esta llave de acceso solo abre y3p. Las [llaves de acceso para sitios web](./passkeys.md) son otras: y3p las guarda en la bóveda e inicia sesión en los sitios web con ellas.
 
 1. Abre **Configuración**, luego **Desbloqueo**, y activa **Desbloquear con biometría/llave de acceso**.
 2. Escribe tu contraseña maestra y pulsa **Activar**. Tu navegador te preguntará dónde guardar la llave de acceso, y te pedirá tu huella, tu rostro o tu PIN.

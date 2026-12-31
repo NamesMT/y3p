@@ -4,7 +4,7 @@
 
 | App | Für wen sie gedacht ist |
 |---|---|
-| **Chrome-Erweiterung** | Chrome 157 oder neuer auf einem Computer. Sie kann [Websites ausfüllen](./fill.md), und dort ist es weniger wahrscheinlich, dass Chrome deinen Tresor löscht. [Aus einem Ordner laden](#load-it-from-a-folder) |
+| **Chrome-Erweiterung** | Chrome 157 oder neuer auf einem Computer. Sie kann [Websites ausfüllen](./fill.md) und sich mit [Passkeys anmelden](./passkeys.md), und dort ist es weniger wahrscheinlich, dass Chrome deinen Tresor löscht. [Aus einem Ordner laden](#load-it-from-a-folder) |
 | **Web-App** | Smartphones, Firefox und Safari, oder wenn du die Erweiterung nicht installieren kannst. Installiere sie auf einem iPhone oder iPad oder in Safari auf einem Mac, **bevor** du einen Tresor erstellst. [Die Web-App installieren](./web.md#install) |
 
 **Firefox auf einem Computer?** Auch dafür gibt es eine Erweiterung: [y3p in Firefox](./firefox.md) sagt, wie weit sie ist und was anders ist.
@@ -46,6 +46,8 @@ Ein Wiederherstellungs-Kit ist ein Code auf Papier. Ohne es öffnet sich ein Bac
 ## Mit Biometrie/Passkey entsperren {#passkey}
 
 Die Web-App und die Chrome-Erweiterung lassen sich auch mit Biometrie oder einem Passkey entsperren. Dein Fingerabdruck, dein Gesicht oder eine PIN reicht dann aus. Der Passkey kann zum Beispiel in Windows Hello, Google Passwortmanager oder iCloud-Schlüsselbund gespeichert sein, oder auf einem Sicherheitsschlüssel.
+
+Dieser Passkey öffnet nur y3p. [Passkeys für Websites](./passkeys.md) sind andere: y3p bewahrt sie im Tresor auf und meldet dich damit bei Websites an.
 
 1. Öffne **Einstellungen**, dann **Entsperren**, und schalte **Mit Biometrie/Passkey entsperren** ein.
 2. Gib dein Master-Passwort ein und klicke auf **Einschalten**. Dein Browser fragt, wo der Passkey gespeichert werden soll, und nach deinem Fingerabdruck, deinem Gesicht oder deiner PIN.

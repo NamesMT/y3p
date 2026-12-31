@@ -11,7 +11,10 @@
 ## Quand vous vous connectez {#signing-in}
 
 - **Un faux site web.** L’extension n’y remplit rien, sauf si vous l’autorisez vous-même. Elle ne peut pas vous empêcher d’y copier un mot de passe ou un code.
-- **Un seul coffre pour les deux.** Si les mots de passe et les codes sont dans le même coffre, quiconque l’ouvre a les deux. [Deux coffres](./start.md#first-run) avec des mots de passe maîtres différents sont plus sûrs.
+- **Un faux y3p.** Un site web peut dessiner un cadre qui ressemble à y3p. y3p ne demande jamais votre mot de passe maître dans une page web, seulement dans sa propre fenêtre, son pop-up et sa page complète.
+- **Des clés d’accès copiables.** Une [clé d’accès dans votre coffre](./passkeys.md) est sur chaque appareil qui le synchronise, et dans vos sauvegardes. Quiconque ouvre le coffre peut se connecter avec elle. Certaines banques refusent de telles clés d’accès. Une clé sur une clé de sécurité ne peut pas être copiée.
+- **Des sites web qui remarquent y3p.** Les clés d’accès disent qu’elles viennent de y3p, et un site web où y3p est actif peut le remarquer. En demandant une clé d’accès, il peut aussi savoir si vous en avez peut-être une pour lui ici.
+- **Un seul coffre pour les deux.** Si les mots de passe et les codes sont dans le même coffre, quiconque l’ouvre a les deux. C’est vrai aussi pour les clés d’accès, qui n’ont souvent pas besoin de code. [Deux coffres](./start.md#first-run) avec des mots de passe maîtres différents sont plus sûrs.
 
 ## En cas de perte ou de vol {#lost-or-stolen}
 

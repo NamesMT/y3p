@@ -1,6 +1,6 @@
 # O app web
 
-[web.y3p.app](https://web.y3p.app) funciona no Chrome 157, no Firefox 151 e no Safari 26, ou em versões mais recentes, também offline. Ele pode sincronizar com a [extensão](./start.md#choose-an-app). Só a extensão consegue preencher sites, e é menos provável que seu navegador exclua um cofre nela. [Quem pode alterar o app?](../security.md#who-can-change-the-app) diz o que mais é diferente.
+[web.y3p.app](https://web.y3p.app) funciona no Chrome 157, no Firefox 151 e no Safari 26, ou em versões mais recentes, também offline. Ele pode sincronizar com a [extensão](./start.md#choose-an-app). Só a extensão consegue preencher sites ou entrar neles com [chaves de acesso](./passkeys.md), e é menos provável que seu navegador exclua um cofre nela. [Quem pode alterar o app?](../security.md#who-can-change-the-app) diz o que mais é diferente.
 
 ## Instale o y3p {#install}
 

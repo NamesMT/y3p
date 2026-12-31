@@ -1,6 +1,6 @@
 # Fill in websites
 
-Only the extension can fill in websites. In the web app, copy instead.
+Only the extension can fill in websites. In the web app, copy instead. To sign in without a password, see [Passkeys for websites](./passkeys.md).
 
 ## Allow a website {#allow}
 

@@ -1,6 +1,6 @@
 # The web app
 
-[web.y3p.app](https://web.y3p.app) works in Chrome 157, Firefox 151, Safari 26 or later, also offline. It can sync with the [extension](./start.md#choose-an-app). Only the extension can fill in websites, and your browser is less likely to delete a vault there. [Who can change the app?](../security.md#who-can-change-the-app) says what else is different.
+[web.y3p.app](https://web.y3p.app) works in Chrome 157, Firefox 151, Safari 26 or later, also offline. It can sync with the [extension](./start.md#choose-an-app). Only the extension can fill in websites or sign in to them with [passkeys](./passkeys.md), and your browser is less likely to delete a vault there. [Who can change the app?](../security.md#who-can-change-the-app) says what else is different.
 
 ## Install y3p {#install}
 

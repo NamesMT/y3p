@@ -5,7 +5,7 @@
 <h1>y3p</h1>
 
 **y**ep, **a**nother **a**uthenticator, **c**ross-**p**latform<br>
-Two-factor codes, passwords and tokens in one encrypted vault that is really yours.
+Two-factor codes, passwords, passkeys and tokens in one encrypted vault that is really yours.
 
 [**Get started**](https://y3p.app/guide/start) · [Web app](https://web.y3p.app) · [Website](https://y3p.app) · [How it protects you](https://y3p.app/security) · [Specification](./spec/README.md) · [Host the sync server](./crates/y3p-server/README.md)
 
@@ -18,17 +18,18 @@ Two-factor codes, passwords and tokens in one encrypted vault that is really you
 
 </div>
 
-y3p keeps your sign-in codes and passwords on your own devices, and syncs them through a place that **you** choose: your own server, an S3 bucket, Google Drive or OneDrive. Whoever runs that place can’t read your entries. There is no account, and no company in the middle.
+y3p keeps your sign-in codes, passwords and passkeys on your own devices, and syncs them through a place that **you** choose: your own server, an S3 bucket, Google Drive or OneDrive. Whoever runs that place can’t read your entries. There is no account, and no company in the middle.
 
 ## What you get
 
 - **Quick every day.** Copy with one click, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to fill in the page you are on.
+- **Passkeys for websites.** The extension creates them, keeps them in your vault and signs in with them. [What works, and what doesn’t](https://y3p.app/guide/passkeys).
 - **Your storage, your choice.** Four kinds of places work today, and you can move to another one later. Or don't sync at all: y3p works offline.
 - **Two devices, no fights.** If both change the same password, code, token or note, y3p keeps both versions and shows you.
 - **An extra lock for what matters most.** Put it on your bank or email, and y3p asks each time before it uses their secrets, even while the vault is open.
 - **A way back.** A recovery kit on paper, encrypted backups, earlier versions of each entry, and a trash.
 - **Codes and passwords, together or apart.** One vault for everything, or two with different master passwords.
-- **Easy to move in, easy to leave.** Bring your codes from Google Authenticator, 2FAS or authenticator.cc, and your passwords from Bitwarden or a CSV file. Export everything whenever you want.
+- **Easy to move in, easy to leave.** Bring your codes from Google Authenticator, 2FAS or authenticator.cc, and your passwords from Bitwarden or a CSV file. From Bitwarden, passkeys come too. Export everything whenever you want.
 - **No account, no ads, no analytics by default.**
 - **Ten languages, three looks,** light and dark, for the keyboard, the mouse, fingers and screen readers.
 
@@ -43,7 +44,7 @@ y3p keeps your sign-in codes and passwords on your own devices, and syncs them t
 
 | | |
 |---|---|
-| **Chrome extension** | The best choice on a computer: only it can fill in websites. [Install it](https://y3p.app/guide/start) |
+| **Chrome extension** | The best choice on a computer: only it can fill in websites and sign in with passkeys. [Install it](https://y3p.app/guide/start) |
 | **Web app** | For phones, Firefox and Safari. Open [web.y3p.app](https://web.y3p.app) and install it: it works offline |
 | **Sync server** | Optional. One small program with one SQLite database, for you and the people you trust. [Run it](./crates/y3p-server/README.md#install) with home-hosted, Docker or by itself |
 | **Desktop and mobile apps** | [Planned](./ROADMAP.md), on the same core |

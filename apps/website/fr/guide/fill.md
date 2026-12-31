@@ -1,6 +1,6 @@
 # Remplir les sites web
 
-Seule l’extension peut remplir les sites web. Dans l’application web, copiez plutôt.
+Seule l’extension peut remplir les sites web. Dans l’application web, copiez plutôt. Pour vous connecter sans mot de passe, consultez [Clés d’accès pour les sites web](./passkeys.md).
 
 ## Autoriser un site web {#allow}
 

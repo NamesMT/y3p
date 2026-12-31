@@ -1,6 +1,6 @@
 # 웹 앱
 
-[web.y3p.app](https://web.y3p.app)은 Chrome 157, Firefox 151, Safari 26 이상에서 오프라인으로도 작동해요. [확장 프로그램](./start.md#choose-an-app)과 동기화할 수 있어요. 웹사이트에 자동 입력할 수 있는 것은 확장 프로그램뿐이고, 브라우저가 보관함을 삭제할 가능성도 적어요. 다른 점은 [누가 앱을 바꿀 수 있나요?](../security.md#who-can-change-the-app)에 나와 있어요.
+[web.y3p.app](https://web.y3p.app)은 Chrome 157, Firefox 151, Safari 26 이상에서 오프라인으로도 작동해요. [확장 프로그램](./start.md#choose-an-app)과 동기화할 수 있어요. 웹사이트에 자동 입력하거나 [패스키](./passkeys.md)로 로그인할 수 있는 것은 확장 프로그램뿐이고, 브라우저가 보관함을 삭제할 가능성도 적어요. 다른 점은 [누가 앱을 바꿀 수 있나요?](../security.md#who-can-change-the-app)에 나와 있어요.
 
 ## y3p 설치하기 {#install}
 

@@ -1,6 +1,6 @@
 # The extra lock
 
-It is for the entries that matter most, such as your bank and your email. y3p encrypts their secrets once more: password, setup key, token and notes. It then asks each time before it uses them, even while the vault is open. So whoever finds your vault open can’t read them.
+It is for the entries that matter most, such as your bank and your email. y3p encrypts their secrets once more: password, passkey, setup key, token and notes. It then asks each time before it uses them, even while the vault is open. So whoever finds your vault open can’t read them.
 
 No entry has it until you add it.
 
@@ -15,13 +15,14 @@ After that:
 - **[Export a new backup](./backup.md#export),** and let your other devices [sync](./sync.md). Older files still have the secrets without this lock.
 - **Did somebody else have your vault open before?** Then also change the password on the website, and set up its codes there again.
 - **If y3p couldn’t lock an earlier copy on this device,** it says so. It offers to delete the copy, unless the vault still opens with the old password or kit.
+- **Does the account have a password and a passkey?** They are two entries, and each needs the lock. y3p offers to lock [the other one](./passkeys.md#extra-lock) too.
 - **If you see “A part of this entry is not locked”,** another device saved the entry before it knew of the lock. Press **Lock this part too**.
 
 To end it, press **Remove extra lock** in the same place. y3p asks for that too. Earlier versions of the secrets stay locked.
 
 ## When y3p asks {#when}
 
-Each time you show, copy, fill in or change a secret of the entry, also for each code. Your master password, a normal kit or biometrics/passkey opens it. A strict kit is not enough.
+Each time you show, copy, fill in or change a secret of the entry, also for each code and each time you sign in with its [passkey](./passkeys.md). Your master password, a normal kit or biometrics/passkey opens it. A strict kit is not enough.
 
 - **y3p doesn’t remember your answer.** Only while you edit the entry or look at its earlier versions is one answer enough, until you close them.
 - **Before it fills in,** y3p names the entry and the website. Go on only if both are right. The shortcut never fills such an entry at once: it opens the popup, where you click the entry.
@@ -30,7 +31,7 @@ Each time you show, copy, fill in or change a secret of the entry, also for each
 
 ## What stays readable {#readable}
 
-While the vault is open: the name, account, icon and websites, when a token expires, and when each secret was changed. You need them to find the entry, and y3p to fill it in. So put nothing secret into the name or the account.
+While the vault is open: the name, account, icon and websites, when a token expires, and when each secret was changed. Of a passkey, also the website, the account and when it was created. You need them to find the entry, and y3p to fill it in. So put nothing secret into the name or the account.
 
 ## What it doesn’t protect against {#limits}
 

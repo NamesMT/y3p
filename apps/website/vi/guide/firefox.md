@@ -27,6 +27,7 @@ Nếu bạn xóa tiện ích khỏi Firefox, các kho của bạn và mọi th�
 
 - **Khi bạn cài đặt,** Firefox cho biết y3p có thể nhập dữ liệu vào bộ nhớ tạm, điều cần thiết để sao chép, và y3p không yêu cầu thu thập dữ liệu.
 - **Khi bạn thiết lập [đồng bộ](./sync.md),** Firefox hỏi y3p có được truy cập địa chỉ nơi lưu trữ của bạn không, và có được thu thập thông tin xác thực và thông tin nhận dạng cá nhân không. Với Google Drive và OneDrive, Firefox chỉ hỏi câu thứ hai.
+- **Khi bạn bật [Hoạt động trên mọi trang web](./passkeys.md#before),** Firefox hỏi quyền truy cập vào mọi trang web.
 - **Khi bạn quét bằng camera,** Firefox hỏi y3p có được dùng camera không.
 
 Firefox gọi như vậy mỗi khi dữ liệu rời khỏi trình duyệt, kể cả khi dữ liệu đi đến máy chủ của chính bạn. **Chúng tôi không nhận được gì.** y3p gửi kho đã mã hóa của bạn, và chỉ gửi đến nơi lưu trữ bạn đã chọn. Hãy nhấn **Cho phép**, nếu không y3p không đồng bộ được.
@@ -36,6 +37,7 @@ Firefox gọi như vậy mỗi khi dữ liệu rời khỏi trình duyệt, kể
 ## Khác với Chrome ở điểm nào {#differences}
 
 - **Không mở khóa được bằng sinh trắc học hoặc khóa truy cập.** Firefox chưa hỗ trợ việc đó cho tiện ích, nên bạn nhập mật khẩu chính. [Ứng dụng web thì làm được](./start.md#passkey).
+- **[Khóa truy cập cho trang web](./passkeys.md) cần thêm thao tác nhấn.** Nếu chưa bật **Hoạt động trên mọi trang web**, hãy mở lại y3p mỗi khi trang tải xong. Các yêu cầu mà trang web gửi trong khi tải cần có cài đặt này, còn ô đăng nhập của trang web khác nằm bên trong một trang thì không hoạt động.
 - **Không dùng được trong cửa sổ riêng tư.** y3p không hoạt động ở đó, và cũng không hoạt động nếu Firefox được đặt để không bao giờ ghi nhớ lịch sử.
 - **Bản sao lưu nằm trong thư mục tải xuống.** Sau đó hãy chọn lại tệp để y3p kiểm tra. Chỉ khi đó bản sao lưu mới được tính.
 - **Đổi phím để điền:** mở `about:addons`, nhấn bánh răng rồi chọn **Quản lý phím tắt tiện ích mở rộng**.

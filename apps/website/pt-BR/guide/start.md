@@ -4,7 +4,7 @@
 
 | App | Para quem é |
 |---|---|
-| **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Ela consegue [preencher sites](./fill.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
+| **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Ela consegue [preencher sites](./fill.md) e [entrar com chaves de acesso](./passkeys.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
 | **App web** | Celulares, Firefox e Safari, ou se você não puder instalar a extensão. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
 
 **Firefox no computador?** Também existe uma extensão para ele: [y3p no Firefox](./firefox.md) diz em que ponto ela está e o que muda.
@@ -46,6 +46,8 @@ Um kit de recuperação é um código no papel. Sem ele, um backup só abre nest
 ## Desbloquear com biometria/chave de acesso {#passkey}
 
 O app web e a extensão do Chrome também podem ser desbloqueados com biometria ou uma chave de acesso. Sua impressão digital, seu rosto ou um PIN passam a bastar. A chave de acesso pode ficar, por exemplo, no Windows Hello, no Gerenciador de Senhas do Google ou nas Chaves do iCloud, ou em uma chave de segurança.
+
+Esta chave de acesso abre apenas o y3p. As [chaves de acesso para sites](./passkeys.md) são outras: o y3p as guarda no cofre e faz login em sites com elas.
 
 1. Abra **Configurações**, depois **Desbloqueio**, e ative **Desbloquear com biometria/chave de acesso**.
 2. Digite sua senha mestra e clique em **Ativar**. O navegador pergunta onde salvar a chave de acesso e pede sua impressão digital, seu rosto ou seu PIN.

@@ -1,6 +1,6 @@
 # Websites ausfüllen
 
-Nur die Erweiterung kann Websites ausfüllen. In der Web-App kopierst du stattdessen.
+Nur die Erweiterung kann Websites ausfüllen. In der Web-App kopierst du stattdessen. Um dich ohne Passwort anzumelden, lies [Passkeys für Websites](./passkeys.md).
 
 ## Eine Website erlauben {#allow}
 

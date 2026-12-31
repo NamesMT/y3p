@@ -4,7 +4,7 @@
 
 | Application | À qui elle s’adresse |
 |---|---|
-| **Extension Chrome** | Chrome 157 ou une version plus récente sur un ordinateur. Elle peut [remplir les sites web](./fill.md), et Chrome risque moins d’y supprimer votre coffre. [La charger depuis un dossier](#load-it-from-a-folder) |
+| **Extension Chrome** | Chrome 157 ou une version plus récente sur un ordinateur. Elle peut [remplir les sites web](./fill.md) et vous [connecter avec des clés d’accès](./passkeys.md), et Chrome risque moins d’y supprimer votre coffre. [La charger depuis un dossier](#load-it-from-a-folder) |
 | **Application web** | Téléphones, Firefox et Safari, ou si vous ne pouvez pas installer l’extension. Sur un iPhone ou un iPad, ou dans Safari sur un Mac, installez-la **avant** de créer un coffre. [Installer l’application web](./web.md#install) |
 
 **Firefox sur un ordinateur ?** Il existe aussi une extension pour lui : [y3p dans Firefox](./firefox.md) dit où elle en est et ce qui change.
@@ -46,6 +46,8 @@ Un kit de récupération est un code sur papier. Sans lui, une sauvegarde ne s�
 ## Déverrouiller par biométrie/clé d’accès {#passkey}
 
 L’application web et l’extension Chrome peuvent aussi se déverrouiller par biométrie ou avec une clé d’accès. Votre empreinte, votre visage ou un code PIN suffisent alors. La clé d’accès peut par exemple être enregistrée dans Windows Hello, le Gestionnaire de mots de passe de Google ou le Trousseau iCloud, ou sur une clé de sécurité.
+
+Cette clé d’accès ouvre uniquement y3p. Les [clés d’accès pour les sites web](./passkeys.md) sont différentes : y3p les garde dans le coffre et vous connecte aux sites web avec elles.
 
 1. Ouvrez **Paramètres**, puis **Déverrouillage**, et activez **Déverrouiller par biométrie/clé d’accès**.
 2. Saisissez votre mot de passe maître, et cliquez sur **Activer**. Votre navigateur vous demande où enregistrer la clé d’accès, ainsi que votre empreinte, votre visage ou votre code PIN.

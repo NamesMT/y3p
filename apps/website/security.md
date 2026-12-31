@@ -52,6 +52,8 @@ A device that you remove can’t come back by itself, and y3p takes over what it
 
 The extension [fills](./guide/fill.md) only when you ask, only on websites that you allowed for that entry, for good or once, and never into a box that a page shows from another website.
 
+It signs in with a [passkey](./guide/passkeys.md) only after you press a button in y3p, and only on the website that the passkey is for. The browser says which website is asking, not the page. The website gets a signature, never the private key.
+
 QR codes and files of other apps are read apart from the rest, without access to the network. That part never gets your master password or an open vault, and it sees your kit only if you scan it or open a picture of it.
 
 ## How it is checked {#checked}

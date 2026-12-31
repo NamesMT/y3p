@@ -8,6 +8,8 @@ The desktop extension builds for Firefox 153 and newer. See the [build and test 
 - Firefox ignores the manifest sandbox. Its import worker starts loading its own Wasm, removes network, storage and worker APIs from the global object, navigator and their prototypes, then accepts jobs. This is weaker than Chrome’s separate origin and network policy. A new API may escape the list.
 - Firefox gives a sender’s document ID and origin but no document lifecycle. Filling requires the active tab and a matching document ID from script injection. The direct port and the origin checks still apply.
 - Firefox downloads backups. Choose the downloaded file again to verify it. Sync works with a y3p server that accepts Firefox origins, and with S3. A build with client ids has Google Drive and OneDrive too. Google needs one of its own for Firefox: a web application with the address `http://127.0.0.1/mozoauth2/…`, because it takes no domain of somebody else. The two addresses are in `src/platform.ts`.
+- Passkeys for websites: opening y3p gives access only to the page that is open. After a reload the access is gone, and registered scripts don’t run without the permission for all websites. So requests that a page makes while it loads need **Work on every website**.
+- Firefox has no `document.featurePolicy`, so nobody can tell whether a frame may ask for a passkey. y3p takes requests only from the page itself, and leaves those of all frames to Firefox.
 - y3p can’t run in private windows of Firefox: no vault opens there.
 - An upload that the popup leaves to the background has 25 seconds, and Firefox ends the background page after 30. The next sync does what was not finished.
 - No passkey unlocks a vault: Firefox refuses an extension’s own address for a passkey, and closes the popup when it asks for one.
@@ -53,6 +55,7 @@ Load the unmodified build as the [README](../apps/extension/README.md#firefox-15
 - the size and focus of the popup
 - the shortcut, and the right-click item after it was turned on in the settings
 - filling, also after the page has changed
+- [passkeys on real websites](./hand-checks.md#18-passkeys-on-real-websites), with and without **Work on every website**. After **Use browser or security key**, the question of Firefox must appear without another click on the website
 - clearing the clipboard, and locking after sleep and with the screen
 - the camera, and a backup from the downloads
 - sync with a server and with a real S3 service: the question of Firefox for the address and the data, **Deny**, and taking both back in `about:addons`
