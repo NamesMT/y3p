@@ -749,7 +749,7 @@ A vault can be compared with another copy of it: a backup, an earlier copy on th
 
 ### Comparing
 
-Values are compared, never stamps: two copies can hold different values with the same stamp. Missing, `null` and empty text are equal. One-time codes are equal only if the secret, the algorithm, the digits and the period are.
+Values are compared, never stamps: two copies can hold different values with the same stamp. Missing, `null` and empty text are equal, and mean "no value". Only in an unknown secret (format.md, section 8), `null` is a value like any other. One-time codes are equal only if the secret, the algorithm, the digits and the period are.
 
 An entry of the copy is compared with the one that has the same id here:
 
@@ -764,15 +764,15 @@ An entry of the copy is compared with the one that has the same id here:
 - one that is live in the copy and live here, if one of its fields differs (below), or if the copy has a type or an unknown field with another value than here
 - one that is live in the copy and in the trash here, always
 - one that is erased or missing here, also if it is in the trash of the copy
-- one that is in the trash of the copy and is here, live or in the trash, if a secret of it (fields 5 to 8) has a value that would be lost with the copy: that of a version that is current or not replaced there, is not empty, and is in no version here
+- one that is in the trash of the copy and is here, live or in the trash, if a secret field of it, also an unknown secret, has a value that would be lost with the copy: that of a version that is current or not replaced there, is not empty, and is in no version here. An unknown field with this number that is no history here has no version
 
-Of an entry in the trash of the copy that is here, only the secrets with such a value are compared, and nothing else of the entry. Each of them is compared as a whole (below), so its current version can be listed too, although its value is an earlier version here. Example: a removed device changed a password and then put the entry in the trash. Otherwise nobody would be told of that password.
+Of an entry in the trash of the copy that is here, only the secrets with such a value are compared, and nothing else of the entry. Each of them is compared as a whole (below), so its current version can be listed too, although its value is an earlier version here. If that is only an unknown secret, no field is listed: the entry has something that only a later version can show. Example: a removed device changed a password and then put the entry in the trash. Otherwise nobody would be told of that password.
 
 An **unknown field** has another value than here if one of these is true. What only this vault has does not count:
 
 - It has another kind here.
 - Kind 0, or an item of kind 3: the value is another one. Missing and `null` are equal here too.
-- Kind 1: something would be listed for it if it were a password (below). The sealed values of an unknown secret (format.md, section 8) were opened before, like all others (lock.md, section 6).
+- Kind 1: something would be listed for it if it were a password (below), with `null` as an ordinary value in an unknown secret. The sealed values of an unknown secret (format.md, section 8) were opened before, like all others (lock.md, section 6).
 - Kind 2: the mark is another one, or is missing here.
 
 Any other entry in the trash of the copy that is here is not listed, also if its values differ. Neither is one that only this vault has.

@@ -13,9 +13,9 @@ The **lock key** is 32 random bytes, made together with the vault key and as per
 A slot is always joined whole. So whatever opens the vault with a current credential also gives the lock key, and no change on two devices can separate the two.
 
 - **Unlocking a vault** takes only the vault key out of a slot. The lock key is wiped at once.
-- **An action on a locked entry** needs the lock key. The user gives the master password, the kit or the passkey for it, each time. An open vault, a held vault key or an earlier action is never enough.
+- **An action on a locked entry** needs the lock key. The user gives the master password, the kit or the passkey for it, each time. An open vault, a held vault key or an earlier action is never enough: a vault key in place of a credential gives `WrongCredential`, whatever the file is.
 - **A new master password or kit** needs the lock key too, because the new slot has it. It always comes out of the slot that the credential of the user has just opened (merging.md, section 6, "Vault-wide edits"), and never from anywhere else.
-- For both, what opens an earlier file that is kept after `PasswordChanged` or `KitChanged` (merging.md, section 7) is enough too: that file holds the same lock key.
+- For both, what opens an earlier file that is kept after `PasswordChanged` or `KitChanged` (merging.md, section 7) is enough too: that file holds the same lock key. One with another vault id gives `WrongPlace`, before anything is hashed.
 - The vault key that a slot gives must be the one of the open vault. Otherwise `Damaged`, and the lock key is not used.
 - A lock key belongs to the vault id and the vault key of the file that it came from. Wherever this chapter speaks of a key for another vault, one with the same id and another vault key is meant too: anybody can write the id of a vault into a file of their own, and what is sealed with the lock key of that file only they could open.
 
@@ -89,7 +89,7 @@ The key is the entry lock of the entry. The checks are those of merging.md, sect
 | Edit | Needs the key | Effect |
 |---|---|---|
 | Lock | always | Field 16 becomes `[0, stamp, 1]`, unless it is 1 already: then no tick is taken. `NotAllowedForType` for an unknown type |
-| Unlock for good | always | `NotAllowedForType` for an unknown type, if the entry does not count as locked, or if a secret field that its type has is in conflict. Each of these fields whose current value is sealed is written with that value, plain, as `write` does it but without clearing any version, in ascending order of field number. Then field 16 becomes `[0, stamp, 0]`: its tick is the last one, also if an unknown secret was written. All other versions stay sealed |
+| Unlock for good | always | `NotAllowedForType` for an unknown type, if the entry does not count as locked, or if one of the fields 5 to 8 that its type has is in conflict. Then `NeedsNewerVersion` if an unknown secret is in conflict. Each secret field that its type has and whose current value is sealed is written with that value, plain, as `write` does it but without clearing any version, in ascending order of field number. Then field 16 becomes `[0, stamp, 0]`: its tick is the last one, also if an unknown secret was written. All other versions stay sealed |
 | Set a history value | if the entry counts as locked and the value is not empty text | `write` |
 | Add a website, or make one count for its subdomains too | if the entry counts as locked | As always. Otherwise somebody at an open vault could have the password filled into a page of their own |
 | Pick a version | if the entry counts as locked and the version is plain and not empty text | `write` with the value as it is: a sealed one stays sealed, in every entry |
@@ -105,7 +105,7 @@ Clear history, trash, restore and erase never take a key, also if the client has
 
 - Sealing in place takes no tick. Locking an entry again only seals what is still plain, and changes nothing if nothing is.
 - **Versions of one field that were plain before the edit and have equal values get the same sealed value**, so that two devices that had written the same do not get a conflict from the lock. It is made for the first of them, and the others take no random bytes. A plain value is never compared with one that was sealed before, or that the edit has just written: somebody with the vault key could put a guess into the history, and see from the bytes whether it is right.
-- Unlocking for good needs new versions, because a sealed one wins over a plain one with the same stamp. The user ends a conflict first: otherwise one of the values would silently become an earlier version. This is also true for an unknown secret. This version cannot show that conflict or end it, so only a later one can, and the entry stays locked until then. Nothing else ever writes a plain value that came out of a sealed one into an entry.
+- Unlocking for good needs new versions, because a sealed one wins over a plain one with the same stamp. The user ends a conflict first: otherwise one of the values would silently become an earlier version. This is also true for an unknown secret. This version cannot show that conflict or end it, so only a later one can, and the entry stays locked until then: that is what `NeedsNewerVersion` says here. Nothing else ever writes a plain value that came out of a sealed one into an entry.
 - Two devices can lock an entry at the same time. Of each version, one of the two sealed values stays, and both hold the same. If that entry also has two open versions with the same text, they can then have different bytes: a conflict that the user ends by picking either. A copied device that takes a new id (merging.md, section 7) can leave one version sealed under one id and plain under the other in the same way: the entry is then partly locked.
 - A sealed value has at least 104 bytes, and earlier versions are sealed too. So locking makes the vault larger, and unlocking for good does not make it smaller again. Clearing the history does.
 - One device can unlock for good what another one locks, or edits, at the same time. The newer field 16 wins. A value that is sealed then stays sealed, still opens with the key, and makes the entry count as locked. The user can unlock it for good once more.
@@ -114,9 +114,9 @@ Clear history, trash, restore and erase never take a key, also if the client has
 
 A client can keep earlier files of the vault (format.md, section 5), which have the values as they were. So after an edit that sealed a plain version, the client also seals the plain versions of this entry in each of them:
 
-1. Open the copy, with all checks of format.md, section 6. If its minimum reader version is above 1: `NeedsNewerVersion`, before its contents are looked at. Then read these, with all checks of section 8. A copy without the entry is left as it is, and that is no failure.
+1. Open the copy with the vault key of the open vault, with all checks of format.md, section 6. Its place is the vault id of the open vault and any device id. If its minimum reader version is above 1: `NeedsNewerVersion`, before its contents are looked at. Then read these, with all checks of section 8. A copy without the entry is left as it is, and that is no failure.
 2. Seal every plain version in the secret fields of the entry, except for empty text, whether it is locked there or not. The order, and the rule for equal values, are those for the end of an edit, and all versions count as plain before it.
-3. If there was none, the copy is left as it is, and that is no failure either. Otherwise write a file with the vault id, device id, sequence, slots and notes of the copy, a new file salt and nonce, and the new contents. Read it back.
+3. If there was none, the copy is left as it is, and that is no failure either. Otherwise write a file with the vault id, device id, sequence, minimum reader version (which is 1), slots and notes of the copy, a new file salt and nonce, and the new contents. The random bytes are taken in this order: 24 for each sealed value, the file salt, the nonce. Read the file back.
 
 **A copy for which this fails stays as it was.** It can be the only file that the user can still open (merging.md, section 7, "Reports"). This includes one that gave `NeedsNewerVersion`: it can have the entry, and this version cannot write it again. The client says that such a copy still has the secret without the lock, and offers to delete it, but never the one that is kept after `PasswordChanged` or `KitChanged`.
 
@@ -131,7 +131,7 @@ A client can keep earlier files of the vault (format.md, section 5), which have 
 - Without a key for a sealed value: `Locked`. A list of versions has the sealed ones without their value then, so what is plain, such as the value in use after "Unlock for good", is shown without asking. A key for another vault or entry gives `WrongPlace` or `InvalidValue` before anything else. If a list of versions is shown and one of them does not open, the others are shown, and that one is named as unreadable. A one-time code that does not open gives the error of section 3.
 - The client wipes the lock key when the action ends. What it opened is wiped when the user leaves the entry, and at the latest when the vault locks.
 - Wrong tries count together with those at the lock screen.
-- An unknown secret is never shown, copied or filled, with or without the key.
+- An unknown secret is never shown, copied or filled, with or without the key: `NotAllowedForType`, if a caller can ask for one at all.
 
 **Drafts.** What the user typed for a locked entry and did not save is sealed with its entry lock before it is stored, inside of what protects every draft (codes.md, section 5):
 
@@ -150,9 +150,9 @@ A form takes the key only when the user first shows or changes a secret in it. U
 
 Merging.md, section 12 compares values, so sealed ones are opened first, also those in unknown secrets. The open vault and a copy of it have the same lock key. A vault with another id has its own. A key for another vault gives `WrongPlace`. If a side has a sealed value and there is no key for it: `Locked`, before anything else is compared.
 
-After that, both sides are compared as if nothing were sealed. Field 16 is never listed as a difference. A sealed value that does not open equals only the same bytes. An entry that has one, here or in the copy, is listed if it differs, but cannot be taken (merging.md, section 12, "What can be taken").
+After that, both sides are compared as if nothing were sealed. What a list says about an entry of the copy, such as whether it is locked, is about the copy as it is. Field 16 is never listed as a difference. A sealed value that does not open equals only the same bytes. An entry that has one, here or in the copy, is listed if it differs, but cannot be taken (merging.md, section 12, "What can be taken").
 
-What is brought back into an entry is sealed at the end if the entry counts as locked here, or if it has field 16 with 1 or any sealed version in the copy. In the second case, field 16 is written after the other values, unless it is 1 already. Then every plain version of the entry is sealed, as after an edit with the key: `Locked` without the lock key of the open vault. Versions that were sealed here keep the same bytes. An entry with an unknown secret, here or in the copy, cannot be taken, like every one with an unknown field. So nothing is ever brought back into one.
+What is brought back into an entry is sealed at the end if the entry counts as locked here, or if it has field 16 with 1 or any sealed version in the copy. In the second case, field 16 is written after the other values, unless it is 1 already. Then every plain version of the entry is sealed, as after an edit with the key: `Locked` without the lock key of the open vault, after check 6 there and before the ticks. Versions that were sealed here keep the same bytes. An entry with an unknown secret, here or in the copy, cannot be taken, like every one with an unknown field. So nothing is ever brought back into one.
 
 What a backup lacks (merging.md, section 12) needs no key, and looks only at stamps. So locking an entry counts as another change, and sealing in place as none. If the entry has an unknown field, locking it is important, like every edit of it that takes a tick. The mark never says which secrets a backup has without the extra lock.
 
