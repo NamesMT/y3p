@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { canWorkEverywhere, maySend } from '../permissions'
-import { relatedOrigin } from './related'
+import { limitedChecks, relatedOrigin } from './related'
 
 vi.mock('../permissions', () => ({
   canWorkEverywhere: vi.fn(),
@@ -129,3 +129,14 @@ it('aborts a slow request', async () => {
   expect(await relatedOrigin(rpId, origin)).toBe(false)
   expect(request).toHaveBeenCalledOnce()
 }, 2000)
+
+it('bounds parallel and repeated checks without caching an approval', async () => {
+  const check = limitedChecks()
+  const first = check(1, rpId, origin)
+  expect(await check(1, rpId, origin)).toBe(false)
+  expect(await first).toBe(true)
+  request.mockImplementation(async () => answer([]))
+  for (let i = 0; i < 20; i++)
+    expect(await check(1, rpId, origin)).toBe(false)
+  expect(request).toHaveBeenCalledTimes(16)
+})

@@ -67,3 +67,24 @@ export async function relatedOrigin(rpId: string, origin: string): Promise<boole
     return false
   }
 }
+
+/** Conditional requests can arrive in parallel. Keep no successful authorizations between requests. */
+export function limitedChecks() {
+  const recent: number[] = []
+  const checking = new Set<number>()
+  return async (tab: number, rpId: string, origin: string): Promise<boolean> => {
+    const now = Date.now()
+    while (recent.length && recent[0]! <= now - 60_000)
+      recent.shift()
+    if (checking.has(tab) || checking.size >= 4 || recent.length >= 16)
+      return false
+    checking.add(tab)
+    recent.push(now)
+    try {
+      return await relatedOrigin(rpId, origin)
+    }
+    finally {
+      checking.delete(tab)
+    }
+  }
+}

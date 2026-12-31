@@ -11,7 +11,7 @@ import { websiteAddress } from '@y3p/core'
 import { canWorkEverywhere } from '../permissions'
 import { updateScripts } from '../site-passkeys/arming'
 import { checkedCall, limitOf } from '../site-passkeys/asked'
-import { relatedOrigin } from '../site-passkeys/related'
+import { limitedChecks } from '../site-passkeys/related'
 import { keepSignal } from '../site-passkeys/signals'
 import { answer, dropCall, forgetTab, keepCall, keepMissed, keepTaken, keepWindow, readCall, shownWindow } from '../site-passkeys/waiting'
 import { canUnlock, openAll } from './fill'
@@ -23,6 +23,7 @@ type Ask = Extract<ToBackground, { sitePasskeys: 'ask' }>
 
 /** In milliseconds, and less than the page waits: from then on the browser has the request. */
 const LIMIT = 1200
+const checkRelated = limitedChecks()
 const SIZE = { width: 400, height: 560 }
 
 async function hasVault(): Promise<boolean> {
@@ -170,7 +171,8 @@ async function look(waiting: WaitingCall, isForKey: boolean): Promise<number | n
   const { call, asker } = waiting
   let rpId = await rpIdOf(call, asker.origin)
   if (!rpId) {
-    if (!call.rpId || asker.frameId !== 0 || !await relatedOrigin(call.rpId, asker.origin))
+    // Whether a particular passkey exists must not determine whether its domain sees a request.
+    if (!call.rpId || asker.frameId !== 0 || !await hasVault() || !await checkRelated(asker.tabId, call.rpId, asker.origin))
       return null
     rpId = call.rpId
     waiting.related = { rpId, origin: asker.origin }

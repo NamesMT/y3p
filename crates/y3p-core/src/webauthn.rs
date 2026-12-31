@@ -165,6 +165,7 @@ impl Ceremony<'_> {
             }
             self.origin.starts_with("https://")
                 && self.top_origin.is_none()
+                && host.contains('.')
                 && self.rp_id.contains('.')
                 && host_of(&format!("https://{}", self.rp_id)) == Some(self.rp_id)
                 && can_have_passkeys(self.rp_id, self.rp_id)
@@ -431,6 +432,31 @@ mod tests {
             ..request(b"x", top_origin)
         };
         request.check(false)
+    }
+
+    #[test]
+    fn related_origins_require_a_top_level_https_domain() {
+        let related = |origin, top_origin| {
+            super::SiteRequest::related(Ceremony {
+                origin,
+                ..request(b"x", top_origin)
+            })
+            .checked()
+            .map(|_| ())
+        };
+        assert_eq!(related("https://shop.example.com:8443", None), Ok(()));
+        for origin in [
+            "https://localhost",
+            "https://intranet",
+            "https://127.0.0.1",
+            "http://localhost",
+        ] {
+            assert_eq!(related(origin, None), Err(Error::InvalidValue));
+        }
+        assert_eq!(
+            related("https://shop.example.com", Some("https://example.org")),
+            Err(Error::InvalidValue)
+        );
     }
 
     /// Without random bytes it is the signature of the RFC.
