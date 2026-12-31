@@ -13,7 +13,7 @@ import { numberText, vaultName } from '../lock/texts'
 import VaultShape from '../lock/VaultShape.vue'
 import VaultState from '../lock/VaultState.vue'
 import VaultSwitcher from '../lock/VaultSwitcher.vue'
-import { Button, IconButton } from '../parts'
+import { Button, IconButton, Tooltip } from '../parts'
 import SyncLine from '../sync/SyncLine.vue'
 import { useKeptFocus } from './focus'
 
@@ -161,25 +161,25 @@ const chosen = 'border-foreground bg-foreground text-background forced-color-adj
         <p class="mx-2 mb-1 text-small text-muted-foreground max-lg:hidden" aria-hidden="true">
           {{ t('page.vaults') }}
         </p>
-        <button
-          v-for="one in own"
-          :key="one.number"
-          type="button"
-          :disabled="one.isOpening"
-          :aria-current="one.number === current"
-          :class="[item, hasMenu && 'max-lg:hidden', one.number === current ? 'border-input font-650' : plain, one.isOpening && 'text-muted-foreground']"
-          @click="$emit('vault', one.number)"
-        >
-          <VaultShape v-if="!one.name && own.length > 1" class="size-3 shrink-0" :number="one.number" />
-          <bdi class="min-w-0 flex-1">{{ vaultName(one) }}</bdi>
-          <span v-if="one.name && own.length > 1" class="flex shrink-0 items-center gap-1 text-small text-muted-foreground font-normal">
-            <VaultShape :number="one.number" class="size-2.5" />{{ numberText(one.number) }}
-          </span>
-          <template v-if="!one.open && !one.isOpening">
-            <Lock class="size-4 shrink-0" />
-            <span class="sr-only">{{ t('page.locked') }}</span>
-          </template>
-        </button>
+        <Tooltip v-for="one in own" :key="one.number" :text="vaultName(one)" is-label>
+          <button
+            type="button"
+            :disabled="one.isOpening"
+            :aria-current="one.number === current"
+            :class="[item, hasMenu && 'max-lg:hidden', one.number === current ? 'border-input font-650' : plain, one.isOpening && 'text-muted-foreground']"
+            @click="$emit('vault', one.number)"
+          >
+            <VaultShape v-if="!one.name && own.length > 1" class="size-3 shrink-0" :number="one.number" />
+            <bdi class="min-w-0 flex-1 truncate">{{ vaultName(one) }}</bdi>
+            <span v-if="one.name && own.length > 1" class="flex shrink-0 items-center gap-1 text-small text-muted-foreground font-normal">
+              <VaultShape :number="one.number" class="size-2.5" />{{ numberText(one.number) }}
+            </span>
+            <template v-if="!one.open && !one.isOpening">
+              <Lock class="size-4 shrink-0" />
+              <span class="sr-only">{{ t('page.locked') }}</span>
+            </template>
+          </button>
+        </Tooltip>
 
         <div v-if="hasMenu" class="mr-2 max-w-full px-2 font-650 lg:hidden">
           <VaultSwitcher :vaults="own" :current="current" @switch="$emit('vault', $event)" />

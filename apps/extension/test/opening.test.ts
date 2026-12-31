@@ -18,6 +18,7 @@ declare global {
   var drawn: Frame[]
 }
 
+const work = 'Work accounts for suppliers and partners overseas'
 let browser: Browser
 let page: Page
 let app: Page
@@ -27,7 +28,7 @@ beforeAll(async () => {
   app = await openApp(browser)
   for (const name of [
     'Personal',
-    'Work',
+    work,
     'Locked',
     'Removed',
   ])
@@ -78,10 +79,12 @@ it('has the place of every vault from the first moment on', async () => {
   await page.eval(() => dispatchEvent(new Event('open-second')))
   await expect.poll(() => text(page, 'nav').catch(() => ''), { timeout: 15_000 }).toMatch(/Work.*Vault 03/)
   const drawn = await page.eval(() => globalThis.drawn)
-  expect(drawn.at(-1)!.rows).toEqual(['Personal01', 'Work02', 'Vault03locked'])
+  expect(drawn.at(-1)!.rows).toEqual(['Personal01', `${work.replaceAll(' ', '')}02`, 'Vault03locked'])
   // The first one did not wait for the second one, whose name nobody knew yet.
   expect(drawn[0]!.rows).toEqual(['Personal01', 'Vault02', 'Vault03locked'])
   expect(new Set(drawn.map(({ below }) => below)).size).toBe(1)
+  await page.eval(() => document.querySelectorAll<HTMLButtonElement>('nav button')[1]!.focus())
+  await shows(page, work, '[data-tooltip]')
 })
 
 it('locks even a vault that is still opening', async () => {
