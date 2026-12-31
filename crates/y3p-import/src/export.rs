@@ -70,13 +70,19 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
         EntryKind::Password => owned("password")?.map(Secret::Password),
         EntryKind::Token => owned("token")?.map(Secret::Token),
     };
+    let passkey = match (kind, present(entry, "passkey")) {
+        (EntryKind::Password, Some(value)) => {
+            Some(crate::passkey::own(value).ok_or(Reason::Unreadable)?)
+        }
+        _ => None,
+    };
     let (earlier, left_out) = earlier(entry, kind, is_own)?;
     let has_code = |version| matches!(version, &Earlier::Secret(Secret::Otp(_)));
     if secret.is_none() && earlier.iter().any(has_code) {
         // An old code would be in use again: unlike a text, a code cannot be empty.
         return Err(Reason::Secret);
     }
-    if !is_own && secret.is_none() && earlier.is_empty() {
+    if !is_own && passkey.is_none() && secret.is_none() && earlier.is_empty() {
         return Ok(None);
     }
 
@@ -101,6 +107,7 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
         websites,
         secret: secret.unwrap_or(Secret::Missing(kind)),
         extra: Some(Extra {
+            passkey,
             subdomains,
             look: Some(Look {
                 icon: owned("icon")?,
@@ -127,7 +134,7 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
 }
 
 /// The days since 1970 of a date as `YYYY-MM-DD`. A year over 9999 has a `+` and six digits.
-fn day(date: &str) -> Option<u32> {
+pub(crate) fn day(date: &str) -> Option<u32> {
     let (year, rest) = match date.strip_prefix('+') {
         Some(long) => long.split_at_checked(6)?,
         None => date.split_at_checked(4)?,

@@ -172,8 +172,12 @@ export interface Vaults {
    */
   openEntry: (number: number, entry: string, credential: Typed | FromPasskey) => Promise<UnlockAnswer>
   closeEntry: (number: number, entry: string) => Promise<void>
-  /** The same for all entries: for an export without encryption, comparing, copying and moving. */
-  openAll: (number: number, credential: Typed | FromPasskey) => Promise<UnlockAnswer>
+  /**
+   * The same for all entries: for an export without encryption, comparing, copying and moving. With `withPasskeys`,
+   * which needs the password or the kit, the worker also has the passkeys of websites with their private keys: only
+   * for an export as JSON.
+   */
+  openAll: (number: number, credential: Typed | FromPasskey, withPasskeys?: boolean) => Promise<UnlockAnswer>
   /** Whether the worker has that key now. It can go with the worker. */
   holdsAll: (number: number) => boolean
   closeAll: (number: number) => Promise<void>

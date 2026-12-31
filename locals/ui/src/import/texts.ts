@@ -60,10 +60,18 @@ const kindTexts = {
 } as const
 
 /** Tells the password of a login from its code. Nothing for one that was refused: that says why instead. */
-export function kindText({ already, kind = 'code' }: ImportRow): string {
-  return already === 'invalid'
-    ? ''
-    : t(kindTexts[kind])
+export function kindText({ already, kind = 'code', passkey }: ImportRow): string {
+  if (already === 'invalid')
+    return ''
+  if (!passkey)
+    return t(kindTexts[kind])
+  const label = t('sitePasskeys.inEntry')
+  return passkey === 'only'
+    ? label
+    : listText([
+        t('field.password'),
+        label,
+      ])
 }
 
 /** What becomes of an entry, or why it cannot be imported. */

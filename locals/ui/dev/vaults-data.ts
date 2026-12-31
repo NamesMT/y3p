@@ -555,6 +555,12 @@ export function plainParts(state: string): PlainParts {
     codes: state === 'nothing'
       ? 0
       : 11,
+    omittedPasskeys: state === 'links' || state === 'csv'
+      ? 2
+      : 0,
+    unreadablePasskeys: state === 'damaged'
+      ? ['Forum']
+      : [],
     passwords: state === 'nothing'
       ? 0
       : 3,

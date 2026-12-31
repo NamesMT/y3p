@@ -166,6 +166,52 @@ describe('lookFor', () => {
     ])
   })
 
+  it('never takes a login for the same if its passkey is new', async () => {
+    const vault = await newVault()
+    const login = (credential: number | null): NewEntry => ({
+      kind: 'password',
+      edits: [
+        { type: 'name', value: 'Forum' },
+        {
+          type: 'password',
+          value: toUtf8('invented'),
+        },
+        ...credential === null
+          ? []
+          : [
+              {
+                type: 'sitePasskey',
+                credentialId: Uint8Array.of(credential),
+                algorithm: 1,
+                privateKey: new Uint8Array(32).fill(1),
+                prfSecret: null,
+                countsByTime: false,
+                rpId: 'forum.example',
+                userHandle: new Uint8Array(),
+                userName: 'alex',
+                displayName: 'Alex',
+                createdMs: 0n,
+              } as const,
+            ],
+      ],
+    })
+    const already = (...credentials: (number | null)[]) =>
+      lookFor(vault, credentials.map(login)).map(({ already }) => already)
+    addEntries({ vault, changes: {} } as unknown as Saving, [
+      login(null),
+    ])
+    expect(already(null, 1)).toEqual(['same', 'sameName'])
+    addEntries({ vault, changes: {} } as unknown as Saving, [
+      login(1),
+    ])
+    expect(already(null, 1, 2, 2)).toEqual([
+      'same',
+      'same',
+      'sameName',
+      'repeated',
+    ])
+  })
+
   it('compares with the notes that are in use, and gives none', async () => {
     const vault = await newVault()
     const [id] = vault.addEntries([

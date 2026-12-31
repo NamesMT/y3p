@@ -38,7 +38,7 @@ A download without a password is usually a text file, which can’t carry hexade
 
 **Account restricted** is the wrong type: only your Bitwarden account can open such a file. y3p also reads **.json** and **.csv**, but these are not encrypted: delete them soon. **.json** is the better of the two: the CSV file has only logins and notes, without passkeys, earlier passwords or the rules for websites. y3p can’t open **.zip**.
 
-A login with a password and a code becomes two entries. Notes come too, and from JSON also earlier passwords. Archived logins are in the list, and not chosen at first.
+JSON brings over passkeys that use ES256 on P-256. The first one stays with its login, even if it has no password. Each further passkey becomes a separate entry. A one-time code also gets its own entry if there is a password or a passkey. Notes come too, and from JSON also earlier passwords. Archived logins are in the list, and not chosen at first.
 
 | In Bitwarden | In y3p |
 |---|---|
@@ -48,7 +48,7 @@ A login with a password and a code becomes two entries. Notes come too, and from
 
 A website without a rule of its own follows your default in Bitwarden, which is not in the file.
 
-**These stay in Bitwarden:** passkeys, custom fields, cards, identities, secure notes, SSH keys, attached files and codes of Steam. The list names each entry that lacks something. It also says if there were folders or collections. Favorites and the question for the master password before an entry opens are not taken either.
+**These stay in Bitwarden:** passkeys that y3p can’t read, custom fields, cards, identities, secure notes, SSH keys, attached files and codes of Steam. The list names each entry that lacks something. It also says if there were folders or collections. Favorites and the question for the master password before an entry opens are not taken either.
 
 **Does an organization share logins with you?** An export of your own vault lacks them. The organization has an export of its own.
 
@@ -113,8 +113,8 @@ Anybody who gets one can read it. Don’t save it in a folder that is synced or 
 
 | Choose | It has | It lacks |
 |---|---|---|
-| **Everything, as JSON** | Passwords, codes, tokens, notes, earlier versions and the trash | The kit and the devices |
-| **Only the passwords, as CSV** | Passwords with names, accounts, websites and notes | Codes, tokens, earlier versions and the trash |
+| **Everything, as JSON** | Passwords, passkeys, codes, tokens, notes, earlier versions and the trash | The kit and the devices |
+| **Only the passwords, as CSV** | Passwords with names, accounts, websites and notes | Passkeys, codes, tokens, earlier versions and the trash |
 | **Only the codes, as setup links** | One `otpauth://` link for each code, with its name and account | Everything else, also notes and websites |
 
 1. Open **Settings → Import and export → Export without encryption**.

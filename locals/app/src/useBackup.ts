@@ -549,7 +549,7 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
         // Also the key of the extra lock, until the file is saved or the user leaves
         const checked = await vaults.openAll(now.number, {
           password: toUtf8(password),
-        })
+        }, format === 'json')
         return checked.type === 'right'
           ? await vaults.run(now.number, 'plainParts', format)
           : checked

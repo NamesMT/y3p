@@ -125,6 +125,16 @@ const nothingText = computed(() => {
           {{ t('locked.inExport', { number: parts.locked }) }}
         </p>
       </template>
+      <p v-if="parts.omittedPasskeys">
+        {{ t('plainExport.withoutPasskeys', { number: parts.omittedPasskeys }) }}
+      </p>
+      <Notice v-if="parts.unreadablePasskeys.length" warning :title="t('plainExport.unreadablePasskeys')">
+        <ul class="list-disc pl-5">
+          <li v-for="(name, index) in parts.unreadablePasskeys" :key="index">
+            {{ name || t('plainExport.unnamed') }}
+          </li>
+        </ul>
+      </Notice>
       <Notice v-if="parts.unreadable.length" warning :title="t('locked.exportLacks')">
         <p>
           {{ t('locked.exportLacksAbout') }}

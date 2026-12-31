@@ -1408,8 +1408,8 @@ export function openVaults(): Vaults {
         await ask('closeEntry', number, entry)
     },
 
-    openAll: (number, given) => counted(number, given, async () => {
-      await ask('openAll', number, given)
+    openAll: (number, given, withPasskeys = false) => counted(number, given, async () => {
+      await ask('openAll', number, given, withPasskeys)
       withAll.add(number)
     }),
 

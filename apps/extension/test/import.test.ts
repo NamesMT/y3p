@@ -11,7 +11,7 @@ import { launch } from '@local/browser-tests'
 import { loadImport } from '@y3p/import'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { COUNTER_LINK, darkIn, EXPORT, gifOf, KIT, LINK, OTHER_LINK, png, pngOf, sideOf, svg, WEBSITE } from './codes'
-import { create } from './vault-help'
+import { create, ready } from './vault-help'
 
 // Real clicks on the toolbar button and the real popup and full page. These have no screens yet, so the tests
 // load the modules into them, from the script of the page for tests.
@@ -606,6 +606,40 @@ describe('at the usual density', () => {
             : new TextEncoder().encode(password),
         }, modules.FILE_LIMIT), bytes.toBase64(), password)
       }
+
+      it('wipes both secrets of a passkey when the user leaves the review', async () => {
+        await page.eval(() => {
+          globalThis.vaults = modules.openVaults()
+        })
+        await ready(page)
+        const number = await create(page, 'Home')
+        expect(await page.eval(async (bytes, number) => {
+          const read = await modules.readOnce({
+            type: 'file',
+            file: new Blob([
+              Uint8Array.fromBase64(bytes),
+            ]),
+            password: null,
+          }, modules.FILE_LIMIT)
+          if ('problem' in read)
+            throw new Error(read.problem)
+          const { privateKey, prfSecret } = read.found.entries[0]!.extra!.passkey!
+          const list = modules.review(vaults, number, read.found)
+          const held = () => [
+            privateKey.some(Boolean),
+            prfSecret!.some(Boolean),
+          ]
+          const before = held()
+          list.giveUp()
+          return [
+            before,
+            held(),
+          ]
+        }, file('y3p-passkey.json').toBase64(), number)).toEqual([
+          [true, true],
+          [false, false],
+        ])
+      })
 
       it.each<[string, string | null]>([
         ['twofas-schema-1.2fas', null],

@@ -16,9 +16,11 @@ All accounts, names and secrets are invented. One file comes from another projec
 
 A real backup of schema 4 with a password is in [2fas-backup-decryptor](https://github.com/elliotwutingfeng/2fas-backup-decryptor/tree/49b759ad0dad54fe2e896745070fc9bad94f0b9c/test), `encrypted_test.2fas` with the password `example.com`. It is under the GPL, so there is no copy here. `read_file` read it correctly on 2026-12-27.
 
+- `y3p-passkey.json` and `bitwarden-passkey*.json` have the same invented P-256 key (bytes 1 through 32), with the public point only in Bitwarden. The names and types follow [the JSON exporter](https://github.com/bitwarden/sdk-internal/blob/main/crates/bitwarden-exporters/src/json.rs). The encrypted one was made with Node.js and the password `invented`.
+
 ## Bitwarden
 
-`bitwarden*` were written by a script for these tests, from the published source of its [clients](https://github.com/bitwarden/clients/tree/bedbaa638f4e44d9e75c8ceb802ac0d495b1bd7c/libs/tools/export-vault-core). That is under the GPL, so nothing is copied from it. No app wrote the files. The encryption is from Node.js, not from the crates that read it here. Those with `password` in their name need `Café au lait `, with `é` as U+00E9 and a space at the end.
+`bitwarden*` were written by a script for these tests, from the published source of its [clients](https://github.com/bitwarden/clients/tree/bedbaa638f4e44d9e75c8ceb802ac0d495b1bd7c/libs/tools/export-vault-core). That is under the GPL, so nothing is copied from it. No app wrote the files. The encryption is from Node.js, not from the crates that read it here. The two beginning with `bitwarden-password` need `Café au lait `, with `é` as U+00E9 and a space at the end.
 
 | File | What it is |
 |---|---|

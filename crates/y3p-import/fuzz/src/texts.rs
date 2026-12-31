@@ -68,6 +68,14 @@ fn is_right(result: &Result<Found, Error>) -> bool {
         }
         if let Some(extra) = &item.extra {
             assert_eq!(extra.subdomains.len(), item.websites.len());
+            if let Some(key) = &extra.passkey {
+                assert_eq!(item.secret.kind(), y3p_import::EntryKind::Password);
+                assert!((1..=1023).contains(&key.credential_id.len()));
+                assert!((1..=253).contains(&key.rp_id.len()));
+                assert!(key.user_handle.len() <= 64);
+                assert_eq!(key.private_key.len(), 32);
+                assert!(key.prf_secret.as_ref().is_none_or(|s| s.len() == 32));
+            }
             let hue = extra.look.as_ref().and_then(|look| look.icon_hue);
             assert!(hue.is_none_or(|hue| hue < 360));
             assert!(extra.earlier.len() <= 20);
@@ -102,7 +110,15 @@ pub(crate) fn add_seeds(add: &mut Add<'_>) {
     );
     add("text", "bad_export", &[&[EXPORT], accounts]);
 
-    let plain: [(&str, &[u8]); 9] = [
+    let plain: [(&str, &[u8]); 11] = [
+        (
+            "bitwarden_passkey",
+            include_bytes!("../../tests/files/bitwarden-passkey.json"),
+        ),
+        (
+            "own_passkey",
+            include_bytes!("../../tests/files/y3p-passkey.json"),
+        ),
         (
             "twofas_1",
             include_bytes!("../../tests/files/twofas-schema-1.2fas"),

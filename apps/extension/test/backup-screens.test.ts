@@ -499,6 +499,19 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await prepare(profile, [], async (page) => {
       await withKit(page, 'normal')
       await add(page, 1, 'GitHub')
+      const file = readFileSync(new URL('../../../crates/y3p-import/tests/files/bitwarden-passkey.json', import.meta.url))
+      await page.eval(async (bytes) => {
+        const read = await modules.readOnce({
+          type: 'file',
+          file: new Blob([
+            Uint8Array.fromBase64(bytes),
+          ]),
+          password: null,
+        }, modules.FILE_LIMIT)
+        if ('problem' in read)
+          throw new Error(read.problem)
+        await modules.review(vaults, 1, read.found).add([0])
+      }, file.toString('base64'))
     }, version)
     const { browser, page } = await start(profile)
     await unlockWith(page, PASSWORD)
@@ -517,7 +530,7 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     await fill(page, 'Master password', PASSWORD)
     await press(page, 'Continue')
     await hasTitle(page, 'Save this file without encryption?')
-    await shows(page, 'The file will have 1 entry')
+    await shows(page, 'The file will have 2 entries')
     await press(page, 'Save without encryption')
     await hasTitle(page, 'Saved without encryption')
     const files = await page.eval(async () => {
@@ -533,13 +546,32 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     expect(JSON.parse(files[0]![1])).toMatchObject({
       format: 'y3p-export',
       complete: true,
-      entries: [
-        { name: 'GitHub' },
-      ],
+      entries: expect.arrayContaining([
+        expect.objectContaining({ name: 'GitHub', passkey: null }),
+        expect.objectContaining({
+          name: 'Forum',
+          passkey: expect.objectContaining({
+            algorithm: 'ES256',
+            rpId: 'forum.example',
+            counter: 'time',
+            privateKey: expect.stringMatching(/^MIGH/),
+          }),
+        }),
+      ]),
     })
     await press(page, 'Done')
     // It is no backup, and the step does not outlive a lock.
     await shows(page, 'Back up now', 'body')
+    for (const choice of ['Only the passwords, as CSV', 'Only the codes, as setup links']) {
+      await press(page, 'Export without encryption')
+      await press(page, choice)
+      await fill(page, 'Master password', PASSWORD)
+      await press(page, 'Continue')
+      const empty = choice.endsWith('CSV')
+      await hasTitle(page, empty ? 'Nothing to export' : 'Save this file without encryption?')
+      await shows(page, '1 passkey will be left out. Only JSON includes passkeys.')
+      await press(page, empty ? 'Done' : 'Cancel')
+    }
     await press(page, 'Export without encryption')
     await fill(page, 'Master password', PASSWORD)
     await press(page, 'Continue')

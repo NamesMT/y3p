@@ -112,7 +112,7 @@ describe('what is said about an entry', () => {
     }, false).split(' · ')).toEqual([
       'Without the website \u2068http://a.example\u2069: y3p takes only https',
       'Without 2 earlier versions: a vault keeps 10',
-      'Without its passkey: y3p can’t hold it yet',
+      'Some passkeys couldn’t be read',
       'Without its custom fields: y3p can’t hold them',
     ])
     expect(withoutText(row, false)).toBe('')

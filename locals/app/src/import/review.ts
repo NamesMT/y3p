@@ -25,6 +25,7 @@ export interface Review {
 }
 
 interface Prepared {
+  passkey: ImportRow['passkey']
   entry: ImportEntry
   trashed: boolean
   archived: boolean
@@ -127,6 +128,11 @@ function prepare(item: Item): Prepared {
           ],
         }
       : entry,
+    passkey: item.extra?.passkey
+      ? 'password' in item
+        ? 'withPassword'
+        : 'only'
+      : undefined,
     leftOut,
     trashed: item.extra?.inTrash ?? false,
     archived: item.extra?.archived ?? false,
@@ -135,7 +141,7 @@ function prepare(item: Item): Prepared {
   }
 }
 
-function rowOf(index: number, { entry, leftOut, trashed, archived, lostVersions, lacks }: Prepared, { already, withEntry, inTrash, differs, error }: Looked): ImportRow {
+function rowOf(index: number, { entry, passkey, leftOut, trashed, archived, lostVersions, lacks }: Prepared, { already, withEntry, inTrash, differs, error }: Looked): ImportRow {
   const { name, account, websites } = valuesOf(entry)
   return {
     index,
@@ -154,6 +160,7 @@ function rowOf(index: number, { entry, leftOut, trashed, archived, lostVersions,
     ...(trashed && { trashed }),
     ...(archived && { archived }),
     ...(entry.kind !== 'code' && { kind: entry.kind }),
+    ...(passkey && { passkey }),
     ...(lostVersions && { lostVersions }),
     ...(lacks.length && { lacks }),
   }

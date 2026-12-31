@@ -1,0 +1,30 @@
+{
+  "encrypted": false,
+  "items": [
+    {
+      "name": "Forum",
+      "type": 1,
+      "login": {
+        "username": "alex",
+        "password": null,
+        "fido2Credentials": [
+          {
+            "credentialId": "00010203-0405-4607-8809-0a0b0c0d0e0f",
+            "keyType": "public-key",
+            "keyAlgorithm": "ECDSA",
+            "keyCurve": "P-256",
+            "keyValue": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyChRANCAARRXD1uueOWuQTT_sp_VP3NDMHpl783XcpRWtCmw7QDX0U2vjpQ8xj7-aVHWQKiIVAr7w1X4IxTsswKVvF9n5NU",
+            "rpId": "forum.example",
+            "userName": "alex",
+            "userHandle": "AP_-",
+            "userDisplayName": "Alex",
+            "counter": "5",
+            "rpName": "Forum",
+            "discoverable": "true",
+            "creationDate": "2024-02-29T23:59:58.123Z"
+          }
+        ]
+      }
+    }
+  ]
+}

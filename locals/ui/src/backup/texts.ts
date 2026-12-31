@@ -82,6 +82,10 @@ export interface PlainParts {
   codes: number
   /** Entries that give a row with a password. Not those in `unreadable` */
   passwords: number
+  /** Passkeys left out of the chosen format, excluding the trash. */
+  omittedPasskeys: number
+  /** Names of entries whose passkeys cannot be written to JSON. */
+  unreadablePasskeys: string[]
   /** How many of the entries in the file of the chosen format have the extra lock */
   locked: number
   /**

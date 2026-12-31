@@ -12,14 +12,14 @@ const decoder = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true })
  * - Websites get their written form with `websiteAddress`, and count without their subdomains, unless the file
  *   says so. `leftOut` has those that cannot have it, or are too long with it, as they were in the file:
  *   the client names them.
- * - The secret, the password and the notes are the bytes of `item`, not copies. The client wipes them when
- *   they are added, or when the user stops.
+ * - The secret bytes, including the private key and `prf` secret of a passkey, belong to `item`. The client
+ *   wipes them when they are added or the user stops.
  * - `earlier` has older versions, which only our own export and Bitwarden have: the oldest first for each type of edit. An
  *   entry has only one value of each at a time. So to keep them, the client adds the entry with the oldest of
  *   each, and then writes the later ones with `Vault.edit`, in the end the value in use.
  *
- * **`same` and `repeated` of `lookFor` are only about the secret and its settings,** and of a password also
- * about the account and the websites. They say nothing about the rest, such as the notes. The client does not
+ * **`same` and `repeated` of `lookFor` are only about the secret and its settings,** and of a login also
+ * about its passkey, the account and the websites. They say nothing about the rest, such as the notes. The client does not
  * choose such an entry at first, so it shows which of these differ: otherwise notes that only the other app has
  * stay behind without a word.
  */
@@ -36,6 +36,18 @@ export function toNewEntry(item: Item): { entry: NewEntry, leftOut: string[], ea
   ]
   if (secret)
     edits.push(secret)
+  if (extra?.passkey) {
+    const { rpId, userName, displayName, ...passkey } = extra.passkey
+    edits.push({
+      type: 'sitePasskey',
+      // ES256
+      algorithm: 1,
+      ...passkey,
+      rpId: decoder.decode(rpId),
+      userName: decoder.decode(userName),
+      displayName: decoder.decode(displayName),
+    })
+  }
   if (account) {
     edits.push({
       type: 'account',

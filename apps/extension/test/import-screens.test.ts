@@ -373,7 +373,7 @@ describe('import', () => {
   })
 
   it('takes a file of Bitwarden with a password, and names what stays behind', async () => {
-    const page = await startImport('Bitwarden Open an export with passwords and codes')
+    const page = await startImport('Bitwarden Open an export with passwords, passkeys and codes')
     await give(page, 'account.json', file('bitwarden-account.json'))
     await shows(page, 'This file opens only in its Bitwarden account')
     await shows(page, 'choose “.json (Encrypted)” and the type “Password protected”')
@@ -383,7 +383,7 @@ describe('import', () => {
     await press(page, 'Open')
     await hasTitle(page, 'Review 14 entries')
     for (const said of [
-      'Without its passkey',
+      'Some passkeys couldn’t be read',
       'Without its custom fields',
       'Without websites that have the rule',
       'In the trash when it was exported',
@@ -395,7 +395,7 @@ describe('import', () => {
       await shows(page, said)
     await press(page, 'Import 5 entries')
     await hasTitle(page, '5 entries added')
-    await shows(page, 'Without its passkey')
+    await shows(page, 'Some passkeys couldn’t be read')
     await shows(page, 'Northwind Password')
     await expect.poll(saved).toEqual([
       'Game Store',
@@ -417,6 +417,35 @@ describe('import', () => {
     expect(northwind.subdomains.toSorted()).toEqual([false, false, false, true])
   })
 
+  it('chooses a login with a new passkey and recognises the same one on the next import', async () => {
+    const source = 'Bitwarden Open an export with passwords, passkeys and codes'
+    const exported = JSON.parse(new TextDecoder().decode(file('bitwarden-passkey.json')))
+    const login = exported.items[0].login
+    login.password = 'invented'
+    const keys = login.fido2Credentials
+    for (const step of ['password', 'both', 'again']) {
+      login.fido2Credentials = step === 'password'
+        ? []
+        : keys
+      const page = await startImport(source)
+      await give(page, 'bitwarden.json', new TextEncoder().encode(JSON.stringify(exported)))
+      await hasTitle(page, 'Review 1 entry')
+      if (step !== 'password')
+        await shows(page, 'Password and Passkey')
+      if (step === 'again') {
+        await shows(page, 'Already there')
+        expect(await chosen(page)).toEqual([])
+      }
+      else {
+        expect(await chosen(page)).toEqual(['Forum'])
+        await press(page, 'Import 1 entry')
+        await hasTitle(page, '1 entry added')
+      }
+      await page.close()
+    }
+    expect(await saved()).toEqual(['Forum', 'Forum'])
+  })
+
   it('leaves archived logins of Bitwarden out at first, and names what is lost of one that is there already', async () => {
     const login = (name: string, change: object) => ({
       type: 1,
@@ -435,7 +464,7 @@ describe('import', () => {
         login('Old bank', { archivedDate: '2026-03-04T09:15:00.000Z' }),
       ],
     }))
-    const source = 'Bitwarden Open an export with passwords and codes'
+    const source = 'Bitwarden Open an export with passwords, passkeys and codes'
     let page = await startImport(source)
     await give(page, 'bitwarden.json', exported)
     await hasTitle(page, 'Review 2 entries')
