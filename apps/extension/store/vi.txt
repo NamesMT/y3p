@@ -1,12 +1,12 @@
 y3p = yep, another authenticator, cross-platform
 Nghĩa là: ừ, lại một ứng dụng xác thực nữa, dùng được trên nhiều nền tảng.
 
-Kho miễn phí, mã nguồn mở cho mã xác thực hai yếu tố (TOTP), mật khẩu và token của bạn. Kho được mã hóa trên máy tính của bạn, và bạn chọn nơi đồng bộ. Dùng như tiện ích mở rộng của Chrome và như ứng dụng web. Ứng dụng cho máy tính và điện thoại đang được lên kế hoạch.
+Kho miễn phí, mã nguồn mở cho mã xác thực hai yếu tố (TOTP), mật khẩu và token của bạn. Kho được mã hóa trên máy tính của bạn, và bạn chọn nơi đồng bộ. Dùng như tiện ích mở rộng của trình duyệt và như ứng dụng web. Ứng dụng cho máy tính và điện thoại đang được lên kế hoạch.
 
 NƠI LƯU TRỮ DO BẠN CHỌN
 • Đồng bộ các thiết bị qua máy chủ y3p của riêng bạn, nơi lưu trữ tương thích S3, Google Drive hoặc OneDrive
 • Mã hóa đầu cuối: người vận hành nơi lưu trữ không đọc được kho của bạn
-• Đồng bộ là tùy chọn: y3p cũng hoạt động hoàn toàn ngoại tuyến
+• Đồng bộ là tùy chọn: không đồng bộ thì không có gì rời khỏi máy tính của bạn. Khi đồng bộ, y3p gửi kho đã mã hóa đến nơi lưu trữ bạn đã chọn, và không gửi đi đâu khác
 
 NHANH GỌN MỖI NGÀY
 • Sao chép mã hoặc mật khẩu bằng một cú nhấp

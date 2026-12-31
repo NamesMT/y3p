@@ -1,12 +1,12 @@
 y3p = yep, another authenticator, cross-platform
 Auf Deutsch etwa: „Jep, noch ein Authenticator, für alle Plattformen“.
 
-Ein kostenloser Open-Source-Tresor für deine Zwei-Faktor-Codes (TOTP), Passwörter und Tokens. Er wird auf deinem Computer verschlüsselt, und du wählst, wo er synchronisiert wird. Nutze ihn als Chrome-Erweiterung und als Web-App. Desktop- und Mobil-Apps sind geplant.
+Ein kostenloser Open-Source-Tresor für deine Zwei-Faktor-Codes (TOTP), Passwörter und Tokens. Er wird auf deinem Computer verschlüsselt, und du wählst, wo er synchronisiert wird. Nutze ihn als Browser-Erweiterung und als Web-App. Desktop- und Mobil-Apps sind geplant.
 
 BRING DEINEN EIGENEN SPEICHER MIT
 • Synchronisiere deine Geräte über deinen eigenen y3p-Server, S3-kompatiblen Speicher, Google Drive oder OneDrive
 • Ende-zu-Ende-verschlüsselt: Wer den Speicher betreibt, kann deinen Tresor nicht lesen
-• Synchronisierung ist optional: y3p funktioniert auch vollständig offline
+• Synchronisierung ist optional: Ohne sie verlässt nichts deinen Computer. Mit ihr sendet y3p den verschlüsselten Tresor an den Speicher, den du gewählt hast, und sonst nirgendwohin
 
 SCHNELL IM ALLTAG
 • Kopiere einen Code oder ein Passwort mit einem Klick

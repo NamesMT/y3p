@@ -1,12 +1,12 @@
 y3p = yep, another authenticator, cross-platform
 En español: “sí, otro autenticador más, multiplataforma”.
 
-Una bóveda gratuita y de código abierto para tus códigos de dos factores (TOTP), contraseñas y tokens. Se cifra en tu equipo, y tú eliges dónde se sincroniza. Úsala como extensión de Chrome y como app web. Hay apps de escritorio y móvil previstas.
+Una bóveda gratuita y de código abierto para tus códigos de dos factores (TOTP), contraseñas y tokens. Se cifra en tu equipo, y tú eliges dónde se sincroniza. Úsala como extensión del navegador y como app web. Hay apps de escritorio y móvil previstas.
 
 TRAE TU PROPIO ALMACENAMIENTO
 • Sincroniza tus dispositivos a través de tu propio servidor de y3p, almacenamiento compatible con S3, Google Drive u OneDrive
 • Cifrado de extremo a extremo: quien administre el almacenamiento no puede leer tu bóveda
-• La sincronización es opcional: y3p también funciona totalmente sin conexión
+• La sincronización es opcional: sin ella, nada sale de tu equipo. Con ella, y3p envía la bóveda cifrada al almacenamiento que elegiste, y a ningún otro lugar
 
 RÁPIDO EN EL DÍA A DÍA
 • Copia un código o una contraseña con un clic

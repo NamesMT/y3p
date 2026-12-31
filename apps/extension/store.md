@@ -24,12 +24,12 @@ What the owner types into the developer dashboard. `pnpm -F @local/extension run
 ```text
 y3p = yep, another authenticator, cross-platform
 
-A free and open-source vault for your two-factor codes (TOTP), passwords and tokens. It is encrypted on your computer, and you choose where it syncs. Use it as a Chrome extension and as a web app. Desktop and mobile apps are planned.
+A free and open-source vault for your two-factor codes (TOTP), passwords and tokens. It is encrypted on your computer, and you choose where it syncs. Use it as a browser extension and as a web app. Desktop and mobile apps are planned.
 
 BRING YOUR OWN STORAGE
 • Sync your devices through your own y3p server, S3-compatible storage, Google Drive or OneDrive
 • End-to-end encrypted: whoever runs the storage can't read your vault
-• Sync is optional: y3p also works fully offline
+• Sync is optional: without it, nothing leaves your computer. With it, y3p sends the encrypted vault to the storage you chose, and nowhere else
 
 QUICK EVERY DAY
 • Copy a code or password with one click

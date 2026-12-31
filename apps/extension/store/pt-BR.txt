@@ -1,12 +1,12 @@
 y3p = yep, another authenticator, cross-platform
 Em português: “pois é, mais um autenticador, multiplataforma”.
 
-Um cofre gratuito e de código aberto para seus códigos de dois fatores (TOTP), senhas e tokens. Ele é criptografado no seu computador, e você escolhe onde ele sincroniza. Use-o como extensão do Chrome e como app web. Apps para computador e celular estão planejados.
+Um cofre gratuito e de código aberto para seus códigos de dois fatores (TOTP), senhas e tokens. Ele é criptografado no seu computador, e você escolhe onde ele sincroniza. Use-o como extensão do navegador e como app web. Apps para computador e celular estão planejados.
 
 TRAGA SEU PRÓPRIO ARMAZENAMENTO
 • Sincronize seus dispositivos pelo seu próprio servidor y3p, por um armazenamento compatível com S3, pelo Google Drive ou pelo OneDrive
 • Criptografia de ponta a ponta: quem administra o armazenamento não consegue ler seu cofre
-• A sincronização é opcional: o y3p também funciona totalmente offline
+• A sincronização é opcional: sem ela, nada sai do seu computador. Com ela, o y3p envia o cofre criptografado ao armazenamento que você escolheu, e a nenhum outro lugar
 
 RÁPIDO NO DIA A DIA
 • Copie um código ou uma senha com um clique
