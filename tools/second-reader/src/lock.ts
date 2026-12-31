@@ -70,7 +70,7 @@ export function sealValue(key: Uint8Array, field: bigint, value: Value, nonce: U
 }
 
 /** The secret fields that are there, in ascending order, also those that the type does not have. */
-function allSecretsOf(entry: CborMap): bigint[] {
+export function secretFields(entry: CborMap): bigint[] {
   return [
     ...recordOf(entry),
   ].filter(([number, field]) => isHistory(number) || isUnknownSecret(number, field)).map(([number]) => number).sort((a, b) => Number(a - b))
@@ -78,7 +78,7 @@ function allSecretsOf(entry: CborMap): bigint[] {
 
 /** Those that the type has. Every type has every unknown secret, also an unknown type. */
 export function secretsOf(entry: CborMap): bigint[] {
-  return allSecretsOf(entry).filter(field => !isHistory(field) || canHave(entry.get(1n) as bigint, field))
+  return secretFields(entry).filter(field => !isHistory(field) || canHave(entry.get(1n) as bigint, field))
 }
 
 export function isLocked(entry: CborMap): boolean {
@@ -93,12 +93,12 @@ export function isLockedInCopies(entry: CborMap): boolean {
 }
 
 export function hasSealed(entry: CborMap): boolean {
-  return allSecretsOf(entry).some(field => versionsOf(recordOf(entry), field).some(([, value]) => value instanceof Uint8Array))
+  return secretFields(entry).some(field => versionsOf(recordOf(entry), field).some(([, value]) => value instanceof Uint8Array))
 }
 
 function mapSecrets(entry: CborMap, change: (field: bigint, version: Version) => Value): CborMap {
   const record = new Map(recordOf(entry))
-  for (const field of allSecretsOf(entry)) {
+  for (const field of secretFields(entry)) {
     const [kind, cleared, versions] = record.get(field) as [bigint, List, Version[]]
     record.set(field, [
       kind,
@@ -115,7 +115,7 @@ function mapSecrets(entry: CborMap, change: (field: bigint, version: Version) =>
 
 /** Only equal values that were plain before this edit share the sealed bytes. */
 export function sealEntry(entry: CborMap, key: Uint8Array, nonce: () => Uint8Array, before?: CborMap): CborMap {
-  const old = new Set(before && allSecretsOf(before).flatMap(field => versionsOf(recordOf(before), field)))
+  const old = new Set(before && secretFields(before).flatMap(field => versionsOf(recordOf(before), field)))
   const sealed = new Map<string, Uint8Array>()
   return mapSecrets(entry, (field, version) => {
     const value = version[1]

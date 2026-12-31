@@ -358,7 +358,15 @@ it('does not unlock for good while an unknown secret is in conflict or does not 
     lock_key,
   }
   const conflict = history(version(5, sealed(17, 't:x')), version(6, sealed(17, 't:y'), [], B))
-  expect(() => run('lock', { 17: conflict }, input)).toThrow('NotAllowedForType')
+  expect(() => run('lock', { 17: conflict }, input)).toThrow('NeedsNewerVersion')
+  // Before the key is asked for, and after everything that this version can say itself.
+  expect(() => run('lock', { 17: conflict }, {
+    do: { unlock: id },
+  })).toThrow('NeedsNewerVersion')
+  const known = history(version(5, sealed(7, 't:x')), version(6, sealed(7, 't:y'), [], B))
+  expect(() => run('lock', { 7: known, 17: conflict }, input)).toThrow('NotAllowedForType')
+  const open = history(version(5, 't:x'), version(6, 't:y', [], B))
+  expect(() => run('lock', { 17: open }, input)).toThrow('NotAllowedForType')
   expect(() => run('lock', {
     17: history(version(5, sealed(18, 't:x'))),
   }, input)).toThrow('Damaged')
@@ -425,6 +433,49 @@ it('compares what is inside of unknown secrets, and takes none', () => {
   expect(compare(here, damaged)).toHaveLength(1)
   expect(() => compare(here, here, { lock_key })).toThrow('Locked')
   expect(() => compare(here, here, { copy_lock_key: lock_key })).toThrow('Locked')
+
+  // `null` is a value, and empty text is none.
+  const [none, empty] = [null, 't:'].map(value => history(version(5, value)))
+  expect(compare(empty!, none!)).toHaveLength(1)
+  expect(compare(none!, none!)).toEqual([])
+  expect(compare(none!, empty!)).toEqual([])
+})
+
+it('lists an entry in the trash of the copy for a lost unknown secret, without a field', () => {
+  const compare = (here: Fields, copy: Fields): Fields[] => {
+    const theirs = vaultJson(copy)
+    const entry = theirs.shared[3][0][1]
+    entry[4] = ['7', entry[2]]
+    return run('compare', here, {
+      copy: {
+        ...theirs,
+        device_id: 'd1'.repeat(8),
+      },
+    }).differences
+  }
+  const x = history(version(5, 't:x'))
+  const xThenY = history(version(5, 't:x'), version(6, 't:y', [
+    [A, '5'],
+  ]))
+  const single = [
+    '0',
+    ['5', A],
+    't:x',
+  ]
+  const listed = (fields: Json[] = []): Fields[] => [
+    expect.objectContaining({ id, can_take: false, fields }) as Fields,
+  ]
+  expect(compare({}, { 17: x })).toEqual(listed())
+  expect(compare({ 17: single }, { 17: x })).toEqual(listed())
+  expect(compare({}, {
+    17: history(version(5, null)),
+  })).toEqual(listed())
+  expect(compare({}, {
+    17: history(version(5, 't:')),
+  })).toEqual([])
+  expect(compare({ 17: xThenY }, { 17: x })).toEqual([])
+  expect(compare({}, { 17: single })).toEqual([])
+  expect(compare({}, { 256: x })).toEqual([])
 })
 
 it('leaves an entry with an unknown secret when copying, without asking for a key', () => {

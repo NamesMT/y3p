@@ -32,8 +32,12 @@ export const hasField = (type: bigint, field: bigint): boolean => FIELDS.get(typ
 /** Includes the lock and a one-time code beside a password. */
 export const canHave = (type: bigint, field: bigint): boolean => hasField(type, field) || (type === 2n && field === 6n) || (isKnownType(type) && field === 16n)
 
+/** An unknown field can be of another kind, and then has no version. */
 export function versionsOf(record: CborMap, field: bigint): Version[] {
-  return ((record.get(field) as Value[] | undefined)?.[2] ?? []) as Version[]
+  const [kind, , versions] = (record.get(field) ?? []) as Value[]
+  return kind === 1n
+    ? versions as Version[]
+    : []
 }
 
 /** Everything of both sides, in order of the encoded key. What has the same key on both sides is joined. */

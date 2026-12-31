@@ -10,8 +10,8 @@ import { compareValues, decode, encode } from './cbor.ts'
 import { greatestTick, nextTick, noteTime } from './clock.ts'
 import { putEntry, putField, putWebsite, restored, setLocked, writeVersion } from './edit.ts'
 import { check, VaultError } from './errors.ts'
-import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, joinLists, readHistory, versionsOf } from './fields.ts'
-import { entryLock, hasSealed, isLocked, isLockedInCopies, openEntry, sealEntry, SECRETS } from './lock.ts'
+import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, isReservedForSecrets, joinLists, readHistory, versionsOf } from './fields.ts'
+import { entryLock, hasSealed, isLocked, isLockedInCopies, openEntry, sealEntry, secretFields, SECRETS } from './lock.ts'
 import { bytes, list, must, sorted } from './shapes.ts'
 import { checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf } from './vault.ts'
 
@@ -63,6 +63,8 @@ function whereIs(here: CborMap, id: Uint8Array): Here {
 }
 
 const isEmpty = (value: Value | undefined): boolean => value === undefined || value === null || value === ''
+/** In an unknown secret, `null` is a value. */
+const isEmptyVersion = (field: bigint, value: Value | undefined): boolean => isEmpty(value) && !(value === null && isReservedForSecrets(field))
 function isSame(a: Value | undefined, b: Value | undefined): boolean {
   return isEmpty(a)
     ? isEmpty(b)
@@ -99,14 +101,15 @@ function historyDifferences(here: CborMap, copy: CborMap, field: bigint, onlyLos
   const found: Difference[] = []
   for (const version of openVersions(copy, field).reverse()) {
     const [stamp, value] = version
-    if (isEmpty(value) || seen.some(other => isSame(other, value)))
+    if (isEmptyVersion(field, value) || seen.some(other => compareValues(other, value) === 0))
       continue
     seen.push(value)
     const isCurrent = version === current
     const earlier = newestWith(value)?.[0]
     wouldLose ||= earlier === undefined
+    const inUse = versions.at(-1)?.[1]
     const differs = isCurrent
-      ? !isSame(value, versions.at(-1)?.[1])
+      ? inUse === undefined || compareValues(value, inUse) !== 0
       : earlier === undefined
     if (differs) {
       found.push({
@@ -207,9 +210,10 @@ export function compareWith(vault: Vault, copy: Copy, input: CompareInput): Comp
     const isTrashedInCopy = isInTrash(theirs)
     let differences: Difference[] = []
     if (mine && isTrashedInCopy) {
-      differences = SECRETS.flatMap(field => historyDifferences(recordOf(mine), recordOf(theirs), field, true))
-      if (differences.length === 0)
+      const lost = secretFields(theirs).flatMap(field => historyDifferences(recordOf(mine), recordOf(theirs), field, true))
+      if (lost.length === 0)
         return []
+      differences = lost.filter(difference => 'field' in difference && isHistory(difference.field))
     }
     else if (mine) {
       differences = differencesOf(recordOf(mine), recordOf(theirs))
