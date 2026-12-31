@@ -704,7 +704,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         @switch="goToVault"
         @recover="giveUp(), isRecovering = true"
       />
-      <EntryEditor v-else-if="editing" ref="editor" :key="editing.key" :vaults="vaults" :locked="locked" :own="own" :editing="editing" :saved="onSaved" @vault="toVault" @close="discard" @act="act" />
+      <EntryEditor v-else-if="editing" ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" :saved="onSaved" @vault="toVault" @close="discard" @act="act" />
       <BackupHome v-else-if="isHome" :backup="backup" :keys="keys" :vaults="vaults" :vault="current" />
       <Trash
         v-else-if="inTrash"

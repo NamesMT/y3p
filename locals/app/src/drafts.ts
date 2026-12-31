@@ -3,7 +3,7 @@ import type { EntryType } from '@y3p/core'
 import type { Ref } from 'vue'
 import type { Unsealed } from './keys/lock'
 import type { Vaults } from './vault/client'
-import type { Form, FormAnswer, FormState, Started } from './vault/forms'
+import type { Form, FormAnswer, FormState, ShownInForm, Started } from './vault/forms'
 import { newValues } from '@local/ui'
 import { ref, shallowRef, watch } from 'vue'
 import { copy } from './clipboard'
@@ -45,6 +45,13 @@ export interface OpenForm {
   save: (changes: FormChanges, gone?: Form['gone']) => Promise<FormResult>
   /** Saves again after `changedElsewhere`, with the value that the user picked for each field. */
   pick: (picks: Partial<Record<keyof FormValues, 'mine' | 'theirs'>>) => Promise<FormResult>
+  /**
+   * What is saved: for `show` of `EntryForm`. `Locked` without the key of an entry with the extra lock, also if there is
+   * nothing to show: from then on, the form can have a new secret. `text` is `null` if the saved one does not open.
+   */
+  show: (what: 'secret' | 'notes') => Promise<Omit<ShownInForm, 'start'>>
+  /** Tries again to keep the changes, after `isKept` was `false`. */
+  keep: () => Promise<void>
   /** Copies the password that is in the form. `false`: it is not on the clipboard. */
   copy: (password: string) => Promise<boolean>
   /** The user does not want the changes. */
@@ -221,6 +228,7 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
       if (isSaving.value)
         throw new VaultError('Busy')
       isSaving.value = true
+      const before = asked
       asked = undefined
       try {
         // Also if it is there: another page may have deleted it, or have moved the database.
@@ -236,6 +244,12 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
         if (begin.value)
           asked = { state, gone, fields, now }
         return { type: 'changedElsewhere', fields }
+      }
+      catch (error) {
+        // The answer of the user can still count, once the key for the extra lock is there.
+        if (begin.value)
+          asked = before
+        throw error
       }
       finally {
         // While `begin` is `null`, the form must not think that it was not saved.
@@ -299,6 +313,21 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
         }
         // Only for this time. If it fails, the form still has the old values, and the user is asked again.
         return await save({ ...state, changes: picked, start: now }, gone)
+      },
+
+      async show(what) {
+        const before = start
+        const { start: next, ...found } = await vaults.run(vault, 'showInForm', { entry, kind, start }, what)
+        if (!begin.value)
+          throw new VaultError('NotOpen')
+        // It has the saved secrets now. What another device changes from here on, the user has not seen.
+        if (start === before)
+          start = next
+        return found
+      },
+
+      async keep() {
+        await keep()
       },
 
       async copy(password) {

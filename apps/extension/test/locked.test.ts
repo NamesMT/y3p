@@ -599,6 +599,105 @@ describe('an entry with the extra lock', () => {
   })
 })
 
+describe('an open form of an entry with the extra lock', () => {
+  let browser: Browser
+  let app: Page
+  let page: Page
+  let bank: string
+
+  beforeAll(async () => {
+    browser = await launch({ extension: 'test', chrome: 'current' })
+    app = await openApp(browser)
+    await create(app, 'Home')
+    await create(app, 'Work')
+    bank = await addPassword(app, 1, 'Bank')
+    await lockEntry(app, 1, bank)
+    page = await browser.page(`vault.html#1/${bank}`)
+  })
+  beforeEach(() => page?.send('Page.bringToFront'))
+  afterAll(() => browser?.close())
+
+  const website = (address: string) => page.eval((address) => {
+    const input = document.querySelector<HTMLInputElement>('#entry-website')!
+    input.focus()
+    input.value = address
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  }, address)
+
+  it('is saved if it needs the key only after the question which value stays', async () => {
+    await shows(page, 'Bank', 'article')
+    await press(page, 'Edit')
+    await fill(page, 'Name', 'Mine')
+    await website('one.example')
+    await app.eval(async (id) => {
+      await (await modules.openForms(vaults).edit(1, id)).save({ name: 'Theirs' })
+    }, bank)
+    await press(page, 'Save')
+    await dialog(page, 'elsewhere')
+    await page.click('[role=dialog] [role=radio]')
+    await answer(page, 'Save')
+    await dialog(page, QUESTION)
+    await give(page)
+    await shows(page, 'Mine', 'article')
+    await expect.poll(() => viewOf(app, 1, bank), { timeout: 15_000 }).toMatchObject({
+      name: 'Mine',
+      websites: [
+        { address: 'https://one.example' },
+      ],
+    })
+  })
+
+  it('goes on to where the user wanted after the question', async () => {
+    await press(page, 'Edit')
+    await shows(page, 'Edit Mine', 'main')
+    await website('two.example')
+    await press(page, 'Lock Home')
+    await answer(page, 'Save')
+    await dialog(page, QUESTION)
+    await give(page)
+    await hasTitle(page, 'Unlock')
+    await unlockWith(page, PASSWORD)
+    await shows(page, 'two.example', 'article')
+  })
+
+  it('has its key also if the versions, which had it too, close behind it', async () => {
+    await press(page, 'Edit')
+    await press(page, 'Show password')
+    await give(page)
+    await expect.poll(() => page.eval(() => (document.activeElement as HTMLInputElement).value), { timeout: 15_000 }).toBe(FIRST)
+    await page.type('!')
+    await rest(page)
+    await app.eval(() => vaults.lock(1))
+    await hasTitle(page, 'Unlock')
+    await unlockWith(page, PASSWORD)
+    await press(page, 'Earlier versions')
+    await give(page)
+    await closed(page)
+    await shows(page, '••••••••', 'main')
+    await press(page, 'Go on with Edited password: Mine')
+    await shows(page, 'Edit Mine', 'main')
+    await page.eval(() => document.querySelector<HTMLInputElement>('#entry-secret')!.focus())
+    await page.type('?')
+    await rest(page)
+    await lacks(page, 'Not kept for later')
+    await closed(page)
+  })
+
+  it('asks for the key again after another vault has locked', async () => {
+    await app.eval(() => vaults.lock(2))
+    await page.eval(() => document.querySelector<HTMLInputElement>('#entry-secret')!.focus())
+    await page.type('x')
+    await shows(page, 'Not kept for later')
+    await press(page, 'Try again')
+    await give(page)
+    await lacks(page, 'Not kept for later')
+    await press(page, 'Save')
+    await shows(page, 'Mine', 'article')
+    expect(await opened(app, 1, bank)).toMatch(/x/)
+    expect(await page.violations()).toEqual([])
+  })
+})
+
 it('says that a part has no lock after another device had not heard of it', async () => {
   const server = await startServer()
   const browsers = await Promise.all([1, 2].map(() => launch({

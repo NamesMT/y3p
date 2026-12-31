@@ -55,6 +55,16 @@ export interface Started {
   start: string | null
 }
 
+/** What the saved secret or notes are, once the form has the key that they need. */
+export interface ShownInForm {
+  /** Empty if there is nothing, and `null` if it has the extra lock and does not open. */
+  text: string | null
+  /** Of a setup key with the extra lock: before, the form did not have them. */
+  settings?: Pick<FormValues, 'algorithm' | 'digits' | 'period'>
+  /** From now on, with all secrets as they are saved now: later changes are compared with these. */
+  start: string | null
+}
+
 /** Values at one moment. What is not known is missing, and `null` is what the vault no longer had. */
 type Then = { [K in keyof FormValues]?: FormValues[K] | null }
 
@@ -418,9 +428,40 @@ export const drafts = {
     }
   },
 
+  /** `Locked` without the key of an entry with the extra lock, whatever there is to show. */
+  showInForm({ vault }: Drafting, { entry, kind, start }: Pick<FormState, 'entry' | 'kind' | 'start'>, what: 'secret' | 'notes'): ShownInForm {
+    const saved = findEntry(vault, entry)
+    const given = openStart(vault, entry, start)
+    const hasLock = given.isLocked || (!!saved && isLocked(saved))
+    if (hasLock)
+      neededKey(vault, entry!)
+    const now = saved && valuesOf(vault, saved)
+    const { algorithm, digits, period } = {
+      ...EMPTY,
+      ...now,
+    }
+    return {
+      text: now
+        ? now[what] ?? null
+        : '',
+      settings: hasLock && kind === 'code'
+        ? { algorithm, digits, period }
+        : undefined,
+      start: hasLock
+        ? sealStart(vault, entry!, {
+            isLocked: true,
+            values: {
+              ...now && Object.fromEntries(LOCKED.map(key => [key, now[key]])),
+              ...given.values,
+            },
+          })
+        : start,
+    }
+  },
+
   /**
-   * Gives the `start` that the form has from now on: with the secrets of an entry with the extra lock, once its key is
-   * there. `Locked` without the key if one of them is changed.
+   * Gives the `start` that the form has from now on: without the secrets if the entry has got the extra lock, and nobody
+   * has given the key. `Locked` without the key if one of them is changed.
    */
   async putDraft({ vault, number, erasure, store }: Drafting, { draft, entry, kind, changes, start }: FormState): Promise<string | null> {
     const saved = findEntry(vault, entry)
@@ -432,15 +473,9 @@ export const drafts = {
     const key = entry === null
       ? null
       : keyOf(vault, entry)
-    if (key && saved) {
-      now.values = {
-        ...valuesOf(vault, saved),
-        ...given.values,
-      }
-    }
-    else if (now.isLocked && !given.isLocked) {
+    // Which ones the user has seen is known only here. Without them, the form asks which value stays.
+    if (!key && now.isLocked && !given.isLocked)
       now.values = withoutSecrets(given.values, true)
-    }
     await store.putDraft(number, erasure, {
       id: draft,
       device: vault.device(),
@@ -453,7 +488,7 @@ export const drafts = {
         start: onlySaved(vault, entry, kind, withoutSecrets(now.values, now.isLocked, changes)),
       }),
     })
-    return entry !== null && (key || now.isLocked !== given.isLocked)
+    return entry !== null && now.isLocked !== given.isLocked
       ? sealStart(vault, entry, now)
       : start
   },
@@ -642,7 +677,10 @@ function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: Partial<
     ? wanted.copied ?? []
     : []
   const changed = keysOf(wanted).filter(key => !isSame(key, wanted, now))
+  const { algorithm, digits, period } = EMPTY
   const value = {
+    // The form shows these for a setup key that does not open, and gives only what is different.
+    ...notKnown().code === 'Damaged' && { algorithm, digits, period },
     ...now,
     ...wanted,
   } as FormValues

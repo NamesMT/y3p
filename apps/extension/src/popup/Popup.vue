@@ -209,7 +209,7 @@ function settle() {
       />
     </PopupBox>
     <PopupBox v-else-if="editing">
-      <EntryEditor ref="editor" :key="editing.key" :vaults="vaults" :locked="locked" :own="own" :editing="editing" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
+      <EntryEditor ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
     </PopupBox>
     <PopupFrame
       v-else

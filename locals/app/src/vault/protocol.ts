@@ -41,6 +41,7 @@ export const isShow = (name: string): name is Show => (SHOWS as readonly string[
 /** Those that only read or keep drafts. */
 const DRAFTINGS = [
   'startForm',
+  'showInForm',
   'putDraft',
   'dropDraft',
   'listDrafts',

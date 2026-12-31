@@ -44,7 +44,7 @@ function readsCopy(name: Name): boolean {
 
 /** Whether the answer has something of the vault, or a kit for it, which nobody may get after a lock. */
 function gives(name: Name): boolean {
-  return isShow(name) || readsCopy(name) || name === 'startForm' || name === 'openDraft' || name === 'listDrafts' || name === 'newKit'
+  return isShow(name) || readsCopy(name) || name === 'startForm' || name === 'showInForm' || name === 'openDraft' || name === 'listDrafts' || name === 'newKit'
 }
 
 /** Whether a call saves the vault. */

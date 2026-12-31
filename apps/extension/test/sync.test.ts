@@ -183,8 +183,8 @@ it('opens with the old password until the user has shown the new one', async () 
   const makeKit = (kind: 'normal' | 'strict') => codeOf(desktop.eval(async (number, password, kind) => (await vaults.run(number, 'newKit', {
     password: modules.toUtf8(password),
   }, kind)).kit.kind, joined, PASSWORD, kind))
-  // A strict kit is worth nothing to somebody who does not know the new password.
-  expect(await makeKit('strict')).toBe('WrongCredential')
+  // A strict kit is worth nothing to somebody who does not know the new password: they are told.
+  expect(await makeKit('strict')).toBe('ConfirmAccess')
   expect(await makeKit('normal')).toBe('normal')
   await lock(desktop, joined)
   expect(await unlock(desktop, joined)).toEqual({ type: 'open' })

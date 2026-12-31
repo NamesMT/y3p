@@ -4,7 +4,7 @@ import type { Saving } from '../vault/operations'
 import type { Typed } from '../vault/protocol'
 import { toUtf8 } from '@y3p/core'
 import { copyId } from '../store/second'
-import { VaultError } from '../vault/protocol'
+import { codeOf, VaultError } from '../vault/protocol'
 import { answerFor, approved } from './access'
 
 // See `edits` in `vault/operations.ts`.
@@ -20,7 +20,17 @@ interface MadeKit {
 export async function newKit(saving: Saving, typed: Typed, kind: KitKind): Promise<MadeKit> {
   const { core, vault, found, changes } = saving
   const old = vault.kit()
-  const { id, code } = await approved(saving, typed, approval => vault.newKit(approval, kind))
+  const { id, code } = await approved(saving, typed, (approval) => {
+    try {
+      return vault.newKit(approval, kind)
+    }
+    catch (error) {
+      // An old password still opens the vault here, but a strict kit works only with the new one.
+      throw kind === 'strict' && approval.old && codeOf(error) === 'WrongCredential'
+        ? new VaultError('ConfirmAccess')
+        : error
+    }
+  })
   const deleted = await answerFor(saving, [])
   // If Chrome ends now, nobody has seen the code. So the file from before stays as it is, unless an earlier one does.
   if (old && !found.oldAccess?.kit) {

@@ -1,11 +1,10 @@
 <script setup lang="ts">
-import type { ChangedField, EntryView, FormChanges, FormValues, Problem, VaultView } from '@local/ui'
+import type { ChangedField, FormChanges, FormValues, Problem, VaultView } from '@local/ui'
 import type { FormResult, OpenForm } from './drafts'
 import type { Editing } from './useForm'
 import type { Locked } from './useLocked'
-import type { Vaults } from './vault/client'
 import { t } from '@local/locales'
-import { ChangedElsewhere, EntryForm, EntryGone, Notice, toast, unreadableText } from '@local/ui'
+import { Button, ChangedElsewhere, EntryForm, EntryGone, Notice, toast, unreadableText } from '@local/ui'
 import { websiteAddress } from '@y3p/core'
 import { defineAsyncComponent, ref, shallowRef, useTemplateRef } from 'vue'
 import { planClearing } from './clipboard'
@@ -15,8 +14,7 @@ import { codeOf } from './vault/protocol'
 import { errorText, notKept, secretText } from './vault/texts'
 
 /** The form of the popup and of the full page. Give it `editing.key` as `key`. */
-const { vaults, locked, editing, saved } = defineProps<{
-  vaults: Vaults
+const { locked, editing, saved } = defineProps<{
   locked: Locked
   own: VaultView[]
   editing: Editing
@@ -50,6 +48,8 @@ const elsewhere = shallowRef<ChangedField[]>([])
 const asksWhich = ref(false)
 const where = ref<'trash' | 'erased'>('trash')
 const isGone = ref(false)
+/** With the question for the extra lock: until it is saved or not, the form is not done with it. */
+const isFinishing = ref(false)
 /** What the last click on Save gave */
 let given: FormChanges = {}
 
@@ -63,6 +63,7 @@ function withLock<T>(run: () => Promise<T>): Promise<T> {
 async function finish(save: () => Promise<FormResult>, asNew = false) {
   problem.value = null
   errors.value = {}
+  isFinishing.value = true
   try {
     // A new entry gets the lock of the old one too, and nobody knows its id yet.
     const result = await (asNew
@@ -95,6 +96,22 @@ async function finish(save: () => Promise<FormResult>, asNew = false) {
       }
     }
   }
+  finally {
+    // As with `isSaving`: a form that is gone was saved.
+    if (form.begin.value)
+      isFinishing.value = false
+  }
+}
+/** After that failed. With the extra lock, it can lack only the key. */
+async function keep() {
+  try {
+    await withLock(() => form.keep())
+  }
+  catch (error) {
+    const code = codeOf(error)
+    if (form.begin.value && code !== 'GivenUp')
+      toast(errorText(code))
+  }
 }
 function save(changes: FormChanges, gone?: 'restore' | 'new') {
   given = changes
@@ -118,43 +135,22 @@ function scan(from: 'picture' | 'link') {
 
 // Secrets
 
-const isLocked = (entry: EntryView | null) => !!entry && (entry.locked || entry.sealed.length > 0)
 async function show(what: 'secret' | 'notes', done: (text: string, settings?: Pick<FormValues, 'algorithm' | 'digits' | 'period'>) => void) {
-  const field = what === 'notes'
-    ? 'notes'
-    : secretFields[form.kind]
   try {
-    const { text, settings } = await withLock(async () => {
-      const found = await vaults.run(form.vault, 'secret', form.entry!, field).catch((error) => {
-        if (codeOf(error) === 'NotFound')
-          return { text: '' }
-        throw error
-      })
-      const isCode = form.kind === 'code' && isLocked(entry)
-      return {
-        text: 'text' in found
-          ? found.text
-          : '',
-        // Without the key, the form did not have them.
-        settings: isCode
-          ? (await vaults.run(form.vault, 'startForm', form.entry!)).values
-          : undefined,
+    const { text, settings } = await withLock(() => form.show(what))
+    done(text ?? '', settings)
+    if (text === null) {
+      errors.value = {
+        [what]: unreadableText(what === 'notes'
+          ? what
+          : secretFields[form.kind], entry?.name ?? '').title,
       }
-    })
-    if (form.begin.value)
-      done(text, settings)
+    }
   }
   catch (error) {
-    if (!form.begin.value)
-      return
     const code = codeOf(error)
-    if (code === 'Damaged') {
-      done('')
-      errors.value = { [what]: unreadableText(field, entry?.name ?? '').title }
-    }
-    else if (code !== 'GivenUp') {
+    if (form.begin.value && code !== 'GivenUp')
       toast(errorText(code))
-    }
   }
 }
 async function copy(password: string, done: () => void) {
@@ -170,6 +166,11 @@ async function copy(password: string, done: () => void) {
   <div class="min-h-0 flex flex-1 flex-col overflow-y-auto">
     <Notice v-if="!isKept" warning :title="t('form.notKept')" class="m-2.5">
       {{ notKept() }}
+      <template #actions>
+        <Button kind="quiet" @click="keep">
+          {{ t('common.tryAgain') }}
+        </Button>
+      </template>
     </Notice>
     <EntryForm
       ref="fields"
@@ -181,7 +182,7 @@ async function copy(password: string, done: () => void) {
       :vault="form.vault"
       :errors="errors"
       :problem="problem"
-      :saving="isSaving"
+      :saving="isSaving || isFinishing"
       :gone="editing.isGone()"
       :in-popup="inPopup"
       :website-address="websiteAddress"
