@@ -11,6 +11,7 @@
     "test:firefox": "node test/firefox/run.mjs",
     "build:test": "NODE_ENV=production OUT=dist-test WXT_GOOGLE_CLIENT_ID=invented.apps.googleusercontent.com WXT_MICROSOFT_CLIENT_ID=00000000-0000-0000-0000-000000000000 wxt build",
     "pack": "turbo run build build:wasm --filter=@local/extension^... && pnpm run build && node scripts/pack.mjs",
+    "pack:firefox": "turbo run build build:wasm --filter=@local/extension^... && pnpm run build:firefox && node scripts/pack.mjs --firefox",
     "lint": "eslint .",
     "test": "vitest run --project unit",
     "test:build": "node scripts/verify-licenses.mjs && node scripts/verify-check-build.mjs && node scripts/check-build.mjs --twice",
