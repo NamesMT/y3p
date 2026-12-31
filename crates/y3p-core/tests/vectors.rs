@@ -29,7 +29,7 @@ use y3p_core::crypto::{
     HashSetting, LockKey, MasterPassword, RecoveryCode, SecretKey, VaultKey, derive, seal,
 };
 use y3p_core::test_tools::{
-    lock_key, pairing_from_contents, password_bytes, storage_update_from_contents,
+    example_lock, pairing_from_contents, password_bytes, storage_update_from_contents,
 };
 use y3p_core::{
     Algorithm, Answers, ClockReport, Credential, DeviceId, EntryId, Env, Error, Field, KeysToWrap,
@@ -637,7 +637,7 @@ mod check {
             let key = VaultKey::from_bytes(&[0; 32]).unwrap();
             let keys = KeysToWrap {
                 vault: &key,
-                lock: &lock_key(),
+                lock: &example_lock(),
             };
             slots
                 .set_recovery(&mut Listed(vec![]), vault, stamp, None, keys)
@@ -993,14 +993,16 @@ mod check {
         let secret: [u8; 32] = case.input_bytes("secret").try_into().unwrap();
         if case.has("sealed_lock_key") {
             let sealed = case.input_bytes("sealed_lock_key");
-            let opened = y3p_core::test_tools::open_lock_key(case.vault(), &secret, &sealed);
+            let opened = y3p_core::test_tools::open_lock_of_vector(case.vault(), &secret, &sealed);
             assert!(case.result(opened).is_none());
             return;
         }
         if case.has("lock_key") {
             let (key, nonce) = (case.input_bytes("lock_key"), case.input_array("nonce"));
             let sealed = case.expect_bytes("sealed_lock_key");
-            assert!(y3p_core::test_tools::open_lock_key(case.vault(), &secret, &sealed).is_ok());
+            assert!(
+                y3p_core::test_tools::open_lock_of_vector(case.vault(), &secret, &sealed).is_ok()
+            );
             let info = case.expect_bytes("info");
             let of_passkey = derive(&[&secret], &[], &[&info]);
             case.same("key", &of_passkey[..]);

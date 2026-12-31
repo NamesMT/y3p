@@ -2,7 +2,7 @@
 #![allow(clippy::disallowed_methods)]
 
 use crate::crypto::VaultKey;
-use crate::test_tools::lock_key;
+use crate::test_tools::example_lock;
 use crate::{DeviceId, Env, Error, KeysToWrap, Seen, Slots, Stamp};
 
 // The slots of the worked example in section 12 of the format.
@@ -43,7 +43,7 @@ pub const SECRET: &str = "c8d83d248ca2ef3f927e81fdb9890780";
 
 /// This vault key with the lock key of the example, for a slot.
 pub fn with_lock(vault: &VaultKey) -> KeysToWrap<'_> {
-    let lock = Box::leak(Box::new(lock_key()));
+    let lock = Box::leak(Box::new(example_lock()));
     KeysToWrap { vault, lock }
 }
 

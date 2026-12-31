@@ -400,7 +400,7 @@ mod tests {
     }
 
     fn lock(vault: VaultId) -> Lock {
-        let key = crate::test_tools::lock_key();
+        let key = crate::test_tools::example_lock();
         let vault = super::VaultHash::of(vault, &VaultKey::from_bytes(&up(0x20, 32)).unwrap());
         Lock { vault, key }
     }

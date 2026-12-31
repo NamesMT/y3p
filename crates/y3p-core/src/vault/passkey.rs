@@ -118,7 +118,7 @@ fn passkey_key(label: &[u8], vault: VaultId, secret: &[u8; 32]) -> (Vec<u8>, Der
 mod tests {
     use super::{open_lock_key, open_with_passkey};
     use crate::crypto::VaultKey;
-    use crate::test_tools::lock_key;
+    use crate::test_tools::example_lock;
     use crate::testing::{Bytes, hex, up};
     use crate::vault::testing::{example, key, place};
     use crate::{Approval, Error, VaultId};
@@ -160,7 +160,7 @@ mod tests {
             .open_lock_with_passkey(&lock_secret(), &sealed.lock)
             .unwrap();
         assert_eq!(lock.vault, vault.hash());
-        assert_eq!(lock.key.as_bytes(), lock_key().as_bytes());
+        assert_eq!(lock.key.as_bytes(), example_lock().as_bytes());
 
         for available in [23, 47] {
             let env = &mut Bytes(vec![0; available]);

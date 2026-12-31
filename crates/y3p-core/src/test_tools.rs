@@ -115,14 +115,14 @@ pub(crate) fn count_argon2id() {
 
 /// The lock key of the example, which [`Approval::of`](crate::Approval::of) has.
 #[allow(clippy::unwrap_used, clippy::missing_panics_doc)]
-pub fn lock_key() -> crate::crypto::LockKey {
+pub fn example_lock() -> crate::crypto::LockKey {
     let bytes: Vec<u8> = (0x40..0x60).collect();
     crate::crypto::LockKey::from_bytes(&bytes).unwrap()
 }
 
 /// As [`Vault::open_lock_with_passkey`], for a test vector that has no vault.
 #[allow(clippy::missing_errors_doc)]
-pub fn open_lock_key(
+pub fn open_lock_of_vector(
     vault: VaultId,
     lock_secret: &[u8; 32],
     sealed: &[u8],

@@ -13,7 +13,7 @@ use crate::{Input, Machine};
 
 const BLOCK_BYTES: usize = 32 * 1024;
 /// What both known slots end with: slot salt, nonce, wrapped key and check value.
-const WRAPPED_BYTES: usize = 32 + 24 + 48 + 32;
+const WRAPPED_BYTES: usize = 32 + 24 + 80 + 32;
 /// Where a file has its salt and nonce, and after them the length of its slots.
 const SALT_AT: usize = 41;
 const SLOTS_LENGTH_AT: usize = 97;

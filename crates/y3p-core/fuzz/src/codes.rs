@@ -138,7 +138,7 @@ impl Code {
             HashSetting::Standard => 1,
             HashSetting::LowMemory => 2,
         };
-        let header = [&b"Y3PC\0\x01"[..], &[purpose, setting_byte], salt, nonce].concat();
+        let header = [&b"Y3PC\0\x02"[..], &[purpose, setting_byte], salt, nonce].concat();
         let hash = argon2id(b"0123456789", salt, setting).unwrap();
         let vault_key = if self.is_update { &KEY[..] } else { &[] };
         let key = derive(&[&hash[..], vault_key], salt, &[b"y3p/1/", label]);

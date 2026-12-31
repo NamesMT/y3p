@@ -8,7 +8,7 @@ use y3p_core::Error::{
     WrongCredential,
 };
 use y3p_core::crypto::{RecoveryCode, VaultKey};
-use y3p_core::test_tools::lock_key;
+use y3p_core::test_tools::example_lock;
 use y3p_core::{Env, Error, KeysToWrap, Slots, Stamp, VaultId};
 
 use crate::cases::{Cases, with};
@@ -44,7 +44,7 @@ fn opens_with(code: u8, stamped_by: &str, tick: u64) -> Vec<u8> {
     let key = VaultKey::from_bytes(&example::vault_key()).unwrap();
     let keys = KeysToWrap {
         vault: &key,
-        lock: &lock_key(),
+        lock: &example_lock(),
     };
     let start = [password_slot("A", 1, 0), empty_kit("A", 1)].concat();
     let mut slots = Slots::from_bytes(&start).unwrap();

@@ -88,7 +88,7 @@ pub(crate) fn look_at(shared: &Shared) {
         let code = shared.code(entry.id, NOW).err();
         assert!(matches!(
             code,
-            None | Some(Error::NotFound | Error::NotAllowedForType)
+            None | Some(Error::NotFound | Error::NotAllowedForType | Error::Locked)
         ));
     }
     content_digest(shared, &Slots::default()).unwrap();

@@ -841,7 +841,7 @@ mod tests {
         let lock = OtherCopy::open_lock(&file, credential).unwrap();
         assert_eq!(
             lock.key.as_bytes(),
-            crate::test_tools::lock_key().as_bytes()
+            crate::test_tools::example_lock().as_bytes()
         );
     }
 

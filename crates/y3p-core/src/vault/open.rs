@@ -77,7 +77,7 @@ impl Approval {
     pub fn for_tests(vault: &Vault) -> Self {
         Self {
             vault: vault.hash(),
-            lock: crate::test_tools::lock_key(),
+            lock: crate::test_tools::example_lock(),
             by_password: true,
         }
     }

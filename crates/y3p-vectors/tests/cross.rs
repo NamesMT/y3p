@@ -40,7 +40,7 @@ use y3p_core::Error::{
 };
 use y3p_core::cbor::{Value, decode, encode};
 use y3p_core::crypto::{HashSetting, MasterPassword, SecretKey, VaultKey};
-use y3p_core::test_tools::lock_key;
+use y3p_core::test_tools::example_lock;
 use y3p_core::{
     DeviceId, Env, Error, Field, Header, KeysToWrap, NewHeader, Notes, Shared, Slots, Stamp,
     VaultId, decode_body, encode_body, open_file, read_header, seal_file, unwrap_password,
@@ -698,7 +698,7 @@ fn both_implementations_open_vaults_with_a_password() {
             &mut Listed([[1; 16].to_vec(), file.salt.to_vec(), file.nonce.to_vec()].concat());
         let password = MasterPassword::new(password).unwrap();
         let (vault, key, secret) = keys(file);
-        let lock = lock_key();
+        let lock = example_lock();
         let keys = KeysToWrap {
             vault: &key,
             lock: &lock,
