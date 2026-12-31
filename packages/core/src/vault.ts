@@ -54,6 +54,7 @@ import {
   optional,
   rawClock,
   rawEdits,
+  rawEntryLocks,
   rawFiles,
   rawNewEntries,
   rawPicks,
@@ -346,17 +347,17 @@ export class Vault extends Handle<raw.Vault> {
   }
 
   /**
-   * Encrypts the secrets of a locked entry in an earlier copy of this vault too, or gives `null` if there
+   * Encrypts the secrets of locked entries in an earlier copy of this vault too, or gives `null` if there
    * is nothing to do. The result is only for `openCopy`, as that of `rewriteCopy`.
    *
    * **If this fails, the client keeps the copy as it is**: it can be the only file that the user can still
    * open. It says that the copy has the secrets without the extra lock, and offers to delete it. That
    * includes `NeedsNewerVersion`, for a copy that this version cannot write again.
    */
-  sealCopy(key: EntryLock, file: Uint8Array): Bytes | null {
+  sealCopy(keys: readonly EntryLock[], file: Uint8Array): Bytes | null {
     bytes(file)
-    const entry = use(key)
-    return this.#call(vault => vault.sealCopy(entry, file))
+    const all = rawEntryLocks(instanceOf(this), keys)
+    return this.#call(vault => vault.sealCopy(all, file))
   }
 
   /** The kit that works now, or `null` if there is none. */

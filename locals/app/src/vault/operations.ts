@@ -206,6 +206,7 @@ export function viewOf(vault: Vault, row: Row): SeenOpen {
   const kit = vault.kit()
   const readOnly = vault.isReadOnly() || vault.isRemoved()
   const list = vault.list()
+  const unsealed = new Set(row.unsealed)
   const due = BigInt(Date.now() - DUE)
   const clock = vault.clock()
   const there = copyThere(vault, row)
@@ -229,7 +230,7 @@ export function viewOf(vault: Vault, row: Row): SeenOpen {
     trashDue: clock === 'fine'
       ? list.filter(({ inTrash }) => inTrash !== null && inTrash <= due).length
       : 0,
-    entries: entriesOf(vault, list, readOnly).map(entry => (entry.locked || entry.sealed.length) && row.unsealed?.includes(entry.id)
+    entries: entriesOf(vault, list, readOnly).map(entry => (entry.locked || entry.sealed.length) && unsealed.has(entry.id)
       ? { ...entry, unsealedHere: true }
       : entry),
     newAccess: row.oldAccess?.password

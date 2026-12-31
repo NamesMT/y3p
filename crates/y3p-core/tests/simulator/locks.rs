@@ -844,7 +844,7 @@ impl World {
             let entry = copy.raw.entries.get(&id);
             let has_plain = entry.is_some_and(|entry| secrets(entry).values().any(needs_seal));
             let mut env = self.machine(at.device);
-            let sealed = self.vault(at).seal_copy(&mut env, key, &copy.file);
+            let sealed = self.vault(at).seal_copy(&mut env, &[key], &copy.file);
             let sealed = sealed.unwrap();
             assert_eq!(sealed.is_some(), has_plain);
             let Some(file) = sealed else {
@@ -866,7 +866,7 @@ impl World {
                 (header.vault, header.device, header.sequence, header.slots)
             };
             assert!(of(&file) == of(&copy.file));
-            let again = self.vault(at).seal_copy(&mut env, key, &file);
+            let again = self.vault(at).seal_copy(&mut env, &[key], &file);
             assert!(again.unwrap().is_none());
             let (file, raw) = (file.into(), Rc::new(raw));
             self.devices[at.device].copies[number] = Earlier { file, raw, ..copy };

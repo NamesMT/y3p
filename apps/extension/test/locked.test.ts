@@ -6,7 +6,7 @@ import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { answer, closed, DIALOG, fill, goToSettings, hasTitle, inVersion, isOwner, nav, press, rest, setPassword, show, shows, text, unlockWith } from './daily-help'
 import { profileFolder } from './store-help'
-import { codeOf, create, openApp, PASSWORD, testWorker, vaultWorker } from './vault-help'
+import { codeOf, create, openApp, PASSWORD, vaultWorker } from './vault-help'
 
 // The extra lock of entries, in the popup and the full page as a person uses them. All secrets are invented.
 
@@ -776,7 +776,7 @@ it('says that a part has no lock after another device had not heard of it', asyn
       await page.send('Page.bringToFront')
       await expect.poll(() => page.eval(() => vaults.syncNow(1).then(({ type }) => type).catch(String)), { timeout: 15_000 }).toBe('synced')
     }
-    // A page that has the key already seals them too, as soon as another one has brought the lock.
+    // A page that has the key already seals them the next time that somebody gives it.
     const work = await addPassword(laptop, 1, 'Work')
     await sync(laptop)
     await sync(desktop)
@@ -785,31 +785,10 @@ it('says that a part has no lock after another device had not heard of it', asyn
     }), work, PASSWORD)
     await lockEntry(laptop, 1, work)
     await sync(laptop)
-    const second = await openApp(browsers[1]!)
-    await sync(second)
-    await expect.poll(() => viewOf(second, 1, work), { timeout: 15_000 }).toMatchObject({ locked: true })
-    await expect.poll(async () => (await viewOf(second, 1, work)).unsealedHere, { timeout: 15_000 }).toBeUndefined()
-
-    // If that fails, it tries once and not for ever.
-    const last = await addPassword(laptop, 1, 'Last')
-    await sync(laptop)
-    await sync(second)
-    const worker = await testWorker(second)
-    await worker.eval(() => workerModules.backups.damageRestore('history'))
-    for (const holder of [desktop, second]) {
-      await holder.eval((id, password) => vaults.openEntry(1, id, {
-        password: modules.toUtf8(password),
-      }), last, PASSWORD)
-    }
-    await lockEntry(laptop, 1, last)
-    await sync(laptop)
-    await sync(second)
-    await expect.poll(() => viewOf(second, 1, last), { timeout: 15_000 }).toMatchObject({ locked: true, unsealedHere: true })
-    const saves = () => second.eval(async () => ((await chrome.storage.local.get('mark-1'))['mark-1'] as { count: number }).count)
-    await new Promise(resolve => setTimeout(resolve, 2000))
-    const count = await saves()
-    await new Promise(resolve => setTimeout(resolve, 1500))
-    expect(await saves()).toBe(count)
+    await sync(desktop)
+    expect(await viewOf(desktop, 1, work)).toMatchObject({ locked: true, unsealedHere: true })
+    expect(await opened(desktop, 1, work)).toBe(FIRST)
+    await expect.poll(async () => (await viewOf(desktop, 1, work)).unsealedHere, { timeout: 15_000 }).toBeUndefined()
 
     // Chrome itself writes down each request that failed.
     for (const one of [laptop, desktop, page, other])

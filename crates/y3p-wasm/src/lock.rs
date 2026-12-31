@@ -18,12 +18,12 @@ pub struct Lock(Rc<y3p_core::Lock>);
 #[wasm_bindgen]
 impl Lock {
     pub fn entry(&self, id: &Uint8Array) -> Result<EntryLock> {
-        Ok(EntryLock(self.0.entry(EntryId(fixed(id)?))))
+        Ok(EntryLock(Rc::new(self.0.entry(EntryId(fixed(id)?)))))
     }
 }
 
 #[wasm_bindgen]
-pub struct EntryLock(pub(crate) y3p_core::EntryLock);
+pub struct EntryLock(pub(crate) Rc<y3p_core::EntryLock>);
 
 #[wasm_bindgen]
 impl EntryLock {
@@ -36,6 +36,23 @@ impl EntryLock {
     #[wasm_bindgen(js_name = openDraft, unchecked_return_type = "Bytes")]
     pub fn open_draft(&self, sealed: &Uint8Array) -> Result<JsValue> {
         Ok(output::bytes(&self.0.open_draft(&bytes(sealed)?)?))
+    }
+}
+
+/// Those of several entries of one vault.
+#[wasm_bindgen]
+#[derive(Default)]
+pub struct EntryLocks(Vec<Rc<y3p_core::EntryLock>>);
+
+#[wasm_bindgen]
+impl EntryLocks {
+    #[wasm_bindgen(constructor)]
+    pub fn new() -> EntryLocks {
+        Self::default()
+    }
+
+    pub fn add(&mut self, key: &EntryLock) {
+        self.0.push(Rc::clone(&key.0));
     }
 }
 
@@ -140,8 +157,9 @@ impl Vault {
     }
 
     #[wasm_bindgen(js_name = sealCopy, unchecked_return_type = "Bytes | null")]
-    pub fn seal_copy(&self, key: &EntryLock, file: &Uint8Array) -> Result<JsValue> {
-        let copy = self.0.seal_copy(&mut Host, &key.0, &local_file(file)?)?;
+    pub fn seal_copy(&self, keys: EntryLocks, file: &Uint8Array) -> Result<JsValue> {
+        let keys: Vec<_> = keys.0.iter().map(Rc::as_ref).collect();
+        let copy = self.0.seal_copy(&mut Host, &keys, &local_file(file)?)?;
         Ok(or_null(copy.as_deref().map(output::bytes)))
     }
 }

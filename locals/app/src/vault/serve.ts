@@ -226,8 +226,6 @@ interface Open {
   loaded: Loaded | null
   /** Of the extra lock. They stay when the vault is opened again. */
   keys: Keys
-  /** Entries of `unsealed` in the row for which that failed: only a key that is given again tries it again. */
-  failed: Set<string>
 }
 
 interface Loaded extends Omit<Found, 'row'> {
@@ -470,18 +468,12 @@ async function save<T>(number: number, change: (saving: Saving) => T | Promise<T
   return given
 }
 
-/** For what another device has locked, once a key is there. If it fails, the next time does it. */
+/** For what another device has locked, whenever a key is given. If it fails, the next time does it. */
 async function sealUnsealed(number: number): Promise<void> {
   try {
     const { vault, row } = await loaded(number)
-    const { failed } = openOf(number)
-    failed.forEach(id => row.unsealed?.includes(id) || failed.delete(id))
-    const ids = row.unsealed?.filter(id => entryKeyOf(vault, id) && !failed.has(id)) ?? []
-    if (!ids.length)
-      return
-    await save(number, sealLeft)
-    // Each save makes all pages look again. Without this, they would never stop.
-    openOf(number).loaded?.row.unsealed?.filter(id => ids.includes(id)).forEach(id => failed.add(id))
+    if (row.unsealed?.some(id => entryKeyOf(vault, id)))
+      await save(number, sealLeft)
   }
   catch {}
 }
@@ -632,11 +624,7 @@ async function isHere(store: Store, vault: string): Promise<number | null> {
 const calls = {
   // Only what is saved waits for other changes of the vault, never a storage.
   ...syncCalls(
-    number => change => inOrder([number], async () => {
-      const given = await save(number, change, true)
-      await sealUnsealed(number)
-      return given
-    }),
+    number => change => inOrder([number], () => save(number, change, true)),
     job => ask<boolean>({ need: 'upload', job }).catch(() => false),
   ),
 
@@ -684,17 +672,13 @@ const calls = {
   async look(number: number, id?: string): Promise<void> {
     await inOrder([number], async () => {
       const open = vaults.get(number)
-      const isKnown = id && open?.loaded?.isSure && open.loaded.row.save.id === id
+      if (id && open?.loaded?.isSure && open.loaded.row.save.id === id)
+        return
       try {
-        if (open) {
-          if (!isKnown)
-            await load(number)
-          // A form or page here can have the key of what another one has just brought.
-          await sealUnsealed(number)
-        }
-        else {
+        if (open)
+          await load(number)
+        else
           see(number, await find(number), null)
-        }
       }
       catch (error) {
         const code = codeOf(error)
@@ -999,7 +983,6 @@ const calls = {
       await inOrder([number], async () => {
         const lock = await openLock(number, given)
         openOf(number).keys.holdEntry(id, lock)
-        openOf(number).failed.clear()
         await sealUnsealed(number)
       })
     }
@@ -1018,7 +1001,6 @@ const calls = {
       await inOrder([number], async () => {
         const lock = await openLock(number, given)
         openOf(number).keys.holdAll(lock)
-        openOf(number).failed.clear()
         await sealUnsealed(number)
       })
     }
@@ -1142,7 +1124,6 @@ const calls = {
         key,
         loaded: null,
         keys: new Keys(),
-        failed: new Set(),
       })
       try {
         await load(number)

@@ -605,10 +605,11 @@ describe('the file', () => {
   const DATA = toUtf8('invented contents')
   afterEach(() => void vi.unstubAllGlobals())
 
-  function make({ picked = 'export.json', fails = false, reads = DATA }: { picked?: string | null, fails?: boolean, reads?: Uint8Array } = {}) {
+  function make({ picked = 'export.json', fails, reads = DATA }: { picked?: string | null, fails?: 'plainParts' | 'plainFile', reads?: Uint8Array } = {}) {
     const steps: string[] = []
     vi.stubGlobal('window', {
       showSaveFilePicker: async () => {
+        steps.push('pick')
         if (picked === null)
           throw new DOMException('Cancelled', 'AbortError')
         return {
@@ -630,8 +631,8 @@ describe('the file', () => {
         ],
       },
       doubtExport: async () => void steps.push('doubt'),
-      run: async () => {
-        if (fails)
+      run: async (_number: number, name: string) => {
+        if (name === fails)
           throw new VaultError('NotOpen')
         return DATA
       },
@@ -645,7 +646,7 @@ describe('the file', () => {
   it('is saved only after it was read back', async () => {
     const { steps, run } = make()
     expect(await run()).toEqual({ state: 'saved', file: 'export.json' })
-    expect(steps).toEqual(['write'])
+    expect(steps).toEqual(['pick', 'write'])
     await expect(make({
       reads: toUtf8('invented'),
     }).run()).rejects.toMatchObject({ code: 'ReadBack' })
@@ -654,17 +655,23 @@ describe('the file', () => {
   it('is nothing if the user cancels', async () => {
     const { steps, run } = make({ picked: null })
     expect(await run()).toBe(null)
-    expect(steps).toEqual([])
+    expect(steps).toEqual(['pick'])
   })
 
   it('was not written if the vault locks, because Chrome has emptied what was there', async () => {
-    await expect(make({ fails: true }).run()).rejects.toMatchObject({ code: 'WriteBackup' })
+    await expect(make({ fails: 'plainFile' }).run()).rejects.toMatchObject({ code: 'WriteBackup' })
+  })
+
+  it('picks no file, which Chrome would empty, if the vault or the key is gone before', async () => {
+    const { steps, run } = make({ fails: 'plainParts' })
+    await expect(run()).rejects.toMatchObject({ code: 'NotOpen' })
+    expect(steps).toEqual([])
   })
 
   it('makes an earlier backup doubtful if it takes its place', async () => {
     const { steps, run } = make({ picked: 'y3p-2026-12-01-0900-7M2K.y3p' })
     await run()
-    expect(steps).toEqual(['doubt', 'write'])
+    expect(steps).toEqual(['pick', 'doubt', 'write'])
   })
 })
 

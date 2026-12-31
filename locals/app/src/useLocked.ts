@@ -148,8 +148,11 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
   const find = (number: number, entry: string) => vaults.entries(number).value.find(({ id }) => id === entry)
   const nameIn = (number: number, entry: string) => find(number, entry)?.name ?? ''
 
-  /** Resolves when the key is there. `use` runs before that, while the question still stands. It ends if its `owner` lets go. */
-  async function ask(about: About, key: Key, { owner, use }: { owner?: object, use?: () => Promise<void> } = {}): Promise<void> {
+  /**
+   * Resolves when the key is there. `use` runs before that, while the question still stands. It ends if its `owner` lets go.
+   * `made`: nothing is asked, only said.
+   */
+  async function ask(about: About, key: Key, { owner, use, made }: { owner?: object, use?: () => Promise<void>, made?: Unsealed } = {}): Promise<void> {
     end()
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     const { number } = about
@@ -181,11 +184,12 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
 
     const view = vaults.views.value.find(vault => vault.number === number)
     // Before the click that needs it: nothing may be waited for then.
-    const found = number !== null && view?.hasPasskey && hasPasskeys()
+    const found = !made && number !== null && view?.hasPasskey && hasPasskeys()
       ? await vaults.passkey(number).catch(() => null)
       : null
     if (asked === mine) {
       passkey = found
+      result.value = made ?? null
       question.value = {
         vaultName: view
           ? vaultName(view)
@@ -405,8 +409,11 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
       const name = nameIn(number, entry)
       try {
         const unsealed = await this.withKey(number, { entry }, () => vaults.run(number, 'lockEntry', entry))
-        toastOf(vaults, [number], addedText(name))
-        this.tell(number, entry, unsealed)
+        // `done` says it otherwise.
+        if (unsealed.unsealedCopies)
+          this.tell(number, entry, unsealed)
+        else
+          toastOf(vaults, [number], addedText(name))
       }
       catch (error) {
         const code = codeOf(error)
@@ -453,8 +460,7 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
         number,
         open: () => Promise.reject(new VaultError('Unknown')),
         close: () => Promise.resolve(),
-      }).catch(() => {})
-      result.value = unsealed
+      }, { made: unsealed }).catch(() => {})
     },
 
     async deleteCopies(): Promise<void> {

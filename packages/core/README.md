@@ -67,7 +67,7 @@ finally {
 
 - `openLock` takes the master password or the kit, and `openLockWithPasskey` what a passkey gives. The key of the open vault is never enough. `core.openLock` is for a backup whose vault is not open.
 - `EntrySummary.sealed` says which secrets in use need the key. Ask for the credential by that, never by `locked` alone.
-- After `lockEntry`, call `vault.sealCopy` for every earlier copy that you keep, and seal the drafts of the entry with `key.sealDraft`. Tell the user that backups, storage and other devices can still have the secrets without the extra lock.
+- After `lockEntry`, call `vault.sealCopy` with its key for every earlier copy that you keep, or with those of several entries at once, and seal the drafts of the entry with `key.sealDraft`. Tell the user that backups, storage and other devices can still have the secrets without the extra lock.
 - `partlyLocked` says that another device brought a secret that has no lock yet. The next `lockEntry` or `editLocked` locks it too.
 - `compare`, `bringBack` and `copyTo` look into two vaults, or two copies of one, and take the keys of both as `Locks`.
 

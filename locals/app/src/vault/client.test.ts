@@ -8,7 +8,7 @@ import { openVaults } from './client'
 // The page's side of a vault, with a worker that only answers.
 
 const calls: Asked[] = []
-/** What the worker answers to `openEntry` and `openAll` */
+/** What the worker answers to `openEntry`, `openAll` and `run` */
 let refuses: VaultErrorCode | null
 /** The keys of the worker that the page has now */
 let workers = 0
@@ -34,7 +34,7 @@ class FakeWorker {
         copied: 0,
       },
     }
-    const said: Said = refuses && (name === 'openEntry' || name === 'openAll')
+    const said: Said = refuses && ['openEntry', 'openAll', 'run'].includes(name)
       ? { type: 'error', id, code: refuses }
       : { type: 'answer', id, result: results[name] }
     queueMicrotask(() => this.onmessage?.({ data: said, ports: [] }))
@@ -135,4 +135,15 @@ it('copies to a new vault in the worker that has the key, and otherwise in one o
   expect(await copy()).toBe(0)
   await vaults.closeAll(number)
   expect(await copy()).toBe(1)
+})
+
+it('forgets that it has the key for all entries when the core stopped', async () => {
+  const { vaults, number } = await page()
+  await vaults.openAll(number, typed())
+  refuses = 'NotFound'
+  await expect(vaults.run(number, 'versions', 'aa')).rejects.toThrow('NotFound')
+  expect(vaults.holdsAll(number)).toBe(true)
+  refuses = 'CoreStopped'
+  await expect(vaults.run(number, 'versions', 'aa')).rejects.toThrow('CoreStopped')
+  expect(vaults.holdsAll(number)).toBe(false)
 })

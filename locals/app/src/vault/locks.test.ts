@@ -688,6 +688,26 @@ describe('a form', () => {
   })
 })
 
+it.each([
+  {
+    copied: ['copied pineapple'],
+  },
+  { secretCopied: true },
+])('a draft from before a sync brought the lock needs the key for what was copied: %o', async (changes) => {
+  const id = await add('password', text('password', 'first pineapple'))
+  await put({
+    ...await start(id),
+    changes,
+  })
+  // As a merge does it, which cannot seal the draft
+  const before = structuredClone(kept.get('a')!)
+  await lockIt(id)
+  kept.set('a', before)
+  expect(await codeWith(() => opened('a'))).toBe('Locked')
+  openEntry(id)
+  expect((await opened('a')).changes).toEqual(changes)
+})
+
 describe('a form of an entry whose lock was taken off', () => {
   async function unlocked(kind: 'password' | 'code' = 'password'): Promise<string> {
     const id = await locked(kind)
@@ -1022,6 +1042,12 @@ describe('putting the lock on', () => {
     it('remembers an entry of which an earlier copy has a secret', async () => {
       copies.set('plain', plain)
       expect(await unsealed()).toEqual([id])
+    })
+
+    it('remembers all of them if an earlier copy only takes a new password and does not open', async () => {
+      copies.set('strange', forge(plain, made.key, 1, all => all.fill(0xFF, 4, 5)))
+      expect(await unsealed()).toEqual([id])
+      expect(copies.has('strange')).toBe(true)
     })
 
     it('remembers an entry with a draft from before the lock', async () => {

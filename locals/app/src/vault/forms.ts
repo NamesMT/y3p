@@ -154,9 +154,10 @@ function open<T>(vault: Vault, device: Uint8Array, sealed: Uint8Array): T {
   return readJson(vault.openLocal(device, 'draft', sealed))
 }
 
+const isSecret = ([name, value]: [string, unknown]): boolean => value !== undefined && [...LOCKED, 'copied', 'secretCopied'].includes(name)
+
 /** Takes the secrets out, sealed with the key of the entry. `Locked` if there are any, and no key. */
 function hide<T extends object>(vault: Vault, entry: string, value: T): [rest: T, sealed?: string] {
-  const isSecret = ([name, value]: [string, unknown]) => value !== undefined && [...LOCKED, 'copied', 'secretCopied'].includes(name)
   const all = Object.entries(value)
   const secrets = all.filter(isSecret)
   if (!secrets.length)
@@ -261,8 +262,8 @@ function openDraft(vault: Vault, draft: Draft): Kept {
   }
 }
 
-/** `null` for one that is damaged. */
-function readable<T>(read: () => T): T | null {
+/** `null` for one that is damaged, or that only a newer version can read. */
+export function readable<T>(read: () => T): T | null {
   try {
     return read()
   }
@@ -587,6 +588,10 @@ export const drafts = {
       throw new VaultError('NoDraft')
     const { entry, kind, changes, start, isLocked: wasLocked } = openDraft(vault, found)
     const saved = findEntry(vault, entry)
+    const hasLock = wasLocked || (!!saved && isLocked(saved))
+    // It can be from before a sync brought the lock.
+    if (hasLock && Object.entries(changes).some(isSecret))
+      neededKey(vault, entry!)
     const now = saved
       ? valuesOf(vault, saved)
       : start
@@ -602,7 +607,7 @@ export const drafts = {
       start: entry === null
         ? null
         : sealStart(vault, entry, {
-            isLocked: wasLocked || (!!saved && isLocked(saved)),
+            isLocked: hasLock,
             values: {
               ...now,
               ...then,

@@ -296,3 +296,27 @@ it('locks an entry, and says what still has no lock', async () => {
   expect(locked.question.value).toBeNull()
   expect(toasts).toEqual(['added Bank', 'removed Bank'])
 })
+
+it('says once that the rest got the lock, and at once if a copy still lacks it', async () => {
+  const { locked, vaults, views } = setUp()
+  views.value.forEach(view => view.hasPasskey = true)
+  const passkey = vi.spyOn(vaults, 'passkey')
+  vaults.run.mockResolvedValueOnce({ unsealedCopies: 0, copies: [] })
+  await locked.lockRest(1, 'aa')
+  expect(toasts).toEqual(['added Bank'])
+  expect(locked.question.value).toBeNull()
+
+  toasts.length = 0
+  const unsealed = {
+    unsealedCopies: 1,
+    copies: ['a'],
+  }
+  vaults.run.mockResolvedValueOnce(unsealed)
+  await locked.lockRest(1, 'aa')
+  expect(locked.question.value).toMatchObject({ type: 'lock', name: 'Bank' })
+  expect(locked.result.value).toEqual(unsealed)
+  expect(toasts).toEqual([])
+  locked.done()
+  expect(toasts).toEqual(['added Bank'])
+  expect(passkey).not.toHaveBeenCalled()
+})
