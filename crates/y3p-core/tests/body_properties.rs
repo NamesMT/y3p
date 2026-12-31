@@ -24,7 +24,7 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 /// A password slot, and a recovery slot of this many bytes.
 fn slots(recovery: u32) -> Vec<u8> {
     let mut bytes = Vec::new();
-    for (kind, length) in [(1, 153), (2, recovery)] {
+    for (kind, length) in [(1, 185), (2, recovery)] {
         bytes.push(kind);
         bytes.extend([0; 16]);
         bytes.extend(1_u64.to_be_bytes());
@@ -111,7 +111,7 @@ proptest! {
 
     #[test]
     fn digest_is_that_of_the_spec(mut body in body(), other_notes in notes(), kit in any::<bool>()) {
-        let slots = slots(if kit { 136 } else { 0 });
+        let slots = slots(if kit { 168 } else { 0 });
         let digest = |body: &Pairs| -> Result<[u8; 32], Error> {
             let (shared, _) = decode_body(&encoded(body), 1, OWN)?;
             content_digest(&shared, &Slots::from_bytes(&slots)?)

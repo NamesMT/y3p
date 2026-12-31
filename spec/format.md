@@ -1,6 +1,6 @@
 # Vault format
 
-> **Format version `0x0001`.** [README.md](README.md) says how it can change.
+> **Format version `0x0002`.** [README.md](README.md) says how it can change.
 
 ## 1. Basic values
 
@@ -50,6 +50,7 @@
 | Key | Bytes | Where it is |
 |---|---|---|
 | **Vault key** | 32, random | Encrypts every file of the vault. Stored only in wrapped (encrypted) form in slots |
+| **Lock key** | 32, random | Encrypts the secrets of locked entries once more (lock.md). Wrapped together with the vault key, and never held by an open vault |
 | **Secret key** | 16, calculated from the vault key | Needed with the master password. On each device, in a strict kit and in pairing codes. Not in vault files |
 | **Recovery code** | 16, random | Opens the vault alone. Only in a normal kit, never stored |
 
@@ -66,7 +67,7 @@ So whoever has the vault key also has the secret key, and the secret key says no
 | Offset | Bytes | Field |
 |---|---|---|
 | 0 | 4 | Magic: ASCII `Y3PV` = `59335056` |
-| 4 | 2 | Format version: `0001` |
+| 4 | 2 | Format version: `0002` |
 | 6 | 1 | Object type: 1 = vault file |
 | 7 | 16 | Vault id |
 | 23 | 8 | Device id |
@@ -98,7 +99,7 @@ The sequence is 8 bytes in `info`.
 
 ## 4. Slots
 
-A **slot** holds the vault key, wrapped with one way of unlocking. The **slots bytes** are the `n` bytes above, without their length. The **slots fingerprint** is SHA-256 of the slots bytes.
+A **slot** holds the vault key and the lock key, wrapped with one way of unlocking. The **slots bytes** are the `n` bytes above, without their length. The **slots fingerprint** is SHA-256 of the slots bytes.
 
 | Bytes | Field |
 |---|---|
@@ -113,7 +114,7 @@ A **slot** holds the vault key, wrapped with one way of unlocking. The **slots b
 - Every file has exactly one slot of type 1 and exactly one of type 2, both with slot id 16 zero bytes.
 - Every other type, including 0, is unknown. Its slot id and contents can be anything. Unknown slots are kept, merged and written again unchanged. A removed slot of a later type stays, with empty contents.
 
-**Type 1, password: 153 bytes.**
+**Type 1, password: 185 bytes.**
 
 | Bytes | Field |
 |---|---|
@@ -121,18 +122,18 @@ A **slot** holds the vault key, wrapped with one way of unlocking. The **slots b
 | 16 | Hash salt, random |
 | 32 | Slot salt, random |
 | 24 | Nonce, random |
-| 48 | Wrapped key |
+| 80 | Wrapped keys |
 | 32 | Check |
 
 If the contents are empty, or their first byte is not 1 or 2, it is a **password slot of a later version**. This version never makes one. It keeps, merges and writes it like an unknown slot, whatever its length, but its slot id is 16 zero bytes like that of any other of type 1. An empty one means that no master password opens this vault.
 
-**Type 2, recovery: 136 bytes, or 0 bytes.** Empty means that no recovery code opens this vault. That is the case with a strict kit, or without any kit.
+**Type 2, recovery: 168 bytes, or 0 bytes.** Empty means that no recovery code opens this vault. That is the case with a strict kit, or without any kit.
 
 | Bytes | Field |
 |---|---|
 | 32 | Slot salt, random |
 | 24 | Nonce, random |
-| 48 | Wrapped key |
+| 80 | Wrapped keys |
 | 32 | Check |
 
 ```text
@@ -148,9 +149,9 @@ recovery slot:
   check = expand(root, P"recovery/check" || vault id)
 
 both:
-  aad         = format version (2) || slot type (1) || slot id (16) || vault id (16)
-                || stamp tick (8) || stamp device id (8) || setting (1)            52 bytes
-  wrapped key = seal(wrap, nonce, aad, vault key)
+  aad          = format version (2) || slot type (1) || slot id (16) || vault id (16)
+                 || stamp tick (8) || stamp device id (8) || setting (1)            52 bytes
+  wrapped keys = seal(wrap, nonce, aad, vault key || lock key)
 ```
 
 The setting byte in `aad` is 0 for a recovery slot. Creating or replacing a slot gives it a new stamp, new salts and a new nonce. Sealing a file copies the bytes of all other slots, including their stamps.
@@ -159,7 +160,7 @@ The setting byte in `aad` is 0 for a recovery slot. Creating or replacing a slot
 
 1. Password slot of a later version: `NeedsNewerVersion`. Nothing is hashed. Recovery slot with empty contents: `WrongCredential`.
 2. Calculate `check` and compare it with the stored one in constant time. Different: `WrongCredential`.
-3. Open the wrapped key. Failure: `Damaged`. The credential was right, but the slot was changed.
+3. Open the wrapped keys. Failure: `Damaged`. The credential was right, but the slot was changed.
 
 **Limits.** They count whole slots, including their 37 bytes before the contents.
 
@@ -207,7 +208,7 @@ Everything is hostile until step 13 succeeds. Declared lengths are checked befor
 | 1 | The file is at most 16 MiB | `TooLarge` |
 | 2 | The first 4 bytes are `Y3PV`. If the file is shorter, compare the bytes it has | `UnknownFormat` |
 | 3 | At least 6 bytes | `Damaged` |
-| 4 | Format version is `0001` | `UnknownFormat` |
+| 4 | Format version is `0002` | `UnknownFormat` |
 | 5 | At least 7 bytes | `Damaged` |
 | 6 | Object type is 1 | `NeedsNewerVersion` |
 | 7 | At least 101 bytes. Sequence and minimum reader version are not 0 | `Damaged` |
@@ -357,7 +358,7 @@ The **current kit** is the item in field 3 whose key matches the current recover
 |---|---|---|
 | 1 name | single | text |
 | 2 added | single | date |
-| 3 newest format version it can read | single | 0 to 65,535. This version writes 1 |
+| 3 newest format version it can read | single | 0 to 65,535. This version writes 2 |
 | 4 removed | mark | `[sequence, short fingerprint bytes(8), date]`: the newest known file of the device (merging.md, section 6), and when it was removed. Sequence 0 and 8 zero bytes if there is none. Sequence 0 is valid only with 8 zero bytes |
 
 **Entry record** (entry key 3)
@@ -368,12 +369,15 @@ The **current kit** is the item in field 3 whose key matches the current recover
 | 2 account | single | text or null | 1, 2, 3 |
 | 3 icon | single | text or null | 1, 2, 3 |
 | 4 icon hue | single | 0 to 359, or null | 1, 2, 3 |
-| 5 notes | history | text | 1, 2, 3 |
-| 6 one-time code | history | `[secret bytes, algorithm, digits, period]` | 1, and 2 (below) |
-| 7 password | history | text | 2 |
-| 8 token | history | text | 3 |
+| 5 notes | history | text, or sealed | 1, 2, 3 |
+| 6 one-time code | history | `[secret bytes, algorithm, digits, period]`, or sealed | 1, and 2 (below) |
+| 7 password | history | text, or sealed | 2 |
+| 8 token | history | text, or sealed | 3 |
 | 9 token expiry | single | day, or null | 3 |
 | 10 websites | items | key: address, text, see "Website addresses" below. Value: 0 this address only, 1 and subdomains | 1, 2 |
+| 16 locked | single | 0 or 1, see lock.md, section 4 | 1, 2, 3 |
+
+A **sealed** value is a byte string of 104 bytes or more whose length minus 40 is a multiple of 64 (lock.md, section 3).
 
 One-time code: the secret is 1 to 128 bytes. Algorithm 1 is SHA-1, 2 SHA-256, 3 SHA-512. Digits are 6 to 8. The period is 1 to 300 seconds.
 
@@ -528,6 +532,7 @@ A new vault with one code entry, made at 1798761600000 ms (2027-01-01 00:00 UTC)
 | Vault id | `000102…0f` (16 bytes) |
 | Device id | `a1a2a3a4a5a6a7a8` |
 | Vault key | `202122…3f` (32 bytes) |
+| Lock key | `404142…5f` (32 bytes) |
 | Secret key | `c8d83d248ca2ef3f927e81fdb9890780`, calculated from the vault key and vault id |
 | Recovery code | `505152…5f` (16 bytes) |
 | Master password | `horse-battery` |
@@ -538,57 +543,61 @@ A new vault with one code entry, made at 1798761600000 ms (2027-01-01 00:00 UTC)
 **Password slot**
 
 ```text
-Argon2id     bfad7d75feb48ad2354e90a30150fe32e18d03cd53a8fda345fd500d11fe9535
-root         97274d4793d68e230846537656898708b6f06863031bcd3bb5aa6bb73c6135e9
-wrap         2646af7ac6b88a510d03e6a54be79e78a2c791b9fe7cdd2eca8e2b383bb45db5
-check        944e9849b92967dbcc0a732618871e3bf86c39b3ee4dcb28ba48269b145766f4
-aad          00010100000000000000000000000000000000000102030405060708090a0b0c0d0e0f01a2ce8bd4000001a1a2a3a4a5a6a7a801
-wrapped key  0eebe73fc0716de257bd3edf97f425dec9e5114aafd27f08531b9d990055f0aa4ad1c1d1f0466605bd55630bedebbaa0
+Argon2id      bfad7d75feb48ad2354e90a30150fe32e18d03cd53a8fda345fd500d11fe9535
+root          97274d4793d68e230846537656898708b6f06863031bcd3bb5aa6bb73c6135e9
+wrap          2646af7ac6b88a510d03e6a54be79e78a2c791b9fe7cdd2eca8e2b383bb45db5
+check         944e9849b92967dbcc0a732618871e3bf86c39b3ee4dcb28ba48269b145766f4
+aad           00020100000000000000000000000000000000000102030405060708090a0b0c0d0e0f01a2ce8bd4000001a1a2a3a4a5a6a7a801
+wrapped keys  0eebe73fc0716de257bd3edf97f425dec9e5114aafd27f08531b9d990055f0aa
+              d83c66e488997dd11b0d3000737db2b79e6a8d53bd66f178739f4becaf34d95f
+              b44382e23f30e602fdf51d6352d733d4
 ```
 
-The whole slot, 190 bytes:
+The whole slot, 222 bytes:
 
 ```text
 010000000000000000000000000000000001a2ce8bd4000001a1a2a3a4a5a6a7
-a80000009901606162636465666768696a6b6c6d6e6f70717273747576777879
+a8000000b901606162636465666768696a6b6c6d6e6f70717273747576777879
 7a7b7c7d7e7f808182838485868788898a8b8c8d8e8f90919293949596979899
 9a9b9c9d9e9fa0a1a2a3a4a5a6a70eebe73fc0716de257bd3edf97f425dec9e5
-114aafd27f08531b9d990055f0aa4ad1c1d1f0466605bd55630bedebbaa0944e
+114aafd27f08531b9d990055f0aad83c66e488997dd11b0d3000737db2b79e6a
+8d53bd66f178739f4becaf34d95fb44382e23f30e602fdf51d6352d733d4944e
 9849b92967dbcc0a732618871e3bf86c39b3ee4dcb28ba48269b145766f4
 ```
 
-**Recovery slot**, 173 bytes:
+**Recovery slot**, 205 bytes:
 
 ```text
 020000000000000000000000000000000001a2ce8bd4000002a1a2a3a4a5a6a7
-a800000088b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9ca
+a8000000a8b0b1b2b3b4b5b6b7b8b9babbbcbdbebfc0c1c2c3c4c5c6c7c8c9ca
 cbcccdcecfd0d1d2d3d4d5d6d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e76d4fe3
-165f67cb9f88356f451b6666fcab9187bd1d5a4466ced17731bcf32ae3fac940
-c17a4f2e15169f3797492609cfe72028655a74dcbbe2d7fec511d2952fd7ca72
+165f67cb9f88356f451b6666fcab9187bd1d5a4466ced17731bcf32ae3394cc1
+39ed981406233c5ccbed2aa06010d6b2fec925b41e5ff43e9f407d99c185d113
+6b365c88f8ff3fb5e4913fd620e72028655a74dcbbe2d7fec511d2952fd7ca72
 322fbf8bbd298db0bf34b3d2d3
 ```
 
-The slots are 363 bytes together, and the slots fingerprint is `78d6430e2aecff5d353e4baaf7e8c7bf113ee59a5a06b1012fe7c325376022d2`.
+The slots are 427 bytes together, and the slots fingerprint is `5cb7a0ce995a4508983ddd1b9759b8bb4d0e2aaaaf70d9daa8fae651ce94444d`.
 
 **First 101 bytes of the file**
 
 ```text
-59335056000101000102030405060708090a0b0c0d0e0fa1a2a3a4a5a6a7a800
+59335056000201000102030405060708090a0b0c0d0e0fa1a2a3a4a5a6a7a800
 000000000000010001c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6
 d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6
-f70000016b
+f7000001ab
 ```
 
 **CBOR of the body**, 356 bytes. Names: vault "Home", device "Laptop", entry "Example" with id `f0f1f2…ff`, SHA-1, 6 digits, 30 seconds, and the 20-byte secret `12345678901234567890` in ASCII. The kit has the id `7K3Q`.
 
 ```text
 a501a2018300821b01a2ce8bd400000048a1a2a3a4a5a6a7a864486f6d650382
-03818358209344ad638f325f9cf641f1fa8fc1d7f666ae0e83d722aa63879874
-7625946814821b01a2ce8bd400000348a1a2a3a4a5a6a7a88364374b3351011b
+03818358202e768b94f6ada7e26aaa21c17facae794dba168086b9e565414f67
+229befdf50821b01a2ce8bd400000348a1a2a3a4a5a6a7a88364374b3351011b
 000001a2ce8bd40002818248a1a2a3a4a5a6a7a8a3018300821b01a2ce8bd400
 000448a1a2a3a4a5a6a7a8664c6170746f70028300821b01a2ce8bd400000548
 a1a2a3a4a5a6a7a81b000001a2ce8bd400038300821b01a2ce8bd400000648a1
-a2a3a4a5a6a7a80103818250f0f1f2f3f4f5f6f7f8f9fafbfcfdfeffa3010102
+a2a3a4a5a6a7a80203818250f0f1f2f3f4f5f6f7f8f9fafbfcfdfeffa3010102
 818248a1a2a3a4a5a6a7a81b01a2ce8bd400000803a2018300821b01a2ce8bd4
 00000748a1a2a3a4a5a6a7a8674578616d706c65068301808183821b01a2ce8b
 d400000848a1a2a3a4a5a6a7a884543132333435363738393031323334353637
@@ -600,8 +609,8 @@ The same body in readable form, with `T` for the first tick and `A` for the devi
 
 ```text
 {1: {1: [0, [T, A], "Home"],
-     3: [3, [[h'9344ad638f325f9cf641f1fa8fc1d7f666ae0e83d722aa638798747625946814', [T+3, A], ["7K3Q", 1, 1798761600000]]]]},
- 2: [[A, {1: [0, [T+4, A], "Laptop"], 2: [0, [T+5, A], 1798761600000], 3: [0, [T+6, A], 1]}]],
+     3: [3, [[h'2e768b94f6ada7e26aaa21c17facae794dba168086b9e565414f67229befdf50', [T+3, A], ["7K3Q", 1, 1798761600000]]]]},
+ 2: [[A, {1: [0, [T+4, A], "Laptop"], 2: [0, [T+5, A], 1798761600000], 3: [0, [T+6, A], 2]}]],
  3: [[h'f0f1f2…ff', {1: 1,
                      2: [[A, T+8]],
                      3: {1: [0, [T+7, A], "Example"],
@@ -617,11 +626,11 @@ info              7933702f312f66696c65000102030405060708090a0b0c0d0e0fa1a2a3a4a5
 body key          9d48a07f73f485786ba115d20b3f6925c60eec5ceeff982de46b1534b43a6740
 plain body        00000164, the 356 bytes above, 32408 zero bytes
 encrypted, start  05957d8491a35d1586eeb7b6e4425c57d68679da5b202c76c32cc23bfe4cd289
-tag               5f23999917fee2332437d3bc94ce6fc2
+tag               71ebc74133aa51effa8a67e8c726e7c5
 ```
 
 | Result | Value |
 |---|---|
-| File length | 33248 bytes |
-| Fingerprint | `a264cd2d7f89a4538f1f2f775dcd0b6c3e9de7caebbd9cffd17ed65fddbb300c` |
-| Content digest | `1233a82abe885e38a2e40880081ea041306de6522a3c16716801d46fba67a95b` (over 330 bytes of CBOR and 363 bytes of slots) |
+| File length | 33312 bytes |
+| Fingerprint | `921ee3272c0e8c81fcbce64f07eb8de31ae205ecddedbcc812288a2589a37366` |
+| Content digest | `ecc38c17dc5666ca3bb5579c16c4dbaccc11d3401fdb0b23796f7f2e439d1b51` (over 330 bytes of CBOR and 427 bytes of slots) |

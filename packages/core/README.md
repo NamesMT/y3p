@@ -47,16 +47,40 @@ vault.confirmSaved(saved)
 
 [`spec/merging.md`](../../spec/merging.md) says what a client has to do to sync: rounds in section 7, questions in section 8, uploads in section 9 and new devices in section 10. The end of section 6 is about adding the entries of another app, section 12 about comparing with a backup or another copy, bringing values back, and what a backup lacks, and section 13 about copying entries to another vault.
 
+## Locked entries
+
+The user can put an extra lock on an entry. Its secrets are then encrypted once more, with a key that an open vault does not have: [`spec/lock.md`](../../spec/lock.md). A call that needs this key gives `Locked`, and has a counterpart that takes it.
+
+```ts
+// For one action, after the user has typed the master password
+const lock = vault.openLock({ credential })
+const key = lock.entry(id)
+lock.wipe()
+try {
+  vault.lockEntry(key)
+  show(vault.revealLocked(key, 'password'))
+}
+finally {
+  key.wipe()
+}
+```
+
+- `openLock` takes the master password or the kit, and `openLockWithPasskey` what a passkey gives. The key of the open vault is never enough. `core.openLock` is for a backup whose vault is not open.
+- `EntrySummary.sealed` says which secrets in use need the key. Ask for the credential by that, never by `locked` alone.
+- After `lockEntry`, call `vault.sealCopy` for every earlier copy that you keep, and seal the drafts of the entry with `key.sealDraft`. Tell the user that backups, storage and other devices can still have the secrets without the extra lock.
+- `partlyLocked` says that another device brought a secret that has no lock yet. The next `lockEntry` or `editLocked` locks it too.
+- `compare`, `bringBack` and `copyTo` look into two vaults, or two copies of one, and take the keys of both as `Locks`.
+
 ## Secrets
 
-The core wipes keys, passwords and contents from its own memory: after a call what that call needed, and with `vault.lock()` everything of that vault. Only a pairing code that was read belongs to no vault: joining uses it up, and otherwise `pairing.wipe()` wipes it. Another copy of a vault is wiped earlier with `copy.wipe()`. Memory of JavaScript is different:
+The core wipes keys, passwords and contents from its own memory: after a call what that call needed, and with `vault.lock()` everything of that vault. Only a pairing code that was read belongs to no vault: joining uses it up, and otherwise `pairing.wipe()` wipes it. Another copy of a vault is wiped earlier with `copy.wipe()`. **The keys of locked entries, `Lock` and `EntryLock`, are not wiped by `vault.lock()`:** call their `wipe()` when the action is over, also after an error. Memory of JavaScript is different:
 
 - **JavaScript cannot wipe a string.** It stays in memory until the browser gets around to reusing that memory. So this package takes passwords, codes and secrets as bytes. Wipe them after the call with `bytes.fill(0)`.
 - Make these bytes with `toUtf8`, not with `TextEncoder`: that silently turns broken text into another password.
 - What people read has to be a string: `reveal`, `code`, `list`, recovery kits, codes for other devices, and the login of a `Storage`. Ask for it only when it is shown, and do not keep it. `core.drawKit` gives the QR code of a kit as bytes: wipe those too.
 - After a new password or kit, also one from another device, the earlier copies that you keep still open with the old one, until you write them again with `vault.rewriteCopy`.
 - Keys leave the core only as `vault.sessionKey()`, for `chrome.storage.session`, and as the secret key that the device saves beside the vault: `vault.secretKey()`, or `secretKey` when a device joins or restores. It is calculated from the vault key and is in no vault file.
-- `vault.sealForPasskey()` gives the key of the vault encrypted with the secret of a passkey, to save on this device, and `core.openWithPasskey()` opens that.
+- `vault.sealForPasskey()` gives the key of the vault and that of its locked entries, each encrypted with another secret of a passkey, to save on this device. `core.openWithPasskey()` opens the first, and `vault.openLockWithPasskey()` the second. Ask the passkey for the second secret only when the user opens a locked entry.
 
 ## Errors
 

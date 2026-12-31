@@ -141,7 +141,7 @@ export function openFile(file: Uint8Array, credential: Credential | { vaultKey: 
     const type = 'password' in credential
       ? PASSWORD_SLOT
       : RECOVERY_SLOT
-    vaultKey = openSlot(header.vaultId, header.slotList.find(slot => slot.type === type)!, credential)
+    vaultKey = openSlot(header.vaultId, header.slotList.find(slot => slot.type === type)!, credential).vaultKey
   }
   return {
     header,

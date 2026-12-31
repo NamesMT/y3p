@@ -121,7 +121,7 @@ export function findKey(vaultId: Uint8Array, files: StoredFile[], credential: Ke
     try {
       vaultKey = 'vaultKey' in credential
         ? credential.vaultKey
-        : openSlot(vaultId, group[0]!.slot, credential)
+        : openSlot(vaultId, group[0]!.slot, credential).vaultKey
     }
     catch (error) {
       if (!isError(error))
@@ -227,7 +227,7 @@ function create(vaultId: Uint8Array, { vaultKey, opened }: FoundKey, files: Stor
     check(!isLaterPassword(slot), 'NeedsNewerVersion')
     let mergedKey: Uint8Array
     try {
-      mergedKey = openSlot(vaultId, slot, credential)
+      mergedKey = openSlot(vaultId, slot, credential).vaultKey
     }
     catch (error) {
       if (!isError(error))

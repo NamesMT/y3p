@@ -12,6 +12,7 @@ use crate::cbor::{Value, bytes, compare, decode, encode, encode_parts, items};
 use crate::codes::is_kit_id;
 use crate::crypto::{LABEL_PREFIX, clear_stack_after};
 use crate::limits::{MAX_KNOWN_UPLOADS, MAX_OTP_SECRET_BYTES, MAX_OWN_UPLOADS, MAX_TICK};
+use crate::lock::{LOCKED, can_be_sealed};
 use crate::shared::is_erased;
 use crate::{DeviceId, Entry, EntryId, Error, Field, Record, Seen, Shared, Slots, Stamp};
 
@@ -486,11 +487,15 @@ impl Table {
             (Self::Entry, 1..=4 | 9, Field::Single(_, value)) => is_entry_value(number, value),
             (Self::Entry, 5..=8, Field::History(history)) => {
                 let mut versions = history.versions.values();
-                versions.all(|version| is_entry_value(number, &version.value))
+                versions.all(|version| {
+                    can_be_sealed(&version.value) || is_entry_value(number, &version.value)
+                })
             }
             (Self::Entry, 10, Field::Items(websites)) => websites
                 .iter()
                 .all(|(address, (_, value))| is_text(&address.0) && is_entry_value(number, value)),
+
+            (Self::Entry, LOCKED, Field::Single(_, value)) => is_uint(value, ..=1),
 
             _ => !self.knows(number),
         }
@@ -500,7 +505,7 @@ impl Table {
         match self {
             Self::Settings => matches!(number, 1 | 3),
             Self::Device => (1..=4).contains(&number),
-            Self::Entry => (1..=10).contains(&number),
+            Self::Entry => (1..=10).contains(&number) || number == LOCKED,
             Self::Unknown => false,
         }
     }
@@ -1138,7 +1143,7 @@ mod tests {
         let date = || uint(1_798_761_600_000);
         let device = EXAMPLE;
         let single = |after, value| Field::Single(at(device, T + after), value);
-        let kit_key = hex("9344ad638f325f9cf641f1fa8fc1d7f666ae0e83d722aa638798747625946814");
+        let kit_key = hex("2e768b94f6ada7e26aaa21c17facae794dba168086b9e565414f67229befdf50");
         let kit = (at(device, T + 3), list([text("7K3Q"), uint(1), date()]));
         let secret = Value::Bytes(b"12345678901234567890".to_vec());
         let mut code = History::default();
@@ -1154,7 +1159,7 @@ mod tests {
         let laptop = [
             (1, single(4, text("Laptop"))),
             (2, single(5, date())),
-            (3, single(6, uint(1))),
+            (3, single(6, uint(2))),
         ];
         let shared = Shared {
             settings: [
@@ -1189,8 +1194,8 @@ mod tests {
     fn worked_example_has_the_same_digest() {
         let (shared, _) = example();
         assert_eq!(encode(&body_value(&shared, None)).unwrap().len(), 330);
-        assert_eq!(example_slots().to_bytes().len(), 363);
-        let digest = hex("1233a82abe885e38a2e40880081ea041306de6522a3c16716801d46fba67a95b");
+        assert_eq!(example_slots().to_bytes().len(), 427);
+        let digest = hex("ecc38c17dc5666ca3bb5579c16c4dbaccc11d3401fdb0b23796f7f2e439d1b51");
         let found = content_digest(&shared, &example_slots()).unwrap();
         assert_eq!(found[..], digest);
     }

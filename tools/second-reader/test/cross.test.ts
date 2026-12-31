@@ -23,15 +23,19 @@ const inputs = {
   nonce,
 }
 
-function run(cases: object[]): any[] {
-  writeFileSync(join(folder, 'in.json'), JSON.stringify({ cases }))
+function cross(input: object) {
+  writeFileSync(join(folder, 'in.json'), JSON.stringify(input))
   const command = fileURLToPath(new URL('../src/cross.ts', import.meta.url))
   execFileSync(process.execPath, [
     command,
     join(folder, 'in.json'),
     join(folder, 'out.json'),
-  ])
-  return JSON.parse(readFileSync(join(folder, 'out.json'), 'utf8')).cases
+  ], { stdio: 'pipe' })
+  return JSON.parse(readFileSync(join(folder, 'out.json'), 'utf8'))
+}
+
+function run(cases: object[]): any[] {
+  return cross({ cases }).cases
 }
 
 it('merges the example file with itself to the same file', () => {
@@ -136,4 +140,85 @@ it('gives the errors of the spec', () => {
     { name: 'own id in notes', error: 'InvalidContents' },
     { name: 'cut short', error: 'Damaged' },
   ])
+})
+
+it('locks and unlocks the example entry across saved steps', () => {
+  const id = 'f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff'
+  const { lock_key } = readCases('password-slot')[0]!.input
+  const input = {
+    vault: { device_id, file: 'example' },
+    do: { lock: id },
+    lock_key,
+    seal: 'ab'.repeat(56),
+  }
+  const nonces = [
+    '01'.repeat(24),
+    '02'.repeat(24),
+  ]
+  const files = { example: file }
+  const { steps } = cross({
+    files,
+    steps: [
+      { area: 'edit', input },
+      {
+        area: 'edit',
+        input: { ...input, nonces, spare_nonces: true },
+      },
+      {
+        area: 'lock',
+        input: {
+          ...input,
+          nonces: nonces.slice(0, 1),
+        },
+      },
+    ],
+  })
+  expect(steps[0]).toEqual({ error: 'RandomFailed' })
+  expect(steps[1]).toEqual(steps[2])
+  const record = steps[1].shared[3][0][1][3]
+  expect(record[16][2]).toBe('1')
+  expect(record[6][2][0][1]).toMatch(/^h:(01){24}/)
+  const vault = { device_id, file: 'locked' }
+  const { steps: [comparison, after] } = cross({
+    files: { ...files, locked: steps[1].saved.file },
+    steps: [
+      {
+        area: 'compare',
+        input: {
+          vault,
+          copy: input.vault,
+          lock_key,
+          nonces,
+          spare_nonces: true,
+        },
+      },
+      {
+        area: 'edit',
+        input: {
+          vault,
+          do: { unlock: id },
+          lock_key,
+        },
+      },
+    ],
+  })
+  expect(comparison.differences).toEqual([])
+  const unlocked = after.shared[3][0][1][3]
+  expect(unlocked[16][2]).toBe('0')
+  expect(unlocked[6][2][0]).toEqual(record[6][2][0])
+  expect(unlocked[6][2][1][1]).toEqual([
+    'h:3132333435363738393031323334353637383930',
+    '1',
+    '6',
+    '30',
+  ])
+  expect(() => cross({
+    files,
+    steps: [
+      {
+        area: 'edit',
+        input: { ...input, nonces },
+      },
+    ],
+  })).toThrow('Unused nonces')
 })

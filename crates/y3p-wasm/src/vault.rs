@@ -13,6 +13,7 @@ use crate::input::{
     HistoryField, KitKind, LocalPurpose, NewEntries, Notice, Saved, Storage, bytes, device_ids,
     entry_ids, fixed, local_file, passkey_secret, stored_file, text,
 };
+use crate::lock::Locks;
 use crate::output::{self, array, object, or_null};
 use crate::{Pairing, Result, tagged};
 
@@ -247,18 +248,24 @@ impl Vault {
         self.approve(credential, old.as_ref()).map(|_| ())
     }
 
-    #[wasm_bindgen(js_name = sealForPasskey, unchecked_return_type = "Bytes")]
+    #[wasm_bindgen(js_name = sealForPasskey, unchecked_return_type = "SealedForPasskey")]
     pub fn seal_for_passkey(
         &self,
         credential: &Credential,
         old: Option<Uint8Array>,
         secret: &Uint8Array,
+        lock_secret: &Uint8Array,
     ) -> Result<JsValue> {
-        let secret = bytes(secret)?;
-        let secret = passkey_secret(&secret)?;
+        let (secret, lock_secret) = (bytes(secret)?, bytes(lock_secret)?);
+        let (secret, lock_secret) = (passkey_secret(&secret)?, passkey_secret(&lock_secret)?);
         let approval = self.approve(credential, old.as_ref())?;
-        let sealed = self.0.seal_for_passkey(&mut Host, approval, secret)?;
-        Ok(output::bytes(&sealed))
+        let sealed = self
+            .0
+            .seal_for_passkey(&mut Host, approval, secret, lock_secret)?;
+        Ok(object([
+            ("key", output::bytes(&sealed.key)),
+            ("lock", output::bytes(&sealed.lock)),
+        ]))
     }
 
     #[wasm_bindgen(js_name = changePassword)]
@@ -401,11 +408,17 @@ impl Vault {
         ids: Option<Uint8Array>,
         trash: bool,
         keep_ids: bool,
+        locks: &Locks,
     ) -> Result<JsValue> {
         let ids = ids.as_ref().map(entry_ids).transpose()?;
-        let copied = self
-            .0
-            .copy_to(&mut Host, &mut target.0, ids.as_deref(), trash, keep_ids)?;
+        let copied = self.0.copy_to(
+            &mut Host,
+            &mut target.0,
+            ids.as_deref(),
+            trash,
+            keep_ids,
+            locks.get(),
+        )?;
         Ok(output::copied(&copied))
     }
 

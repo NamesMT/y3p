@@ -6,7 +6,7 @@ import type { ErrorName } from './errors.ts'
 import type { Entries, Records } from './merge.ts'
 import type { Slot } from './slots.ts'
 import type { Vault, VaultFile } from './vault.ts'
-import { compare, equal, hex } from './bytes.ts'
+import { compare, equal, FORMAT_VERSION, hex, readNumber } from './bytes.ts'
 import { compareValues, encode } from './cbor.ts'
 import { knownFiles, noteTime, raiseClock } from './clock.ts'
 import { addOwnRecord, newStamp, passwordSlot, recoverySlot } from './edit.ts'
@@ -373,7 +373,7 @@ export function failureOf(file: Uint8Array, { code }: VaultError, isBackup: bool
   // Another format version or object type is known by the first 7 bytes, and a file that a later
   // version can have made by its size. Nothing is proven by it.
   const isOther = file.length >= 6
-    && (hex(file.slice(4, 6)) !== '0001' || (file.length >= 7 && file[6] !== 1))
+    && (readNumber(file.slice(4, 6)) !== FORMAT_VERSION || (file.length >= 7 && file[6] !== 1))
   if (hex(file.slice(0, 4)) === '59335056' && (isOther || (!isBackup && file.length > MAX_UPLOAD_BYTES)))
     return 'NotRecognised'
   return code === 'NeedsNewerVersion'

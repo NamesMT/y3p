@@ -18,6 +18,11 @@ pub enum Action {
     Rename,
     NewKit,
     NewPassword,
+    // The extra lock.
+    LockEntry,
+    UnlockEntry,
+    /// Somebody with the vault key writes a file by hand.
+    Forge,
     // What a client does.
     Sync,
     /// Without a round before it.
@@ -25,6 +30,8 @@ pub enum Action {
     /// More uploads than a record in the notes can list.
     ManyUploads,
     Save,
+    /// Keeps the saved file as an earlier copy on the device.
+    KeepCopy,
     Close,
     // Devices.
     Join,
@@ -72,6 +79,9 @@ impl Action {
                 | Rename
                 | NewKit
                 | NewPassword
+                | LockEntry
+                | UnlockEntry
+                | Forge
                 | ManyUploads
         )
     }
@@ -152,6 +162,8 @@ pub static EDITS: Profile = Profile {
         (Erase, 9),
         (ClearHistory, 5),
         (ChooseVersion, 5),
+        (LockEntry, 6),
+        (UnlockEntry, 3),
         (Sync, 45),
     ],
     expects: &["erased entry is back"],
@@ -174,6 +186,8 @@ pub static TABS: Profile = Profile {
         (Trash, 5),
         (Restore, 3),
         (Erase, 4),
+        (LockEntry, 4),
+        (UnlockEntry, 2),
         (Save, 5),
         (Close, 8),
         (Sync, 35),
@@ -203,6 +217,8 @@ pub static STORAGE: Profile = Profile {
         (Trash, 6),
         (Restore, 3),
         (Erase, 5),
+        (LockEntry, 3),
+        (UnlockEntry, 2),
         (Sync, 45),
         (Upload, 10),
         (LateUpload, 8),
@@ -233,6 +249,8 @@ pub static COPIES: Profile = Profile {
         (Restore, 3),
         (Erase, 6),
         (ClearHistory, 4),
+        (LockEntry, 5),
+        (UnlockEntry, 2),
         (Copy, 5),
         (Sync, 35),
         (Upload, 12),
@@ -254,6 +272,8 @@ pub static BACKUPS: Profile = Profile {
         (Trash, 6),
         (Restore, 2),
         (Erase, 5),
+        (LockEntry, 5),
+        (UnlockEntry, 2),
         (Copy, 3),
         (Export, 8),
         (RestoreBackup, 5),
@@ -286,6 +306,8 @@ pub static REMOVALS: Profile = Profile {
         (EditOnBothCopies, 10),
         (Trash, 7),
         (Erase, 6),
+        (LockEntry, 4),
+        (UnlockEntry, 2),
         (Copy, 3),
         (Remove, 6),
         (JoinAgain, 8),
@@ -324,6 +346,8 @@ pub static REMOVED_COPIES: Profile = Profile {
         (Trash, 4),
         (Restore, 2),
         (Erase, 5),
+        (LockEntry, 3),
+        (UnlockEntry, 1),
         (Save, 5),
         (Copy, 2),
         (Remove, 8),
@@ -421,6 +445,8 @@ pub static SETTINGS: Profile = Profile {
         (Rename, 25),
         (NewKit, 12),
         (NewPassword, 1),
+        (LockEntry, 5),
+        (KeepCopy, 3),
         (Join, 8),
         (Copy, 1),
         (Remove, 1),
@@ -431,6 +457,65 @@ pub static SETTINGS: Profile = Profile {
         "device joined",
         "device joined with a kit",
         "device joined with a pairing code",
+    ],
+    ..BASE
+};
+
+/// Entries with the extra lock, which one device puts on or takes off while others edit them, and
+/// everything that can bring an old plain value back: backups, earlier copies and images of disks,
+/// and copied devices. Somebody with the vault key also writes files by hand.
+pub static LOCKS: Profile = Profile {
+    name: "locks",
+    steps: 50,
+    devices: 3,
+    most_devices: 5,
+    pause: 10,
+    failed_uploads: 10,
+    actions: &[
+        (Edit, 30),
+        (EditOnBothCopies, 3),
+        (LockEntry, 14),
+        (UnlockEntry, 8),
+        (Forge, 3),
+        (ChooseVersion, 6),
+        (ClearHistory, 2),
+        (Trash, 4),
+        (Restore, 3),
+        (Erase, 3),
+        (BringBack, 8),
+        (KeepCopy, 5),
+        (NewPassword, 3),
+        (NewKit, 3),
+        (Export, 4),
+        (RestoreBackup, 2),
+        (Copy, 1),
+        (Image, 2),
+        (Sync, 35),
+        (Upload, 5),
+    ],
+    expects: &[
+        "entry locked",
+        "partly locked entry locked again",
+        "entry locked for nothing",
+        "entry partly locked after a merge",
+        "entry unlocked for good",
+        "entry not unlocked because of a conflict",
+        "locked entry edited with the key",
+        "refused without the key",
+        "sealed version picked without the key",
+        "plain version of a locked entry picked",
+        "plain version sealed in place",
+        "equal values sealed with the same bytes",
+        "earlier copy sealed",
+        "sealed value stays, although a file has it plain",
+        "value brought back into a locked entry",
+        "entry locked by bringing it back",
+        "lock key from the kit",
+        "lock key from an earlier file",
+        "new master password",
+        "field 16 forged",
+        "plain value forged",
+        "plain value of a device that had not heard of the lock",
     ],
     ..BASE
 };
@@ -477,6 +562,8 @@ pub static MOVES: Profile = Profile {
         (Trash, 5),
         (Restore, 2),
         (Erase, 5),
+        (LockEntry, 3),
+        (UnlockEntry, 1),
         (Save, 3),
         (Close, 4),
         (Copy, 2),
@@ -590,6 +677,8 @@ pub static OLD_VAULT: Profile = Profile {
         (Restore, 3),
         (Erase, 6),
         (ClearHistory, 3),
+        (LockEntry, 8),
+        (UnlockEntry, 3),
         (Copy, 2),
         (Remove, 2),
         (Export, 2),
@@ -614,11 +703,14 @@ pub static FRESH_KEYS: Profile = Profile {
         (Erase, 5),
         (ClearHistory, 3),
         (ChooseVersion, 3),
+        (LockEntry, 4),
+        (UnlockEntry, 2),
         (BringFromOld, 15),
         (Close, 5),
         (Sync, 35),
     ],
     expects: &[
+        "locked entry copied to a new vault",
         "everything brought back from an old vault",
         "entry copied into the trash",
         "whole entry brought back",
@@ -656,6 +748,10 @@ pub static EVERYTHING: Profile = Profile {
         (BringBack, 8),
         (Rename, 8),
         (NewKit, 2),
+        (NewPassword, 2),
+        (LockEntry, 12),
+        (UnlockEntry, 5),
+        (KeepCopy, 3),
         (Sync, 150),
         (Upload, 20),
         (ManyUploads, 1),

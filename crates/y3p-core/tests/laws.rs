@@ -148,6 +148,11 @@ fn plain_stamp(value: &Value) -> Plain {
 /// Section 3 of merging in the plainest form: works on CBOR values, and
 /// compares by really encoding them.
 fn join_by_the_spec(a: &Value, b: &Value) -> Value {
+    join_as(a, b, false)
+}
+
+/// In the fields 5 to 8 of an entry, a byte string stays (section 3 of the lock).
+fn join_as(a: &Value, b: &Value, is_secret: bool) -> Value {
     let greater = |a: &Value, b: &Value| if bytes(a) > bytes(b) { a } else { b }.clone();
     let newer = |a: &[Value], b: &[Value], stamp: usize| {
         let order = |parts: &[Value]| (plain_stamp(&parts[stamp]), bytes(&parts[stamp + 1]));
@@ -171,7 +176,12 @@ fn join_by_the_spec(a: &Value, b: &Value) -> Value {
             for version in parts(&left[2]).iter().chain(parts(&right[2])) {
                 let stamp = plain_stamp(&parts(version)[0]);
                 let held = versions.entry(stamp).or_insert_with(|| version.clone());
-                *held = greater(held, version);
+                let is_bytes = |version| matches!(parts(version)[1], Value::Bytes(_));
+                *held = match (is_bytes(held), is_bytes(version)) {
+                    (true, false) if is_secret => held.clone(),
+                    (false, true) if is_secret => version.clone(),
+                    _ => greater(held, version),
+                };
             }
             versions.retain(|stamp, _| !covers(&cleared, stamp));
             let versions = Value::Array(versions.into_values().collect());
@@ -453,6 +463,16 @@ fn join_maps<K: Ord + Clone, V: Clone>(
     joined
 }
 
+fn join_entry_fields(a: &PlainRecord, b: &PlainRecord) -> PlainRecord {
+    let mut joined = join_records(a, b);
+    for (number, field) in &mut joined {
+        if let (Some(a), Some(b)) = (a.get(number), b.get(number)) {
+            *field = join_as(a, b, (5..=8).contains(number));
+        }
+    }
+    joined
+}
+
 fn join_records(a: &PlainRecord, b: &PlainRecord) -> PlainRecord {
     join_maps(a, b, join_by_the_spec)
 }
@@ -465,7 +485,7 @@ fn join_entries(a: &PlainEntry, b: &PlainEntry) -> PlainEntry {
     PlainEntry {
         kind: a.kind.max(b.kind),
         included: join_lists(&a.included, &b.included),
-        fields: join_records(&a.fields, &b.fields),
+        fields: join_entry_fields(&a.fields, &b.fields),
         trash: match (&a.trash, &b.trash) {
             (Some(a), Some(b)) => Some((a.0.max(b.0), join_lists(&a.1, &b.1))),
             (one, None) | (None, one) => one.clone(),
@@ -682,6 +702,30 @@ proptest! {
                     let field = merged.entries.get(&id).and_then(|entry| entry.fields.get(&PASSWORD));
                     let found = field.is_some_and(|field| stamps(&field.to_value()).contains(stamp));
                     prop_assert!(found, "{:?} of {:?}", stamp, id);
+                }
+            }
+        }
+    }
+
+    /// Whatever the order: a version that is sealed in one of the vaults is so afterwards, unless
+    /// its copy of the entry was erased.
+    #[test]
+    fn sealed_versions_stay_sealed(vaults in [shared(), shared(), shared()]) {
+        let all = merge_by_the_spec(&merge_by_the_spec(&vaults[0], &vaults[1]), &vaults[2]);
+        let read = vaults.clone().map(|vault| read_shared(&vault));
+        for merged in ORDERS.map(|order| merge_all(&read, order)) {
+            let entries = vaults.iter().flat_map(|vault| &vault.entries);
+            for (id, entry) in entries.filter(|(id, entry)| !is_erased(&all.erased, **id, entry)) {
+                let secrets = entry.fields.iter().filter(|(number, _)| (5..=8).contains(*number));
+                for (number, history) in secrets {
+                    let field = merged.entries[id].fields[number].to_value();
+                    let is_bytes = |version: &&Value| matches!(parts(version)[1], Value::Bytes(_));
+                    for version in parts(&parts(history)[2]).iter().filter(is_bytes) {
+                        let stamp = &parts(version)[0];
+                        let mut held = parts(&parts(&field)[2]).iter();
+                        let held = held.find(|held| parts(held)[0] == *stamp);
+                        prop_assert!(held.as_ref().is_none_or(is_bytes), "{:?} of {:?}", stamp, id);
+                    }
                 }
             }
         }

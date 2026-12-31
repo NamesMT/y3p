@@ -19,6 +19,7 @@ import { OtherCopy } from './compare'
 import { Handle, release, use } from './handle'
 import { bytes, deviceIds, nullable, optional, rawClock, rawFiles, rawSaved, withCredential } from './input'
 import { loadInstance } from './instance'
+import { Lock } from './lock'
 import { toUtf8 } from './text'
 import { Answers, Pairing, Vault } from './vault'
 
@@ -183,6 +184,17 @@ export class Core {
     const instance = this.#instance
     return withCredential(instance, options.credential, credential =>
       new OtherCopy(instance, instance.call(() => raw.OtherCopy.open(file, credential))))
+  }
+
+  /**
+   * The key of the locked entries in a file of any vault, such as a backup that is only shown. For an open
+   * vault, `Vault.openLock` does it. `WrongCredential` for a `sessionKey`.
+   */
+  openLock(options: OpenBackup): Lock {
+    const file = bytes(options.file)
+    const instance = this.#instance
+    return withCredential(instance, options.credential, credential =>
+      new Lock(instance, instance.call(() => raw.openLockOf(file, credential))))
   }
 
   /**

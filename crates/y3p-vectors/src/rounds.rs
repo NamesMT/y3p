@@ -184,22 +184,22 @@ fn reading(cases: &mut Cases) {
     reports("another file", &raw("00112233445566".into()), "Unreadable");
     reports(
         "cut short after the version",
-        &raw("593350560001".into()),
+        &raw("593350560002".into()),
         "Unreadable",
     );
     reports(
         "another format version",
-        &raw("593350560002".into()),
+        &raw("593350560003".into()),
         "NotRecognised",
     );
     reports(
         "another object type",
-        &raw("59335056000102".into()),
+        &raw("59335056000202".into()),
         "NotRecognised",
     );
     let most = 4_194_304;
     let long = |start: &str| raw(json!([start, zeros(most - 6)]));
-    reports("over 4 MiB", &long("59335056000101"), "NotRecognised");
+    reports("over 4 MiB", &long("59335056000201"), "NotRecognised");
     reports(
         "over 4 MiB, another file",
         &long("00000000000000"),
@@ -207,7 +207,7 @@ fn reading(cases: &mut Cases) {
     );
     reports(
         "over 4 MiB, another version",
-        &long("59335056000201"),
+        &long("59335056000301"),
         "NotRecognised",
     );
     let newer = with(b.clone(), json!({ "min_reader": 2 }));
@@ -571,7 +571,7 @@ fn copies(cases: &mut Cases) {
         "/shared/4": [[e_2, list("A:100 N:110")]],
         "/shared/2/0/1/1": null,
         "/shared/2/0/1/2": single("N:121", "0".into()),
-        "/shared/2/0/1/3": single("N:122", "1".into()),
+        "/shared/2/0/1/3": single("N:122", "2".into()),
         "/notes/2": [of_a, known(&b)],
         "/notes/3": "210",
     });
@@ -779,7 +779,7 @@ fn copies(cases: &mut Cases) {
         "/shared/2/1/1": record([
             (1, single("N:101", text("Laptop"))),
             (2, single("N:102", "1000".into())),
-            (3, single("N:103", "1".into())),
+            (3, single("N:103", "2".into())),
         ]),
         "/notes/2": [known(&theirs)],
         "/notes/7": null,
@@ -967,9 +967,9 @@ fn own_file(cases: &mut Cases) {
     cases.runs(ROUND, name, one(&raw("00"), listed("A")), hand);
     let name = "step 7: the own file is not recognised: notes 7 stays";
     let hand = json!({ "/reports": [["NotRecognised", id("A")]], "/notes": null });
-    cases.runs(ROUND, name, one(&raw("593350560002"), listed("A")), hand);
+    cases.runs(ROUND, name, one(&raw("593350560003"), listed("A")), hand);
     let name = "step 7: the own file is over 4 MiB: notes 7 stays";
-    let large = json!(["59335056000101", { "repeat": "00", "times": 4_194_304 }]);
+    let large = json!(["59335056000201", { "repeat": "00", "times": 4_194_304 }]);
     let large = json!({ "device_id": id("A"), "file": large });
     let hand = json!({ "/reports": [["NotRecognised", id("A")]], "/notes": null });
     cases.runs(ROUND, name, one(&large, listed("A")), hand);

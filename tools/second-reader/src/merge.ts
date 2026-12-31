@@ -25,7 +25,7 @@ export function joinEntries(a: CborMap, b: CborMap): CborMap {
   const joined: CborMap = new Map()
   joined.set(1n, greaterNumber(a.get(1n) as bigint, b.get(1n) as bigint))
   joined.set(2n, joinLists(a.get(2n) as List, b.get(2n) as List))
-  joined.set(3n, joinRecords(a.get(3n) as CborMap, b.get(3n) as CborMap))
+  joined.set(3n, joinRecords(a.get(3n) as CborMap, b.get(3n) as CborMap, true))
   const [trashA, trashB] = [
     a.get(4n),
     b.get(4n),

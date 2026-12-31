@@ -6,9 +6,10 @@ use std::rc::Rc;
 
 use y3p_core::cbor::Value;
 use y3p_core::test_tools::test_snapshot;
-use y3p_core::{Credential, Shared, Vault};
+use y3p_core::{Credential, Error, Locks, Shared, Vault};
 
 use crate::client::NOW;
+use crate::locks::{Earlier, Key, Keys, is_copied_locked};
 use crate::oracle::{place, unreplaced, versions};
 use crate::profiles::{FRESH_KEYS, OLD_VAULT};
 use crate::user::FIELDS;
@@ -17,7 +18,8 @@ use crate::world::{At, Disk, World};
 /// The vault that a device had before, which it only reads now.
 pub struct OldVault {
     vault: Vault,
-    pub shared: Rc<Shared>,
+    pub contents: Earlier,
+    keys: Rc<Keys>,
     /// The number of the device in the new world.
     device: usize,
     /// Everything that is only in it was brought back.
@@ -72,8 +74,31 @@ impl World {
         world.open(first);
         let from = world.oracle.edits.len();
         let source = &vaults[0];
-        let copied = world.change(first, "copies the old vault".to_owned(), |vault, env| {
-            source.copy_to(env, vault, None, true, true)
+        let raw = Rc::new(test_snapshot(source).0);
+        let (source_key, target_key) = (self.oracle.keys.lock(), world.lock_key(first));
+        let locks = Locks {
+            here: Some(&source_key),
+            there: Some(&target_key),
+        };
+        let locked = raw.entries.values().filter(|entry| is_copied_locked(entry));
+        for _ in locked {
+            world.oracle.count("locked entry copied to a new vault");
+        }
+        if raw.entries.values().any(is_copied_locked) {
+            // The key of one vault does not open the other one.
+            world.refused(first, Error::Locked, |vault, env| {
+                let there = None;
+                source.copy_to(env, vault, None, true, true, Locks { there, ..locks })
+            });
+            world.refused(first, Error::WrongPlace, |vault, env| {
+                let there = Some(&source_key);
+                source.copy_to(env, vault, None, true, true, Locks { there, ..locks })
+            });
+        }
+        let key = Key::Copy(Rc::clone(&raw));
+        let what = "copies the old vault".to_owned();
+        let copied = world.change_with(first, what, &key, |vault, env| {
+            source.copy_to(env, vault, None, true, true, locks)
         });
         assert_eq!(copied.refused, []);
         let after = test_snapshot(world.vault(first)).0;
@@ -91,7 +116,16 @@ impl World {
                 new
             };
             world.old_ones.push(OldVault {
-                shared: Rc::new(test_snapshot(&vault).0),
+                contents: {
+                    let raw = Rc::new(test_snapshot(&vault).0);
+                    Earlier {
+                        file: Rc::default(),
+                        shared: Rc::new(self.oracle.keys.open_all(&raw)),
+                        raw,
+                        knows: None,
+                    }
+                },
+                keys: Rc::clone(&self.oracle.keys),
                 vault,
                 device: at.device,
                 is_done: number == 0,
@@ -108,13 +142,14 @@ impl World {
             return;
         };
         let old = &self.old_ones[number];
-        let (copy, shared) = (old.vault.as_copy(), Rc::clone(&old.shared));
+        let (copy, from) = (old.vault.as_copy(), old.contents.clone());
+        let lock = old.keys.lock();
         self.say(at.device, "compares with its old vault");
         if is_all {
-            let before = test_snapshot(self.vault(at)).0;
-            self.bring_back_from(at, (&copy, &shared, None), World::pick_all);
-            let after = test_snapshot(self.vault(at)).0;
-            let missing = self.missing_from(&[before, after], &shared);
+            let before = self.look(at).1.0;
+            self.bring_back_from(at, (&copy, &from, &lock), World::pick_all);
+            let after = self.look(at).1.0;
+            let missing = self.missing_from(&[before, after], &from.shared);
             self.must(missing);
             // A tab that closes now would lose it all, and the user would look again.
             self.save(at);
@@ -122,7 +157,7 @@ impl World {
             self.oracle
                 .count("everything brought back from an old vault");
         } else {
-            self.bring_back_from(at, (&copy, &shared, None), World::pick_some);
+            self.bring_back_from(at, (&copy, &from, &lock), World::pick_some);
         }
     }
 
@@ -169,13 +204,13 @@ impl World {
     /// oracle to say.
     fn check_old_vaults(&mut self) {
         for old in &self.old_ones {
-            for (id, entry) in &old.shared.entries {
+            for (id, entry) in &old.contents.shared.entries {
                 for (_, field, _) in FIELDS {
                     for value in values_in_use(entry.fields.get(&field)) {
                         assert!(
                             self.oracle.was_written(*id, field, &value),
                             "{value:?} of {id:?} is only in the old vault: {}",
-                            place(&old.shared, id)
+                            place(&old.contents.shared, id)
                         );
                     }
                 }

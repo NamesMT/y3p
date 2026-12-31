@@ -66,12 +66,23 @@ impl Field {
     /// refuses.
     #[must_use]
     pub fn join(&self, other: &Self) -> Self {
+        self.join_as(other, false)
+    }
+
+    /// The same for a secret of an entry: of two versions with one stamp, a sealed value (bytes)
+    /// stays, and never the plain one (section 3 of the lock).
+    #[must_use]
+    pub(crate) fn join_secret(&self, other: &Self) -> Self {
+        self.join_as(other, true)
+    }
+
+    fn join_as(&self, other: &Self, is_secret: bool) -> Self {
         match (self, other) {
             (Self::Single(stamp, value), Self::Single(other_stamp, other_value)) => {
                 let (stamp, value) = newer((stamp, value), (other_stamp, other_value));
                 Self::Single(*stamp, value.clone())
             }
-            (Self::History(a), Self::History(b)) => Self::History(a.join(b)),
+            (Self::History(a), Self::History(b)) => Self::History(a.join(b, is_secret)),
             (Self::Mark(a), Self::Mark(b)) => {
                 Self::Mark(if compare(a, b).is_lt() { b } else { a }.clone())
             }
@@ -253,7 +264,7 @@ pub struct Version {
 impl History {
     /// All versions of both sides, but none that one side has cleared. Never
     /// trims.
-    fn join(&self, other: &Self) -> Self {
+    fn join(&self, other: &Self, is_secret: bool) -> Self {
         let cleared = self.cleared.join(&other.cleared);
         let mut versions = BTreeMap::new();
         for (stamp, version) in self.versions.iter().chain(&other.versions) {
@@ -264,7 +275,7 @@ impl History {
             versions
                 .entry(*stamp)
                 .and_modify(|held: &mut &Version| {
-                    if held.compare(version).is_lt() {
+                    if held.compare(version, is_secret).is_lt() {
                         *held = version;
                     }
                 })
@@ -433,9 +444,13 @@ impl Named {
 }
 
 impl Version {
-    /// Compares the encoded bytes of value and seen list.
-    fn compare(&self, other: &Self) -> Ordering {
-        compare(&self.value, &other.value).then_with(|| self.seen.compare(&other.seen))
+    /// Compares the encoded bytes of value and seen list. Of a secret, a sealed value is greater.
+    fn compare(&self, other: &Self, is_secret: bool) -> Ordering {
+        let is_sealed = |version: &Self| is_secret && matches!(version.value, Value::Bytes(_));
+        let sealed = is_sealed(self).cmp(&is_sealed(other));
+        sealed
+            .then_with(|| compare(&self.value, &other.value))
+            .then_with(|| self.seen.compare(&other.seen))
     }
 }
 

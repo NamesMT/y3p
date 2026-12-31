@@ -16,9 +16,9 @@ const FIELDS: &[&str] = &[
     // Parts of long values.
     "repeat", "times", "file_of", "start", "end",
     // What something belongs to, what it is made from, and random values.
-    "min_reader", "vault_key", "place", "from_storage", "type", "slot_id", "vault_id", "tick", "device_id",
+    "min_reader", "vault_key", "lock_key", "place", "from_storage", "type", "slot_id", "vault_id", "tick", "device_id",
     "purpose", "sequence", "random", "password_random", "password", "secret_key", "recovery_code",
-    "setting", "hash_salt", "slot_salt", "file_salt", "salt", "nonce", "slots", "contents",
+    "setting", "hash_salt", "slot_salt", "file_salt", "salt", "nonce", "nonces", "slots", "contents",
     "plain", "cbor", "value", "unlocked_vault", "text", "utf16", "secret", "algorithm", "digits",
     "period", "shared", "id", "time_ms", "a", "b", "a_slots", "b_slots", "files", "list", "other",
     "history", "old", "new", "common",
@@ -27,16 +27,16 @@ const FIELDS: &[&str] = &[
     // An open vault, the files around it, and what happens to it.
     "do", "vault", "source", "stored_as", "padding", "mark", "removed", "last_finished", "storage_ms", "clock_wrong",
     "last_right", "passed_ms", "latest_dates", "last_tick", "stored", "backup", "new_id", "answers",
-    "wanted", "known", "slots_fingerprint", "copy", "picks", "ids", "new_ids", "with_trash", "device_name",
+    "wanted", "known", "slots_fingerprint", "copy", "copy_lock_key", "source_lock_key", "picks", "ids", "new_ids", "with_trash", "device_name",
     "new_vault", "add", "import", "find", "change", "pick", "clear", "trash", "restore", "erase",
-    "rename_vault", "rename_device", "change_password", "new_kit", "look_up_kit", "remove_device",
+    "rename_vault", "rename_device", "change_password", "new_kit", "look_up_kit", "remove_device", "lock", "unlock", "show",
     "old_slots", "changes", "field", "fields", "version", "shown", "keep",
     // Results, after the steps on the way.
     "counter", "mac", "offset", "number", "hashed", "checksum", "info", "header", "hash",
-    "root", "wrap", "check", "aad", "wrapped_key", "key", "body_key", "code", "seconds_left",
-    "kit_id", "slot", "local_secret", "sealed_key", "file", "fingerprint", "content_digest", "password_bytes",
+    "root", "wrap", "check", "aad", "wrapped_keys", "key", "body_key", "code", "seconds_left",
+    "kit_id", "slot", "local_secret", "sealed_key", "sealed_lock_key", "file", "fingerprint", "content_digest", "password_bytes",
     "order", "covers", "joined", "current", "replaced", "conflict", "merged", "merged_slots",
-    "outcome", "asked", "reports", "save", "repeats", "notes", "kit", "found", "upload",
+    "outcome", "asked", "reports", "save", "repeats", "notes", "kit", "found", "versions", "upload",
     "next", "notice", "same", "same_name", "repeated", "differences", "here", "can_take",
     "earlier", "unknown_in", "important", "others", "copied", "left", "conflicts", "not_removed", "read_only",
     "old_password", "old_kit", "object_key", "canonical", "to_sign", "signature", "authorization",

@@ -31,6 +31,10 @@ pub fn vault_key() -> [u8; 32] {
     up(0x20)
 }
 
+pub fn lock_key() -> [u8; 32] {
+    up(0x40)
+}
+
 /// The one that belongs to the vault key of the example, in this vault (section 2).
 pub fn secret_key(vault: &[u8; 16]) -> [u8; 16] {
     let derived = derive(&[&vault_key()], &[], &[PREFIX, b"secret", vault]);

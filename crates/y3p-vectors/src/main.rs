@@ -37,6 +37,7 @@ mod edit;
 mod example;
 mod file;
 mod joining;
+mod lock;
 mod notation;
 mod output;
 mod rounds;
@@ -57,7 +58,7 @@ use crate::cases::Cases;
 /// The name of an area, and what makes its cases.
 type Area = (&'static str, fn() -> Cases);
 
-const AREAS: [Area; 27] = [
+const AREAS: [Area; 28] = [
     ("cbor", cbor::cbor),
     ("nfkc", codes::nfkc),
     ("kit", codes::kit),
@@ -77,6 +78,7 @@ const AREAS: [Area; 27] = [
     ("split", joining::split),
     ("clock", clock::clock),
     ("edit", edit::edit),
+    ("lock", lock::lock),
     ("key-search", devices::key_search),
     ("remember", rounds::remember),
     ("round", rounds::round),

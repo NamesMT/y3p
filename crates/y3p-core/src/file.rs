@@ -295,7 +295,9 @@ mod tests {
         Header, NewHeader, body_info, body_key, fingerprint, open_file, read_header, seal_file,
     };
     use crate::crypto::{VaultKey, open, seal};
-    use crate::testing::{BODY, Bytes, PASSWORD_SLOT, RECOVERY_SLOT, example_slots, hex, up};
+    use crate::testing::{
+        BODY, Bytes, PASSWORD_SLOT, RECOVERY_SLOT, example_slots, hex, up, with_lock,
+    };
     use crate::{DeviceId, Error, Slots, VaultId};
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -305,16 +307,16 @@ mod tests {
 
     // The worked example in section 12 of the format.
     const START: &str = "
-        59335056000101000102030405060708090a0b0c0d0e0fa1a2a3a4a5a6a7a800
+        59335056000201000102030405060708090a0b0c0d0e0fa1a2a3a4a5a6a7a800
         000000000000010001c0c1c2c3c4c5c6c7c8c9cacbcccdcecfd0d1d2d3d4d5d6
         d7d8d9dadbdcdddedfe0e1e2e3e4e5e6e7e8e9eaebecedeeeff0f1f2f3f4f5f6
-        f70000016b";
+        f7000001ab";
     const INFO: &str =
         "7933702f312f66696c65000102030405060708090a0b0c0d0e0fa1a2a3a4a5a6a7a80000000000000001";
     const KEY: &str = "9d48a07f73f485786ba115d20b3f6925c60eec5ceeff982de46b1534b43a6740";
 
     /// The header of the example, slots included.
-    const HEADER_BYTES: usize = 101 + 363;
+    const HEADER_BYTES: usize = 101 + 427;
 
     fn vault() -> VaultId {
         VaultId(up(0, 16).try_into().unwrap())
@@ -422,12 +424,12 @@ mod tests {
         );
         assert_eq!(
             file[file.len() - 16..],
-            hex("5f23999917fee2332437d3bc94ce6fc2")
+            hex("71ebc74133aa51effa8a67e8c726e7c5")
         );
-        assert_eq!(file.len(), 33_248);
+        assert_eq!(file.len(), 33_312);
         assert_eq!(
             fingerprint(&file)[..],
-            hex("a264cd2d7f89a4538f1f2f775dcd0b6c3e9de7caebbd9cffd17ed65fddbb300c")
+            hex("921ee3272c0e8c81fcbce64f07eb8de31ae205ecddedbcc812288a2589a37366")
         );
     }
 
@@ -589,7 +591,7 @@ mod tests {
             }
         };
         let magic: &[u8] = b"X3PV";
-        let version: &[u8] = &[0, 2];
+        let version: &[u8] = &[0, 3];
         let kind: &[u8] = &[2];
         let zero: &[u8] = &[0; 8];
         let long: &[u8] = &262_145_u32.to_be_bytes();
@@ -608,13 +610,14 @@ mod tests {
         let versions = [
             b"Y3PV\xff\x02".to_vec(),
             b"Y3PV\xff\x01".to_vec(),
-            b"Y3PV\0\x02".to_vec(),
+            b"Y3PV\0\x01".to_vec(),
+            b"Y3PV\0\x03".to_vec(),
             changed(&[(4, version), (6, kind)]),
         ];
         refused(4, Error::UnknownFormat, &versions);
-        refused(5, Error::Damaged, &[b"Y3PV\0\x01".to_vec()]);
+        refused(5, Error::Damaged, &[b"Y3PV\0\x02".to_vec()]);
         let kinds = [
-            b"Y3PV\0\x01\x02".to_vec(),
+            b"Y3PV\0\x02\x02".to_vec(),
             changed(&[(6, &[0])]),
             changed(&[(6, kind), (31, zero), (97, long)]),
             changed(&[(6, &[255])]),
@@ -788,7 +791,7 @@ mod tests {
             let (env, stamp) = (&mut Bytes(vec![]), header.slots.recovery().unwrap().stamp);
             let mut slots = Slots::default();
             slots
-                .set_recovery(env, vault(), stamp, None, &key())
+                .set_recovery(env, vault(), stamp, None, with_lock(&key()))
                 .unwrap();
             header.slots = slots;
         });
@@ -805,7 +808,7 @@ mod tests {
 
         // Only merging can give more.
         let mut other = long_slots(1000);
-        other[363] = 8;
+        other[427] = 8;
         let over = largest.merge(&Slots::from_bytes(&other).unwrap());
         let result = seal_file(&mut Bytes(vec![]), &new_header(over), &key(), b"");
         assert_eq!(result, Err(Error::TooLarge));

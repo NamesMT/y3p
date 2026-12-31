@@ -1,4 +1,4 @@
-import type { Already, ChangedSince, Copied, Core, Credential, Difference, DifferentField, Edit, EntryPick, EntrySummary, ErrorCode, Grid, LocalPurpose, NewEntry, OneTimeCode, OtherCopy, PackageErrorCode, ReadyUpload, Report, Restored, Round, RoundOutcome, Saved, StartedUpload, Storage, ToSave, UploadCheck, UploadNeed, UploadStart, Vault, Y3pError } from './index'
+import type { Already, ChangedSince, Copied, Core, Credential, Difference, DifferentField, Edit, EntryLock, EntryPick, EntrySummary, ErrorCode, Grid, LocalPurpose, Lock, Locks, NewEntry, OneTimeCode, OtherCopy, PackageErrorCode, ReadyUpload, Report, Restored, RevealedVersion, Round, RoundOutcome, Saved, SealedForPasskey, StartedUpload, Storage, ToSave, UploadCheck, UploadNeed, UploadStart, Vault, Y3pError } from './index'
 import { readFileSync } from 'node:fs'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 
@@ -49,8 +49,19 @@ describe('types', () => {
     expectTypeOf<OtherCopy['hasUnknownOutsideEntries']>().toEqualTypeOf<() => boolean>()
     expectTypeOf<OtherCopy['list']>().toEqualTypeOf<Vault['list']>()
     expectTypeOf<OtherCopy['copyTo']>().toEqualTypeOf<Vault['copyTo']>()
-    expectTypeOf<Vault['bringBack']>().toEqualTypeOf<(copy: OtherCopy, picks: readonly EntryPick[]) => void>()
-    expectTypeOf<Vault['copyTo']>().toEqualTypeOf<(target: Vault, ids: readonly Uint8Array[] | null, trash: boolean, keepIds: boolean) => Copied>()
+    expectTypeOf<Vault['bringBack']>().toEqualTypeOf<(copy: OtherCopy, picks: readonly EntryPick[], locks?: Locks) => void>()
+    expectTypeOf<Vault['copyTo']>().toEqualTypeOf<(target: Vault, ids: readonly Uint8Array[] | null, trash: boolean, keepIds: boolean, locks?: Locks) => Copied>()
+    expectTypeOf<Vault['compare']>().toEqualTypeOf<(copy: OtherCopy, locks?: Locks) => Difference[]>()
+    expectTypeOf<Locks>().toEqualTypeOf<{ here?: Lock | null, there?: Lock | null }>()
+    expectTypeOf<Vault['sealForPasskey']>().returns.toEqualTypeOf<SealedForPasskey>()
+    expectTypeOf<SealedForPasskey>().toEqualTypeOf<{ key: Uint8Array<ArrayBuffer>, lock: Uint8Array<ArrayBuffer> }>()
+    expectTypeOf<Core['openLock']>().returns.toEqualTypeOf<Lock>()
+    expectTypeOf<Vault['sealCopy']>().toEqualTypeOf<(key: EntryLock, file: Uint8Array) => Uint8Array<ArrayBuffer> | null>()
+    expectTypeOf<OtherCopy['revealLocked']>().toEqualTypeOf<Vault['revealLocked']>()
+    expectTypeOf<EntryLock['sealDraft' | 'openDraft']>().returns.toEqualTypeOf<Uint8Array<ArrayBuffer>>()
+    expectTypeOf<EntrySummary['locked' | 'partlyLocked']>().toEqualTypeOf<boolean>()
+    expectTypeOf<EntrySummary['sealed']>().toEqualTypeOf<EntrySummary['conflicts']>()
+    expectTypeOf<RevealedVersion['unreadable']>().toEqualTypeOf<boolean>()
     expectTypeOf<Types<Already>>().toEqualTypeOf<'no' | 'same' | 'sameName' | 'repeated' | 'invalid'>()
     expectTypeOf<Extract<Already, { type: 'same' | 'sameName' }>['id']>().toEqualTypeOf<Uint8Array<ArrayBuffer>>()
     expectTypeOf<Extract<Already, { type: 'invalid' }>['error']>().toEqualTypeOf<ErrorCode>()
@@ -77,6 +88,14 @@ describe('types', () => {
     expectTypeOf<object>().not.toExtend<ReadyUpload>()
   })
 
+  it('keep the key of a vault and that of an entry apart', () => {
+    expectTypeOf<Vault['openLock' | 'openLockWithPasskey']>().returns.toEqualTypeOf<Lock>()
+    expectTypeOf<Lock['entry']>().toEqualTypeOf<(id: Uint8Array) => EntryLock>()
+    expectTypeOf<Vault['lockEntry' | 'unlockEntry']>().parameters.toEqualTypeOf<[key: EntryLock]>()
+    expectTypeOf<Lock>().not.toExtend<EntryLock>()
+    expectTypeOf<EntryLock>().not.toExtend<Lock>()
+  })
+
   it('take secrets as bytes', () => {
     expectTypeOf<Extract<Credential, { type: 'password' }>['password']>().toEqualTypeOf<Uint8Array>()
     expectTypeOf<Extract<Edit, { type: 'password' }>['value']>().toEqualTypeOf<Uint8Array>()
@@ -91,6 +110,8 @@ describe('types', () => {
     expectTypeOf<AnyIn<Returned<Core>>>().toBeNever()
     expectTypeOf<AnyIn<Returned<Round>>>().toBeNever()
     expectTypeOf<AnyIn<Returned<OtherCopy>>>().toBeNever()
+    expectTypeOf<AnyIn<Returned<Lock>>>().toBeNever()
+    expectTypeOf<AnyIn<Returned<EntryLock>>>().toBeNever()
     expectTypeOf<Y3pError['code']>().toEqualTypeOf<ErrorCode | PackageErrorCode>()
   })
 })
@@ -110,6 +131,7 @@ it('names every error of the core', () => {
     NotFound: true,
     StorageChanged: true,
     SavedVaultChanged: true,
+    Locked: true,
     NotAllowedForType: true,
     InvalidValue: true,
     ReadOnly: true,

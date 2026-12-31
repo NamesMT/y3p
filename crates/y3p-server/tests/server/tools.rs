@@ -52,7 +52,7 @@ pub fn device(name: &str) -> String {
 
 /// A file of a device, as long as its header and this text.
 pub fn file(of: &str, by: &str, text: &str) -> Vec<u8> {
-    let mut file = b"Y3PV\0\x01\x01".to_vec();
+    let mut file = b"Y3PV\0\x02\x01".to_vec();
     file.extend(&Sha256::digest(of)[..16]);
     file.extend(&Sha256::digest(by)[..8]);
     file.extend(text.as_bytes());

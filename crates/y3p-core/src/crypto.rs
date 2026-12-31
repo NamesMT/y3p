@@ -11,7 +11,7 @@ use zeroize::{Zeroizing, zeroize_stack};
 
 use crate::{Env, Error, VaultId};
 
-pub(crate) const FORMAT_VERSION: u16 = 1;
+pub(crate) const FORMAT_VERSION: u16 = 2;
 
 /// `P` in the format: every label starts with it.
 pub(crate) const LABEL_PREFIX: &[u8] = b"y3p/1/";
@@ -57,6 +57,11 @@ secret!(
     32
 );
 secret!(
+    /// Opens the secrets of locked entries. An open vault never holds it.
+    LockKey,
+    32
+);
+secret!(
     /// Needed together with the master password. It belongs to the vault key.
     SecretKey,
     16
@@ -80,7 +85,7 @@ macro_rules! random {
     };
 }
 
-random!(VaultKey, RecoveryCode);
+random!(VaultKey, LockKey, RecoveryCode);
 
 impl SecretKey {
     /// The one that belongs to this vault key.

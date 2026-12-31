@@ -11,17 +11,18 @@ use y3p_core::crypto::{HashSetting, argon2id, seal};
 use crate::cases::{Cases, with};
 use crate::codes::password_bytes;
 use crate::example::{
-    FORMAT, PASSWORD, TICK, device, recovery_code, secret_key, stated_hex, up, vault, vault_key,
+    FORMAT, PASSWORD, TICK, device, lock_key, recovery_code, secret_key, stated_hex, up, vault,
+    vault_key,
 };
 use crate::notation::bytes;
 use crate::output::hex;
 
 pub const PREFIX: &[u8] = b"y3p/1/";
-pub const VERSION: [u8; 2] = [0, 1];
+pub const VERSION: [u8; 2] = [0, 2];
 
 const MAX_TICK: u64 = (1 << 63) - 1;
 
-/// What the wrapped key in a slot is made from.
+/// What the wrapped keys in a slot are made from.
 struct New<'a> {
     vault: [u8; 16],
     tick: u64,
@@ -77,13 +78,13 @@ fn wrap(kind: u8, new: &New<'_>) -> (Vec<u8>, Json) {
         &[new.setting],
     ]
     .concat();
-    let wrapped = seal(&wrap, &new.nonce, &aad, &vault_key()).unwrap();
+    let wrapped = seal(&wrap, &new.nonce, &aad, &[vault_key(), lock_key()].concat()).unwrap();
     let steps = json!({
         "root": hex(&root),
         "wrap": hex(&wrap),
         "check": hex(&check),
         "aad": hex(&aad),
-        "wrapped_key": hex(&wrapped),
+        "wrapped_keys": hex(&wrapped),
     });
     let contents = [&new.salt[..], &new.nonce, &wrapped, &check].concat();
     (contents, steps)
@@ -122,6 +123,7 @@ impl Password<'_> {
             "password": self.text,
             "secret_key": hex(&secret_key(&self.vault)),
             "vault_key": hex(&vault_key()),
+            "lock_key": hex(&lock_key()),
             "setting": self.setting,
             "hash_salt": hex(&self.hash_salt),
             "slot_salt": hex(&self.salt),
@@ -204,8 +206,8 @@ pub fn password() -> Cases {
         ("wrap", "wrap"),
         ("check", "check"),
         ("aad", "aad"),
-        ("wrapped key", "wrapped_key"),
-        ("The whole slot, 190 bytes:```text", "slot"),
+        ("wrapped keys", "wrapped_keys"),
+        ("The whole slot, 222 bytes:```text", "slot"),
     ] {
         let value = steps[step].as_str().unwrap();
         crate::example::stated(FORMAT, name, value);
@@ -284,7 +286,7 @@ pub fn password() -> Cases {
             but("vault_id", hex(&up::<16>(1)).into()),
             WrongCredential,
         ),
-        // Offsets: 37 setting, 38 hash salt, 54 slot salt, 86 nonce, 110 wrapped key, 158 check.
+        // Offsets: 37 setting, 38 hash salt, 54 slot salt, 86 nonce, 110 wrapped keys, 190 check.
         (
             "step 2: setting 1 changed to 2",
             read(&changed(&good, 37, &[2])),
@@ -302,17 +304,17 @@ pub fn password() -> Cases {
         ),
         (
             "step 2: other check value",
-            read(&flipped(&good, 189)),
+            read(&flipped(&good, 221)),
             WrongCredential,
         ),
         (
-            "step 2 before 3: other check value and wrapped key",
-            read(&flipped(&flipped(&good, 158), 110)),
+            "step 2 before 3: other check value and wrapped keys",
+            read(&flipped(&flipped(&good, 190), 110)),
             WrongCredential,
         ),
         ("step 3: other nonce", read(&flipped(&good, 86)), Damaged),
         (
-            "step 3: other wrapped key",
+            "step 3: other wrapped keys",
             read(&flipped(&good, 110)),
             Damaged,
         ),
@@ -332,7 +334,7 @@ pub fn password() -> Cases {
 pub fn recovery() -> Cases {
     let mut cases = Cases::default();
     let (good, steps) = recovery_slot(TICK + 2);
-    stated_hex(FORMAT, "**Recovery slot**, 173 bytes:```text", &good);
+    stated_hex(FORMAT, "**Recovery slot**, 205 bytes:```text", &good);
     let new = |tick: u64, code: Json| {
         json!({
             "vault_id": hex(&vault()),
@@ -343,6 +345,7 @@ pub fn recovery() -> Cases {
     };
     let random = json!({
         "vault_key": hex(&vault_key()),
+        "lock_key": hex(&lock_key()),
         "slot_salt": hex(&up::<32>(0xb0)),
         "nonce": hex(&up::<24>(0xd0)),
     });
@@ -377,20 +380,20 @@ pub fn recovery() -> Cases {
             but("vault_id", hex(&up::<16>(1))),
             WrongCredential,
         ),
-        // Offsets: 37 slot salt, 69 nonce, 93 wrapped key, 141 check.
+        // Offsets: 37 slot salt, 69 nonce, 93 wrapped keys, 173 check.
         (
             "step 2: other slot salt",
             read(&flipped(&good, 37)),
             WrongCredential,
         ),
         (
-            "step 2 before 3: other check value and wrapped key",
-            read(&flipped(&flipped(&good, 141), 93)),
+            "step 2 before 3: other check value and wrapped keys",
+            read(&flipped(&flipped(&good, 173), 93)),
             WrongCredential,
         ),
         ("step 3: other nonce", read(&flipped(&good, 69)), Damaged),
         (
-            "step 3: other wrapped key",
+            "step 3: other wrapped keys",
             read(&flipped(&good, 93)),
             Damaged,
         ),
@@ -506,9 +509,9 @@ pub fn all() -> Cases {
     let password_with = |at: usize, new: &[u8]| [changed(&password, at, new), no_recovery(5)];
     let recovery_of = |length: usize| [password.clone(), slot(2, 0, 5, device(), &vec![7; length])];
     let longer = slot(1, 0, 5, device(), &[&password[37..], &[0]].concat());
-    let shorter = slot(1, 0, 5, device(), &password[37..189]);
+    let shorter = slot(1, 0, 5, device(), &password[37..221]);
     let later = slot(1, 1, 5, device(), &[3]);
-    let low_memory = slot(1, 0, 5, device(), &[2; 154]);
+    let low_memory = slot(1, 0, 5, device(), &[2; 186]);
     for (name, slots) in [
         ("no slots", vec![]),
         ("no recovery slot", password.clone()),
@@ -574,10 +577,10 @@ pub fn all() -> Cases {
             "password slot 1 byte long",
             [longer, no_recovery(5)].concat(),
         ),
-        ("recovery slot 1 byte short", recovery_of(135).concat()),
-        ("recovery slot 1 byte long", recovery_of(137).concat()),
-        ("cut in the head of a slot", both[..190 + 36].to_vec()),
-        ("cut in the contents of a slot", both[..362].to_vec()),
+        ("recovery slot 1 byte short", recovery_of(167).concat()),
+        ("recovery slot 1 byte long", recovery_of(169).concat()),
+        ("cut in the head of a slot", both[..222 + 36].to_vec()),
+        ("cut in the contents of a slot", both[..426].to_vec()),
         ("1 byte left over", [&short[..], &[0]].concat()),
         (
             "contents of 2^32-1 bytes",

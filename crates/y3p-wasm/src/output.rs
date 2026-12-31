@@ -201,6 +201,12 @@ pub fn summary(entry: &EntrySummary) -> JsValue {
         ("hasUnknownFields", entry.has_unknown_fields.into()),
         ("lastChange", or_null(entry.last_change.map(last_change))),
         ("size", entry.size.into()),
+        ("locked", entry.locked.into()),
+        ("partlyLocked", entry.partly_locked.into()),
+        (
+            "sealed",
+            array(entry.sealed.iter().copied(), HistoryField::name),
+        ),
     ])
 }
 
@@ -233,6 +239,8 @@ pub fn revealed(version: &RevealedVersion) -> JsValue {
         ("otp", or_null(otp)),
         ("current", version.current.into()),
         ("conflicting", version.conflicting.into()),
+        ("unreadable", version.unreadable.into()),
+        ("locked", version.locked.into()),
     ])
 }
 

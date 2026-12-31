@@ -9,6 +9,7 @@ use y3p_core::{
 
 use crate::host::Host;
 use crate::input::{Credential, HistoryField, bytes, entry_ids, fixed, local_file, text};
+use crate::lock::{EntryLock, Locks};
 use crate::output::{self, array, object, or_null};
 use crate::vault::Vault;
 use crate::{Result, tagged};
@@ -40,11 +41,17 @@ impl OtherCopy {
         ids: Option<Uint8Array>,
         trash: bool,
         keep_ids: bool,
+        locks: &Locks,
     ) -> Result<JsValue> {
         let ids = ids.as_ref().map(entry_ids).transpose()?;
-        let copied = self
-            .0
-            .copy_to(&mut Host, &mut target.0, ids.as_deref(), trash, keep_ids)?;
+        let copied = self.0.copy_to(
+            &mut Host,
+            &mut target.0,
+            ids.as_deref(),
+            trash,
+            keep_ids,
+            locks.get(),
+        )?;
         Ok(output::copied(&copied))
     }
 
@@ -66,6 +73,12 @@ impl OtherCopy {
     #[wasm_bindgen(unchecked_return_type = "RevealedVersion[]")]
     pub fn reveal(&self, id: &Uint8Array, field: HistoryField) -> Result<JsValue> {
         let versions = self.0.reveal(EntryId(fixed(id)?), field.read()?)?;
+        Ok(array(&versions, output::revealed))
+    }
+
+    #[wasm_bindgen(js_name = revealLocked, unchecked_return_type = "RevealedVersion[]")]
+    pub fn reveal_locked(&self, key: &EntryLock, field: HistoryField) -> Result<JsValue> {
+        let versions = self.0.reveal_locked(&key.0, field.read()?)?;
         Ok(array(&versions, output::revealed))
     }
 }
@@ -115,13 +128,16 @@ impl Vault {
     }
 
     #[wasm_bindgen(unchecked_return_type = "Difference[]")]
-    pub fn compare(&self, copy: &OtherCopy) -> JsValue {
-        array(&self.0.compare(&copy.0), difference)
+    pub fn compare(&self, copy: &OtherCopy, locks: &Locks) -> Result<JsValue> {
+        let differences = self.0.compare(&copy.0, locks.get())?;
+        Ok(array(&differences, difference))
     }
 
     #[wasm_bindgen(js_name = bringBack)]
-    pub fn bring_back(&mut self, copy: &OtherCopy, picks: Picks) -> Result<()> {
-        Ok(self.0.bring_back(&Host, &copy.0, &picks.0)?)
+    pub fn bring_back(&mut self, copy: &OtherCopy, picks: Picks, locks: &Locks) -> Result<()> {
+        Ok(self
+            .0
+            .bring_back(&mut Host, &copy.0, &picks.0, locks.get())?)
     }
 }
 

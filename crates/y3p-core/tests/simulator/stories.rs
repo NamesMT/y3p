@@ -3,13 +3,17 @@
 
 use std::rc::Rc;
 
+use y3p_core::cbor::{Value, encode};
+use y3p_core::crypto::{SecretKey, VaultKey};
 use y3p_core::test_tools::test_snapshot;
 use y3p_core::{
-    ClockCheck, DeviceId, Edit, EntryId, EntrySummary, HistoryField, Pick, Report, Stamp,
+    ClockCheck, Credential, DeviceId, Edit, EntryId, EntrySummary, Error, HistoryField, Locks,
+    Pick, Report, Stamp,
 };
 
 use crate::client::{NOW, Sync};
-use crate::profiles::{DIRECTED, STORAGE};
+use crate::oracle::versions;
+use crate::profiles::{Action, DIRECTED, STORAGE};
 use crate::user::run;
 use crate::world::{At, Clock, DAY, Fate, HOUR, Random, Request, Tab, World};
 
@@ -58,8 +62,7 @@ impl World {
     /// The passwords of an entry, newest first.
     fn passwords(&mut self, at: At, entry: EntryId) -> Vec<String> {
         self.open(at);
-        let versions = self.vault(at).reveal(entry, HistoryField::Password);
-        let versions = versions.unwrap().into_iter();
+        let versions = self.reveal(at, entry, HistoryField::Password).into_iter();
         versions.map(|version| version.value.to_string()).collect()
     }
 
@@ -659,7 +662,7 @@ fn entry_that_comes_back_changes_no_other_one() {
     let before = test_snapshot(world.vault(A)).0;
     let file = world.backups[0].clone();
     let copy = world.vault(A).open_copy(&file).unwrap();
-    let found = world.vault(A).compare(&copy);
+    let found = world.vault(A).compare(&copy, Locks::default()).unwrap();
     let picked = found.into_iter().map(|difference| {
         let pick = Pick {
             id: difference.id,
@@ -1445,4 +1448,295 @@ fn upload_of_a_lost_device_is_merged() {
         world.end();
         assert_eq!(world.passwords(B, entry), ["by a", "start"]);
     }
+}
+
+// The extra lock.
+
+impl World {
+    fn lock(&mut self, at: At, entry: EntryId) {
+        self.time += 1000;
+        self.open(at);
+        self.lock_entry(at, entry);
+        assert!(!self.vault(at).needs_saving() || self.save(at));
+    }
+
+    fn unlock(&mut self, at: At, entry: EntryId) {
+        self.time += 1000;
+        self.open(at);
+        self.unlock_entry(at, entry);
+        assert!(self.save(at));
+    }
+
+    fn write_later(&mut self, at: At, entry: EntryId, password: &str) {
+        self.time += 1000;
+        self.write_password(at, entry, password);
+    }
+
+    /// The passwords as they are in the file, newest first.
+    fn raw_passwords(&mut self, at: At, entry: EntryId) -> Vec<Value> {
+        self.open(at);
+        let raw = self.look(at).0.0;
+        let versions = versions(&raw.entries[&entry].fields[&7]).into_iter();
+        versions.rev().map(|(_, value)| value).collect()
+    }
+
+    /// Whether an entry is locked, whether that is only partly so, and which passwords are sealed,
+    /// newest first.
+    fn lock_of(&mut self, at: At, entry: EntryId) -> (bool, bool, Vec<bool>) {
+        let shown = self.shown(at, entry).unwrap();
+        let passwords = self.raw_passwords(at, entry).into_iter();
+        let sealed = passwords.map(|value| matches!(value, Value::Bytes(_)));
+        (shown.locked, shown.partly_locked, sealed.collect())
+    }
+
+    fn exchange_now(&mut self, devices: &[At]) {
+        for at in devices.iter().chain(devices) {
+            self.sync_now(*at);
+        }
+    }
+}
+
+/// B writes a password before it hears that A has locked the entry. Nobody loses it, and it is
+/// sealed as soon as the user locks the entry again.
+#[test]
+fn password_from_before_the_lock_arrived_is_sealed_later() {
+    let (mut world, entry) = two_devices();
+    world.lock(A, entry);
+    world.write_later(B, entry, "by b");
+    world.exchange_now(&[A, B]);
+    for at in [A, B] {
+        assert_eq!(world.lock_of(at, entry), (true, true, vec![false, true]));
+        assert_eq!(world.passwords(at, entry), ["by b", "start"]);
+    }
+    world.lock(A, entry);
+    world.end();
+    for at in [A, B] {
+        assert_eq!(world.lock_of(at, entry), (true, false, vec![true, true]));
+        assert_eq!(world.passwords(at, entry), ["by b", "start"]);
+    }
+}
+
+/// A takes the lock off while B, which has not heard of that, writes another password. That one is
+/// sealed and in use, so the entry counts as locked. The user ends the conflict, and takes the
+/// lock off once more.
+#[test]
+fn password_that_was_sealed_while_another_device_unlocked_stays_sealed() {
+    let (mut world, entry) = two_devices();
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+    world.unlock(A, entry);
+    assert_eq!(world.lock_of(A, entry), (false, false, vec![false, true]));
+    world.write_later(B, entry, "by b");
+    world.exchange_now(&[A, B]);
+    for at in [A, B] {
+        let locks = (true, true, vec![true, false, true]);
+        assert_eq!(world.lock_of(at, entry), locks);
+        let conflicts = world.shown(at, entry).unwrap().conflicts;
+        assert_eq!(conflicts, [HistoryField::Password]);
+    }
+    world.unlock(A, entry);
+    world.end();
+    let (is_locked, is_partly, sealed) = world.lock_of(B, entry);
+    assert!(!is_locked && !is_partly && !sealed[0]);
+    assert_eq!(world.passwords(B, entry)[0], "by b");
+}
+
+/// A takes the lock off, and B puts it on again after that, without having heard of it. The later
+/// one wins, but what A has made plain is so until somebody locks the entry again.
+#[test]
+fn entry_that_was_unlocked_and_locked_at_the_same_time_is_partly_locked() {
+    let (mut world, entry) = two_devices();
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+    world.unlock(A, entry);
+    world.unlock(B, entry);
+    world.lock(B, entry);
+    world.exchange_now(&[A, B]);
+    assert_eq!(
+        world.lock_of(A, entry),
+        (true, true, vec![true, false, true])
+    );
+    world.lock(A, entry);
+    world.end();
+    assert_eq!(world.lock_of(B, entry), (true, false, vec![true; 3]));
+    assert_eq!(world.passwords(B, entry), ["start"; 3]);
+}
+
+/// Both had written the same, and both lock the entry. They agree on the sealed values, and that
+/// is no conflict.
+#[test]
+fn two_devices_lock_at_the_same_time() {
+    let (mut world, entry) = two_devices();
+    world.write_later(A, entry, "same");
+    world.write_password(B, entry, "same");
+    world.exchange_now(&[A, B]);
+    world.lock(A, entry);
+    world.lock(B, entry);
+    assert_ne!(world.raw_passwords(A, entry), world.raw_passwords(B, entry));
+    world.end();
+    let passwords = world.raw_passwords(A, entry);
+    assert_eq!(world.raw_passwords(B, entry), passwords);
+    assert_eq!(passwords[0], passwords[1]);
+    assert_eq!(world.lock_of(A, entry), (true, false, vec![true; 3]));
+    assert_eq!(world.shown(A, entry).unwrap().conflicts, []);
+}
+
+/// A backup, an image of a disk and a copied device from before the lock still have the password
+/// plain. None of them makes it plain for the others, and all of them learn that it is sealed.
+#[test]
+fn old_files_do_not_make_a_sealed_password_plain() {
+    let (mut world, entry) = two_devices();
+    world.export(A);
+    let image = world.disk(B).unwrap().clone();
+    let copy = world.copy(B.device).unwrap();
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+
+    let backup = world.backups[0].clone();
+    let restored = world.add_device("R".to_owned());
+    world.restore_backup(restored, backup.clone());
+    assert_eq!(world.lock_of(restored, entry), (false, false, vec![false]));
+    world.go_back(B, image);
+    assert_eq!(world.lock_of(B, entry), (false, false, vec![false]));
+    let all = [restored, B, copy, A];
+    world.exchange_now(&all);
+    for at in all {
+        assert_eq!(world.lock_of(at, entry), (true, false, vec![true]));
+    }
+    // Nothing in the backup is different.
+    let edits = world.oracle.edits.len();
+    world.bring_all_back(A, &backup);
+    assert_eq!(world.oracle.edits.len(), edits);
+    world.end();
+    for at in all {
+        assert!(world.lock_of(at, entry).0);
+    }
+}
+
+/// Somebody with the vault key writes that the entry is not locked. What the user enters next
+/// takes the place of a sealed value, so it is sealed all the same.
+#[test]
+fn forged_field_takes_no_lock_off() {
+    let (mut world, entry) = two_devices();
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+    world.time += 1000;
+    world.forge_unlocked(B, entry);
+    world.exchange_now(&[B, A]);
+    assert_eq!(world.lock_of(A, entry), (true, false, vec![true]));
+    world.write_later(A, entry, "new");
+    world.end();
+    for at in [A, B] {
+        assert_eq!(world.lock_of(at, entry), (true, false, vec![true, true]));
+        assert_eq!(world.passwords(at, entry), ["new", "start"]);
+    }
+}
+
+/// Somebody with the vault key puts two guesses into the history, and one is right. After the
+/// user has locked the entry again, nothing in the file says which one.
+#[test]
+fn right_guess_looks_like_a_wrong_one() {
+    let (mut world, entry) = two_devices();
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+    for guess in ["start", "wrong"] {
+        world.time += 1000;
+        world.forge_value(B, entry, 7, Value::Text(guess.to_owned()));
+    }
+    world.exchange_now(&[B, A]);
+    let locks = (true, true, vec![false, false, true]);
+    assert_eq!(world.lock_of(A, entry), locks);
+    world.lock(A, entry);
+    world.write_later(A, entry, "start");
+    world.end();
+    let mut passwords = world.raw_passwords(B, entry);
+    let mut lengths = passwords.iter().map(|value| encode(value).unwrap().len());
+    let first = lengths.next();
+    assert!(lengths.all(|length| Some(length) == first));
+    assert_eq!(passwords.len(), 4);
+    passwords.sort_by_key(|value| encode(value).unwrap().to_vec());
+    passwords.dedup();
+    assert_eq!(passwords.len(), 4);
+    assert_eq!(world.lock_of(B, entry), (true, false, vec![true; 4]));
+    let shown = world.passwords(B, entry);
+    assert_eq!(shown, ["start", "wrong", "start", "start"]);
+}
+
+/// A locks an entry and B erases it. C had heard of neither, and has changed its name: the entry
+/// comes back as C has it, without the lock. Only what is in no vault any more was sealed.
+#[test]
+fn locked_entry_that_was_erased_comes_back_plain() {
+    let (mut world, entry) = two_devices();
+    let c = world.add_device("C".to_owned());
+    world.join(c, None);
+    world.exchange_now(&[c, A, B]);
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+    world.time += 1000;
+    world.trash(B, entry);
+    world.erase(B, entry);
+    assert!(world.save(B));
+    world.exchange_now(&[B, A]);
+    world.write_account(c, entry);
+    world.end();
+    for at in [A, B, c] {
+        assert_eq!(world.lock_of(at, entry), (false, false, vec![false]));
+    }
+    let what = "value is plain again: with an entry that came back";
+    assert!(world.oracle.counts().contains_key(what));
+}
+
+/// Two devices change the password at the same time, and one makes a new kit. The password that
+/// wins, the kit, what opens an earlier file, and a passkey from before all give the lock key.
+#[test]
+fn every_credential_gives_the_lock_key() {
+    let (mut world, entry) = two_devices();
+    world.export(A);
+    world.lock(A, entry);
+    world.exchange_now(&[A, B]);
+    let approval = world.approve(A, false);
+    let mut env = world.machine(A.device);
+    let (first, second) = ([1; 32], [2; 32]);
+    let vault = world.vault(A);
+    let sealed = vault.seal_for_passkey(&mut env, approval, &first, &second);
+    let sealed = sealed.unwrap();
+
+    for (at, action) in [
+        (A, Action::NewPassword),
+        (B, Action::NewPassword),
+        (B, Action::NewKit),
+    ] {
+        world.time += 1000;
+        world.perform(at, action);
+        assert!(!world.vault(at).needs_saving() || world.save(at));
+    }
+    world.exchange_now(&[A, B]);
+
+    let secret = SecretKey::from_bytes(world.secret.as_bytes()).unwrap();
+    let passwords = world.oracle.passwords.clone();
+    let old = world.backups[0].clone();
+    let [first_one, of_a, of_b] = &passwords[..] else {
+        panic!("{passwords:?}");
+    };
+    for (password, old, opens) in [
+        (of_b, None, true),
+        (of_a, None, false),
+        (first_one, None, false),
+        (first_one, Some(&*old), true),
+        (of_b, Some(&*old), false),
+    ] {
+        let secret = &secret;
+        let lock = world
+            .vault(A)
+            .open_lock(Credential::Password { password, secret }, old);
+        assert_eq!(lock.is_ok(), opens, "{password}");
+        assert!(lock.is_ok_and(|lock| world.oracle.keys.is(&lock)) == opens);
+    }
+    let key = VaultKey::from_bytes(world.key.as_bytes()).unwrap();
+    let refused = world.vault(A).open_lock(Credential::Key(&key), None);
+    assert_eq!(refused.err(), Some(Error::WrongCredential));
+    let vault = world.vault(A);
+    let lock = vault.open_lock_with_passkey(&second, &sealed.lock);
+    assert!(world.oracle.keys.is(&lock.unwrap()));
+    world.end();
 }

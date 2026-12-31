@@ -3,8 +3,8 @@
 
 use serde_json::{Value as Json, json};
 use y3p_core::Error::{
-    self, ClockExhausted, InvalidValue, NeedsNewerVersion, NotAllowedForType, NotFound, ReadOnly,
-    TooLarge,
+    self, ClockExhausted, InvalidValue, Locked, NeedsNewerVersion, NotAllowedForType, NotFound,
+    ReadOnly, TooLarge,
 };
 
 use crate::cases::{Cases, with};
@@ -12,6 +12,8 @@ use crate::contents::{
     bytes, device, empty, entry, history, items, list, mark, record, set, shared, single, stamp,
     text, trashed,
 };
+use crate::example::lock_key;
+use crate::lock::{OTHER_LOCK_KEY, OTHER_VAULT, locked, sealed, sealed_in, sealed_there};
 use crate::output::hex;
 use crate::vaults::{file, notes_at, plain};
 
@@ -82,7 +84,187 @@ pub fn compare() -> Cases {
     refusing(&mut cases);
     other_keys(&mut cases);
     backups(&mut cases);
+    comparing_locked(&mut cases);
     cases
+}
+
+/// An entry with these versions of a password, locked by `A:7`.
+fn locked_with<const N: usize>(included: &str, versions: [(&str, Json, &str); N]) -> Json {
+    let fields = [(7, history("", versions)), (16, locked("A:7"))];
+    entry(2, included, record(fields))
+}
+
+/// The nonces that a case seals with, each of one byte.
+fn sealing(nonces: &[u8]) -> Json {
+    let nonces = nonces.iter().map(|nonce| hex(&[*nonce; 24]));
+    json!({ "nonces": nonces.collect::<Json>() })
+}
+
+/// Section 6 of lock.md.
+fn comparing_locked(cases: &mut Cases) {
+    let key = json!({ "lock_key": hex(&lock_key()) });
+    let both = json!({ "lock_key": hex(&lock_key()), "copy_lock_key": hex(&lock_key()) });
+    let value = "/shared/3/0/1/3/7/2";
+    let mine = || only(locked_with("A:7", [("A:5", sealed(7, 1, &text("x")), "")]));
+    let before = |value: &str| only(password("A:5", history("", [("A:5", text(value), "")])));
+
+    let input = with(here(&mine(), 90), copy_of(&before("x")));
+    let name = "locked here, and the same value in a copy from before";
+    let hand = json!({ "/differences": [] });
+    cases.runs(
+        COMPARE,
+        name,
+        with(input.clone(), key.clone()),
+        hand.clone(),
+    );
+    cases.stops(COMPARE, "locked here, without the key", input, Locked);
+    let input = with(here(&before("x"), 90), copy_of(&mine()));
+    let name = "locked in the copy, without its key";
+    cases.stops(COMPARE, name, with(input.clone(), key.clone()), Locked);
+    let name = "locked in the copy, with the same value: the lock is no difference";
+    cases.runs(COMPARE, name, with(input, both.clone()), hand);
+
+    let input = || with(here(&mine(), 90), copy_of(&before("y")));
+    let name = "locked here: another value is sealed at the end";
+    let hand = json!({
+        (format!("{value}/0")): [stamp("A:5"), sealed(7, 1, &text("x")), []],
+        (format!("{value}/1/0")): stamp("N:91"),
+        (format!("{value}/1/1")): sealed(7, 2, &text("y")),
+        "/notes/3": "91",
+    });
+    let picked = with(with(input(), whole()), with(key.clone(), sealing(&[2])));
+    cases.runs(COMPARE, name, picked, hand);
+
+    let by_value = [("A:5", sealed(7, 1, &text("x")), "")];
+    let fields = record([(7, history("", by_value)), (16, single("A:7", "0".into()))]);
+    let by_value = only(entry(2, "A:7", fields));
+    let input = with(with(here(&by_value, 90), copy_of(&before("y"))), whole());
+    let name = "locked here only by its value: field 16 stays";
+    let hand = json!({
+        (format!("{value}/1/1")): sealed(7, 2, &text("y")),
+        "/shared/3/0/1/3/16": single("A:7", "0".into()),
+        "/notes/3": "91",
+    });
+    let keys = with(key.clone(), sealing(&[2]));
+    cases.runs(COMPARE, name, with(input, keys), hand);
+
+    // It was locked when the copy was made.
+    let theirs = only(locked_with("A:7", [("A:5", sealed(7, 1, &text("y")), "")]));
+    let input = with(with(here(&before("x"), 90), copy_of(&theirs)), whole());
+    let name = "locked only in the copy: the entry is locked, and all of it sealed";
+    let hand = json!({
+        (format!("{value}/0/1")): sealed(7, 2, &text("x")),
+        (format!("{value}/1/1")): sealed(7, 3, &text("y")),
+        "/shared/3/0/1/3/16": locked("N:92"),
+        "/notes/3": "92",
+    });
+    let keys = with(both.clone(), sealing(&[2, 3]));
+    cases.runs(COMPARE, name, with(input.clone(), keys), hand);
+    let name = "locked only in the copy: the key of the vault is needed too";
+    let only_there = json!({ "copy_lock_key": hex(&lock_key()) });
+    cases.stops(COMPARE, name, with(input, only_there), Locked);
+
+    // The lock was taken off, or somebody put a plain value on top.
+    let versions = [
+        ("A:5", sealed(7, 1, &text("x")), ""),
+        ("A:6", text("y"), "A:5"),
+    ];
+    let fields = record([(7, history("", versions)), (16, single("A:7", "0".into()))]);
+    let theirs = only(entry(2, "A:7", fields));
+    let input = with(with(here(&empty(), 90), copy_of(&theirs)), whole());
+    let name = "a sealed earlier version under a plain one in the copy: all of it is sealed";
+    let hand = json!({
+        (format!("{value}/0/1")): sealed(7, 2, &text("x")),
+        (format!("{value}/1/1")): sealed(7, 3, &text("y")),
+        "/shared/3/0/1/3/16/2": "1",
+    });
+    let keys = with(both.clone(), sealing(&[2, 3]));
+    cases.runs(COMPARE, name, with(input, keys), hand);
+
+    let damaged = only(locked_with("A:7", [("A:5", bytes(1, 104), "")]));
+    let input = with(here(&mine(), 90), copy_of(&damaged));
+    let name = "a sealed value that does not open is a difference, and cannot be taken";
+    let hand = json!({ "/differences/0/can_take": false });
+    cases.runs(COMPARE, name, with(input.clone(), both.clone()), hand);
+    let name = "check 3: a sealed value that does not open";
+    let input = with(with(input, whole()), both.clone());
+    cases.stops(COMPARE, name, input, NotAllowedForType);
+    let input = with(here(&damaged, 90), copy_of(&damaged));
+    let name = "a sealed value that does not open equals the same bytes";
+    cases.runs(
+        COMPARE,
+        name,
+        with(input, both),
+        json!({ "/differences": [] }),
+    );
+
+    let there = sealed_there(&[0x0e; 16], 7, 1, &text("y"));
+    let there = only(locked_with("A:7", [("A:5", there, "")]));
+    let keys = json!({ "lock_key": hex(&lock_key()), "copy_lock_key": hex(&OTHER_LOCK_KEY) });
+    let input = with(with(here(&mine(), 90), old_vault(&there)), whole());
+    let name = "merging.md 14: a locked entry of the old vault, which has another lock key";
+    let hand = json!({ (format!("{value}/1/1")): sealed(7, 2, &text("y")) });
+    cases.runs(COMPARE, name, with(input, with(keys, sealing(&[2]))), hand);
+}
+
+/// Section 7 of lock.md: from the vault 0909… with a lock key of its own.
+fn copying_locked(cases: &mut Cases) {
+    let first = bytes(1, 16);
+    let source = |entry: Json| {
+        let source = file("A", 3, 2, &shared([(&first, entry)], []), &notes_at(9, 0));
+        with(
+            here(&empty(), 90),
+            json!({
+                "source": with(source, json!({ "vault_id": hex(&OTHER_VAULT) })),
+                "new_ids": [hex(&[0xc1; 16])],
+            }),
+        )
+    };
+    let there = |nonce, value: &str| sealed_there(&[1; 16], 7, nonce, &text(value));
+    let from = json!({ "source_lock_key": hex(&OTHER_LOCK_KEY) });
+    let to = json!({ "lock_key": hex(&lock_key()) });
+    let both = with(from.clone(), to.clone());
+    let versions = [("A:5", there(1, "x"), ""), ("A:6", there(2, "y"), "A:5")];
+    let entry_ = locked_with("A:7", versions);
+    let sealed_here = |nonce, value: &str| sealed_in(&[0xc1; 16], 7, nonce, &text(value));
+    let hand = json!({
+        "/shared/3/0/1/3/7": history(
+            "",
+            [("N:91", sealed_here(3, "x"), ""), ("N:92", sealed_here(4, "y"), "N:91")],
+        ),
+        "/shared/3/0/1/3/16": locked("N:93"),
+        "/left": [],
+    });
+    let name = "a locked entry is locked in the target, with the lock key of that";
+    let input = with(source(entry_.clone()), with(both.clone(), sealing(&[3, 4])));
+    cases.runs(COPY, name, input, hand);
+    let name = "a locked entry without the key of the source";
+    cases.stops(COPY, name, with(source(entry_.clone()), to), Locked);
+    let name = "a locked entry without the key of the target";
+    cases.stops(COPY, name, with(source(entry_), from.clone()), Locked);
+
+    let opened = [("A:5", there(1, "x"), ""), ("A:6", text("y"), "A:5")];
+    let fields = record([(7, history("", opened)), (16, single("A:7", "0".into()))]);
+    let input = source(entry(2, "A:7", fields));
+    let name = "a sealed earlier version under a plain one: all is sealed in the target";
+    let hand = json!({
+        "/shared/3/0/1/3/7": history(
+            "",
+            [("N:91", sealed_here(3, "x"), ""), ("N:92", sealed_here(4, "y"), "N:91")],
+        ),
+        "/shared/3/0/1/3/16": locked("N:93"),
+    });
+    let keys = with(both.clone(), sealing(&[3, 4]));
+    cases.runs(COPY, name, with(input.clone(), keys), hand);
+    let name = "a sealed earlier version under a plain one, without the key of the target";
+    cases.stops(COPY, name, with(input, from), Locked);
+
+    let damaged = locked_with("A:7", [("A:5", bytes(1, 104), "")]);
+    let mut input = with(source(damaged), both);
+    input["new_ids"] = json!([]);
+    let hand = json!({ "/copied": [], "/left": ["01".repeat(16)], "/shared": null });
+    let name = "left out, a sealed value that does not open";
+    cases.runs(COPY, name, input, hand);
 }
 
 fn finding(cases: &mut Cases) {
@@ -1116,5 +1298,6 @@ pub fn copy() -> Cases {
         nothing,
         json!({ "/copied": [], "/left": [], "/shared": null }),
     );
+    copying_locked(&mut cases);
     cases
 }

@@ -22,7 +22,7 @@ const MAX_TICK: u64 = (1 << 63) - 1;
 fn example_value() -> Json {
     let device = format!("h:{}", hex(&example_device()));
     let single = |tick: u64, value: Json| json!(["0", [uint(TICK + tick), device], value]);
-    let kit = "h:9344ad638f325f9cf641f1fa8fc1d7f666ae0e83d722aa638798747625946814";
+    let kit = "h:2e768b94f6ada7e26aaa21c17facae794dba168086b9e565414f67229befdf50";
     let kit = json!([
         kit,
         [uint(TICK + 3), device],
@@ -38,7 +38,7 @@ fn example_value() -> Json {
         "2": [[device, {
             "1": single(4, "t:Laptop".into()),
             "2": single(5, "1798761600000".into()),
-            "3": single(6, "1".into()),
+            "3": single(6, "2".into()),
         }]],
         "3": [["h:f0f1f2f3f4f5f6f7f8f9fafbfcfdfeff", {
             "1": "1",
@@ -294,7 +294,7 @@ pub fn body() -> Cases {
         &other_notes,
         &slots,
     );
-    let short_slots = [&slots[..190], &no_recovery(TICK + 2)].concat();
+    let short_slots = [&slots[..222], &no_recovery(TICK + 2)].concat();
     bodies.digest(
         "content digest: other slots, another digest",
         &other_notes,
@@ -885,14 +885,41 @@ fn entry_fields(bodies: &mut Bodies) {
             name,
             &body,
             &format!("{value_at}/{number}/2/0/1"),
-            &["t:".into(), text(&"x".repeat(65_537))],
+            &[
+                "t:".into(),
+                text(&"x".repeat(65_537)),
+                bytes(1, 104),
+                bytes(1, 168),
+            ],
             &[
                 ("null", Json::Null),
                 ("bytes", bytes(1, 1)),
+                ("sealed, without a block", bytes(1, 40)),
+                ("sealed, 1 byte short", bytes(1, 103)),
+                ("sealed, 1 byte long", bytes(1, 105)),
                 ("a number", "1".into()),
             ],
         );
     }
+    let locked = with_field(16, single("A:5", "1".into()));
+    bodies.at(
+        "locked",
+        &locked,
+        &format!("{value_at}/16/2"),
+        &["0".into(), "1".into()],
+        &[
+            ("2", "2".into()),
+            ("null", Json::Null),
+            ("true", json!(true)),
+        ],
+    );
+    bodies.wrong_kinds(
+        "locked",
+        &locked,
+        "/3/0/1/3/16",
+        ("single", "A:5"),
+        &"1".into(),
+    );
     let code = |secret: usize, algorithm: &str, digits: &str, period: &str| {
         json!([bytes(1, secret), algorithm, digits, period])
     };
@@ -901,6 +928,7 @@ fn entry_fields(bodies: &mut Bodies) {
         code(1, "1", "6", "1"),
         code(128, "2", "7", "300"),
         code(20, "3", "8", "30"),
+        bytes(1, 104),
     ];
     bodies.at(
         "one-time code",

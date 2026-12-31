@@ -1,8 +1,10 @@
 import type { Core } from './core'
+import type { EntryLock, Lock } from './lock'
 import type { Approval, Storage } from './types'
 import type { Vault } from './vault'
 import { Buffer } from 'node:buffer'
 import { createHmac, hkdfSync } from 'node:crypto'
+import { xchacha20poly1305 } from '@noble/ciphers/chacha.js'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { CLOCK, codeOf, Device, Files, hex, ownerOf, PASSWORD, SERVER } from './testing'
 
@@ -46,6 +48,22 @@ function findIn(memory: Buffer, secrets: Record<string, Uint8Array>): string[] {
     }
   }
   return Array.from(found)
+}
+
+/** What the core calculates with a key: that for `label`, and the step before it. */
+function derive(key: Uint8Array, ...label: (string | Uint8Array)[]) {
+  const info = Buffer.concat(label.map(part => Buffer.from(part as Uint8Array)))
+  return {
+    root: new Uint8Array(createHmac('sha256', new Uint8Array(32)).update(key).digest()),
+    derived: new Uint8Array(hkdfSync('sha256', key, new Uint8Array(), info, 32)),
+    info,
+  }
+}
+
+/** The lock key, which the core never gives, out of what is sealed for a passkey ("With a passkey" in `spec/lock.md`). */
+function lockKeyOf(vaultId: Uint8Array, lockSecret: Uint8Array, sealed: Uint8Array): Uint8Array {
+  const { derived, info } = derive(lockSecret, 'y3p/1/passkey/lock', vaultId)
+  return xchacha20poly1305(derived, sealed.slice(0, 24), info).decrypt(sealed.slice(24))
 }
 
 /** The start of a QR code with this text (ISO/IEC 18004, alphanumeric mode), without what fills it up. */
@@ -156,13 +174,17 @@ describe('memory of the core', () => {
     vault.openLocal(vault.device(), 'draft', vault.sealLocal(vault.device(), 'draft', secrets.local!))
 
     keep('passkey', new Uint8Array(32).map((_, index) => 90 + index * 5))
+    keep('passkeyForLock', new Uint8Array(32).map((_, index) => 250 - index * 3))
+    const sealed = vault.sealForPasskey({
+      credential: { type: 'password', password: secrets.master!, secretKey: secrets.secretKey! },
+    }, secrets.passkey!, secrets.passkeyForLock!)
     core.openWithPasskey({
       vaultId: vault.id(),
       secret: secrets.passkey!,
-      sealed: vault.sealForPasskey({
-        credential: { type: 'password', password: secrets.master!, secretKey: secrets.secretKey! },
-      }, secrets.passkey!),
+      sealed: sealed.key,
     })
+    // Everything that follows goes through slots with this key in them.
+    keep('lockKey', lockKeyOf(vault.id(), secrets.passkeyForLock!, sealed.lock))
 
     // Everything that opens or takes a vault, also when it fails.
     const device = new Device(core, vault).save()
@@ -234,6 +256,7 @@ describe('memory of the core', () => {
     ]))
     // The vault does not hold it, but calculates it each time.
     expect(found.filter(name => name.endsWith('ecretKey'))).toEqual([])
+    expect(found).not.toContain('lockKey')
     const last = place()
     phone.vault.lock()
     vault.lock()
@@ -400,6 +423,166 @@ describe('memory of the core', () => {
     expect(codeOf(() => vault.compare(copy))).toBe('HandleUsed')
     copy.wipe()
     expect(vault.list()).toEqual([])
+  })
+
+  it('holds nothing of a locked entry in an open vault, also after errors', () => {
+    const device = Device.create(core)
+    const { vault } = device
+    const lockSecret = new Uint8Array(32).map((_, index) => 250 - index * 3)
+    const forPasskey = vault.sealForPasskey(ownerOf(vault), new Uint8Array(32), lockSecret)
+    const id = vault.addEntry('password', [
+      { type: 'name', value: 'Example' },
+      {
+        type: 'password',
+        value: toUtf8('crimson-pineapple'),
+      },
+    ])
+    const plain = device.save().saved!.file
+    const lockKey = lockKeyOf(vault.id(), lockSecret, forPasskey.lock)
+    const forEntry = derive(lockKey, 'y3p/1/lock', vault.id(), id)
+    const newer = toUtf8('turquoise-tricycle')
+    const draft = toUtf8('half-typed-draft')
+    const secrets = {
+      lockSecret,
+      lockKey,
+      rootOfLockKey: forEntry.root,
+      entryKey: forEntry.derived,
+      password: toUtf8('crimson-pineapple'),
+      newer,
+      draft,
+    }
+    expect(findIn(memory(), secrets)).toEqual(['password'])
+
+    const lock = vault.openLock(ownerOf(vault))
+    const key = lock.entry(id)
+    vault.lockEntry(key)
+    expect(findIn(memory(), secrets).sort()).toEqual(['entryKey', 'lockKey'])
+    lock.wipe()
+    // It does not hold the other one.
+    expect(findIn(memory(), secrets)).toEqual(['entryKey'])
+    key.wipe()
+    expect(findIn(memory(), secrets)).toEqual([])
+    const { file } = device.save().saved!
+
+    const target = Device.create(core).vault
+    const newPassword = [
+      { type: 'password', value: newer },
+    ] as const
+    const calls: ((lock: Lock, key: EntryLock) => unknown)[] = [
+      (_, key) => vault.revealLocked(key, 'password'),
+      (_, key) => key.openDraft(key.sealDraft(draft)),
+      (_, key) => vault.sealCopy(key, plain),
+      lock => vault.compare(vault.openCopy(file), { here: lock, there: lock }),
+      (_, key) => vault.editLocked(key, newPassword),
+      (lock) => {
+        const copy = vault.openCopy(file)
+        vault.bringBack(copy, [
+          { id, fields: null },
+        ], { here: lock, there: lock })
+      },
+      (lock) => {
+        const there = target.openLock(ownerOf(target))
+        expect(vault.copyTo(target, null, true, false, { here: lock, there }).entries).toHaveLength(1)
+        there.wipe()
+      },
+      () => core.openLock({ file, credential: ownerOf(vault).credential }).wipe(),
+    ]
+    const failing: [code: string, call: (lock: Lock, key: EntryLock) => unknown][] = [
+      [
+        'WrongCredential',
+        () => vault.openLock(ownerOf(vault, 'horse-batterz')),
+      ],
+      [
+        'WrongCredential',
+        () => vault.openLockWithPasskey(lockSecret, forPasskey.key),
+      ],
+      [
+        'InvalidValue',
+        () => vault.sealForPasskey(ownerOf(vault), lockSecret, lockSecret),
+      ],
+      [
+        'InvalidValue',
+        lock => lock.entry(id.slice(1)),
+      ],
+      [
+        'Damaged',
+        (_, key) => key.openDraft(key.sealDraft(draft).slice(1)),
+      ],
+      [
+        'InvalidValue',
+        (_, key) => vault.editLocked(key, [
+          ...newPassword,
+          ...newPassword,
+        ]),
+      ],
+      [
+        'TooLarge',
+        (_, key) => vault.editLocked(key, [
+          ...newPassword,
+          {
+            type: 'name',
+            value: 'x'.repeat(1025),
+          },
+        ]),
+      ],
+      [
+        'InvalidValue',
+        (_, key) => vault.editLocked(key, [
+          ...newPassword,
+          { type: 'iconHue', value: -1 },
+        ]),
+      ],
+      [
+        'Damaged',
+        (_, key) => vault.sealCopy(key, plain.slice(0, -1)),
+      ],
+      // One key is missing or wrong.
+      [
+        'Locked',
+        lock => vault.compare(vault.openCopy(file), { here: lock }),
+      ],
+      [
+        'WrongPlace',
+        lock => target.compare(target.asCopy(), { here: lock }),
+      ],
+      [
+        'Locked',
+        lock => vault.copyTo(target, null, true, false, { here: lock }),
+      ],
+      [
+        'InvalidValue',
+        lock => vault.bringBack(vault.openCopy(file), [], { here: lock, there: lock }),
+      ],
+      [
+        'InvalidValue',
+        lock => vault.bringBack(vault.openCopy(file), [
+          {
+            id: id.slice(1),
+            fields: null,
+          },
+        ], { here: lock, there: lock }),
+      ],
+    ]
+    const run = (call: (lock: Lock, key: EntryLock) => unknown) => {
+      const lock = vault.openLockWithPasskey(lockSecret, forPasskey.lock)
+      const key = lock.entry(id)
+      const code = codeOf(() => call(lock, key))
+      lock.wipe()
+      key.wipe()
+      expect(findIn(memory(), secrets), String(call)).toEqual([])
+      return code
+    }
+    for (const call of calls)
+      expect(run(call), String(call)).toBeUndefined()
+    for (const [code, call] of failing)
+      expect(run(call), String(call)).toBe(code)
+
+    // Locking the vault does not wipe them: the client does.
+    const left = vault.openLockWithPasskey(lockSecret, forPasskey.lock)
+    vault.lock()
+    expect(findIn(memory(), secrets)).toEqual(['lockKey'])
+    left.wipe()
+    expect(findIn(memory(), secrets)).toEqual([])
   })
 
   // What Argon2id leaves behind gives the hash of the password.
@@ -645,6 +828,7 @@ describe('a core that stopped', () => {
   it('says so, wipes its memory, and is replaced', async () => {
     const { vault } = Device.create(core)
     const round = vault.prepareRound([], null)
+    const lock = vault.openLock(ownerOf(vault))
     const key = {
       vaultKey: vault.sessionKey(),
     }
@@ -672,6 +856,8 @@ describe('a core that stopped', () => {
       () => vault.name(),
       () => vault.lock(),
       () => round.reports(),
+      () => lock.entry(new Uint8Array(16)),
+      () => other.vault.compare(other.vault.asCopy(), { here: lock }),
       () => other.vault.finishRound(round, other.saved),
       () => core.readKit(new Uint8Array()),
       () => Device.create(core),
@@ -714,6 +900,18 @@ describe('a core that stopped', () => {
       }
       finally {
         round.wipe()
+      }
+    }).toThrow(stopped)
+
+    const { vault: newest } = Device.create(await loadCore())
+    const lock = newest.openLock(ownerOf(newest))
+    vi.spyOn(raw.Vault.prototype, 'compare').mockImplementationOnce(trap)
+    expect(() => {
+      try {
+        newest.compare(newest.asCopy(), { here: lock, there: lock })
+      }
+      finally {
+        lock.wipe()
       }
     }).toThrow(stopped)
   })

@@ -40,9 +40,10 @@ use y3p_core::Error::{
 };
 use y3p_core::cbor::{Value, decode, encode};
 use y3p_core::crypto::{HashSetting, MasterPassword, SecretKey, VaultKey};
+use y3p_core::test_tools::lock_key;
 use y3p_core::{
-    DeviceId, Env, Error, Field, Header, NewHeader, Notes, Shared, Slots, Stamp, VaultId,
-    decode_body, encode_body, open_file, read_header, seal_file, unwrap_password,
+    DeviceId, Env, Error, Field, Header, KeysToWrap, NewHeader, Notes, Shared, Slots, Stamp,
+    VaultId, decode_body, encode_body, open_file, read_header, seal_file, unwrap_password,
 };
 
 use crate::bodies::{Pairs, body, encoded, map, notes, stamp};
@@ -349,10 +350,10 @@ fn slots() -> impl Strategy<Value = Vec<u8>> {
         (0..3_u8, prop::sample::select(lengths)).prop_map(|(byte, length)| vec![byte; length])
     };
     let password =
-        (1..=2_u8, filled(&[152])).prop_map(|(setting, rest)| [vec![setting], rest].concat());
+        (1..=2_u8, filled(&[184])).prop_map(|(setting, rest)| [vec![setting], rest].concat());
     let place = (prop::sample::select(&[0_u8, 3, 255][..]), 0..2_u8);
     let unknown = btree_map(place, (stamp(), filled(&[0, 1, 2, 40])), 0..4);
-    let known = ((stamp(), password), (stamp(), filled(&[0, 136])));
+    let known = ((stamp(), password), (stamp(), filled(&[0, 168])));
     (known, unknown).prop_map(|((password, recovery), mut all)| {
         all.extend([((1, 0), password), ((2, 0), recovery)]);
         let mut bytes = vec![];
@@ -697,11 +698,16 @@ fn both_implementations_open_vaults_with_a_password() {
             &mut Listed([[1; 16].to_vec(), file.salt.to_vec(), file.nonce.to_vec()].concat());
         let password = MasterPassword::new(password).unwrap();
         let (vault, key, secret) = keys(file);
+        let lock = lock_key();
+        let keys = KeysToWrap {
+            vault: &key,
+            lock: &lock,
+        };
         slots
-            .set_password(random, vault, stamp, &password, &secret, &key, setting)
+            .set_password(random, vault, stamp, &password, &secret, keys, setting)
             .unwrap();
         slots
-            .set_recovery(random, vault, stamp, None, &key)
+            .set_recovery(random, vault, stamp, None, keys)
             .unwrap();
         slots.to_bytes()
     };

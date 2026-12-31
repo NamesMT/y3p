@@ -1,6 +1,6 @@
 # Codes and passwords
 
-> **Format version `0x0001`.** [README.md](README.md) says how it can change.
+> **Format version `0x0002`.** [README.md](README.md) says how it can change.
 
 Terms, `P`, `HKDF`, `seal` and the Argon2id settings are defined in [format.md](format.md), sections 1 and 2.
 
@@ -101,7 +101,7 @@ A **pairing code** adds a new device. A **storage update code** tells an existin
 | Offset | Bytes | Field |
 |---|---|---|
 | 0 | 4 | Magic: ASCII `Y3PC` = `59335043` |
-| 4 | 2 | Format version: `0001` |
+| 4 | 2 | Format version: `0002` |
 | 6 | 1 | Purpose: 1 pairing, 2 storage update |
 | 7 | 1 | Argon2id setting. Writers use 1. Readers accept 1 and 2 |
 | 8 | 16 | Salt, random |
@@ -168,7 +168,7 @@ The client says which purpose it wants. First failure wins.
 | 5 | They are base64url without `=`: only its 64 characters, a length that is not 1 more than a multiple of 4, and unused bits at the end are zero | `Damaged` |
 | 6 | The first 4 bytes are `Y3PC`. If there are fewer, compare the ones there are | `UnknownFormat` |
 | 7 | At least 6 bytes | `Damaged` |
-| 8 | Format version is `0001` | `UnknownFormat` |
+| 8 | Format version is `0002` | `UnknownFormat` |
 | 9 | At least 64 bytes | `Damaged` |
 | 10 | Purpose is the wanted one | `WrongCodeKind` |
 | 11 | Setting is 1 or 2 | `Damaged` |
@@ -189,7 +189,7 @@ In step 14 a wrong password, a changed code, and a storage update code for anoth
 
 ```text
 first 48 bytes
-59335043000101010102030405060708090a0b0c0d0e0f102122232425262728
+59335043000201010102030405060708090a0b0c0d0e0f102122232425262728
 292a2b2c2d2e2f303132333435363738
 ```
 
@@ -197,8 +197,8 @@ first 48 bytes
 CBOR, 128 bytes
 a50150000102030405060708090a0b0c0d0e0f0250c8d83d248ca2ef3f927e81
 fdb9890780038201a2017468747470733a2f2f73796e632e6578616d706c6502
-66636f64652d3104582078d6430e2aecff5d353e4baaf7e8c7bf113ee59a5a06
-b1012fe7c325376022d205818348a1a2a3a4a5a6a7a80148a264cd2d7f89a453
+66636f64652d310458205cb7a0ce995a4508983ddd1b9759b8bb4d0e2aaaaf70
+d9daa8fae651ce94444d05818348a1a2a3a4a5a6a7a80148921ee3272c0e8c81
 ```
 
 ```text
@@ -209,7 +209,7 @@ key       9c176de2f823303e1074eba0d118d83e832130d7ae4381fc0a5b5929c1b02c8b
 The code, 192 bytes before base64url:
 
 ```text
-y3p-pair:WTNQQwABAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW
+y3p-pair:WTNQQwACAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxoAzSmAWDX2zQRZCZSofsnqo3QRnFAFbqo4GMikhW6Tj1UmJr_yHs6dgwCXyQuTBUA2srI8EbNWANQmW-FFn3_h3g7Rgyj8
 ```
 
 ## 5. Local secrets
@@ -298,6 +298,7 @@ sealed key  = nonce (24, random) || seal(key, nonce, aad: info, vault key)
 - The client uses a new passkey and a new random input of 32 bytes for each vault on each device. It keeps the input and the id of the passkey beside the sealed key. It takes the bytes only if the answer says that the user was verified, not only present.
 - The sealed key stays on its device. It is in no backup, export or storage. The passkey can be copied to other devices by whoever keeps it, such as Google or Apple: alone it opens nothing.
 - When the master password changes, on this device or another, the client deletes the sealed key, and never uses it again. When the user turns this off, no copy of it stays on the device.
+- For locked entries, the client keeps the lock key too, under secret bytes for a second input (lock.md, section 2).
 - The sealed key takes the place of no other way to open the vault. The client asks for the master password again after 14 days at most, or the user forgets it.
 
 **Example.** Vault key and vault id from format.md, section 12, secret bytes `606162…7f`, nonce `010203…18`:

@@ -348,13 +348,14 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::{DeviceInfo, Join, NewDevice, Restored};
+    use crate::Locks;
     use crate::body::body_length;
     use crate::cbor::Value;
     use crate::crypto::{HashSetting, MasterPassword, RecoveryCode, SecretKey};
     use crate::limits::{MAX_NAME_BYTES, MAX_UPLOAD_BYTES};
     use crate::shared::RemovalMark;
     use crate::test_tools::argon2id_runs;
-    use crate::testing::{A, B, C, N, at, example_slots};
+    use crate::testing::{A, B, C, N, at, example_slots, with_lock};
     use crate::vault::testing::{
         DAY, Machine, NOW, Other, PASSWORD, T, World, code, entry, example, key, name, new_device,
         open_as, password, passwords, place, replaced, secret, short_of, single, slots, snapshot,
@@ -499,7 +500,7 @@ mod tests {
             [
                 (first, text("Phone")),
                 (first + 1, Value::Uint(NOW + DAY)),
-                (first + 2, Value::Uint(1)),
+                (first + 2, Value::Uint(2)),
             ]
         );
         let mut others = vault.shared.clone();
@@ -702,7 +703,15 @@ mod tests {
         let (stamp, secret, setting) = (at(A, T + 100), secret(), HashSetting::LowMemory);
         forged
             .slots
-            .set_password(env, place().0, stamp, &password, &secret, &key(), setting)
+            .set_password(
+                env,
+                place().0,
+                stamp,
+                &password,
+                &secret,
+                with_lock(&key()),
+                setting,
+            )
             .unwrap();
         let mut files = files_of(&[&forged, &good]);
         files[0].1[1000] ^= 1;
@@ -724,7 +733,15 @@ mod tests {
         let env = &mut Machine::at(NOW);
         let stamp = at(B, T + 10);
         good.slots
-            .set_password(env, place().0, stamp, &password, &secret, &key(), setting)
+            .set_password(
+                env,
+                place().0,
+                stamp,
+                &password,
+                &secret,
+                with_lock(&key()),
+                setting,
+            )
             .unwrap();
         let bytes = good.slots.to_bytes();
         // Newer slots that do not open, because the stamp is authenticated.
@@ -762,7 +779,15 @@ mod tests {
             let env = &mut Machine::at(NOW);
             let (stamp, setting) = (at(A, T + 100), HashSetting::LowMemory);
             a.slots
-                .set_password(env, place().0, stamp, &password, &secret, &key(), setting)
+                .set_password(
+                    env,
+                    place().0,
+                    stamp,
+                    &password,
+                    &secret,
+                    with_lock(&key()),
+                    setting,
+                )
                 .unwrap();
             let runs = argon2id_runs();
             let credential = by_password(PASSWORD, &secret);
@@ -784,7 +809,15 @@ mod tests {
             let password = MasterPassword::new(password).unwrap();
             let env = &mut Machine::at(NOW);
             slots
-                .set_password(env, place().0, stamp, &password, &secret, &key(), setting)
+                .set_password(
+                    env,
+                    place().0,
+                    stamp,
+                    &password,
+                    &secret,
+                    with_lock(&key()),
+                    setting,
+                )
                 .unwrap();
             slots
         };
@@ -902,7 +935,15 @@ mod tests {
         let password = MasterPassword::new(PASSWORD).unwrap();
         let (stamp, setting) = (at(B, T + 50), HashSetting::LowMemory);
         b.slots
-            .set_password(env, place().0, stamp, &password, &typed, &key(), setting)
+            .set_password(
+                env,
+                place().0,
+                stamp,
+                &password,
+                &typed,
+                with_lock(&key()),
+                setting,
+            )
             .unwrap();
         let credential = by_password(PASSWORD, &typed);
         let joined = join_with(env, &files_of(&[&b]), credential, None).unwrap();
@@ -913,7 +954,13 @@ mod tests {
     fn slots_of_the_pairing_code_are_expected() {
         let mut a = Other::new(A, 5);
         a.slots
-            .set_recovery(&mut Machine::at(0), place().0, at(A, T + 100), None, &key())
+            .set_recovery(
+                &mut Machine::at(0),
+                place().0,
+                at(A, T + 100),
+                None,
+                with_lock(&key()),
+            )
             .unwrap();
         let mut b = Other::new(B, 1);
         let reports = |files: &[&Other], slots| {
@@ -1230,7 +1277,14 @@ mod tests {
             let versions = copy.reveal(id, HistoryField::Password).unwrap();
             assert_eq!(versions[0].value.as_str(), "a 16-byte secret");
             let mut target = example();
-            let copied = copy.copy_to(env, &mut target, Some(&[id]), false, false);
+            let copied = copy.copy_to(
+                env,
+                &mut target,
+                Some(&[id]),
+                false,
+                false,
+                Locks::default(),
+            );
             let (_, new) = copied.unwrap().entries[0];
             assert_eq!(passwords(&target, new), ["a 16-byte secret"]);
         }
@@ -1276,7 +1330,7 @@ mod tests {
     fn backup_gives_the_errors_of_its_file() {
         let good = Other::new(B, 9).file();
         let mut damaged = good.clone();
-        damaged[500] ^= 1;
+        damaged[600] ^= 1;
         let mut other_format = good.clone();
         other_format[4] = 1;
         let env = &mut Machine::at(NOW);
@@ -1641,7 +1695,7 @@ mod tests {
         let mut damaged = good.clone();
         damaged[300] ^= 1;
         let mut other_format = good.clone();
-        other_format[5] = 2;
+        other_format[5] = 3;
         let mut large = good.clone();
         large.resize(MAX_UPLOAD_BYTES + 1, 0);
         let newer = Other::new(B, 5).file_for(2, place().0, &key());

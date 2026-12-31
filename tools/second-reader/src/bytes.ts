@@ -37,6 +37,6 @@ export const equal = (a: Uint8Array, b: Uint8Array): boolean => compare(a, b) ==
 
 export const isZero = (bytes: Uint8Array): boolean => bytes.every(byte => byte === 0)
 
-export const FORMAT_VERSION = 0x0001n
+export const FORMAT_VERSION = 0x0002n
 export const MAX_NUMBER = 2n ** 64n - 1n
 export const MAX_TICK = 2n ** 63n - 1n

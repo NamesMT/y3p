@@ -148,17 +148,15 @@ const areas: Record<string, Run> = {
       password: passwordBytes(input.password),
     })
     const vaultId = unhex(input.vault_id)
-    if ('slot' in input) {
-      return {
-        vault_key: hex(openSlot(vaultId, readWholeSlot(input.slot), credential())),
-      }
-    }
-    const made = makeSlot(vaultId, credential(), unhex(input.vault_key), {
+    if ('slot' in input)
+      return openedKeys(openSlot(vaultId, readWholeSlot(input.slot), credential()))
+    const made = makeSlot(vaultId, credential(), unhex(input.vault_key), unhex(input.lock_key), {
       ...slotInputs(input),
       setting: input.setting,
       hashSalt: unhex(input.hash_salt),
     })
-    expect(hex(openSlot(vaultId, readWholeSlot(hex(writeSlots([made.slot]))), credential()))).toBe(input.vault_key)
+    const slot = readWholeSlot(hex(writeSlots([made.slot])))
+    expect(openedKeys(openSlot(vaultId, slot, credential()))).toEqual({ vault_key: input.vault_key, lock_key: input.lock_key })
     return {
       hash: hex(made.hash!),
       ...slotResults(made),
@@ -168,11 +166,9 @@ const areas: Record<string, Run> = {
   'recovery-slot': (input) => {
     const vaultId = unhex(input.vault_id)
     if ('slot' in input) {
-      return {
-        vault_key: hex(openSlot(vaultId, readWholeSlot(input.slot), {
-          recoveryCode: unhex(input.recovery_code),
-        })),
-      }
+      return openedKeys(openSlot(vaultId, readWholeSlot(input.slot), {
+        recoveryCode: unhex(input.recovery_code),
+      }))
     }
     if (input.recovery_code === null) {
       return {
@@ -184,8 +180,9 @@ const areas: Record<string, Run> = {
     const credential = {
       recoveryCode: unhex(input.recovery_code),
     }
-    const made = makeSlot(vaultId, credential, unhex(input.vault_key), slotInputs(input))
-    expect(hex(openSlot(vaultId, readWholeSlot(hex(writeSlots([made.slot]))), credential))).toBe(input.vault_key)
+    const made = makeSlot(vaultId, credential, unhex(input.vault_key), unhex(input.lock_key), slotInputs(input))
+    const slot = readWholeSlot(hex(writeSlots([made.slot])))
+    expect(openedKeys(openSlot(vaultId, slot, credential))).toEqual({ vault_key: input.vault_key, lock_key: input.lock_key })
     return slotResults(made)
   },
 
@@ -286,18 +283,22 @@ const areas: Record<string, Run> = {
   'passkey': (input) => {
     const vaultId = unhex(input.vault_id)
     const secret = unhex(input.secret)
-    if ('sealed_key' in input) {
+    const lock = 'lock_key' in input || 'sealed_lock_key' in input
+    const purpose = lock ? 'passkey/lock' : 'passkey'
+    const plain = lock ? 'lock_key' : 'vault_key'
+    const field = lock ? 'sealed_lock_key' : 'sealed_key'
+    if (field in input) {
       return {
-        vault_key: hex(openWithPasskey(vaultId, secret, unhex(input.sealed_key))),
+        [plain]: hex(openWithPasskey(purpose, vaultId, secret, unhex(input[field]))),
       }
     }
-    const sealed = sealForPasskey(unhex(input.vault_key), vaultId, secret, unhex(input.nonce))
-    expect(hex(openWithPasskey(vaultId, secret, sealed))).toBe(input.vault_key)
-    const { info, key } = passkeyKey(vaultId, secret)
+    const sealed = sealForPasskey(purpose, unhex(input[plain]), vaultId, secret, unhex(input.nonce))
+    expect(hex(openWithPasskey(purpose, vaultId, secret, sealed))).toBe(input[plain])
+    const { info, key } = passkeyKey(purpose, vaultId, secret)
     return {
       info: hex(info),
       key: hex(key),
-      sealed_key: hex(sealed),
+      [field]: hex(sealed),
     }
   },
 
@@ -387,13 +388,20 @@ function slotInputs(input: Fields): SlotInputs {
   }
 }
 
-function slotResults({ root, wrap, check, aad, wrappedKey, slot }: ReturnType<typeof makeSlot>): Fields {
+function openedKeys({ vaultKey, lockKey }: ReturnType<typeof openSlot>): Fields {
+  return {
+    vault_key: hex(vaultKey),
+    lock_key: hex(lockKey),
+  }
+}
+
+function slotResults({ root, wrap, check, aad, wrappedKeys, slot }: ReturnType<typeof makeSlot>): Fields {
   return {
     root: hex(root),
     wrap: hex(wrap),
     check: hex(check),
     aad: hex(aad),
-    wrapped_key: hex(wrappedKey),
+    wrapped_keys: hex(wrappedKeys),
     slot: hex(writeSlots([slot])),
   }
 }

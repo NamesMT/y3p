@@ -18,6 +18,7 @@ mod edits;
 mod found;
 mod import;
 mod large;
+mod locked;
 mod open;
 mod passkey;
 mod rounds;
@@ -37,7 +38,9 @@ pub use edits::{KitInfo, KitKind, NewKit};
 pub use import::{Already, NewEntry};
 pub use large::{Answer, Answers, EntryRemoval, RemovedEntries};
 pub use open::{Approval, Credential, StoredFile};
-pub use passkey::open_with_passkey;
+#[cfg(any(test, feature = "test-tools"))]
+pub(crate) use passkey::open_lock_key;
+pub use passkey::{SealedForPasskey, open_with_passkey};
 use rounds::vault_length;
 pub use rounds::{Report, Round, RoundOutcome, ToSave};
 pub use uploads::{
@@ -51,12 +54,13 @@ use self::open::{Opened, open_one};
 use self::uploads::SavedFile;
 use crate::body::{READER_VERSION, has_unknown_outside_entries};
 use crate::cbor::Value;
-use crate::crypto::{FORMAT_VERSION, HashSetting, MasterPassword, SecretKey, VaultKey};
+use crate::crypto::{FORMAT_VERSION, HashSetting, LockKey, MasterPassword, SecretKey, VaultKey};
 use crate::limits::MAX_NAME_BYTES;
+use crate::lock::VaultHash;
 use crate::{
-    ClockCheck, ClockReport, DeviceId, Env, Error, Field, NewHeader, Notes, Record, Shared, Slots,
-    Stamp, VaultId, check_clock, decode_body, encode_body, fingerprint, next_tick, open_file,
-    seal_file,
+    ClockCheck, ClockReport, DeviceId, Env, Error, Field, KeysToWrap, NewHeader, Notes, Record,
+    Shared, Slots, Stamp, VaultId, check_clock, decode_body, encode_body, fingerprint, next_tick,
+    open_file, seal_file,
 };
 
 // Fields of the settings and of a device (section 8 of the format).
@@ -166,7 +170,7 @@ impl Vault {
     /// Runs Argon2id twice: the new password is tried.
     ///
     /// Takes random bytes in this order: vault id (16), device id (8), vault key
-    /// (32), then as [`Vault::change_password`] and [`Vault::new_kit`].
+    /// (32), lock key (32), then as [`Vault::change_password`] and [`Vault::new_kit`].
     pub fn create(
         env: &mut dyn Env,
         new: &NewVault<'_>,
@@ -178,6 +182,8 @@ impl Vault {
 
         let (id, device) = (VaultId::random(env)?, DeviceId::random(env)?);
         let mut vault = Self::empty(id, device, VaultKey::random(env)?);
+        // Only in the slots, and gone after that.
+        let lock = LockKey::random(env)?;
         let now_ms = env.now_ms();
         vault.note_opening(now_ms, clock);
 
@@ -185,14 +191,16 @@ impl Vault {
         let name = Field::Single(ticks.next_stamp()?, vault_name);
         vault.shared.settings.insert(VAULT_NAME, name);
         let stamp = ticks.next_stamp()?;
-        vault.slots = vault.with_password(env, stamp, &password, new.setting)?;
+        vault.slots = vault.with_password(env, stamp, &password, new.setting, &lock)?;
         let kit = match new.kit {
-            Some(kind) => Some(vault.replace_kit(env, &mut ticks, kind)?),
+            Some(kind) => Some(vault.replace_kit(env, &mut ticks, kind, &lock)?),
             None => {
                 let stamp = ticks.next_stamp()?;
-                vault
-                    .slots
-                    .set_recovery(env, vault.id, stamp, None, &vault.key)?;
+                let keys = KeysToWrap {
+                    vault: &vault.key,
+                    lock: &lock,
+                };
+                vault.slots.set_recovery(env, vault.id, stamp, None, keys)?;
                 None
             }
         };
@@ -230,6 +238,7 @@ impl Vault {
             key,
             shared,
             notes,
+            ..
         } = opened;
         Self {
             slots: header.slots,
@@ -387,6 +396,11 @@ impl Vault {
 
     pub fn id(&self) -> VaultId {
         self.id
+    }
+
+    /// For what belongs only to this vault, and not to another one with its id.
+    fn hash(&self) -> VaultHash {
+        VaultHash::of(self.id, &self.key)
     }
 
     /// The id that this device has now.
@@ -629,6 +643,7 @@ mod tests {
             up(0, 16),    // vault id
             up(0xa1, 8),  // device id
             up(0x20, 32), // vault key
+            up(0x40, 32), // lock key
             up(0x60, 16), // password slot: hash salt, slot salt, nonce
             up(0x70, 32),
             up(0x90, 24),
@@ -667,10 +682,10 @@ mod tests {
         let file = fingerprint(&saved.file);
         let state = SavedState::default();
         assert_eq!(saved.state, SavedState { file, ..state });
-        assert_eq!(saved.file.len(), 33_248);
+        assert_eq!(saved.file.len(), 33_312);
         assert_eq!(
             fingerprint(&saved.file)[..],
-            hex("a264cd2d7f89a4538f1f2f775dcd0b6c3e9de7caebbd9cffd17ed65fddbb300c")
+            hex("921ee3272c0e8c81fcbce64f07eb8de31ae205ecddedbcc812288a2589a37366")
         );
         assert!(!vault.needs_saving());
 
@@ -705,7 +720,7 @@ mod tests {
             let device = &vault.shared.devices[&vault.device.0[..]];
             assert_eq!(single(device, 1), (first, text("Laptop")));
             assert_eq!(single(device, 2), (first + 1, Value::Uint(NOW)));
-            assert_eq!(single(device, 3), (first + 2, Value::Uint(1)));
+            assert_eq!(single(device, 3), (first + 2, Value::Uint(2)));
             assert_eq!(vault.notes.last_tick, first + 2);
             assert_eq!(vault.shared.settings.contains_key(&3), kit.is_some());
             assert_eq!(vault.kit().map(|kit| kit.kind), kit);
@@ -771,12 +786,12 @@ mod tests {
     #[test]
     fn creating_needs_random_bytes_and_a_clock_in_range() {
         let kit = Some(KitKind::Normal);
-        // 3 ids and keys, 3 for the password slot, 4 for the kit.
-        for fills in 0..=10 {
+        // 4 ids and keys, 3 for the password slot, 4 for the kit.
+        for fills in 0..=11 {
             let mut env = Machine::at(NOW);
             env.fills = fills;
             let error = Vault::create(&mut env, &NewVault { kit, ..NEW }, FINE).err();
-            let expected = (fills < 10).then_some(Error::RandomFailed);
+            let expected = (fills < 11).then_some(Error::RandomFailed);
             assert_eq!(error, expected, "{fills}");
         }
         let error = Vault::create(&mut Machine::at(1 << 47), &NEW, FINE).err();
@@ -1502,7 +1517,7 @@ mod tests {
             .unwrap();
         let sealed = vault.save(env).unwrap().file;
         let bytes = read_header(&sealed).unwrap().slots.to_bytes();
-        assert_eq!(bytes.len(), 190 + 37 + unknown.len());
+        assert_eq!(bytes.len(), 222 + 37 + unknown.len());
         assert!(bytes.ends_with(&unknown));
     }
 }

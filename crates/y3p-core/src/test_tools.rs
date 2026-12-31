@@ -3,7 +3,7 @@
 use std::cell::{Cell, RefCell};
 use std::collections::BTreeMap;
 
-use crate::crypto::{Derived, HashSetting, MasterPassword, derive};
+use crate::crypto::{Derived, HashSetting, MasterPassword, VaultKey, derive};
 use crate::{DeviceId, Error, Notes, Pairing, Shared, Slots, Storage, Vault, VaultId, carry};
 
 thread_local! {
@@ -111,6 +111,31 @@ pub(crate) fn quick_hash(
 
 pub(crate) fn count_argon2id() {
     ARGON2ID_RUNS.set(ARGON2ID_RUNS.get().saturating_add(1));
+}
+
+/// The lock key of the example, which [`Approval::of`](crate::Approval::of) has.
+#[allow(clippy::unwrap_used, clippy::missing_panics_doc)]
+pub fn lock_key() -> crate::crypto::LockKey {
+    let bytes: Vec<u8> = (0x40..0x60).collect();
+    crate::crypto::LockKey::from_bytes(&bytes).unwrap()
+}
+
+/// As [`Vault::open_lock_with_passkey`], for a test vector that has no vault.
+#[allow(clippy::missing_errors_doc)]
+pub fn open_lock_key(
+    vault: VaultId,
+    lock_secret: &[u8; 32],
+    sealed: &[u8],
+) -> Result<crate::crypto::LockKey, Error> {
+    crate::vault::open_lock_key(vault, lock_secret, sealed)
+}
+
+/// A lock key that a test vector names.
+#[allow(clippy::unwrap_used, clippy::missing_panics_doc)]
+pub fn lock_of(vault: crate::VaultId, vault_key: &VaultKey, key: &[u8]) -> crate::Lock {
+    let vault = crate::lock::VaultHash::of(vault, vault_key);
+    let key = crate::crypto::LockKey::from_bytes(key).unwrap();
+    crate::Lock { vault, key }
 }
 
 #[cfg(test)]

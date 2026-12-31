@@ -15,6 +15,7 @@ mod field;
 mod file;
 mod ids;
 pub mod limits;
+mod lock;
 mod shared;
 mod slots;
 mod stamp;
@@ -38,14 +39,16 @@ pub use error::Error;
 pub use field::{Field, History, ItemKey, Version};
 pub use file::{Header, NewHeader, fingerprint, open_file, read_header, seal_file};
 pub use ids::{DeviceId, EntryId, SlotId, VaultId};
+pub use lock::{EntryLock, Lock, Locks};
 pub use shared::{Entry, Record, Shared};
-pub use slots::{Slot, Slots, unwrap_password, unwrap_recovery};
+pub use slots::{KeysToWrap, Slot, Slots, unwrap_password, unwrap_recovery};
 pub use stamp::{Seen, Stamp, next_tick};
 pub use totp::{Algorithm, OtpSettings, read_setup_key, totp};
 pub use vault::{
     Already, Answer, Answers, Approval, ChangedSince, Copied, Credential, DeviceInfo, Difference,
     DifferentField, EntryRemoval, FieldName, FinishedUpload, Here, Join, KitInfo, KitKind,
     NewDevice, NewEntry, NewKit, NewVault, Notice, OldSlots, OtherCopy, Pick, ReadyUpload,
-    RemovedEntries, Report, Restored, Round, RoundOutcome, Saved, SavedState, StartedUpload,
-    StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, open_with_passkey,
+    RemovedEntries, Report, Restored, Round, RoundOutcome, Saved, SavedState, SealedForPasskey,
+    StartedUpload, StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault,
+    open_with_passkey,
 };

@@ -26,7 +26,7 @@
     "pkg/licenses.txt"
   ],
   "scripts": {
-    "build:wasm": "node ../../scripts/build-wasm.mjs y3p-wasm core 500000",
+    "build:wasm": "node ../../scripts/build-wasm.mjs y3p-wasm core 510000",
     "build": "tsdown && publint",
     "lint": "eslint .",
     "test": "vitest run --dir src",

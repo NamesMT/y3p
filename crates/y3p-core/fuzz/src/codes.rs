@@ -2,11 +2,11 @@
 
 use base64ct::{Base64UrlUnpadded, Encoding};
 use y3p_core::crypto::{
-    HashSetting, MasterPassword, RecoveryCode, SecretKey, VaultKey, argon2id, derive, seal,
+    HashSetting, LockKey, MasterPassword, RecoveryCode, SecretKey, VaultKey, argon2id, derive, seal,
 };
 use y3p_core::test_tools::{password_bytes, skip_argon2id};
 use y3p_core::{
-    DeviceId, Error, Kit, Slots, Stamp, VaultId, draw_kit, read_kit, read_pairing, read_setup_key,
+    DeviceId, Error, Kit, KeysToWrap, Slots, Stamp, VaultId, draw_kit, read_kit, read_pairing, read_setup_key,
     read_storage_update, unwrap_password, write_kit, write_pairing, write_storage_update,
 };
 
@@ -72,9 +72,14 @@ pub fn password(data: &[u8]) -> bool {
     };
     let secret = SecretKey::from_bytes(&[3; 16]).unwrap();
     let key = VaultKey::from_bytes(&[4; 32]).unwrap();
+    let lock = LockKey::from_bytes(&[5; 32]).unwrap();
+    let keys = KeysToWrap {
+        vault: &key,
+        lock: &lock,
+    };
     let mut slots = Slots::default();
     let (env, setting) = (&mut Machine::new(&[]), HashSetting::Standard);
-    let set = slots.set_password(env, vault, stamp, &typed, &secret, &key, setting);
+    let set = slots.set_password(env, vault, stamp, &typed, &secret, keys, setting);
     set.unwrap();
     let found = unwrap_password(vault, slots.password().unwrap(), &again, &secret);
     assert_eq!(found.unwrap().as_bytes(), key.as_bytes());

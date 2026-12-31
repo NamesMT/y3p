@@ -68,9 +68,10 @@ const ENTRY_RECORD = numbered({
   8: history(text),
   9: single(orNull(number(0n, MAX_NUMBER))),
   10: items(text, number(0n, 1n)),
+  16: single(number(0n, 1n)),
 })
 
-/** Whether an entry may hold this value in a field. For an item, `null` means removed. */
+/** Whether an entry may hold this plain value in a field. For an item, `null` means removed. */
 export function isEntryValue(field: bigint, value: Value): boolean {
   try {
     ENTRY_RECORD.get(field)!.value(value)
@@ -97,16 +98,26 @@ function checkField(field: Value[], known: KnownField | undefined): void {
   const kind = field[0]
   const { value, key = anything } = known ?? { value: anything }
   must(known === undefined || kind === known.kind)
-  if (kind === SINGLE)
+  if (kind === SINGLE) {
     tuple(anything, stamp, value)(field)
-  else if (kind === HISTORY)
-    checkHistory(field, value)
-  else if (kind === MARK)
+  }
+  else if (kind === HISTORY) {
+    checkHistory(field, (item) => {
+      if (known && item instanceof Uint8Array)
+        must(item.length >= 104 && (item.length - 40) % 64 === 0)
+      else
+        value(item)
+    })
+  }
+  else if (kind === MARK) {
     tuple(anything, value)(field)
-  else if (kind === ITEMS)
+  }
+  else if (kind === ITEMS) {
     tuple(anything, sorted(tuple(key, stamp, orNull(value)), firstOf))(field)
-  else
+  }
+  else {
     must(false)
+  }
 }
 
 /** Checks a record. For a newer file, fields of an unknown kind are left out. */

@@ -15,6 +15,7 @@ export type ErrorCode
     | 'SavedVaultChanged'
     | 'NotAllowedForType'
     | 'InvalidValue'
+    | 'Locked'
     | 'ReadOnly'
     | 'ClockExhausted'
     | 'OutOfMemory'

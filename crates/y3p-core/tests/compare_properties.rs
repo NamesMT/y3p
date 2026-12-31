@@ -14,15 +14,17 @@ use y3p_core::cbor::Value;
 use y3p_core::crypto::{HashSetting, VaultKey};
 use y3p_core::test_tools::{take_shortcuts, test_snapshot};
 use y3p_core::{
-    Answers, ChangedSince, ClockReport, Credential, Edit, Entry, EntryId, EntryType, Env, Error,
-    Field, HistoryField, ItemKey, Join, NewVault, Pick, RoundOutcome, Saved, Shared, StoredFile,
-    Vault,
+    Answers, ChangedSince, ClockReport, Credential, Difference, Edit, Entry, EntryId, EntryType,
+    Env, Error, Field, HistoryField, ItemKey, Join, Lock, Locks, NewVault, Pick, RoundOutcome,
+    Saved, Shared, StoredFile, Vault,
 };
 
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
 
 const START: u64 = 1_798_761_600_000;
+
+const PASSWORD: &str = "horse-battery";
 
 /// A clock, and random bytes that never repeat.
 struct Machine {
@@ -150,14 +152,42 @@ impl Device {
 
     fn bring_all_back(&mut self, file: &[u8]) {
         let copy = self.vault.open_copy(file).unwrap();
-        let found = self.vault.compare(&copy);
+        let found = self.vault.compare(&copy, Locks::default()).unwrap();
         assert!(found.iter().all(|found| found.can_take));
         if !found.is_empty() {
             let pick = |id| Pick { id, fields: None };
             let picks: Vec<_> = found.iter().map(|found| pick(found.id)).collect();
-            self.vault.bring_back(&self.env, &copy, &picks).unwrap();
+            self.vault
+                .bring_back(&mut self.env, &copy, &picks, Locks::default())
+                .unwrap();
         }
-        assert_eq!(self.vault.compare(&copy), []);
+        assert_eq!(self.vault.compare(&copy, Locks::default()).unwrap(), []);
+    }
+
+    fn lock_key(&self) -> Lock {
+        let secret = &self.vault.secret();
+        let credential = Credential::Password {
+            password: PASSWORD,
+            secret,
+        };
+        self.vault.open_lock(credential, None).unwrap()
+    }
+
+    /// Puts the extra lock on those of the live entries for which this is true. Gives them.
+    fn lock(&mut self, is_chosen: [bool; 3]) -> Vec<EntryId> {
+        let key = self.lock_key();
+        self.env.now += 1;
+        let list = self.vault.list().into_iter();
+        let live = list.filter(|entry| entry.in_trash.is_none());
+        let chosen = live.zip(is_chosen.into_iter().cycle());
+        let ids: Vec<_> = chosen
+            .filter_map(|(entry, is_chosen)| is_chosen.then_some(entry.id))
+            .collect();
+        for id in &ids {
+            let entry = key.entry(*id);
+            self.vault.lock_entry(&mut self.env, &entry).unwrap();
+        }
+        ids
     }
 
     fn act(&mut self, step: Step, number: usize, value: u8) {
@@ -202,7 +232,7 @@ fn two_devices(ahead_ms: u64) -> [Device; 2] {
         random: 0,
     };
     let new = NewVault {
-        password: "horse-battery",
+        password: PASSWORD,
         setting: HashSetting::LowMemory,
         vault_name: "Home",
         device_name: "A",
@@ -405,6 +435,76 @@ proptest! {
         assert_has(&test_snapshot(&merged.vault).0, &there, false);
         prop_assert!(test_snapshot(&merging.vault).0.entries == test_snapshot(&merged.vault).0.entries);
     }
+
+    /// With the keys, a comparison finds the same as if nothing were locked. Everything comes back
+    /// all the same, and what is locked on one side is so here afterwards, with all of its secrets.
+    #[test]
+    fn locks_change_no_comparison(
+        moves in moves(),
+        is_ahead: bool,
+        ours: [bool; 3],
+        theirs: [bool; 3],
+    ) {
+        let mut devices = two_devices(if is_ahead { 40_000_000 } else { 0 });
+        run(&mut devices, moves);
+        let [mut here, mut other] = devices;
+        let file = other.save();
+        let copy = here.vault.open_copy(&file).unwrap();
+        let plain = here.vault.compare(&copy, Locks::default()).unwrap();
+
+        let mut locked = other.lock(theirs);
+        locked.extend(here.lock(ours));
+        let copy = here.vault.open_copy(&other.save()).unwrap();
+        let key = here.lock_key();
+        let locks = Locks { here: Some(&key), there: Some(&key) };
+        let found = here.vault.compare(&copy, locks).unwrap();
+        let parts = |found: Vec<Difference>| -> Vec<_> {
+            let found = found.into_iter();
+            found.map(|found| (found.id, found.here, found.fields, found.can_take)).collect()
+        };
+        let picks: Vec<_> = found.iter().map(|found| Pick { id: found.id, fields: None }).collect();
+        prop_assert_eq!(parts(found), parts(plain));
+
+        if !picks.is_empty() {
+            let result = here.vault.bring_back(&mut here.env, &copy, &picks, locks);
+            prop_assert_eq!(result, Ok(()));
+        }
+        prop_assert_eq!(here.vault.compare(&copy, locks), Ok(vec![]));
+        for entry in here.vault.list() {
+            // What only the other device had locked is so here if it was brought back.
+            let is_picked = picks.iter().any(|pick| pick.id == entry.id);
+            if locked.contains(&entry.id) && is_picked {
+                prop_assert!(entry.locked, "{:?} is not locked", entry.id);
+            }
+            prop_assert!(!entry.partly_locked, "{:?} is partly locked", entry.id);
+        }
+    }
+
+    /// Nobody has a new secret because of the lock: the last backup lacks another change of each
+    /// entry that was locked, and nothing if only its secrets were sealed.
+    #[test]
+    fn locking_is_no_new_secret_for_a_backup(moves in moves(), is_chosen: [bool; 3]) {
+        let mut devices = two_devices(0);
+        run(&mut devices, moves);
+        let device = &mut devices[0];
+        let file = device.save();
+        let mark = device.vault.mark_of(&file).unwrap();
+        let locked = device.lock(is_chosen);
+        let expected = ChangedSince { important: vec![], others: locked.len() };
+        prop_assert_eq!(device.vault.changed_since(&mark), Ok(expected));
+
+        // Sealing the copy changes no stamp, so it has the same mark.
+        let key = device.lock_key();
+        let mut copy = file;
+        for id in &locked {
+            let entry = key.entry(*id);
+            if let Some(sealed) = device.vault.seal_copy(&mut device.env, &entry, &copy).unwrap() {
+                copy = sealed;
+            }
+        }
+        prop_assert_eq!(device.vault.mark_of(&copy).unwrap(), mark);
+    }
+
     /// Nothing that a live entry has now, and its backup has not, goes without a word.
     #[test]
     fn what_a_backup_lacks_is_named(before in moves(), after in moves(), is_ahead: bool) {

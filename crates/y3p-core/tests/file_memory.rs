@@ -19,7 +19,7 @@ const LITTLE: usize = 256 * 1024;
 /// A password slot, an empty recovery slot, and an unknown one of this type.
 fn slots(unknown: u8, length: u32) -> Slots {
     let mut bytes = Vec::new();
-    for (kind, length) in [(1, 153), (2, 0), (unknown, length)] {
+    for (kind, length) in [(1, 185), (2, 0), (unknown, length)] {
         bytes.push(kind);
         bytes.extend([0; 16]);
         bytes.extend(1_u64.to_be_bytes());
@@ -65,7 +65,7 @@ fn a_large_file_is_copied_once() {
     let result = measure(|| open_file(&large, &key, None).err());
     assert_eq!(result, (Some(Error::TooLarge), 0));
     let mut hostile = vec![1; 101];
-    hostile[..7].clone_from_slice(b"Y3PV\0\x01\x01");
+    hostile[..7].clone_from_slice(b"Y3PV\0\x02\x01");
     hostile[97..].fill(0xff);
     let result = measure(|| read_header(&hostile));
     assert_eq!(result, (Err(Error::TooLarge), 0));

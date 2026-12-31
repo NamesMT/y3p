@@ -2,14 +2,16 @@
 
 import type { CborMap, Value } from './cbor.ts'
 import type { Item, Version } from './fields.ts'
+import type { LockInput } from './lock.ts'
 import type { List, Stamp } from './shapes.ts'
 import type { Vault } from './vault.ts'
 import { equal, hex } from './bytes.ts'
 import { compareValues, decode, encode } from './cbor.ts'
 import { greatestTick, nextTick, noteTime } from './clock.ts'
-import { canHave, isHistory, putEntry, putField, putWebsite, restored, versionsOf, writeVersion } from './edit.ts'
+import { putEntry, putField, putWebsite, restored, setLocked, writeVersion } from './edit.ts'
 import { check, VaultError } from './errors.ts'
-import { compareStamps, covers, coversList, joinLists, readHistory } from './fields.ts'
+import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, joinLists, readHistory, versionsOf } from './fields.ts'
+import { entryLock, hasSealed, isLocked, isLockedInCopies, openEntry, sealEntry, SECRETS } from './lock.ts'
 import { bytes, list, must, sorted } from './shapes.ts'
 import { checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf } from './vault.ts'
 
@@ -32,6 +34,10 @@ export interface Compared {
   isTrashedInCopy: boolean
   canBeTaken: boolean
   differences: Difference[]
+  mine?: CborMap
+  theirs: CborMap
+  lockedHere: boolean
+  lockedInCopy: boolean
 }
 
 /** Shared contents, the key that opened them, and whether the copy was written by a newer version. */
@@ -146,8 +152,6 @@ function differencesOf(here: CborMap, copy: CborMap): Difference[] {
   return differences
 }
 
-const isKnownType = (type: Value | undefined): boolean => type === 1n || type === 2n || type === 3n
-
 export function hasOnlyItsFields(entry: CborMap): boolean {
   const type = entry.get(1n) as bigint
   return isKnownType(type) && [
@@ -155,7 +159,7 @@ export function hasOnlyItsFields(entry: CborMap): boolean {
   ].every(field => canHave(type, field))
 }
 
-const unknownFields = (record: CborMap): [bigint, Value][] => [...record].filter(([field]) => field < 1n || field > 10n)
+const unknownFields = (record: CborMap): [bigint, Value][] => [...record].filter(([field]) => field < 1n || (field > 10n && field !== 16n))
 
 /** Whether the copy has a type or an unknown field with another value than here. */
 function hasOtherParts(here: CborMap, copy: CborMap): boolean {
@@ -185,14 +189,25 @@ function isOtherUnknown(number: bigint, here: CborMap, copy: CborMap): boolean {
   }
 }
 
-export function compareWith(vault: Pick<Vault, 'shared'>, copy: Copy): Compared[] {
-  return entriesOf(copy.shared).flatMap(([id, theirs]): Compared[] => {
-    const mine = entryAt(vault.shared, id)
+export interface CompareInput extends LockInput {
+  copyLockKey?: Uint8Array
+}
+
+export function compareWith(vault: Vault, copy: Copy, input: CompareInput): Compared[] {
+  const opened = (side: Vault | Copy, key?: Uint8Array) => new Map(entriesOf(side.shared).map(([id, entry]) => [
+    hex(id),
+    openEntry(entry, side.vaultId, id, key),
+  ]))
+  const local = opened(vault, input.lockKey)
+  const other = opened(copy, input.copyLockKey)
+  return entriesOf(copy.shared).flatMap(([id, original]): Compared[] => {
+    const mine = local.get(hex(id))
+    const theirs = other.get(hex(id))!
     const here = whereIs(vault.shared, id)
     const isTrashedInCopy = isInTrash(theirs)
     let differences: Difference[] = []
     if (mine && isTrashedInCopy) {
-      differences = [5n, 6n, 7n, 8n].flatMap(field => historyDifferences(recordOf(mine), recordOf(theirs), field, true))
+      differences = SECRETS.flatMap(field => historyDifferences(recordOf(mine), recordOf(theirs), field, true))
       if (differences.length === 0)
         return []
     }
@@ -201,12 +216,16 @@ export function compareWith(vault: Pick<Vault, 'shared'>, copy: Copy): Compared[
       if (here === 'live' && differences.length === 0 && !hasOtherParts(mine, theirs))
         return []
     }
-    const canBeTaken = !copy.needsNewer && hasOnlyItsFields(theirs) && (!mine
-      || (mine.get(1n) === theirs.get(1n) && unknownFields(recordOf(mine)).length === 0))
+    const canBeTaken = !copy.needsNewer && hasOnlyItsFields(theirs) && !hasSealed(theirs) && (!mine
+      || (!hasSealed(mine) && mine.get(1n) === theirs.get(1n) && unknownFields(recordOf(mine)).length === 0))
     return [
       {
         id,
         here,
+        mine,
+        theirs,
+        lockedHere: !!mine && isLocked(entryAt(vault.shared, id)!),
+        lockedInCopy: isLockedInCopies(original),
         isTrashedInCopy,
         canBeTaken,
         differences,
@@ -254,10 +273,10 @@ function lastWrite(here: CborMap, copy: CborMap, field: bigint, writes: Write[])
     : [wanted]
 }
 
-export function bringBack(vault: Vault, copy: Copy, picks: Picked[]): Vault {
+export function bringBack(vault: Vault, copy: Copy, picks: Picked[], input: CompareInput): Vault {
   checkTakesEdits(vault) // 1
   const isSameVault = equal(vault.vaultId, copy.vaultId) && equal(vault.vaultKey, copy.vaultKey)
-  const listed = compareWith(vault, copy)
+  const listed = compareWith(vault, copy, input)
   const found = picks.map(({ id }) => listed.find(other => equal(other.id, id)))
   check(found.every(one => one !== undefined), 'NotFound') // 2
   check(found.every(one => one!.canBeTaken), 'NotAllowedForType') // 3
@@ -282,11 +301,11 @@ export function bringBack(vault: Vault, copy: Copy, picks: Picked[]): Vault {
   check(plans.every(({ compared, isWhole, writes }) => isWhole || writes.length > 0 || compared.here === 'trash'), 'InvalidValue')
 
   const inOrder = plans.map((plan) => {
-    const mine = entryAt(vault.shared, plan.compared.id)
+    const { mine, theirs } = plan.compared
     return mine
       ? {
           ...plan,
-          writes: inWriteOrder(plan, recordOf(mine), recordOf(entryAt(copy.shared, plan.compared.id)!)),
+          writes: inWriteOrder(plan, recordOf(mine), recordOf(theirs)),
         }
       : plan
   })
@@ -303,24 +322,19 @@ export function bringBack(vault: Vault, copy: Copy, picks: Picked[]): Vault {
     ...counts.values(),
   ].every(count => count <= MAX_WRITES), 'TooLarge')
 
+  check(input.lockKey !== undefined || inOrder.every(({ compared }) =>
+    !compared.lockedHere && !compared.lockedInCopy), 'Locked')
   const result = copyOf(vault)
   if (isSameVault && greatestTick(copy.shared) > (result.notes.get(3n) as bigint))
     result.notes.set(3n, greatestTick(copy.shared))
   // What nobody had replaced before this edit stays.
   const openBefore = new Map<string, Stamp[]>()
   for (const { compared, writes } of inOrder) {
-    const theirs = entryAt(copy.shared, compared.id)!
-    if (compared.here === 'erased' || compared.here === 'missing') {
-      const entry = copyEntry(result, theirs, { withNulls: true, seesSource: isSameVault })
-      // No value: only a new edit keeps it out of the erased list.
-      putEntry(result, compared.id, compared.here === 'erased' && !included(entry).length
-        ? restored(result, entry)
-        : entry)
-      continue
-    }
-    const { id } = compared
-    let entry = entryAt(result.shared, id)!
-    if (isInTrash(entry))
+    const { id, theirs, lockedHere, lockedInCopy } = compared
+    const before = entryAt(vault.shared, id)
+    let entry = before ?? copyEntry(result, theirs, { withNulls: true, seesSource: isSameVault, locked: lockedInCopy })
+    // No value: only a new edit keeps it out of the erased list.
+    if (isInTrash(entry) || (compared.here === 'erased' && !included(entry).length))
       entry = restored(result, entry)
     for (const write of writes) {
       const stamp: Stamp = [
@@ -338,15 +352,20 @@ export function bringBack(vault: Vault, copy: Copy, picks: Picked[]): Vault {
             ? readHistory(old).open.map(([at]) => at)
             : [])
         }
-        const alsoSeen = isSameVault && write.version
-          ? [write.version]
-          : []
-        entry = putField(entry, write.field, writeVersion(old, stamp, write.value, openBefore.get(key), alsoSeen), stamp)
+        const history = writeVersion(old, stamp, write.value, {
+          open: openBefore.get(key),
+          alsoSeen: isSameVault ? write.version : undefined,
+        })
+        entry = putField(entry, write.field, history, stamp)
       }
       else {
         entry = putField(entry, write.field, [0n, stamp, write.value], stamp)
       }
     }
+    if (before && lockedInCopy)
+      entry = setLocked(result, entry, 1n)
+    if (lockedHere || lockedInCopy)
+      entry = sealEntry(entry, entryLock(input.lockKey!, vault.vaultId, id), input.nonce, before)
     putEntry(result, id, entry)
   }
   noteTime(result.notes, result.clock)
@@ -392,7 +411,7 @@ function versionsToCopy(field: Value): Version[] {
 }
 
 /** A new entry with the values of another one, a new tick for each. */
-export function copyEntry(target: Vault, source: CborMap, { withNulls, seesSource }: { withNulls: boolean, seesSource: boolean }): CborMap {
+export function copyEntry(target: Vault, source: CborMap, { withNulls, seesSource, locked }: { withNulls: boolean, seesSource: boolean, locked: boolean }): CborMap {
   let entry: CborMap = new Map<bigint, Value>([
     [
       1n,
@@ -412,13 +431,16 @@ export function copyEntry(target: Vault, source: CborMap, { withNulls, seesSourc
   for (const field of [
     ...record.keys(),
   ].sort((a, b) => Number(a - b))) {
+    if (field === 16n && locked)
+      continue
     const value = record.get(field)!
     if (isHistory(field)) {
       for (const [at, version] of versionsToCopy(value)) {
         const stamp = stampNow()
-        entry = putField(entry, field, writeVersion(recordOf(entry).get(field), stamp, version, undefined, seesSource
-          ? [at]
-          : []), stamp)
+        const history = writeVersion(recordOf(entry).get(field), stamp, version, {
+          alsoSeen: seesSource ? at : undefined,
+        })
+        entry = putField(entry, field, history, stamp)
       }
     }
     else if (field === WEBSITES) {
@@ -435,7 +457,9 @@ export function copyEntry(target: Vault, source: CborMap, { withNulls, seesSourc
       }
     }
   }
-  return entry
+  return locked
+    ? setLocked(target, entry, 1n)
+    : entry
 }
 
 /** format.md, section 10: something outside of the entries that this version does not know. */
@@ -487,7 +511,7 @@ export type Lacks = 'important' | 'other' | 'none'
 
 export function lacks(shared: CborMap, mark: { list: List, ids: Uint8Array[] }): [Uint8Array, Lacks][] {
   return entriesOf(shared).filter(([, entry]) => !isInTrash(entry)).map(([id, entry]) => {
-    const versions = [5n, 6n, 7n, 8n].flatMap(field => versionsOf(recordOf(entry), field))
+    const versions = SECRETS.flatMap(field => versionsOf(recordOf(entry), field))
     if (!mark.ids.some(other => equal(other, id)) || versions.some(([stamp]) => !covers(mark.list, stamp)))
       return [id, 'important']
     if (coversList(mark.list, included(entry)))

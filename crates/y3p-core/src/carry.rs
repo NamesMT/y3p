@@ -583,20 +583,20 @@ mod tests {
     const PASSWORD: &str = "7K3Q9-X2MWD";
     const HASH: &str = "209c0b0a454f697a88bfb3cc5b64ec7da6d20587a0bd44485bece88ae6fb3c80";
     const HEADER: &str = "
-        59335043000101010102030405060708090a0b0c0d0e0f102122232425262728
+        59335043000201010102030405060708090a0b0c0d0e0f102122232425262728
         292a2b2c2d2e2f303132333435363738";
     const CONTENTS: &str = "
         a50150000102030405060708090a0b0c0d0e0f0250c8d83d248ca2ef3f927e81
         fdb9890780038201a2017468747470733a2f2f73796e632e6578616d706c6502
-        66636f64652d3104582078d6430e2aecff5d353e4baaf7e8c7bf113ee59a5a06
-        b1012fe7c325376022d205818348a1a2a3a4a5a6a7a80148a264cd2d7f89a453";
-    const PAIRING_CODE: &str = "y3p-pair:WTNQQwABAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW";
+        66636f64652d310458205cb7a0ce995a4508983ddd1b9759b8bb4d0e2aaaaf70
+        d9daa8fae651ce94444d05818348a1a2a3a4a5a6a7a80148921ee3272c0e8c81";
+    const PAIRING_CODE: &str = "y3p-pair:WTNQQwACAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxoAzSmAWDX2zQRZCZSofsnqo3QRnFAFbqo4GMikhW6Tj1UmJr_yHs6dgwCXyQuTBUA2srI8EbNWANQmW-FFn3_h3g7Rgyj8";
 
     /// From another program: setting 2, and otherwise the password, salt, nonce
     /// and vault of the example. Its storage is `s3()`.
-    const STORAGE_CODE: &str = "y3p-store:WTNQQwABAgIBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4Wbza0pYdroCtlDFAva2lCe4dFuHuRp6oDdekkSp982IQEItntdjF8i7ZgJFQq-b1ss_Xhm4jnuEldDi21XKhz94YBMzLl8S3-t7rPMC0hHvLWSXDB4SQ-5wEoZjdLw";
+    const STORAGE_CODE: &str = "y3p-store:WTNQQwACAgIBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4Wbza0pYdroCtlDFAva2lCe4dFuHuRp6oDdekkSp982IQEItntdjF8i7ZgJFQq-b1ss_Xhm4jnuEldDi21XKhz94YBMzLl8S3-t7rPMC0wBCuU5TyKoOAyArttDjuxw";
     /// The same without the vault key.
-    const STORAGE_CODE_WITHOUT_KEY: &str = "y3p-store:WTNQQwABAgIBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4WQK1FLOsFD06OL5GFDQoObFsuUiTYfWIL9PD4NZ6Zzx31EFWJ0JnohLmtGTpQUhMq0Rw2nt-cm13aDECnELHYXMNw1frM2mswneLPXp_ZUignNSeBxlK6jaZ3To5Vw";
+    const STORAGE_CODE_WITHOUT_KEY: &str = "y3p-store:WTNQQwACAgIBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4WQK1FLOsFD06OL5GFDQoObFsuUiTYfWIL9PD4NZ6Zzx31EFWJ0JnohLmtGTpQUhMq0Rw2nt-cm13aDECnELHYXMNw1frM2mswneLPXp_hriuxsu9yO4_z_i17Umf_g";
 
     fn vault() -> VaultId {
         VaultId(up(0, 16).try_into().unwrap())
@@ -650,10 +650,10 @@ mod tests {
             vault: vault(),
             secret: SecretKey::from_bytes(&hex(SECRET)).unwrap(),
             storage: server(),
-            slots: hex("78d6430e2aecff5d353e4baaf7e8c7bf113ee59a5a06b1012fe7c325376022d2")
+            slots: hex("5cb7a0ce995a4508983ddd1b9759b8bb4d0e2aaaaf70d9daa8fae651ce94444d")
                 .try_into()
                 .unwrap(),
-            devices: vec![(device(0xa1), 1, *b"\xa2\x64\xcd\x2d\x7f\x89\xa4\x53")],
+            devices: vec![(device(0xa1), 1, *b"\x92\x1e\xe3\x27\x2c\x0e\x8c\x81")],
         }
     }
 
@@ -784,7 +784,7 @@ mod tests {
         let key = vault_key();
         let (code, password) = write_storage_update(env, vault(), &key, &server()).unwrap();
         assert!(env.0.is_empty());
-        assert!(code.starts_with("y3p-store:WTNQQwABAgE"));
+        assert!(code.starts_with("y3p-store:WTNQQwACAgE"));
         let read = read_storage_update(&code, &password, Some(&key));
         assert_eq!(read, Ok((vault(), server())));
 

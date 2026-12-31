@@ -1,9 +1,10 @@
 import type * as raw from '../pkg/core.js'
 import type { Instance } from './instance'
+import type { EntryLock, Locks } from './lock'
 import type { Copied, EntrySummary, HistoryField, RevealedVersion } from './types'
 import type { Vault } from './vault'
 import { Handle, instanceOf, release, use } from './handle'
-import { boolean, bytes, entryIds, nullable } from './input'
+import { boolean, bytes, entryIds, nullable, withLocks } from './input'
 
 /**
  * Another copy of an open vault, opened to look at: a backup, an earlier copy on this device, or the
@@ -42,12 +43,13 @@ export class OtherCopy extends Handle<raw.OtherCopy> {
    * vault. `InvalidValue` for the vault that this is a copy of: `Vault.bringBack` is for that. If this
    * needs a newer version, nothing is copied, and `Copied.refused` has all of them.
    */
-  copyTo(target: Vault, ids: readonly Uint8Array[] | null, trash: boolean, keepIds: boolean): Copied {
+  copyTo(target: Vault, ids: readonly Uint8Array[] | null, trash: boolean, keepIds: boolean, locks: Locks = {}): Copied {
     const other = use(target)
     const picked = nullable(ids, entryIds)
     const withTrash = boolean(trash)
     const withIds = boolean(keepIds)
-    return this.#call(copy => copy.copyTo(other, picked, withTrash, withIds))
+    return withLocks(instanceOf(this), locks, keys =>
+      this.#call(copy => copy.copyTo(other, picked, withTrash, withIds, keys)))
   }
 
   /** About when it was made, by the clock of its device. `null` if that never looked right. */
@@ -72,10 +74,16 @@ export class OtherCopy extends Handle<raw.OtherCopy> {
     return this.#call(copy => copy.hasUnknownOutsideEntries())
   }
 
-  /** The versions of a secret field in the copy, newest first. */
+  /** The versions of a secret field in the copy, newest first. Those that are sealed are `locked`. */
   reveal(id: Uint8Array, field: HistoryField): RevealedVersion[] {
     bytes(id)
     return this.#call(copy => copy.reveal(id, field))
+  }
+
+  /** The same with the key of the entry, also for one that is not locked. */
+  revealLocked(key: EntryLock, field: HistoryField): RevealedVersion[] {
+    const entry = use(key)
+    return this.#call(copy => copy.revealLocked(entry, field))
   }
 
   /** Wipes it from the memory of the core. Every later call gives `HandleUsed`. */

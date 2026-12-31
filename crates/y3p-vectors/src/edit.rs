@@ -943,7 +943,7 @@ fn passwords_and_kits(cases: &mut Cases) {
     );
     // The new stamp, and setting 2.
     let slots = result["slots"].as_str().unwrap();
-    let start = format!("01{}{:016x}{}0000009902", "00".repeat(16), 11, id("A"));
+    let start = format!("01{}{:016x}{}000000b902", "00".repeat(16), 11, id("A"));
     assert!(slots.starts_with(&start), "{slots}");
     let name = "change the password to one that is too short";
     cases.stops(
@@ -983,11 +983,11 @@ fn passwords_and_kits(cases: &mut Cases) {
     );
     // The key of the item is the hash of what is in the new slot, whose stamp comes first.
     let slots = crate::notation::unhex(result["slots"].as_str().unwrap());
-    let contents = &slots[slots.len() - 136..];
+    let contents = &slots[slots.len() - 168..];
     let hash = format!("h:{}", hex(&Sha256::digest(contents)));
     assert_eq!(result.pointer("/shared/1/3/1/0/0").unwrap(), &hash);
     assert_eq!(
-        slots[slots.len() - 156..slots.len() - 148],
+        slots[slots.len() - 188..slots.len() - 180],
         11_u64.to_be_bytes()
     );
 
@@ -1018,7 +1018,7 @@ fn passwords_and_kits(cases: &mut Cases) {
     let name = "current kit, no item for the slot";
     let hand = json!({ "/kit": null });
     cases.runs(AREA, name, look(&before, kit_slot("A", 1, 5)), hand);
-    let key = format!("h:{}", hex(&Sha256::digest([5; 136])));
+    let key = format!("h:{}", hex(&Sha256::digest([5; 168])));
     let with_item = |value: Json| {
         set(
             &empty(),
@@ -1043,6 +1043,7 @@ fn new_vaults(cases: &mut Cases) {
                 "vault_id": hex(&example::vault()),
                 "device_id": hex(&example::device()),
                 "vault_key": hex(&example::vault_key()),
+                "lock_key": hex(&example::lock_key()),
                 "password": example::PASSWORD,
                 "name": "Home",
                 "device_name": "Laptop",
@@ -1062,7 +1063,7 @@ fn new_vaults(cases: &mut Cases) {
             (format!("{record}/2/1/0")): tick(first + 1),
             (format!("{record}/2/2")): "1798761600000",
             (format!("{record}/3/1/0")): tick(first + 2),
-            (format!("{record}/3/2")): "1",
+            (format!("{record}/3/2")): "2",
             "/notes/3": tick(first + 2),
             "/notes/4": "1798761600000",
         });
@@ -1073,7 +1074,7 @@ fn new_vaults(cases: &mut Cases) {
         }
         hand
     };
-    let name = "new vault with a normal kit, as in format.md 12";
+    let name = "new vault with a normal kit, as in format.md 12 but with setting 2";
     cases.runs(AREA, name, new(Some(normal_kit())), ticks(3, 4));
     let strict = json!({ "type": 2, "random": "07130317" });
     cases.runs(

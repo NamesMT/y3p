@@ -6,11 +6,11 @@ use zeroize::Zeroizing;
 
 use super::{Approval, DEVICE_NAME, KITS, Ticks, VAULT_NAME, Vault, name_value};
 use crate::cbor::Value;
-use crate::crypto::{HashSetting, MasterPassword, RecoveryCode, VaultKey};
+use crate::crypto::{HashSetting, LockKey, MasterPassword, RecoveryCode, VaultKey};
+use crate::slots::{Keys, password_keys, recovery_keys};
 use crate::{
-    Code, Edit, EntryId, EntrySummary, EntryType, Env, Error, Field, HistoryField, ItemKey, Kit,
-    NextStamp, RevealedVersion, Shared, Slot, Slots, Stamp, random_symbols, unwrap_password,
-    unwrap_recovery,
+    Code, Edit, EntryId, EntrySummary, EntryType, Env, Error, Field, HistoryField, ItemKey,
+    KeysToWrap, Kit, NextStamp, RevealedVersion, Shared, Slot, Slots, Stamp, random_symbols,
 };
 
 /// The two kinds of recovery kits.
@@ -164,12 +164,12 @@ impl Vault {
         password: &str,
         setting: HashSetting,
     ) -> Result<(), Error> {
-        approval.check(self.id)?;
+        let lock = approval.check(self)?;
         self.check_writable()?;
         let password = MasterPassword::new(password)?;
         let mut ticks = self.ticks(env.now_ms());
         let stamp = ticks.next_stamp()?;
-        self.slots = self.with_password(env, stamp, &password, setting)?;
+        self.slots = self.with_password(env, stamp, &password, setting, &lock)?;
         self.changed(&ticks);
         Ok(())
     }
@@ -181,8 +181,10 @@ impl Vault {
     /// before that, the kit opens nothing and the one before it still works. If the user
     /// did not confirm having it, the client makes a new one.
     ///
-    /// `NeedsNewerVersion` for a strict one if only a later version can open the vault with its
-    /// master password: this version could then open it with nothing.
+    /// A strict one works only with the master password. So `NeedsNewerVersion` if only a later
+    /// version can open the vault with that, and `WrongCredential` if the approval came from
+    /// anything else, such as the normal kit that it replaces: who has forgotten the password would
+    /// lose the vault.
     ///
     /// A normal kit takes random bytes in this order: recovery code (16), slot
     /// salt (32), nonce (24), kit id (4). A strict one takes only the kit id.
@@ -192,13 +194,19 @@ impl Vault {
         approval: Approval,
         kind: KitKind,
     ) -> Result<NewKit, Error> {
-        approval.check(self.id)?;
+        let by_password = approval.is_by_password();
+        let lock = approval.check(self)?;
         self.check_writable()?;
-        if kind == KitKind::Strict && self.slots.needs_newer_for_password() {
-            return Err(Error::NeedsNewerVersion);
+        if kind == KitKind::Strict {
+            if self.slots.needs_newer_for_password() {
+                return Err(Error::NeedsNewerVersion);
+            }
+            if !by_password {
+                return Err(Error::WrongCredential);
+            }
         }
         let mut ticks = self.ticks(env.now_ms());
-        let kit = self.replace_kit(env, &mut ticks, kind)?;
+        let kit = self.replace_kit(env, &mut ticks, kind, &lock)?;
         self.changed(&ticks);
         Ok(kit)
     }
@@ -249,12 +257,17 @@ impl Vault {
         stamp: Stamp,
         password: &MasterPassword,
         setting: HashSetting,
+        lock: &LockKey,
     ) -> Result<Slots, Error> {
+        let keys = KeysToWrap {
+            vault: &self.key,
+            lock,
+        };
         let secret = self.secret();
         let mut slots = self.slots.clone();
-        slots.set_password(env, self.id, stamp, password, &secret, &self.key, setting)?;
+        slots.set_password(env, self.id, stamp, password, &secret, keys, setting)?;
         let slot = slots.password().ok_or(Error::Damaged)?;
-        self.check_key(&unwrap_password(self.id, slot, password, &secret)?)?;
+        self.check_keys(&password_keys(self.id, slot, password, &secret)?, lock)?;
         Ok(slots)
     }
 
@@ -265,6 +278,7 @@ impl Vault {
         env: &mut dyn Env,
         ticks: &mut Ticks,
         kind: KitKind,
+        lock: &LockKey,
     ) -> Result<NewKit, Error> {
         let kit = match kind {
             KitKind::Normal => Kit::Normal(RecoveryCode::random(env)?),
@@ -275,10 +289,14 @@ impl Vault {
             Kit::Strict(_) => None,
         };
         let mut slots = self.slots.clone();
-        slots.set_recovery(env, self.id, ticks.next_stamp()?, code, &self.key)?;
+        let keys = KeysToWrap {
+            vault: &self.key,
+            lock,
+        };
+        slots.set_recovery(env, self.id, ticks.next_stamp()?, code, keys)?;
         let slot = slots.recovery().ok_or(Error::Damaged)?;
         if let Some(code) = code {
-            self.check_key(&unwrap_recovery(self.id, slot, code)?)?;
+            self.check_keys(&recovery_keys(self.id, slot, code)?, lock)?;
         }
 
         let id = random_symbols::<4>(env)?;
@@ -298,6 +316,14 @@ impl Vault {
         }
         self.slots = slots;
         Ok(NewKit { id, kit })
+    }
+
+    /// Whether a new slot gives what was put into it.
+    fn check_keys(&self, keys: &Keys, lock: &LockKey) -> Result<(), Error> {
+        if keys.lock.as_bytes() != lock.as_bytes() {
+            return Err(Error::Damaged);
+        }
+        self.check_key(&keys.vault)
     }
 
     pub(super) fn check_key(&self, key: &VaultKey) -> Result<(), Error> {
@@ -320,7 +346,7 @@ mod tests {
     use crate::cbor::Value;
     use crate::crypto::{HashSetting, MasterPassword, RecoveryCode, SecretKey};
     use crate::test_tools::argon2id_runs;
-    use crate::testing::{B, BODY, C, at, example_slots, hex, seen};
+    use crate::testing::{B, BODY, C, at, example_slots, hex, seen, with_lock};
     use crate::vault::testing::{
         DAY, Machine, NOW, Other, PASSWORD, T, World, code, entry, example, file, key, name, open,
         place, saved, secret, single, snapshot, text,
@@ -769,11 +795,19 @@ mod tests {
                 let (password, setting) = (MasterPassword::new("forged"), HashSetting::LowMemory);
                 let (password, stamp, key) = (password.unwrap(), at(B, T + 51), key());
                 b.slots
-                    .set_password(env, place().0, stamp, &password, &secret, &key, setting)
+                    .set_password(
+                        env,
+                        place().0,
+                        stamp,
+                        &password,
+                        &secret,
+                        with_lock(&key),
+                        setting,
+                    )
                     .unwrap();
                 let code = RecoveryCode::from_bytes(&[7; 16]).unwrap();
                 b.slots
-                    .set_recovery(env, place().0, stamp, Some(&code), &key)
+                    .set_recovery(env, place().0, stamp, Some(&code), with_lock(&key))
                     .unwrap();
             }
             world.stored.insert(B, b.file());
@@ -912,7 +946,13 @@ mod tests {
         let mut slots = example_slots();
         let later = at(DeviceId([0xff; 8]), T + 1_000_000);
         slots
-            .set_recovery(&mut Machine::at(0), place().0, later, None, example().key())
+            .set_recovery(
+                &mut Machine::at(0),
+                place().0,
+                later,
+                None,
+                with_lock(example().key()),
+            )
             .unwrap();
         let body = encode_body(&shared, &notes, place().1).unwrap();
         let env = &mut Machine::at(NOW);

@@ -265,7 +265,7 @@ pub fn slots(kind: u8, tick: u64, length: u32) -> Slots {
 /// then.
 pub fn replaced(kind: u8, stamp: Stamp) -> Slots {
     let mut bytes = example_slots().to_bytes();
-    let slot = if kind == 1 { 0 } else { 37 + 153 };
+    let slot = if kind == 1 { 0 } else { 37 + 185 };
     assert_eq!(bytes[slot], kind);
     bytes[slot + 17..][..8].clone_from_slice(&stamp.tick.to_be_bytes());
     bytes[slot + 25..][..8].clone_from_slice(&stamp.device.0);
@@ -277,7 +277,7 @@ pub fn replaced(kind: u8, stamp: Stamp) -> Slots {
 /// The slots of the example with other contents in the password slot, which only a later version
 /// knows.
 pub fn later_password(stamp: Stamp, contents: &[u8]) -> Slots {
-    let recovery = &example_slots().to_bytes()[37 + 153..];
+    let recovery = &example_slots().to_bytes()[37 + 185..];
     let length = u32::try_from(contents.len()).unwrap().to_be_bytes();
     let (tick, device) = (stamp.tick.to_be_bytes(), stamp.device.0);
     let bytes = [

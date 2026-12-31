@@ -745,7 +745,7 @@ mod tests {
     use crate::crypto::{HashSetting, VaultKey};
     use crate::limits::{MAX_LOCAL_FILE_BYTES, MAX_UPLOAD_BYTES};
     use crate::shared::RemovalMark;
-    use crate::testing::{A, B, C, N, at, example_slots, seen};
+    use crate::testing::{A, B, C, N, at, example_slots, seen, with_lock};
     use crate::vault::testing::{
         Machine, NOW, Other, T, World, code, entry, example, example_saved, key, name, open, place,
         replaced, short_of, single, slots, snapshot, text,
@@ -1137,7 +1137,7 @@ mod tests {
             (b.file_for(1, place().0, &other_key), unreadable),
             (body(1, &Value::Null), unreadable),
             (changed(4, 1), not_recognised),
-            (changed(5, 2), not_recognised),
+            (changed(5, 3), not_recognised),
             (changed(6, 2), not_recognised),
             (body(1, &newer), newer_version),
             (b.file_for(2, place().0, &key()), newer_version),
@@ -1149,7 +1149,7 @@ mod tests {
             (large(&changed(6, 2)[..7], LARGE), not_recognised),
             (large(&good[..7], LARGE), not_recognised),
             (large(b"X3PV\0\0\x02", LARGE), unreadable),
-            (large(&changed(5, 2), HUGE), not_recognised),
+            (large(&changed(5, 3), HUGE), not_recognised),
             (large(&good, HUGE), not_recognised),
         ] {
             let mut vault = example();
@@ -1654,7 +1654,7 @@ mod tests {
         let mut damaged = last.clone();
         damaged[300] ^= 1;
         let mut later_format = last.clone();
-        later_format[5] = 2;
+        later_format[5] = 3;
         let newer = Other {
             sequence: 3,
             notes: vault.notes.clone(),
@@ -1844,7 +1844,7 @@ mod tests {
 
         // With a new stamp alone, nothing opens them any more.
         let mut slots = example_slots().to_bytes();
-        for slot in [0, 37 + 153] {
+        for slot in [0, 37 + 185] {
             slots[slot + 17..][..8].clone_from_slice(&(T + 65_536).to_be_bytes());
         }
         b.slots = Slots::from_bytes(&slots).unwrap();
@@ -1860,7 +1860,7 @@ mod tests {
             let mut slots = example_slots();
             let env = &mut Machine::at(NOW);
             slots
-                .set_recovery(env, place().0, at(B, tick), None, &key())
+                .set_recovery(env, place().0, at(B, tick), None, with_lock(&key()))
                 .unwrap();
             slots
         };
@@ -1873,7 +1873,7 @@ mod tests {
 
         // The same stamp with other contents: a copy of this device made it.
         let mut slots = example_slots().to_bytes();
-        slots[37 + 152] = 0xff;
+        slots[37 + 184] = 0xff;
         b.slots = Slots::from_bytes(&slots).unwrap();
         let (_, reports, _) = merge(&mut example(), &[&b]);
         assert_eq!(reports, [password(own(), NOW)]);
@@ -2158,7 +2158,7 @@ mod tests {
     fn slots_over_the_limit_refuse_the_round() {
         // Together with those of the example exactly 256 KiB, then one byte more.
         let first_three = 60 * 1024;
-        let last = 256 * 1024 - 363 - 4 * 37 - 3 * first_three;
+        let last = 256 * 1024 - 427 - 4 * 37 - 3 * first_three;
         for (last, fits) in [(last, true), (last + 1, false)] {
             let lengths = [first_three, first_three, first_three, last];
             let files = [A, B, C, N].into_iter().zip(lengths).zip(10..);

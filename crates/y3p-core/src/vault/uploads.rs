@@ -440,7 +440,7 @@ impl Vault {
         stored: &[u8],
         storage: Storage,
     ) -> Result<Pairing, Error> {
-        approval.check(self.id)?;
+        approval.check(self)?;
         match self.needs_upload(env)? {
             UploadNeed::No => {}
             UploadNeed::TooLarge => return Err(Error::TooLarge),
@@ -499,7 +499,7 @@ mod tests {
     use crate::cbor::{Value, decode, encode};
     use crate::crypto::{HashSetting, VaultKey};
     use crate::limits::MAX_UPLOAD_BYTES;
-    use crate::testing::{A, B, BODY, C, N, at, example_slots, hex};
+    use crate::testing::{A, B, BODY, C, N, at, example_slots, hex, with_lock};
     use crate::vault::testing::{
         DAY, Machine, NOW, Other, PASSWORD, World, entry, example, file, key, name, open, place,
         ready, secret, snapshot,
@@ -720,7 +720,7 @@ mod tests {
         let mut only_slot = vault.slots.clone();
         let stamp = at(vault.device, vault.notes.last_tick + 1);
         only_slot
-            .set_recovery(env, vault.id, stamp, None, &vault.key)
+            .set_recovery(env, vault.id, stamp, None, with_lock(&vault.key))
             .unwrap();
         vault.slots = only_slot;
         assert_eq!(vault.needs_upload(env), Ok(UploadNeed::Now));
@@ -1090,7 +1090,7 @@ mod tests {
             let filler = Field::Single(at(A, 1), filler);
             vault.shared.settings.insert(99, filler);
             let sealed = vault.save(env).unwrap();
-            assert_eq!(sealed.file.len(), 101 + 363 + blocks * 32_768 + 16);
+            assert_eq!(sealed.file.len(), 101 + 427 + blocks * 32_768 + 16);
             assert_eq!(sealed.file.len() <= MAX_UPLOAD_BYTES, fits);
             if fits {
                 assert_eq!(vault.needs_upload(env), Ok(UploadNeed::Now));
@@ -1187,14 +1187,14 @@ mod tests {
                 Some(own.file_for(1, place().0, &other_key)),
                 CONTINUE,
             ),
-            ("another format", Some(changed(5, 2)), NOT_RECOGNISED),
+            ("another format", Some(changed(5, 3)), NOT_RECOGNISED),
             ("another type", Some(changed(6, 2)), NOT_RECOGNISED),
             // Over 4 MiB, only the start decides.
             ("too large", Some(large(last.clone())), NOT_RECOGNISED),
             ("large, other", Some(large(vec![7])), CONTINUE),
             (
                 "large, another format",
-                Some(large(changed(5, 2))),
+                Some(large(changed(5, 3))),
                 NOT_RECOGNISED,
             ),
             (
@@ -1432,6 +1432,6 @@ mod tests {
     #[test]
     fn debug_of_a_saved_file_is_short() {
         let sealed = example().save(&mut Machine::at(NOW)).unwrap();
-        assert!(format!("{sealed:?}").starts_with("Saved { length: 33248, state: "));
+        assert!(format!("{sealed:?}").starts_with("Saved { length: 33312, state: "));
     }
 }

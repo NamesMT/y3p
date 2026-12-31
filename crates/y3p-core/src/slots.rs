@@ -1,15 +1,16 @@
-//! Key slots (section 4 of the format). Each holds the vault key, wrapped with
-//! one way of unlocking.
+//! Key slots (section 4 of the format, section 2 of the lock). Each holds the keys of the
+//! vault, wrapped with one way of unlocking.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
 use ctutils::CtEq;
 use sha2::{Digest, Sha256};
+use zeroize::Zeroizing;
 
 use crate::crypto::{
-    Derived, FORMAT_VERSION, HashSetting, LABEL_PREFIX, MasterPassword, RecoveryCode, SecretKey,
-    VaultKey, argon2id, expand, extract, open, seal,
+    Derived, FORMAT_VERSION, HashSetting, LABEL_PREFIX, LockKey, MasterPassword, RecoveryCode,
+    SecretKey, VaultKey, argon2id, expand, extract, open, seal,
 };
 use crate::limits::{MAX_SLOTS_READ_BYTES, MAX_TICK};
 use crate::{DeviceId, Env, Error, SlotId, Stamp, VaultId};
@@ -23,6 +24,20 @@ const SLOT_HEAD_BYTES: usize = 37;
 
 /// The id of the only slot of each known type.
 const ONLY_ID: SlotId = SlotId([0; 16]);
+
+/// What a slot gives.
+#[derive(Debug)]
+pub(crate) struct Keys {
+    pub vault: VaultKey,
+    pub lock: LockKey,
+}
+
+/// What goes into a slot.
+#[derive(Clone, Copy)]
+pub struct KeysToWrap<'a> {
+    pub vault: &'a VaultKey,
+    pub lock: &'a LockKey,
+}
 
 /// One slot. Until the file it came in has been opened, it is hostile.
 #[derive(Clone, PartialEq, Eq)]
@@ -51,7 +66,7 @@ enum Contents<'a> {
 struct Wrapped<'a> {
     salt: &'a [u8; 32],
     nonce: &'a [u8; 24],
-    key: &'a [u8; 48],
+    keys: &'a [u8; 80],
     check: &'a [u8; 32],
 }
 
@@ -106,7 +121,7 @@ impl<'a> Wrapped<'a> {
         Ok(Self {
             salt: take(rest)?,
             nonce: take(rest)?,
-            key: take(rest)?,
+            keys: take(rest)?,
             check: take(rest)?,
         })
     }
@@ -161,19 +176,28 @@ impl Place {
         salt: &[u8; 32],
         nonce: &[u8; 24],
         ikm: &[&[u8]],
-        key: &VaultKey,
+        keys: KeysToWrap<'_>,
     ) -> Result<Vec<u8>, Error> {
         let [wrap, check] = self.keys(salt, ikm);
-        let wrapped = seal(&wrap, nonce, &self.aad(), key.as_bytes())?;
+        // Its size is fixed: a buffer that grows would leave copies behind.
+        let mut plain = Zeroizing::new(Vec::with_capacity(64));
+        plain.extend_from_slice(keys.vault.as_bytes());
+        plain.extend_from_slice(keys.lock.as_bytes());
+        let wrapped = seal(&wrap, nonce, &self.aad(), &plain)?;
         Ok([&salt[..], nonce, &wrapped, &check[..]].concat())
     }
 
-    fn unwrap(&self, wrapped: &Wrapped<'_>, ikm: &[&[u8]]) -> Result<VaultKey, Error> {
+    fn unwrap(&self, wrapped: &Wrapped<'_>, ikm: &[&[u8]]) -> Result<Keys, Error> {
         let [wrap, check] = self.keys(wrapped.salt, ikm);
         if !check.ct_eq(wrapped.check).to_bool() {
             return Err(Error::WrongCredential);
         }
-        VaultKey::from_bytes(&open(&wrap, wrapped.nonce, &self.aad(), wrapped.key)?)
+        let keys = open(&wrap, wrapped.nonce, &self.aad(), wrapped.keys)?;
+        let (vault, lock) = keys.split_at_checked(32).ok_or(Error::Damaged)?;
+        Ok(Keys {
+            vault: VaultKey::from_bytes(vault)?,
+            lock: LockKey::from_bytes(lock)?,
+        })
     }
 }
 
@@ -191,6 +215,16 @@ pub fn unwrap_password(
     password: &MasterPassword,
     secret: &SecretKey,
 ) -> Result<VaultKey, Error> {
+    password_keys(vault, slot, password, secret).map(|keys| keys.vault)
+}
+
+/// The same, with the lock key.
+pub(crate) fn password_keys(
+    vault: VaultId,
+    slot: &Slot,
+    password: &MasterPassword,
+    secret: &SecretKey,
+) -> Result<Keys, Error> {
     let (setting, hash_salt, wrapped) = match slot.read()? {
         Contents::Password {
             setting,
@@ -220,6 +254,15 @@ pub fn unwrap_recovery(
     slot: &Slot,
     code: &RecoveryCode,
 ) -> Result<VaultKey, Error> {
+    recovery_keys(vault, slot, code).map(|keys| keys.vault)
+}
+
+/// The same, with the lock key.
+pub(crate) fn recovery_keys(
+    vault: VaultId,
+    slot: &Slot,
+    code: &RecoveryCode,
+) -> Result<Keys, Error> {
     let wrapped = match slot.read()? {
         Contents::Recovery(wrapped) => wrapped,
         Contents::NoRecovery => return Err(Error::WrongCredential),
@@ -348,7 +391,7 @@ impl Slots {
         stamp: Stamp,
         password: &MasterPassword,
         secret: &SecretKey,
-        key: &VaultKey,
+        keys: KeysToWrap<'_>,
         setting: HashSetting,
     ) -> Result<(), Error> {
         check_new_stamp(stamp, self.password())?;
@@ -363,7 +406,7 @@ impl Slots {
             stamp,
             setting: setting.byte(),
         };
-        let wrapped = place.wrap(&salt, &nonce, &[&hash[..], secret.as_bytes()], key)?;
+        let wrapped = place.wrap(&salt, &nonce, &[&hash[..], secret.as_bytes()], keys)?;
         self.insert(Slot {
             kind: PASSWORD,
             id: ONLY_ID,
@@ -385,7 +428,7 @@ impl Slots {
         vault: VaultId,
         stamp: Stamp,
         code: Option<&RecoveryCode>,
-        key: &VaultKey,
+        keys: KeysToWrap<'_>,
     ) -> Result<(), Error> {
         check_new_stamp(stamp, self.recovery())?;
         let contents = match code {
@@ -397,7 +440,7 @@ impl Slots {
                     stamp,
                     setting: 0,
                 };
-                place.wrap(&salt, &nonce, &[code.as_bytes()], key)?
+                place.wrap(&salt, &nonce, &[code.as_bytes()], keys)?
             }
             None => Vec::new(),
         };
@@ -459,7 +502,7 @@ mod tests {
     };
     use crate::limits::MAX_SLOTS_READ_BYTES;
     use crate::testing::{
-        Bytes, PASSWORD_SLOT, RECOVERY_SLOT, SECRET, example_slots as example, hex, up,
+        Bytes, PASSWORD_SLOT, RECOVERY_SLOT, SECRET, example_slots as example, hex, up, with_lock,
     };
     use crate::{DeviceId, Error, SlotId, Stamp, VaultId};
     #[cfg(target_arch = "wasm32")]
@@ -516,7 +559,8 @@ mod tests {
             stamp: slot.stamp,
             setting: setting.byte(),
         };
-        place.unwrap(&wrapped, &[&hex(HASH), secret().as_bytes()])
+        let keys = place.unwrap(&wrapped, &[&hex(HASH), secret().as_bytes()]);
+        keys.map(|keys| keys.vault)
     }
 
     /// What a test can compare.
@@ -567,22 +611,28 @@ mod tests {
                 example_stamp(1),
                 &password("horse-battery"),
                 &secret(),
-                &key(),
+                with_lock(&key()),
                 HashSetting::Standard,
             )
             .unwrap();
         slots
-            .set_recovery(env, vault(), example_stamp(2), Some(&code()), &key())
+            .set_recovery(
+                env,
+                vault(),
+                example_stamp(2),
+                Some(&code()),
+                with_lock(&key()),
+            )
             .unwrap();
 
         assert!(env.0.is_empty());
         let bytes = slots.to_bytes();
-        assert_eq!(bytes[..190], hex(PASSWORD_SLOT));
-        assert_eq!(bytes[190..], hex(RECOVERY_SLOT));
-        assert_eq!(bytes.len(), 363);
+        assert_eq!(bytes[..222], hex(PASSWORD_SLOT));
+        assert_eq!(bytes[222..], hex(RECOVERY_SLOT));
+        assert_eq!(bytes.len(), 427);
         assert_eq!(
             slots.fingerprint()[..],
-            hex("78d6430e2aecff5d353e4baaf7e8c7bf113ee59a5a06b1012fe7c325376022d2")
+            hex("5cb7a0ce995a4508983ddd1b9759b8bb4d0e2aaaaf70d9daa8fae651ce94444d")
         );
         assert_eq!(Slots::from_bytes(&bytes), Ok(slots));
     }
@@ -617,17 +667,23 @@ mod tests {
         assert_eq!(
             place.aad(),
             hex("
-                00010100000000000000000000000000000000000102030405060708090a0b0c
+                00020100000000000000000000000000000000000102030405060708090a0b0c
                 0d0e0f01a2ce8bd4000001a1a2a3a4a5a6a7a801")
         );
         let contents = place
-            .wrap(&salt, &up(0x90, 24).try_into().unwrap(), &[&ikm], &key())
+            .wrap(
+                &salt,
+                &up(0x90, 24).try_into().unwrap(),
+                &[&ikm],
+                with_lock(&key()),
+            )
             .unwrap();
         assert_eq!(
-            contents[56..104],
+            contents[56..136],
             hex("
                 0eebe73fc0716de257bd3edf97f425dec9e5114aafd27f08531b9d990055f0aa
-                4ad1c1d1f0466605bd55630bedebbaa0")
+                d83c66e488997dd11b0d3000737db2b79e6a8d53bd66f178739f4becaf34d95f
+                b44382e23f30e602fdf51d6352d733d4")
         );
     }
 
@@ -683,14 +739,14 @@ mod tests {
                 37 => Error::NeedsNewerVersion, // setting
                 38..54 => continue,             // hash salt
                 // Slot salt and check, in both slots.
-                54..86 | 158..190 | 227..259 | 331..363 => Error::WrongCredential,
+                54..86 | 190..222 | 259..291 | 395..427 => Error::WrongCredential,
                 _ => Error::Damaged,
             };
             for bit in 0..8 {
                 let mut changed = good.clone();
                 changed[at] ^= 1 << bit;
                 let key = Slots::from_bytes(&changed).and_then(|slots| {
-                    if at < 190 {
+                    if at < 222 {
                         unwrap_hashed(slots.password().unwrap())
                     } else {
                         unwrap_recovery(vault(), slots.recovery().unwrap(), &code())
@@ -764,7 +820,7 @@ mod tests {
             slots.insert(slot(PASSWORD, 1 << 62, contents));
             slots
         };
-        let lengths = |setting| [1, 153, 154, 1000].map(|length| vec![setting; length]);
+        let lengths = |setting| [1, 185, 186, 1000].map(|length| vec![setting; length]);
         let settings = (0..=u8::MAX).filter(|setting| ![1, 2].contains(setting));
         for contents in settings.flat_map(lengths).chain([vec![]]) {
             let slots = later(&contents);
@@ -777,7 +833,7 @@ mod tests {
         // The known settings have one length.
         for contents in lengths(1).into_iter().chain(lengths(2)) {
             let read = Slots::from_bytes(&later(&contents).to_bytes());
-            let expected = (contents.len() != 153).then_some(Error::Damaged);
+            let expected = (contents.len() != 185).then_some(Error::Damaged);
             assert_eq!(read.err(), expected, "{} bytes", contents.len());
         }
     }
@@ -788,9 +844,9 @@ mod tests {
         // No random bytes are needed.
         let env = &mut Bytes(vec![]);
         slots
-            .set_recovery(env, vault(), example_stamp(4), None, &key())
+            .set_recovery(env, vault(), example_stamp(4), None, with_lock(&key()))
             .unwrap();
-        assert_eq!(slots.to_bytes().len(), 190 + 37);
+        assert_eq!(slots.to_bytes().len(), 222 + 37);
         assert_eq!(Slots::from_bytes(&slots.to_bytes()), Ok(slots.clone()));
 
         let slot = slots.recovery().unwrap();
@@ -811,12 +867,12 @@ mod tests {
                     stamp(tick),
                     &password("1234"),
                     &secret(),
-                    &key(),
+                    with_lock(&key()),
                     HashSetting::LowMemory,
                 )
                 .unwrap();
             slots
-                .set_recovery(env, vault(), stamp(tick), Some(&code()), &key())
+                .set_recovery(env, vault(), stamp(tick), Some(&code()), with_lock(&key()))
                 .unwrap();
             let slot = |slot: Option<&Slot>| slot.unwrap().contents.clone();
             (slot(slots.password()), slot(slots.recovery()))
@@ -840,7 +896,7 @@ mod tests {
                 example_stamp(4),
                 &password("1234"),
                 &secret(),
-                &key(),
+                with_lock(&key()),
                 HashSetting::Standard,
             );
             assert_eq!(result, Err(Error::RandomFailed));
@@ -849,7 +905,13 @@ mod tests {
         for available in [0, 32, 55] {
             let mut slots = example();
             let env = &mut Bytes(vec![0; available]);
-            let result = slots.set_recovery(env, vault(), example_stamp(4), Some(&code()), &key());
+            let result = slots.set_recovery(
+                env,
+                vault(),
+                example_stamp(4),
+                Some(&code()),
+                with_lock(&key()),
+            );
             assert_eq!(result, Err(Error::RandomFailed));
             assert_eq!(slots, example());
         }
@@ -867,12 +929,12 @@ mod tests {
                 stamp,
                 &password("1234"),
                 &secret(),
-                &key(),
+                with_lock(&key()),
                 HashSetting::LowMemory,
             );
             assert_eq!(result, Err(Error::InvalidValue), "{stamp:?}");
             for code in [Some(&code()), None] {
-                let result = changed.set_recovery(env, vault(), stamp, code, &key());
+                let result = changed.set_recovery(env, vault(), stamp, code, with_lock(&key()));
                 assert_eq!(result, Err(Error::InvalidValue), "{stamp:?}");
             }
             assert_eq!(changed, *slots);
@@ -892,7 +954,8 @@ mod tests {
         let mut greater = stamp(5);
         greater.device = DeviceId([0xff; 8]);
         for stamp in [greater, stamp(6), stamp((1 << 63) - 1)] {
-            let result = both.set_recovery(&mut Bytes(vec![]), vault(), stamp, None, &key());
+            let result =
+                both.set_recovery(&mut Bytes(vec![]), vault(), stamp, None, with_lock(&key()));
             assert_eq!(result, Ok(()), "{stamp:?}");
         }
     }
@@ -903,7 +966,7 @@ mod tests {
         let mut slots = unchecked(&[slot(PASSWORD, 5, b"a")]);
         let env = &mut Bytes(vec![]);
         assert_eq!(
-            slots.set_recovery(env, vault(), stamp(1), None, &key()),
+            slots.set_recovery(env, vault(), stamp(1), None, with_lock(&key())),
             Ok(())
         );
     }
@@ -924,7 +987,7 @@ mod tests {
                     stamp(1),
                     &password(set),
                     &secret(),
-                    &key(),
+                    with_lock(&key()),
                     HashSetting::LowMemory,
                 )
                 .unwrap();

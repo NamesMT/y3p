@@ -15,7 +15,7 @@ use wasm_bindgen_test::wasm_bindgen_test as test;
 #[test]
 fn argon2_does_not_run_with_an_unknown_setting() {
     let open = |setting| {
-        let mut contents = vec![7; 153];
+        let mut contents = vec![7; 185];
         contents[0] = setting;
         let slot = Slot {
             kind: 1,

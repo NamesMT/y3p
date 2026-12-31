@@ -274,6 +274,15 @@ export interface EntrySummary {
   lastChange: { atMs: bigint, device: Bytes } | null
   /** How many bytes it takes in the vault, with its older versions. An upload has room for 4 MiB. */
   size: number
+  /** Whether the user has put the extra lock on it. */
+  locked: boolean
+  /** Whether it is locked, and another device brought a secret that has no lock yet. */
+  partlyLocked: boolean
+  /**
+   * The secrets in use that only `Lock` opens. Also after somebody changed the entry so that it looks
+   * unlocked: the client asks for the credential by this list, never by `locked` alone.
+   */
+  sealed: HistoryField[]
 }
 
 /** What a file says about itself. Anybody can write that: a hint until the file was opened. */
@@ -326,6 +335,10 @@ export interface RevealedVersion {
   current: boolean
   /** Whether it is one of the versions that were changed on two devices. */
   conflicting: boolean
+  /** Whether it has the extra lock and does not open, although the key is right. Then `value` is empty. */
+  unreadable: boolean
+  /** Whether it has the extra lock and nobody gave the key. Then `value` is empty. */
+  locked: boolean
 }
 
 /** An entry of another copy of the vault that is not the same here. See `Vault.compare`. */
@@ -390,8 +403,8 @@ export interface Copied {
   /** Each entry that was copied: its id there, and its new id in the target. */
   entries: { from: Bytes, to: Bytes }[]
   /**
-   * Entries that were **not** copied, because only a later version understands them. The client names
-   * them, and does not put them in the trash.
+   * Entries that were **not** copied: only a later version understands them, or they are locked and a
+   * secret does not open. The client names them, and does not put them in the trash.
    */
   refused: Bytes[]
   /**
@@ -399,6 +412,14 @@ export interface Copied {
    * and the others are earlier versions. The client says so.
    */
   conflicts: Bytes[]
+}
+
+/** What a client saves beside the vault, on this device only. Without the passkey neither opens. */
+export interface SealedForPasskey {
+  /** For `Core.openWithPasskey` */
+  key: Bytes
+  /** For `Vault.openLockWithPasskey` */
+  lock: Bytes
 }
 
 export interface OneTimeCode {

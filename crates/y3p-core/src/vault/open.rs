@@ -1,16 +1,18 @@
 //! Opening files: one file, or the first of several whose key can be found
 //! (section 6 of the format).
 
+use crate::lock::VaultHash;
 use std::cmp::Reverse;
 
 use super::Vault;
 use crate::body::READER_VERSION;
-use crate::crypto::{MasterPassword, RecoveryCode, SecretKey, VaultKey};
+use crate::crypto::{LockKey, MasterPassword, RecoveryCode, SecretKey, VaultKey};
 use crate::file::open_body;
 use crate::limits::MAX_UPLOAD_BYTES;
+use crate::slots::{password_keys, recovery_keys};
 use crate::{
-    DeviceId, Error, Header, Notes, Shared, Slot, Slots, Stamp, VaultId, decode_body, open_file,
-    read_header, unwrap_password, unwrap_recovery,
+    DeviceId, Error, Header, Lock, Notes, Shared, Slot, Slots, Stamp, VaultId, decode_body,
+    open_file, read_header,
 };
 
 /// How many files the search tries.
@@ -36,28 +38,48 @@ pub enum Credential<'a> {
 /// Only [`Vault::approve`] makes one, never from the key of the vault, and it is good for one
 /// change. So whoever finds an open vault can't use this core to lock the owner out, or to let
 /// another device in.
+///
+/// It has the lock key, because the credential gives that too.
 #[derive(Debug)]
 #[must_use]
-pub struct Approval(VaultId);
+pub struct Approval {
+    vault: VaultHash,
+    lock: LockKey,
+    /// Given by the master password that opens this vault now.
+    by_password: bool,
+}
 
 impl Approval {
-    pub(super) fn check(self, vault: VaultId) -> Result<(), Error> {
-        if self.0 == vault {
-            Ok(())
+    /// Uses it up, and gives the lock key.
+    pub(super) fn check(self, vault: &Vault) -> Result<LockKey, Error> {
+        if self.vault == vault.hash() {
+            Ok(self.lock)
         } else {
             Err(Error::WrongPlace)
         }
     }
 
-    /// For tests of something else.
-    #[cfg(any(test, feature = "test-tools"))]
-    pub fn for_tests(vault: &Vault) -> Self {
-        Self::of(vault.id())
+    /// Whether the user knows the master password. A kit or an old password does not show that.
+    pub(super) fn is_by_password(&self) -> bool {
+        self.by_password
     }
 
+    /// For one action of the user on locked entries.
+    pub fn into_lock(self) -> Lock {
+        Lock {
+            vault: self.vault,
+            key: self.lock,
+        }
+    }
+
+    /// For tests of something else, in a vault with the lock key of the example.
     #[cfg(any(test, feature = "test-tools"))]
-    pub fn of(vault: VaultId) -> Self {
-        Self(vault)
+    pub fn for_tests(vault: &Vault) -> Self {
+        Self {
+            vault: vault.hash(),
+            lock: crate::test_tools::lock_key(),
+            by_password: true,
+        }
     }
 }
 
@@ -79,18 +101,23 @@ impl Vault {
         if matches!(credential, Credential::Key(_)) {
             return Err(Error::WrongCredential);
         }
-        let key = if let Some(file) = old {
+        let by_password = matches!(credential, Credential::Password { .. }) && old.is_none();
+        let keys = if let Some(file) = old {
             let opened = open_one(file, None, credential)?;
             if opened.header.vault != self.id {
                 return Err(Error::WrongPlace);
             }
-            opened.key
+            (opened.key, opened.lock)
         } else {
             let credential = Prepared::new(credential)?;
-            credential.vault_key(self.id, credential.slot(&self.slots))?
+            credential.keys(self.id, credential.slot(&self.slots))?
         };
-        self.check_key(&key)?;
-        Ok(Approval(self.id))
+        self.check_key(&keys.0)?;
+        Ok(Approval {
+            vault: self.hash(),
+            lock: keys.1.ok_or(Error::WrongCredential)?,
+            by_password,
+        })
     }
 }
 
@@ -133,15 +160,25 @@ impl<'a> Prepared<'a> {
 
     /// The vault key, from the slot that [`Prepared::slot`] gave.
     pub(super) fn vault_key(&self, vault: VaultId, slot: Option<&Slot>) -> Result<VaultKey, Error> {
-        match (self, slot) {
+        self.keys(vault, slot).map(|(key, _)| key)
+    }
+
+    /// Both keys from it. A held vault key gives only itself.
+    fn keys(
+        &self,
+        vault: VaultId,
+        slot: Option<&Slot>,
+    ) -> Result<(VaultKey, Option<LockKey>), Error> {
+        let keys = match (self, slot) {
             (Self::Password(password, secret), Some(slot)) => {
-                unwrap_password(vault, slot, password, secret)
+                password_keys(vault, slot, password, secret)
             }
-            (Self::Recovery(code), Some(slot)) => unwrap_recovery(vault, slot, code),
-            (Self::Key(key), _) => VaultKey::from_bytes(key.as_bytes()),
+            (Self::Recovery(code), Some(slot)) => recovery_keys(vault, slot, code),
+            (Self::Key(key), _) => return Ok((VaultKey::from_bytes(key.as_bytes())?, None)),
             // Every header that can be read has both slots.
             (_, None) => Err(Error::Damaged),
-        }
+        }?;
+        Ok((keys.vault, Some(keys.lock)))
     }
 }
 
@@ -149,6 +186,8 @@ impl<'a> Prepared<'a> {
 pub(super) struct Opened {
     pub header: Header,
     pub key: VaultKey,
+    /// Only for an [`Approval`] or a [`Lock`](crate::Lock). Everything else drops it.
+    pub lock: Option<LockKey>,
     pub shared: Shared,
     pub notes: Notes,
 }
@@ -163,12 +202,13 @@ pub(super) fn open_one(
     let header = read_header(bytes)?;
     // Before the slow part.
     header.check_place(place)?;
-    let key = credential.vault_key(header.vault, credential.slot(&header.slots))?;
+    let (key, lock) = credential.keys(header.vault, credential.slot(&header.slots))?;
     let body = open_body(bytes, &header, &key)?;
     let (shared, notes) = decode_body(&body, header.min_reader, header.device)?;
     Ok(Opened {
         header,
         key,
+        lock,
         shared,
         notes,
     })
@@ -328,7 +368,7 @@ mod tests {
     use crate::crypto::{HashSetting, MasterPassword, RecoveryCode, SecretKey, VaultKey};
     use crate::limits::MAX_UPLOAD_BYTES;
     use crate::test_tools::argon2id_runs;
-    use crate::testing::{BODY, at, example_slots, hex};
+    use crate::testing::{BODY, at, example_slots, hex, with_lock};
     use crate::vault::testing::{Machine, PASSWORD, code, key, place, secret};
     use crate::{
         DeviceId, Error, Field, NewHeader, Notes, Shared, Slots, decode_body, encode_body,
@@ -394,7 +434,7 @@ mod tests {
                 at(device(9), tick),
                 &MasterPassword::new(password).unwrap(),
                 &secret(),
-                key,
+                with_lock(key),
                 HashSetting::LowMemory,
             )
             .unwrap();
@@ -492,7 +532,7 @@ mod tests {
                 place().0,
                 at(device(9), LATER),
                 None,
-                &key(),
+                with_lock(&key()),
             )
             .unwrap();
         let code = code();
@@ -514,7 +554,7 @@ mod tests {
         let stranger = VaultKey::from_bytes(&[7; 32]).unwrap();
         let random = forged(|bytes| {
             bytes[17..25].clone_from_slice(&LATER.to_be_bytes());
-            bytes[38..190].fill(0x5a);
+            bytes[38..222].fill(0x5a);
         });
         let flipped = forged(|bytes| bytes[110] ^= 1);
         for (what, slots, alone, runs) in [
@@ -683,7 +723,7 @@ mod tests {
                 place().0,
                 at(device(9), LATER),
                 None,
-                &key,
+                with_lock(&key),
             )
             .unwrap();
         let expected = Some(slots.fingerprint());
@@ -728,7 +768,7 @@ mod tests {
     /// Only one password slot is allowed, so such a header is not even read.
     #[test]
     fn header_full_of_password_slots_causes_no_run() {
-        let slot = example_slots().to_bytes()[..190].to_vec();
+        let slot = example_slots().to_bytes()[..222].to_vec();
         let mut slots = vec![];
         for number in 0..1379_u16 {
             let mut slot = slot.clone();
@@ -737,7 +777,7 @@ mod tests {
         }
         let genuine = good(1, example_slots());
         let length = u32::try_from(slots.len()).unwrap().to_be_bytes();
-        let file = [&genuine[..97], &length, &slots, &genuine[101 + 363..]].concat();
+        let file = [&genuine[..97], &length, &slots, &genuine[101 + 427..]].concat();
         let secret = secret();
         let result = search(&[(1, file)], by_password(PASSWORD, &secret), None);
         assert_eq!(result, (Err(Error::NotFound), 0));

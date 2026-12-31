@@ -1,0 +1,2766 @@
+{
+  "format": "0002",
+  "cases": [
+    {
+      "name": "lock: every version is sealed in place, and only the field has a new stamp",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": [
+          "010101010101010101010101010101010101010101010101",
+          "020202020202020202020202020202020202020202020202",
+          "030303030303030303030303030303030303030303030303"
+        ],
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "6"]],
+                  "3": {
+                    "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                    "5": ["1", [], [[["4", "h:a1a1a1a1a1a1a1a1"], "t:a note", []]]],
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                  "5": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["4", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cdbd06c759902983bdbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5f9bb5c9b60301c6de9b4a9f81f2de45e",
+                        []
+                      ]
+                    ]
+                  ],
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f66e86bc0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f5e566022b26e3e98d583cfbf489267dc5",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:030303030303030303030303030303030303030303030303714e3bf378adda17876d206ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be2b0f50ab1a79ff7c2ad41b7861a04b39b",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["11", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "lock without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "6"]],
+                  "3": {
+                    "1": ["0", ["1", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                    "5": ["1", [], [[["4", "h:a1a1a1a1a1a1a1a1"], "t:a note", []]]],
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "lock a one-time code",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": ["010101010101010101010101010101010101010101010101"],
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "1",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "6": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          ["h:0101010101010101010101010101010101010101", "1", "6", "30"],
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "1",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "6": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cc6325954f66ced5fdafd67704fd0a35fc6f1390903e70c50a139b73d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5e81143288bed8a875fb4815db66ba70c",
+                        []
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["11", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "lock: empty text is never sealed",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": ["010101010101010101010101010101010101010101010101"],
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "6"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:old", []],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [["6", "h:a1a1a1a1a1a1a1a1"], "t:", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                    ]
+                  ],
+                  "16": ["0", ["11", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "lock: equal values that were plain get the same bytes",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": ["010101010101010101010101010101010101010101010101"],
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"], ["h:b1b1b1b1b1b1b1b1", "6"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [["5", "h:a1a1a1a1a1a1a1a1"], "t:same", []],
+                        [["6", "h:b1b1b1b1b1b1b1b1"], "t:same", []]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"], ["h:b1b1b1b1b1b1b1b1", "6"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd9d27e349a08ec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5c6f37a478f29513af9017127317bb8be",
+                        []
+                      ],
+                      [
+                        ["6", "h:b1b1b1b1b1b1b1b1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd9d27e349a08ec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5c6f37a478f29513af9017127317bb8be",
+                        []
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["11", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "lock a locked entry: nothing to do",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {}
+    },
+    {
+      "name": "lock again: a plain value never gets the bytes of one that was sealed before",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": ["030303030303030303030303030303030303030303030303"],
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          []
+                        ],
+                        [["9", "h:b1b1b1b1b1b1b1b1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "7"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        []
+                      ],
+                      [
+                        ["9", "h:b1b1b1b1b1b1b1b1"],
+                        "h:030303030303030303030303030303030303030303030303714e3bf378adda17876d206ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be2b0f50ab1a79ff7c2ad41b7861a04b39b",
+                        [["h:a1a1a1a1a1a1a1a1", "6"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        }
+      }
+    },
+    {
+      "name": "lock: no such entry",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "lock: in the trash",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {},
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "lock: an unknown type",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "lock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "4", "2": [["h:a1a1a1a1a1a1a1a1", "5"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotAllowedForType" }
+    },
+    {
+      "name": "unlock: no such entry",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "unlock: in the trash",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {},
+                  "4": ["9", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotFound" }
+    },
+    {
+      "name": "unlock: an unknown type",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                { "1": "4", "2": [["h:a1a1a1a1a1a1a1a1", "5"]], "3": {} }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotAllowedForType" }
+    },
+    {
+      "name": "unlock: the current value is plain, as a new version, and the others stay",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "12"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [["11", "h:a1a1a1a1a1a1a1a1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                    ]
+                  ],
+                  "16": ["0", ["12", "h:a1a1a1a1a1a1a1a1"], "0"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "12", "4": "0" }
+      }
+    },
+    {
+      "name": "unlock an entry that is not locked",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "12"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ],
+                        [["11", "h:a1a1a1a1a1a1a1a1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                      ]
+                    ],
+                    "16": ["0", ["12", "h:a1a1a1a1a1a1a1a1"], "0"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotAllowedForType" }
+    },
+    {
+      "name": "unlock without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "unlock: a sealed current value is enough to count as locked",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "0"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "12"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [["11", "h:a1a1a1a1a1a1a1a1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                    ]
+                  ],
+                  "16": ["0", ["12", "h:a1a1a1a1a1a1a1a1"], "0"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "12", "4": "0" }
+      }
+    },
+    {
+      "name": "unlock while two devices disagree",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"], ["h:b1b1b1b1b1b1b1b1", "6"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d5623b926dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa53855107fe42a71f8b9ce1ebaf70a9822",
+                          []
+                        ],
+                        [
+                          ["6", "h:b1b1b1b1b1b1b1b1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f7df360c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f51f58437e68d06d83aa881d67fdb9eb71",
+                          []
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "NotAllowedForType" }
+    },
+    {
+      "name": "unlock clears no version",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "time_ms": "1000",
+        "do": { "unlock": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e" },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "13"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["1", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cded73c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa50154354270f17c9e6d26012bfd80a482",
+                          []
+                        ],
+                        [
+                          ["2", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a37d3b840fc0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52beb9de3e1979164d317812876e3b9ab",
+                          [["h:a1a1a1a1a1a1a1a1", "1"]]
+                        ],
+                        [
+                          ["3", "h:a1a1a1a1a1a1a1a1"],
+                          "h:030303030303030303030303030303030303030303030303714e3bf57af0bf60876d206ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be2a075bc1cc3bc5025a01db54dac451c7e",
+                          [["h:a1a1a1a1a1a1a1a1", "2"]]
+                        ],
+                        [
+                          ["4", "h:a1a1a1a1a1a1a1a1"],
+                          "h:040404040404040404040404040404040404040404040404aaf3520e3d707a0ee710dd9576f086290e2cd4a2147a8a566adf0684689054fda3e433c02a872564f14213ded89f0eb4e76ab6dbf526845a2d775ec0407361b341518369b1d3a430b0749fb86ae0372d",
+                          [["h:a1a1a1a1a1a1a1a1", "3"]]
+                        ],
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:050505050505050505050505050505050505050505050505cb6493ec9855886c6c76882da029d58b72a0100793d911eae9a0871e93493042445328eeb5a9709888e6947baebca82b6d7479ee96ca61c53d0073426a0f997de4e1df563dd8a68aca2097b87d5a3fad",
+                          [["h:a1a1a1a1a1a1a1a1", "4"]]
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:060606060606060606060606060606060606060606060606719ef62140b73053fe856d4ea08474eb0e8589c9a23a1b399b98ac3a12b0ceafc8da453a30c828adaeeaede3ebd9870d15fc6752b6762a544e4965df483a6186c4c36b56cf1f006637af7ed10fcc63f3",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ],
+                        [
+                          ["7", "h:a1a1a1a1a1a1a1a1"],
+                          "h:070707070707070707070707070707070707070707070707120cae3425e046248836115633fddebbfa9df14bb23edca2ba2ac266a8b7b6f904203d7a4335ba50a5ff81d4410f9d0932ef3d15ad2a243d0e37eea12592017e37cbdac4a3f71f1509c332ec26c5b4fa",
+                          [["h:a1a1a1a1a1a1a1a1", "6"]]
+                        ],
+                        [
+                          ["8", "h:a1a1a1a1a1a1a1a1"],
+                          "h:080808080808080808080808080808080808080808080808339145b6a388814b8d5481ba6f0da204645ee544ff4080e40069f2dde172a70579aadfeb6c59571a960972cc54e6f210895d946373beedceb1bb5df02d80a3ff68a4a2c720f303968bff4d0357bd9301",
+                          [["h:a1a1a1a1a1a1a1a1", "7"]]
+                        ],
+                        [
+                          ["9", "h:a1a1a1a1a1a1a1a1"],
+                          "h:090909090909090909090909090909090909090909090909a26c843baecc837b7aa9b0c79e95f2de7268db70b76717bc99f150e47734c51f3f0ec76ea7f52ef1fb70630aec871c5c1893c80a0f0c4eb44d9421b7ff0b2069c5a67a4dce70cb633ee809744a711ae6",
+                          [["h:a1a1a1a1a1a1a1a1", "8"]]
+                        ],
+                        [
+                          ["10", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a09ed6b069f6671fe4ac4044958ad324e4a4464ddfd7e3874a3fc424bf7e61c2dff6484612ca38b4f90f8405e6d9e607cd9366bb64afb0272d88ea838541e56420dc61576e51adc124a02594cb15f4b56",
+                          [["h:a1a1a1a1a1a1a1a1", "9"]]
+                        ],
+                        [
+                          ["11", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0bad90b76dcbfb6149cdcdacafbf6f647927a8531257d4b2c65cba941e4f074db847bc34eab310499029cae3f0f67af70b184fe0f58b4c6f6cece728370664adb4f8242cd3870949a2b9bbf28d8b9775f6",
+                          [["h:a1a1a1a1a1a1a1a1", "10"]]
+                        ],
+                        [
+                          ["12", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0caff6fd1eb0eb384f8ab639629a071b0bb9bece80fce662b155e5bf0c61e52623e865176b4c55ef16ee6bc2854fc11c7d87ff8fe1a56139dd8a58944c8157b14411228571baf2e33ad1f67da59315fea7",
+                          [["h:a1a1a1a1a1a1a1a1", "11"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["13", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "13", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "15"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["1", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cded73c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa50154354270f17c9e6d26012bfd80a482",
+                        []
+                      ],
+                      [
+                        ["2", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a37d3b840fc0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52beb9de3e1979164d317812876e3b9ab",
+                        [["h:a1a1a1a1a1a1a1a1", "1"]]
+                      ],
+                      [
+                        ["3", "h:a1a1a1a1a1a1a1a1"],
+                        "h:030303030303030303030303030303030303030303030303714e3bf57af0bf60876d206ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be2a075bc1cc3bc5025a01db54dac451c7e",
+                        [["h:a1a1a1a1a1a1a1a1", "2"]]
+                      ],
+                      [
+                        ["4", "h:a1a1a1a1a1a1a1a1"],
+                        "h:040404040404040404040404040404040404040404040404aaf3520e3d707a0ee710dd9576f086290e2cd4a2147a8a566adf0684689054fda3e433c02a872564f14213ded89f0eb4e76ab6dbf526845a2d775ec0407361b341518369b1d3a430b0749fb86ae0372d",
+                        [["h:a1a1a1a1a1a1a1a1", "3"]]
+                      ],
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:050505050505050505050505050505050505050505050505cb6493ec9855886c6c76882da029d58b72a0100793d911eae9a0871e93493042445328eeb5a9709888e6947baebca82b6d7479ee96ca61c53d0073426a0f997de4e1df563dd8a68aca2097b87d5a3fad",
+                        [["h:a1a1a1a1a1a1a1a1", "4"]]
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:060606060606060606060606060606060606060606060606719ef62140b73053fe856d4ea08474eb0e8589c9a23a1b399b98ac3a12b0ceafc8da453a30c828adaeeaede3ebd9870d15fc6752b6762a544e4965df483a6186c4c36b56cf1f006637af7ed10fcc63f3",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [
+                        ["7", "h:a1a1a1a1a1a1a1a1"],
+                        "h:070707070707070707070707070707070707070707070707120cae3425e046248836115633fddebbfa9df14bb23edca2ba2ac266a8b7b6f904203d7a4335ba50a5ff81d4410f9d0932ef3d15ad2a243d0e37eea12592017e37cbdac4a3f71f1509c332ec26c5b4fa",
+                        [["h:a1a1a1a1a1a1a1a1", "6"]]
+                      ],
+                      [
+                        ["8", "h:a1a1a1a1a1a1a1a1"],
+                        "h:080808080808080808080808080808080808080808080808339145b6a388814b8d5481ba6f0da204645ee544ff4080e40069f2dde172a70579aadfeb6c59571a960972cc54e6f210895d946373beedceb1bb5df02d80a3ff68a4a2c720f303968bff4d0357bd9301",
+                        [["h:a1a1a1a1a1a1a1a1", "7"]]
+                      ],
+                      [
+                        ["9", "h:a1a1a1a1a1a1a1a1"],
+                        "h:090909090909090909090909090909090909090909090909a26c843baecc837b7aa9b0c79e95f2de7268db70b76717bc99f150e47734c51f3f0ec76ea7f52ef1fb70630aec871c5c1893c80a0f0c4eb44d9421b7ff0b2069c5a67a4dce70cb633ee809744a711ae6",
+                        [["h:a1a1a1a1a1a1a1a1", "8"]]
+                      ],
+                      [
+                        ["10", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a0a09ed6b069f6671fe4ac4044958ad324e4a4464ddfd7e3874a3fc424bf7e61c2dff6484612ca38b4f90f8405e6d9e607cd9366bb64afb0272d88ea838541e56420dc61576e51adc124a02594cb15f4b56",
+                        [["h:a1a1a1a1a1a1a1a1", "9"]]
+                      ],
+                      [
+                        ["11", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0b0bad90b76dcbfb6149cdcdacafbf6f647927a8531257d4b2c65cba941e4f074db847bc34eab310499029cae3f0f67af70b184fe0f58b4c6f6cece728370664adb4f8242cd3870949a2b9bbf28d8b9775f6",
+                        [["h:a1a1a1a1a1a1a1a1", "10"]]
+                      ],
+                      [
+                        ["12", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0c0caff6fd1eb0eb384f8ab639629a071b0bb9bece80fce662b155e5bf0c61e52623e865176b4c55ef16ee6bc2854fc11c7d87ff8fe1a56139dd8a58944c8157b14411228571baf2e33ad1f67da59315fea7",
+                        [["h:a1a1a1a1a1a1a1a1", "11"]]
+                      ],
+                      [["14", "h:a1a1a1a1a1a1a1a1"], "t:12", [["h:a1a1a1a1a1a1a1a1", "12"]]]
+                    ]
+                  ],
+                  "16": ["0", ["15", "h:a1a1a1a1a1a1a1a1"], "0"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "15", "4": "0" }
+      }
+    },
+    {
+      "name": "a new password without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:third", "field": 7 }] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "new notes without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:a note", "field": 5 }] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "check 6 before the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "changes": [
+              {
+                "value": "t:xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+                "field": 7
+              }
+            ]
+          }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "TooLarge" }
+    },
+    {
+      "name": "a website without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "changes": [{ "value": "0", "address": "https://a.example" }]
+          }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "the subdomains of a website without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "changes": [{ "value": "1", "address": "https://a.example" }]
+          }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "0"]]],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "field 16 is 0 and the current value sealed: a new password without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:third", "field": 7 }] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "0"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "needs no key: a new name",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:Mail", "field": 1 }] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "1": ["0", ["11", "h:a1a1a1a1a1a1a1a1"], "t:Mail"],
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "needs no key: no password",
+      "input": {
+        "time_ms": "1000",
+        "do": { "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:", "field": 7 }] } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [["11", "h:a1a1a1a1a1a1a1a1"], "t:", [["h:a1a1a1a1a1a1a1a1", "6"]]]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "needs no key: a website without its subdomains",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "changes": [{ "value": "0", "address": "https://a.example" }]
+          }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "1"]]],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ]
+                    ]
+                  ],
+                  "10": ["3", [["t:https://a.example", ["11", "h:a1a1a1a1a1a1a1a1"], "0"]]],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "needs no key: a website is removed",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "changes": [{ "value": null, "address": "https://a.example" }]
+          }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "10": ["3", [["t:https://a.example", ["3", "h:a1a1a1a1a1a1a1a1"], "1"]]],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ]
+                    ]
+                  ],
+                  "10": ["3", [["t:https://a.example", ["11", "h:a1a1a1a1a1a1a1a1"], null]]],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "a new password with the key",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": ["030303030303030303030303030303030303030303030303"],
+        "time_ms": "1000",
+        "do": {
+          "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:third", "field": 7 }] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [
+                        ["11", "h:a1a1a1a1a1a1a1a1"],
+                        "h:030303030303030303030303030303030303030303030303714e3bf17eb7d709f509206ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be2c3224ec8ddf95a601a0e8b1428a19a8f",
+                        [["h:a1a1a1a1a1a1a1a1", "6"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "field 16 is 0 and the current value sealed: a new password is sealed too",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": ["030303030303030303030303030303030303030303030303"],
+        "time_ms": "1000",
+        "do": {
+          "change": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "changes": [{ "value": "t:third", "field": 7 }] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "0"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [
+                        ["11", "h:a1a1a1a1a1a1a1a1"],
+                        "h:030303030303030303030303030303030303030303030303714e3bf17eb7d709f509206ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be2c3224ec8ddf95a601a0e8b1428a19a8f",
+                        [["h:a1a1a1a1a1a1a1a1", "6"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "0"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "pick a sealed version without the key: it stays sealed",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "pick": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7, "version": ["5", "h:a1a1a1a1a1a1a1a1"] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["5", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        []
+                      ],
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        [["h:a1a1a1a1a1a1a1a1", "5"]]
+                      ],
+                      [
+                        ["11", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                        [["h:a1a1a1a1a1a1a1a1", "6"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "pick a plain version of a locked entry without the key",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "pick": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7, "version": ["9", "h:b1b1b1b1b1b1b1b1"] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          []
+                        ],
+                        [["9", "h:b1b1b1b1b1b1b1b1"], "t:theirs", []]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "Locked" }
+    },
+    {
+      "name": "pick a plain version with the key: what the edit writes has bytes of its own",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "nonces": [
+          "030303030303030303030303030303030303030303030303",
+          "040404040404040404040404040404040404040404040404"
+        ],
+        "time_ms": "1000",
+        "do": {
+          "pick": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7, "version": ["9", "h:b1b1b1b1b1b1b1b1"] }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          []
+                        ],
+                        [["9", "h:b1b1b1b1b1b1b1b1"], "t:theirs", []]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": {
+        "shared": {
+          "1": {},
+          "2": [],
+          "3": [
+            [
+              "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+              {
+                "1": "2",
+                "2": [["h:a1a1a1a1a1a1a1a1", "11"], ["h:b1b1b1b1b1b1b1b1", "9"]],
+                "3": {
+                  "7": [
+                    "1",
+                    [],
+                    [
+                      [
+                        ["6", "h:a1a1a1a1a1a1a1a1"],
+                        "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                        []
+                      ],
+                      [
+                        ["9", "h:b1b1b1b1b1b1b1b1"],
+                        "h:030303030303030303030303030303030303030303030303714e3bf07db7d705ee1f536ffcbcb8fabbe0a0a02909d9af71a64fe16f5939c18397c9b7e0e36fc0cf6cfc08e54eee2274be11a8cd2920a03bfd8e52948e8be244afd24bfe0101226ec946402c3d60c7",
+                        []
+                      ],
+                      [
+                        ["11", "h:a1a1a1a1a1a1a1a1"],
+                        "h:040404040404040404040404040404040404040404040404aaf3520b3a30126b8e62ae9576f086290e2cd4a2147a8a566adf0684689054fda3e433c02a872564f14213ded89f0eb4e76ab6dbf526845a2d775ec0407361b3d57695161973352101b0f8424a99b3aa",
+                        [["h:a1a1a1a1a1a1a1a1", "6"], ["h:b1b1b1b1b1b1b1b1", "9"]]
+                      ]
+                    ]
+                  ],
+                  "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                }
+              }
+            ]
+          ],
+          "4": []
+        },
+        "notes": { "1": [], "2": [], "3": "11", "4": "0" }
+      }
+    },
+    {
+      "name": "show sealed versions",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["6", "h:a1a1a1a1a1a1a1a1"], "t:new"], [["5", "h:a1a1a1a1a1a1a1a1"], "t:old"]] }
+    },
+    {
+      "name": "show sealed versions without the key: their stamps alone",
+      "input": {
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [
+                          ["6", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0202020202020202020202020202020202020202020202023062f3a57f67e178c0e041d83a616125d50937482969fed270e25c5652640fdf979b203245eea5fbfbe9c8854c10d59590aa272aa951cc26b26ebb6a6aed55f52b58978cd2faba920b534838d23cae8d",
+                          [["h:a1a1a1a1a1a1a1a1", "5"]]
+                        ]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "1"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["6", "h:a1a1a1a1a1a1a1a1"], null], [["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "show without the key, after the lock was taken off: the value in use is plain",
+      "input": {
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cd8d56239936dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa563c4085535a0c41ac7f51d6c31bf29ca",
+                          []
+                        ],
+                        [["6", "h:a1a1a1a1a1a1a1a1"], "t:new", [["h:a1a1a1a1a1a1a1a1", "5"]]]
+                      ]
+                    ],
+                    "16": ["0", ["7", "h:a1a1a1a1a1a1a1a1"], "0"]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["6", "h:a1a1a1a1a1a1a1a1"], "t:new"], [["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: another entry",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101019413e071aa1a70b04129d3b4b757920448e8ac98e425877acd59ad7d6a0b9c9ad11f7fbcf2fe30a9a15ea1110a7771d872a32fa17e507f642b4cd12c952d8cf151382e27e63acb877dd048fa1b080208",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: another field",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cded76c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa56a582e30b3386a77b4f9a5c3d81969c6",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: a changed byte",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cded76c55f76dec5edbfc66714ed1a25ec7f0380802e60d50a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5b864aeeac4c830bdd3ed345cb03147ec",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: a padding that is not zero",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cded76c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa459e8a5eaf1d72fe393765807b18150f1",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: a length that is too long",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017b0d2cded76c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5cc5d2412d979ecc08c761c3d0a89d24f",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: a length that is too short",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cddd76c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa58af631d6cb5209a9223231a3274a6692",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: a block too many",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cded76c55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5357a6036d392a4057f79c49cfafd9961b9d1fb90aa2b0e7658dee02b7cac8498f4c68c139d55b737665e5eecafcda766f74bc10b1e41ff7941ab53bd498db38cb27cf0abdfa0774cf230d6ffed7118ac",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: another kind of value",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cddb70d55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa5695fa7650f96dbf2f8940485a48ab889",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: empty text",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cddd60d55f76dec5edbfc66714ed1a25ec7f0380802e60d51a721a93d31d73fe615f15e008a49747afc119d6fa76a5891b37c20eed3b353e80fa6984fa546d8fe768abf24ba6906bff80b19c2c5",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    },
+    {
+      "name": "does not open: a sealed value",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "do": { "show": { "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e", "field": 7 } },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "5"]],
+                  "3": {
+                    "7": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:0101010101010101010101010101010101010101010101017a0d2cb6ee6554f66ced5fdafd67704fd0a35fc6f1390903e70c50a620a83c30d63ee714f05f018b48757bfd109c6ea66b5990b27d21efd2b252e90ea7994ea4347b6137d293a5047e78c59dfbfc9860b8d0fa91ab2a0f7759dfe12a7dad8599f5c78d129c54b636675f5fedaecca766f74bc10b1e41ff7941ab53bd498db38c6a55533809c1e3413c77685dfd1dcfe0",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        }
+      },
+      "expect": { "versions": [[["5", "h:a1a1a1a1a1a1a1a1"], null]] }
+    }
+  ]
+}

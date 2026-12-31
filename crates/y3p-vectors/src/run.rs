@@ -16,9 +16,9 @@ use y3p_core::crypto::{HashSetting, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::{
     Algorithm, Already, Answer, Answers, Approval, ClockCheck, ClockReport, Credential, DeviceId,
     Edit, EntryId, EntryRemoval, EntryType, Env, Error, FieldName, FinishedUpload, Here,
-    HistoryField, Join, KitKind, NewEntry, NewHeader, NewVault, Notice, OtherCopy, OtpSettings,
-    Pairing, Pick, Report, Restored, RoundOutcome, Saved, SavedState, Slots, Stamp, Storage,
-    StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, VaultId,
+    HistoryField, Join, KitKind, Lock, Locks, NewEntry, NewHeader, NewVault, Notice, OtherCopy,
+    OtpSettings, Pairing, Pick, Report, Restored, RoundOutcome, Saved, SavedState, Slots, Stamp,
+    Storage, StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, VaultId,
     check_clock, decode_body, fingerprint, next_tick, open_file, seal_file,
 };
 
@@ -170,7 +170,7 @@ fn small_slots() -> Vec<u8> {
         ]
         .concat()
     };
-    [&head(1, 153)[..], &[1], &[0; 152], &head(2, 0)].concat()
+    [&head(1, 185)[..], &[1], &[0; 184], &head(2, 0)].concat()
 }
 
 /// A file that a case has in parts.
@@ -450,7 +450,7 @@ fn error(error: Error) -> Json {
 pub fn run(area: &str, input: Json) -> Option<Json> {
     let run = match area {
         "clock" => clock_case,
-        "edit" => edit_case,
+        "edit" | "lock" => edit_case,
         "key-search" => key_search,
         "remember" => remember,
         "round" => round,
@@ -638,7 +638,7 @@ fn kit(json: Json) -> (KitKind, Vec<u8>) {
 
 fn new_vault(mut fields: Fields, mut clock: Clock) -> Result<Json, Error> {
     let kit = fields.remove("kit").map(kit);
-    let mut random: Vec<u8> = ["vault_id", "device_id", "vault_key"]
+    let mut random: Vec<u8> = ["vault_id", "device_id", "vault_key", "lock_key"]
         .iter()
         .flat_map(|name| raw(&take(&mut fields, name)))
         .collect();
@@ -700,7 +700,24 @@ fn edit_case(fields: &mut Fields) -> Result<Json, Error> {
         let found = vault.look_for(&new_entries(entries).0)?;
         return Ok(json!({ "found": found.iter().map(found_already).collect::<Json>() }));
     }
+    if let Some(show) = action.remove("show") {
+        let field = history_field(&show["field"]);
+        let id = entry(&show["id"]);
+        let versions = match lock_of(fields, "lock_key", VAULT) {
+            Some(lock) => vault.reveal_locked(&lock.entry(id), field)?,
+            None => vault.reveal(id, field)?,
+        };
+        let versions = versions.iter().map(|version| {
+            let is_shown = !version.unreadable && !version.locked;
+            let value = is_shown.then(|| format!("t:{}", *version.value));
+            json!([stamp_json(version.stamp), value])
+        });
+        return Ok(json!({ "versions": versions.collect::<Json>() }));
+    }
+    let lock = lock_of(fields, "lock_key", VAULT);
     let env = &mut clock.env;
+    let (nonces, has_spare) = nonces(fields);
+    env.random = nonces;
     if let Some(add) = action.remove("add") {
         let mut add = object(add);
         env.random = raw(&take(&mut add, "id"));
@@ -718,11 +735,24 @@ fn edit_case(fields: &mut Fields) -> Result<Json, Error> {
         let id = entry(&take(&mut change, "id"));
         let edits = edits(take(&mut change, "changes"));
         assert!(change.is_empty(), "{change:?}");
-        vault.edit(env, id, edits)?;
+        match &lock {
+            Some(lock) => vault.edit_locked(env, &lock.entry(id), edits)?,
+            None => vault.edit(env, id, edits)?,
+        }
     } else if let Some(pick) = action.remove("pick") {
         let id = entry(&pick["id"]);
         let field = history_field(&pick["field"]);
-        vault.choose_version(env, id, field, stamp(&pick["version"]))?;
+        let version = stamp(&pick["version"]);
+        match &lock {
+            Some(lock) => vault.choose_version_locked(env, &lock.entry(id), field, version)?,
+            None => vault.choose_version(env, id, field, version)?,
+        }
+    } else if let Some(id) = action.remove("lock") {
+        let lock = lock.as_ref().ok_or(Error::Locked)?;
+        vault.lock_entry(env, &lock.entry(entry(&id)))?;
+    } else if let Some(id) = action.remove("unlock") {
+        let lock = lock.as_ref().ok_or(Error::Locked)?;
+        vault.unlock_entry(env, &lock.entry(entry(&id)))?;
     } else if let Some(clear) = action.remove("clear") {
         vault.clear_history(env, entry(&clear["id"]), history_field(&clear["field"]))?;
     } else if let Some(id) = action.remove("trash") {
@@ -750,12 +780,29 @@ fn edit_case(fields: &mut Fields) -> Result<Json, Error> {
         vault.remove_device(env, device(&id), None)?;
     }
     assert!(action.is_empty(), "nothing does {action:?}");
-    assert!(env.random.is_empty(), "random bytes are left");
+    assert!(has_spare || env.random.is_empty(), "random bytes are left");
     let old = (!vault.needs_saving()).then_some(saved.state);
     let after = contents(&mut vault, Some(&saved), &mut clock.env);
     let mut expect = changes(&before, &after);
     note_saved(&mut expect, &clock.env, &after, old);
     Ok(expect)
+}
+
+/// What the values are sealed with, in their order. In random runs there are more than needed.
+fn nonces(fields: &mut Fields) -> (Vec<u8>, bool) {
+    let nonces = fields.remove("nonces").map_or(vec![], items);
+    let nonces = nonces.iter().flat_map(raw).collect();
+    (nonces, flag(fields, "spare_nonces"))
+}
+
+/// The lock key of a vault, if the case has it.
+fn lock_of(fields: &mut Fields, name: &str, vault: VaultId) -> Option<Lock> {
+    let key = fields.remove(name)?;
+    Some(y3p_core::test_tools::lock_of(
+        vault,
+        &self::key(),
+        &raw(&key),
+    ))
 }
 
 // Section 7 of merging.md
@@ -1225,6 +1272,15 @@ fn field_name(json: &Json) -> (FieldName, Option<Stamp>) {
 fn compare(fields: &mut Fields) -> Result<Json, Error> {
     let copy = fields.remove("copy");
     let picks = fields.remove("picks");
+    let here = lock_of(fields, "lock_key", VAULT);
+    let id = copy.as_ref().and_then(|copy| copy.get("vault_id"));
+    let id = id.map_or(VAULT, |id| VaultId(array(id)));
+    let there = lock_of(fields, "copy_lock_key", id);
+    let locks = Locks {
+        here: here.as_ref(),
+        there: there.as_ref(),
+    };
+    let (nonces, has_spare) = nonces(fields);
     let mark = fields.remove("mark").map(|mark| {
         let mark = value(&mark);
         encode(&mark).unwrap()
@@ -1257,14 +1313,19 @@ fn compare(fields: &mut Fields) -> Result<Json, Error> {
                     .map(|fields| fields.as_array().unwrap().iter().map(field_name).collect()),
             })
             .collect();
-        vault.bring_back(&clock.env, &copy, &picks)?;
+        clock.env.random = nonces;
+        vault.bring_back(&mut clock.env, &copy, &picks, locks)?;
+        assert!(
+            has_spare || clock.env.random.is_empty(),
+            "random bytes are left"
+        );
         let old = (!vault.needs_saving()).then_some(saved.state);
         let after = contents(&mut vault, Some(&saved), &mut clock.env);
         let mut expect = changes(&before, &after);
         note_saved(&mut expect, &clock.env, &after, old);
         return Ok(expect);
     }
-    let differences = vault.compare(&copy);
+    let differences = vault.compare(&copy, locks)?;
     let differences = differences.iter().map(|difference| {
         let (here, is_here) = match difference.here {
             Here::Live => ("live", true),
@@ -1316,6 +1377,7 @@ fn copy(fields: &mut Fields) -> Result<Json, Error> {
     let ids = ids.map(|ids| items(ids).iter().map(entry).collect::<Vec<_>>());
     let new_ids = fields.remove("new_ids");
     let with_trash = flag(fields, "with_trash");
+    let nonces = fields.remove("nonces").map_or(vec![], items);
     let Opened {
         vault: mut target,
         saved: target_saved,
@@ -1323,11 +1385,18 @@ fn copy(fields: &mut Fields) -> Result<Json, Error> {
         mut clock,
     } = open(fields);
     let (saved, place) = saved(source);
+    let here = lock_of(fields, "source_lock_key", place.0);
+    let there = lock_of(fields, "lock_key", VAULT);
+    let locks = Locks {
+        here: here.as_ref(),
+        there: there.as_ref(),
+    };
     let source = unlock(&saved, place, &clock)?;
     let copy = OtherCopy::open(&saved.file, Credential::Key(&key())).unwrap();
     let keep_ids = new_ids.is_none();
     let random = new_ids.map_or(vec![], items);
-    let random: Vec<_> = random.iter().flat_map(raw).collect();
+    // The core takes an id and then the nonces of its entry, so a case has one that is locked.
+    let random: Vec<_> = random.iter().chain(&nonces).flat_map(raw).collect();
     // The same without opening the source as a vault, as for a backup.
     let mut other_target = unlock(&target_saved, (target.id(), target.device()), &clock)?;
     clock.env.random = random.clone();
@@ -1337,6 +1406,7 @@ fn copy(fields: &mut Fields) -> Result<Json, Error> {
         ids.as_deref(),
         with_trash,
         keep_ids,
+        locks,
     );
     clock.env.random = random;
     let copied = source.copy_to(
@@ -1345,6 +1415,7 @@ fn copy(fields: &mut Fields) -> Result<Json, Error> {
         ids.as_deref(),
         with_trash,
         keep_ids,
+        locks,
     );
     assert_eq!(from_copy, copied);
     let copied = copied?;

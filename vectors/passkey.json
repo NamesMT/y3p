@@ -1,6 +1,47 @@
 {
-  "format": "0001",
+  "format": "0002",
   "cases": [
+    {
+      "name": "lock.md 10",
+      "input": {
+        "lock_key": "404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f",
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "nonce": "191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30",
+        "secret": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f"
+      },
+      "expect": {
+        "info": "7933702f312f706173736b65792f6c6f636b000102030405060708090a0b0c0d0e0f",
+        "key": "ca8e69420b223e207f0a8c317eb4215389e027fe6adf4f217997fa4c4801bb23",
+        "sealed_lock_key": "191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30f7f5a58bff839f047d3f2f8e55901f15f4710daab9368c20ba862d01478eedf2147b182104b5d1b3e90d335975af83ed"
+      }
+    },
+    {
+      "name": "lock key: 71 bytes",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        "sealed_lock_key": "191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30f7f5a58bff839f047d3f2f8e55901f15f4710daab9368c20ba862d01478eedf2147b182104b5d1b3e90d335975af83"
+      },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "lock key: the secret for unlocking",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_lock_key": "191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30f7f5a58bff839f047d3f2f8e55901f15f4710daab9368c20ba862d01478eedf2147b182104b5d1b3e90d335975af83ed"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "lock key: other tag",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "808182838485868788898a8b8c8d8e8f909192939495969798999a9b9c9d9e9f",
+        "sealed_lock_key": "191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f30f7f5a58bff839f047d3f2f8e55901f15f4710daab9368c20ba862d01478eedf2147b182104b5d1b3e90d335975af83ec"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
     {
       "name": "codes.md 7",
       "input": {

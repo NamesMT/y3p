@@ -1,4 +1,5 @@
 import type { Instance } from './instance'
+import type { Locks } from './lock'
 import type { ClockReport, Credential, Edit, EntryPick, NewEntry, Saved, Storage, StoredFile } from './types'
 import * as raw from '../pkg/core.js'
 import { Y3pError } from './error'
@@ -164,6 +165,23 @@ export function rawStorage(instance: Instance, storage: Storage): raw.Storage {
     }
     default:
       throw new Y3pError('InvalidValue')
+  }
+}
+
+/** Lets go of the keys afterwards, whatever happens. The client wipes them. */
+export function withLocks<T>(instance: Instance, locks: Locks, run: (locks: raw.Locks) => T): T {
+  const here = optional(locks.here, use)
+  const there = optional(locks.there, use)
+  const made = instance.call(() => new raw.Locks())
+  try {
+    if (here)
+      instance.call(() => made.here(here))
+    if (there)
+      instance.call(() => made.there(there))
+    return run(made)
+  }
+  finally {
+    instance.free(made)
   }
 }
 

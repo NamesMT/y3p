@@ -8,7 +8,8 @@ use y3p_core::Error::{
     WrongCredential,
 };
 use y3p_core::crypto::{RecoveryCode, VaultKey};
-use y3p_core::{Env, Error, Slots, Stamp, VaultId};
+use y3p_core::test_tools::lock_key;
+use y3p_core::{Env, Error, KeysToWrap, Slots, Stamp, VaultId};
 
 use crate::cases::{Cases, with};
 use crate::contents::{
@@ -41,6 +42,10 @@ impl Env for Same {
 /// A recovery slot that this recovery code opens: 16 times one byte.
 fn opens_with(code: u8, stamped_by: &str, tick: u64) -> Vec<u8> {
     let key = VaultKey::from_bytes(&example::vault_key()).unwrap();
+    let keys = KeysToWrap {
+        vault: &key,
+        lock: &lock_key(),
+    };
     let start = [password_slot("A", 1, 0), empty_kit("A", 1)].concat();
     let mut slots = Slots::from_bytes(&start).unwrap();
     let code = RecoveryCode::from_bytes(&[code; 16]).unwrap();
@@ -48,7 +53,7 @@ fn opens_with(code: u8, stamped_by: &str, tick: u64) -> Vec<u8> {
     let stamp = Stamp { tick, device };
     let vault = VaultId(example::vault());
     slots
-        .set_recovery(&mut Same(7), vault, stamp, Some(&code), &key)
+        .set_recovery(&mut Same(7), vault, stamp, Some(&code), keys)
         .unwrap();
     slots.to_bytes()[password_slot("A", 1, 0).len()..].to_vec()
 }
@@ -73,7 +78,7 @@ fn forged(number: u8, slots: &[Vec<u8>]) -> Json {
     let slots = slots.concat();
     let length = u32::try_from(slots.len()).unwrap();
     let header = [
-        b"Y3PV\0\x01\x01",
+        b"Y3PV\0\x02\x01",
         &example::vault()[..],
         &[number; 8],
         &1_u64.to_be_bytes(),
@@ -126,13 +131,13 @@ pub fn key_search() -> Cases {
         let zeros = json!({ "repeat": "00", "times": zeros });
         json!({ "device_id": device_number(2), "file": [hex, zeros] })
     };
-    let bad = json!([start("593350560002", 200), numbered_as(&one, 3)]);
+    let bad = json!([start("593350560003", 200), numbered_as(&one, 3)]);
     cases.stops(SEARCH, name, input(bad, code(1)), NotFound);
     let name = "step 2: a file over 4 MiB is dropped";
-    let big = json!([start("59335056000101", 4_194_304)]);
+    let big = json!([start("59335056000201", 4_194_304)]);
     cases.stops(SEARCH, name, input(big, code(1)), NotFound);
     let name = "step 2: bad files do not stop the search";
-    let files = json!([start("593350560002", 200), one]);
+    let files = json!([start("593350560003", 200), one]);
     cases.runs(SEARCH, name, input(files, code(1)), found());
 
     let name = "step 3: a wrong code";
@@ -335,7 +340,7 @@ fn joining(cases: &mut Cases) {
     let phone = record([
         (1, single(&format!("N:{tick}"), text("Phone"))),
         (2, single(&format!("N:{}", tick + 1), "1000".into())),
-        (3, single(&format!("N:{}", tick + 2), "1".into())),
+        (3, single(&format!("N:{}", tick + 2), "2".into())),
     ]);
     let hand = json!({
         "/reports": [],

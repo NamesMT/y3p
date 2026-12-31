@@ -342,7 +342,7 @@ impl World {
         // Another tab has asked: every other round waits.
         let question = self.device(at).question;
         let waits = question.is_some_and(|tab| tab != at.tab);
-        let before = test_snapshot(self.vault(at));
+        let (raw_before, before) = self.look(at);
         let (was, was_removed) = (self.vault(at).device(), self.vault(at).is_removed());
         let Disk {
             saved: found,
@@ -372,6 +372,7 @@ impl World {
         for _ in reports.iter().filter(is_back) {
             self.oracle.count("erased entry is back");
         }
+        let (raw_after, after) = self.look(at);
         let is_complete = *round.outcome() == RoundOutcome::Complete && !waits;
         let merged = Merged {
             identity: self.devices[at.device].identity,
@@ -384,7 +385,7 @@ impl World {
             keep: &asked.keep,
             merge_removed: &asked.merge_removed,
             before: &before,
-            after: &test_snapshot(self.vault(at)),
+            after: &after,
             is_complete,
         };
         let mut own = view.files.iter().filter(|(place, _)| *place == merged.now);
@@ -393,6 +394,15 @@ impl World {
         *stored = view.is_real.then_some(own);
         let result = self.oracle.round(&merged, knows);
         self.must(result);
+        if is_complete && !was_removed {
+            let ids = (Some(was), merged.now);
+            let before = Some(&raw_before.0);
+            let result = self.oracle.merged_locks(before, ids, view, &raw_after);
+            self.must(result);
+            let list = self.vault(at).list();
+            let result = self.oracle.shows_locks(&raw_after.0, &list);
+            self.must(result);
+        }
 
         match to_save {
             ToSave::Nothing => {}
@@ -686,8 +696,11 @@ impl World {
     /// The new vault is open in this tab, and is saved if no other tab was faster.
     fn become_device(&mut self, at: At, new: NewDevice, view: &View) -> Option<()> {
         self.check_secret(&new);
-        let after = test_snapshot(&new.vault);
+        let raw = test_snapshot(&new.vault);
+        let after = self.oracle.keys.open_snapshot(&raw);
         let device = new.vault.device();
+        let result = self.oracle.merged_locks(None, (None, device), view, &raw);
+        self.must(result);
         let knows = self.oracle.starts(device, view, &after);
         let name = self.oracle.name(device);
         let tab = self.tab(at);

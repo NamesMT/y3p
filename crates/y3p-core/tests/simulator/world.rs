@@ -9,11 +9,12 @@ use std::sync::atomic::{AtomicU32, Ordering};
 use y3p_core::crypto::{HashSetting, SecretKey, VaultKey};
 use y3p_core::test_tools::take_shortcuts;
 use y3p_core::{
-    ClockCheck, ClockReport, DeviceId, Env, Error, NewVault, Report, Saved, Vault, VaultId,
-    read_header,
+    ClockCheck, ClockReport, Credential, DeviceId, Env, Error, NewVault, Report, Saved, Vault,
+    VaultId, read_header,
 };
 
 use crate::fresh::OldVault;
+use crate::locks::{Earlier, Keys};
 use crate::moves::Files;
 use crate::oracle::{Knowledge, Oracle, Tag, looks_wrong};
 use crate::profiles::{Action, Profile};
@@ -75,6 +76,24 @@ impl Env for Machine {
     }
 }
 
+/// Remembers all random bytes that can be a key.
+struct Written {
+    machine: Machine,
+    keys: Vec<[u8; 32]>,
+}
+
+impl Env for Written {
+    fn now_ms(&self) -> u64 {
+        self.machine.now
+    }
+
+    fn fill_random(&mut self, out: &mut [u8]) -> Result<(), Error> {
+        self.machine.fill_random(out)?;
+        self.keys.extend(<[u8; 32]>::try_from(&*out));
+        Ok(())
+    }
+}
+
 /// The clock of a device, which can be off by 2 days, or sometimes by months.
 #[derive(Clone, Copy, Default)]
 pub struct Clock {
@@ -126,6 +145,8 @@ pub struct Device {
     pub epoch: u32,
     /// It moved, and has not left a notice yet.
     pub notice_due: bool,
+    /// Earlier files that the client keeps, the newest one first.
+    pub copies: Vec<Earlier>,
 }
 
 /// An upload that is still on its way.
@@ -210,17 +231,20 @@ pub struct World {
     pub steps: Vec<String>,
 }
 
-/// The first saved vault, with its two keys and its place.
-type First = (Saved, [u8; 32], [u8; 16], VaultId, DeviceId);
+/// The first saved vault, with its keys and its place.
+type First = (Saved, [u8; 32], [u8; 32], [u8; 16], VaultId, DeviceId);
 
 /// The same for all runs: Argon2id is slow. The second one is for fresh keys.
 fn first_vault(number: usize) -> &'static First {
     static FIRST: [OnceLock<First>; 2] = [const { OnceLock::new() }; 2];
     take_shortcuts();
     FIRST[number].get_or_init(|| {
-        let env = &mut Machine {
-            now: START,
-            random: Random(number as u64),
+        let mut env = Written {
+            machine: Machine {
+                now: START,
+                random: Random(number as u64),
+            },
+            keys: vec![],
         };
         let new = NewVault {
             password: PASSWORD,
@@ -229,10 +253,26 @@ fn first_vault(number: usize) -> &'static First {
             device_name: "A",
             kit: None,
         };
-        let (mut vault, _) = Vault::create(env, &new, ClockReport::default()).unwrap();
-        let saved = vault.seal(env, None).unwrap();
-        let (key, secret) = (*vault.key().as_bytes(), *vault.secret().as_bytes());
-        (saved, key, secret, vault.id(), vault.device())
+        let (mut vault, _) = Vault::create(&mut env, &new, ClockReport::default()).unwrap();
+        // Nothing gives the lock key as bytes, so it is found among the random ones.
+        let credential = Credential::Password {
+            password: PASSWORD,
+            secret: &vault.secret(),
+        };
+        let lock = vault.open_lock(credential, None).unwrap();
+        let mut keys = env.keys.iter().copied();
+        let key = *vault.key().as_bytes();
+        let lock = keys.find(|found| Keys::new(vault.id(), key, *found).is(&lock));
+        let saved = vault.seal(&mut env, None).unwrap();
+        let secret = *vault.secret().as_bytes();
+        (
+            saved,
+            key,
+            lock.unwrap(),
+            secret,
+            vault.id(),
+            vault.device(),
+        )
     })
 }
 
@@ -255,7 +295,7 @@ impl World {
 
     fn with(profile: &'static Profile, seed: u64, first: &First) -> Self {
         let random = Random(seed);
-        let (saved, key, secret, vault, place) = first;
+        let (saved, key, lock, secret, vault, place) = first;
         let mut world = Self {
             profile,
             random,
@@ -276,7 +316,7 @@ impl World {
             old_vaults: vec![],
             old_ones: vec![],
             images: vec![],
-            oracle: Oracle::new(saved, *place),
+            oracle: Oracle::new(saved, *place, Keys::new(*vault, *key, *lock)),
             calm: true,
             reports: BTreeSet::new(),
             next_fate: None,
@@ -311,6 +351,7 @@ impl World {
             gone: false,
             epoch,
             notice_due: false,
+            copies: vec![],
         });
         At {
             device: self.devices.len() - 1,

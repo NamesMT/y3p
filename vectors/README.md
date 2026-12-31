@@ -2,14 +2,14 @@
 
 Files that any implementation of the y3p format can check itself against. The rules are in [`spec/`](../spec/README.md). If a vector and the spec disagree, one of them has a mistake: report it, and do not adapt to the vector.
 
-> **Format version `0x0001`.** It is permanent. New cases can come, and an old one changes only if it was wrong.
+> **Format version `0x0002`.** New cases can come, and an old one changes only if it was wrong or the format changes. [`spec/README.md`](../spec/README.md) says when that can happen.
 
 ## Form
 
 One JSON file for each area, all in the same form:
 
 ```json
-{ "format": "0001", "cases": [{ "name": "...", "input": {}, "expect": {} }] }
+{ "format": "0002", "cases": [{ "name": "...", "input": {}, "expect": {} }] }
 ```
 
 - `name` is unique in its file. If it starts with a file name and a number, like `format.md 12`, the case is an example from that section of the spec. In refused cases it says which step decides, if the spec numbers them. `step 4 before 6` fails both steps, and shows which comes first.
@@ -34,7 +34,7 @@ One JSON file for each area, all in the same form:
 |---|---|
 | `"00ff"` | These bytes |
 | `{"repeat": "07", "times": 32764}` | These bytes, so many times |
-| `{"file_of": "format.md 12", "start": 0, "end": 464}` | Only in `file.json`: a part of `expect.file` of the case with that name, from byte `start` up to but not including byte `end` |
+| `{"file_of": "format.md 12", "start": 0, "end": 528}` | Only in `file.json`: a part of `expect.file` of the case with that name, from byte `start` up to but not including byte `end` |
 
 A `code` in `pairing.json` can be in parts of the first two kinds too. There they are text, not hex. Results can be in parts as well.
 
@@ -93,7 +93,7 @@ Section 4 of format.md: one slot. The step in a name is that of "Opening a slot"
 | `tick`, `device_id` | The stamp of the slot |
 | `password`, `secret_key` | Text, and 16 bytes. Password slot only. In a case with `vault_key`, it is the secret key that belongs to that key and `vault_id` (section 2 of format.md) |
 | `recovery_code` | Recovery slot only. `null`: the slot is empty |
-| `vault_key` | What the slot wraps |
+| `vault_key`, `lock_key` | What the slot wraps |
 | `setting`, `hash_salt` | For Argon2id. Password slot only |
 | `slot_salt`, `nonce` | |
 | `slot` | Only in cases for reading: the whole slot, with its 37 bytes before the contents |
@@ -102,10 +102,10 @@ Section 4 of format.md: one slot. The step in a name is that of "Opening a slot"
 |---|---|
 | `hash` | Result of Argon2id. Password slot only |
 | `root`, `wrap`, `check`, `aad` | As in the formulas of section 4 |
-| `wrapped_key` | 48 bytes |
+| `wrapped_keys` | 80 bytes |
 | `slot` | The whole slot |
 
-Opening the slot gives back `vault_key`.
+Opening the slot gives back `vault_key` and `lock_key`.
 
 ### `slots.json`
 
@@ -163,6 +163,8 @@ Section 5 of codes.md. `input` has `vault_key`, `vault_id`, `device_id`, `purpos
 ### `passkey.json`
 
 Section 7 of codes.md. `input` has `vault_id`, `secret` (what the passkey gives), `vault_key` and `nonce`. `expect` has `info`, `key` and `sealed_key`. For reading, `input.sealed_key` takes the place of the last two inputs.
+
+Cases with `lock_key` in place of `vault_key`, or `sealed_lock_key` in place of `sealed_key`, are about the lock key (section 2 of lock.md). Their `secret` is what the passkey gives for the second input.
 
 ### `body.json`
 
@@ -229,7 +231,7 @@ These files are too long to show, and their bytes do not matter. So a case lists
 | `salt` | One byte: 32 of it are the file salt, and 24 of it the nonce |
 | `shared` | The shared contents, as a CBOR value |
 | `notes` | Key 5 of the body, as a CBOR value |
-| `slots` | The slots bytes, which can be in parts. Without it: a password slot with slot id 0, tick 1, device `a1a1a1a1a1a1a1a1`, and as contents the byte 1 and 152 zeros, then an empty recovery slot with the same id, tick and device |
+| `slots` | The slots bytes, which can be in parts. Without it: a password slot with slot id 0, tick 1, device `a1a1a1a1a1a1a1a1`, and as contents the byte 1 and 184 zeros, then an empty recovery slot with the same id, tick and device |
 | `vault_id` | Without it: that of format.md, section 12 |
 | `min_reader` | Without it: 1 |
 | `stored_as` | The device id under which storage has the file. Without it: `device_id` |
@@ -283,10 +285,22 @@ Section 6 of merging.md. `input.do` has one edit → what changed, or the error.
 | `remove_device` | The id of the device. A round with its file came before, if there was one |
 | `new_vault` | No vault is open before. All ids, keys, names and random bytes → the whole `shared`, `notes` and `slots` |
 
+In `change_password` and `new_kit`, the user has shown the current master password, and the lock key is that of the example, `404142…5f`.
+
 Two only look:
 
 - `look_up_kit` → `expect.kit`: the item of the current kit in settings field 3, or `null` (format.md, section 8).
 - `find`, a list of new entries → `expect.found`, for each one the answer to "which entries are there already": `{"error": ...}`, `{"same": id}`, `{"repeated": place in the list, from 0}`, `{"same_name": id}` or `"no"`.
+
+### `lock.json`
+
+Sections 3 to 5 of lock.md, in the form of `edit.json`. `input.lock_key` is the lock key of the vault, if the user gave a credential. `input.nonces` are what the values are sealed with, in the order in which they are sealed.
+
+| `input.do` | |
+|---|---|
+| `lock`, `unlock` | "Lock" and "Unlock for good": the id of the entry |
+| `change`, `pick` | As in `edit.json` |
+| `show` | The versions of a `field` of the entry `id` that the client shows → `expect.versions`: `[stamp, value]` for each, newest first, and `null` for a value that does not open |
 
 ### `key-search.json`
 
@@ -346,11 +360,12 @@ Section 12 of merging.md. `input.copy` is the other copy, a file in parts. With 
 
 - Without `picks`, `expect.differences` lists the entries: the `id`, `here` (`live`, `trash`, `erased` or `missing`), `can_take`, and for an entry that is here its `fields`. Each of these is a `field` or an `address`, for a history with the `version` in the copy, and `earlier` with the newest version here that has this value. `expect.mark` is the mark of the copy as a backup. `expect.unknown_in` has `vault` or `copy` for each that holds something unknown outside of its entries (format.md, section 10), and is missing if none does.
 - With `picks`, each with an `id` and `fields` in the same form, or without these for the whole entry → what changed.
+- `input.lock_key` and `input.copy_lock_key` are the lock keys of the open vault and of the copy, if the user gave a credential for it (section 6 of lock.md). Both are given also when it is the same key: a side without one has none. `input.nonces` are what the values that are brought back are sealed with, in their order.
 - `input.mark` without a copy is a mark, as a CBOR value: `expect.important` are the ids of the entries with that answer, and `expect.others` is how many have another change.
 
 ### `copy.json`
 
-Section 13 of merging.md. `input.vault` is the target, and `input.source` the other vault. `ids` are the picked entries, or without it all of them, and `with_trash` says that those in the trash go along. `new_ids` are the new random ids, in the order of the copied entries. Without it, the ids are kept.
+Section 13 of merging.md. `input.vault` is the target, and `input.source` the other vault. `ids` are the picked entries, or without it all of them, and `with_trash` says that those in the trash go along. `new_ids` are the new random ids, in the order of the copied entries. Without it, the ids are kept. `lock_key` and `source_lock_key` are the lock keys of the target and of the source, if the user gave a credential (section 7 of lock.md), and `nonces` are what the values are sealed with, in their order.
 
 `expect` has what changed in the target, `copied` with pairs of the old and the new id, `left` with the entries that were not copied, and `conflicts` with the ids in the source of those that had one.
 

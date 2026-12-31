@@ -10,6 +10,7 @@ import { sha256, sha512 } from '@noble/hashes/sha2.js'
 import { bigEndian, equal, MAX_NUMBER, readNumber } from './bytes.ts'
 import { check } from './errors.ts'
 import { coversList } from './fields.ts'
+import { openValue } from './lock.ts'
 
 const HASHES = new Map([
   [1n, sha1],
@@ -51,7 +52,7 @@ export function oneTimeCode({ secret, algorithm, digits, period }: CodeSettings,
 const CODE_FIELD = 6n
 
 /** The code of an entry in shared contents that were checked. */
-export function codeOfEntry(shared: CborMap, id: Uint8Array, milliseconds: bigint) {
+export function codeOfEntry(shared: CborMap, id: Uint8Array, milliseconds: bigint, key?: Uint8Array) {
   const entry = (shared.get(3n) as Entries).find(([other]) => equal(other, id))?.[1] // 1
   const trash = entry?.get(4n) as Trash | undefined
   check(entry !== undefined && !(trash && coversList(trash[1], entry.get(2n) as List)), 'NotFound')
@@ -59,6 +60,6 @@ export function codeOfEntry(shared: CborMap, id: Uint8Array, milliseconds: bigin
   const field = (entry.get(3n) as CborMap).get(CODE_FIELD) as [bigint, List, Version[]] | undefined // 3
   const current = field?.[2].at(-1)
   check(current !== undefined, 'NotFound')
-  const [secret, algorithm, digits, period] = current[1] as [Uint8Array, bigint, bigint, bigint]
+  const [secret, algorithm, digits, period] = openValue(key, CODE_FIELD, current[1]) as [Uint8Array, bigint, bigint, bigint]
   return oneTimeCode({ secret, algorithm, digits, period }, milliseconds)
 }

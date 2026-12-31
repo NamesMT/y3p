@@ -313,6 +313,9 @@ describe('entries', () => {
         device: vault.device(),
       },
       size: expect.any(Number),
+      locked: false,
+      partlyLocked: false,
+      sealed: [],
     }
     expect(vault.list()).toEqual([summary])
     vi.setSystemTime(NOW + 5000)
@@ -350,6 +353,8 @@ describe('entries', () => {
         otp: { algorithm: 'sha1', digits: 8, period: 30 },
         current: true,
         conflicting: false,
+        unreadable: false,
+        locked: false,
       },
     ])
 
@@ -524,7 +529,8 @@ describe('sync', () => {
     const file = storage.of(vault)!
     const all = [
       approval => vault.approve(approval),
-      approval => vault.sealForPasskey(approval, new Uint8Array(32)),
+      approval => vault.sealForPasskey(approval, new Uint8Array(32), new Uint8Array(32).fill(1)),
+      approval => vault.openLock(approval),
       approval => vault.changePassword(approval, text('new password'), 'lowMemory'),
       approval => vault.newKit(approval, 'normal'),
       approval => vault.pairing(approval, file, SERVER),
@@ -557,20 +563,48 @@ describe('sync', () => {
   it('opens a vault with a passkey', () => {
     const { vault } = Device.create(core)
     const secret = new Uint8Array(32).fill(9)
-    const sealed = vault.sealForPasskey(ownerOf(vault), secret)
+    const lockSecret = new Uint8Array(32).fill(8)
+    const { key: sealed, lock } = vault.sealForPasskey(ownerOf(vault), secret, lockSecret)
     const vaultId = vault.id()
     expect(core.openWithPasskey({ vaultId, secret, sealed })).toEqual(vault.sessionKey())
-    expect(codeOf(() => core.openWithPasskey({
-      vaultId,
-      secret: new Uint8Array(32),
-      sealed,
-    }))).toBe('WrongCredential')
+    for (const [first, second] of [
+      [
+        new Uint8Array(32),
+        sealed,
+      ],
+      [lockSecret, sealed],
+      // What opens locked entries never unlocks the vault.
+      [secret, lock],
+      [lockSecret, lock],
+    ] as const) {
+      expect(codeOf(() => core.openWithPasskey({
+        vaultId,
+        secret: first,
+        sealed: second,
+      }))).toBe('WrongCredential')
+    }
     expect(codeOf(() => core.openWithPasskey({
       vaultId,
       secret,
       sealed: sealed.slice(1),
     }))).toBe('Damaged')
-    expect(codeOf(() => vault.sealForPasskey(ownerOf(vault), secret.slice(1)))).toBe('InvalidValue')
+    for (const [first, second] of [
+      [
+        secret.slice(1),
+        lockSecret,
+      ],
+      [
+        secret,
+        lockSecret.slice(1),
+      ],
+      [secret, undefined as never],
+      // The client asked the passkey for the same input twice.
+      [
+        secret,
+        secret.slice(),
+      ],
+    ] as const)
+      expect(codeOf(() => vault.sealForPasskey(ownerOf(vault), first, second))).toBe('InvalidValue')
   })
 
   it('pairs a new device', () => {
@@ -748,7 +782,7 @@ describe('sync', () => {
       return round.reports()
     }
     const key = laptop.vault.sessionKey()
-    const otherFormat = stored.with(5, 0x02)
+    const otherFormat = stored.with(5, 0x03)
     expect(reports(stored)).toEqual([])
     expect(reports(null)).toEqual([
       { type: 'missing', device },
@@ -807,7 +841,7 @@ describe('sync', () => {
     for (const [type, file] of [
       [
         'notRecognised',
-        own.with(5, 0x02),
+        own.with(5, 0x03),
       ],
       [
         'needsNewerVersion',

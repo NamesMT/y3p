@@ -63,7 +63,7 @@ impl Cases {
 
     pub fn into_text(self) -> String {
         assert!(self.wrong.is_empty(), "{}", self.wrong.join("\n"));
-        output::text(&json!({ "format": "0001", "cases": self.cases }))
+        output::text(&json!({ "format": "0002", "cases": self.cases }))
     }
 }
 

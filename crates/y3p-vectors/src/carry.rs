@@ -14,7 +14,11 @@ use y3p_core::crypto::{derive, seal};
 use crate::cases::{Cases, with};
 use crate::codes::symbols;
 use crate::contents::{encoded, remove, set};
-use crate::example::{CODES, device, secret_key, stated, stated_hex, up, vault, vault_key};
+const LOCK: &str = include_str!("../../../spec/lock.md");
+
+use crate::example::{
+    CODES, device, lock_key, secret_key, stated, stated_hex, up, vault, vault_key,
+};
 use crate::output::hex;
 use crate::slots::{PREFIX, VERSION, changed, flipped, hash};
 
@@ -148,13 +152,13 @@ fn one_drive() -> Json {
 }
 
 fn pairing_contents() -> Json {
-    let slots = "78d6430e2aecff5d353e4baaf7e8c7bf113ee59a5a06b1012fe7c325376022d2";
+    let slots = "5cb7a0ce995a4508983ddd1b9759b8bb4d0e2aaaaf70d9daa8fae651ce94444d";
     json!({
         "1": format!("h:{}", hex(&vault())),
         "2": format!("h:{}", hex(&secret_key(&vault()))),
         "3": server(),
         "4": format!("h:{slots}"),
-        "5": [[format!("h:{}", hex(&device())), "1", "h:a264cd2d7f89a453"]],
+        "5": [[format!("h:{}", hex(&device())), "1", "h:921ee3272c0e8c81"]],
     })
 }
 
@@ -884,6 +888,7 @@ pub fn passkey() -> Cases {
     let mut cases = Cases::default();
     let secret = |first: u8| hex(&up::<32>(first));
     let place = |vault: &[u8; 16]| json!({ "vault_id": hex(vault), "secret": secret(0x60) });
+    for_locked_entries(&mut cases);
     let sealed = |nonce: &[u8; 24], plain: &[u8]| {
         let info = [PREFIX, b"passkey", &vault()].concat();
         let key = derive(&[&up::<32>(0x60)], &[], &[&info]);
@@ -942,4 +947,41 @@ pub fn passkey() -> Cases {
         cases.refused(name, input, error);
     }
     cases
+}
+
+/// The same for the lock key, with secret bytes of its own (lock.md, section 2).
+fn for_locked_entries(cases: &mut Cases) {
+    let info = [PREFIX, b"passkey/lock", &vault()].concat();
+    let key = derive(&[&up::<32>(0x80)], &[], &[&info]);
+    let nonce = up::<24>(0x19);
+    let sealed = seal(&key, &nonce, &info, &lock_key()).unwrap();
+    let sealed = [&nonce[..], &sealed].concat();
+    stated_hex(LOCK, "sealed lock key", &sealed);
+    let place = json!({ "vault_id": hex(&vault()), "secret": hex(&up::<32>(0x80)) });
+    let write = json!({ "lock_key": hex(&lock_key()), "nonce": hex(&nonce) });
+    let expect = json!({
+        "info": hex(&info),
+        "key": hex(&key[..]),
+        "sealed_lock_key": hex(&sealed),
+    });
+    cases.gives("lock.md 10", with(place.clone(), write), expect);
+    let read = |place: &Json, sealed: &[u8]| {
+        with(place.clone(), json!({ "sealed_lock_key": hex(sealed) }))
+    };
+    let other = with(place.clone(), json!({ "secret": hex(&up::<32>(0x60)) }));
+    for (name, input, error) in [
+        ("lock key: 71 bytes", read(&place, &sealed[..71]), Damaged),
+        (
+            "lock key: the secret for unlocking",
+            read(&other, &sealed),
+            WrongCredential,
+        ),
+        (
+            "lock key: other tag",
+            read(&place, &flipped(&sealed, 71)),
+            WrongCredential,
+        ),
+    ] {
+        cases.refused(name, input, error);
+    }
 }

@@ -26,16 +26,18 @@ use sha1::Sha1;
 use sha2::{Digest, Sha256, Sha512};
 use y3p_core::cbor::{Value, compare, decode, encode};
 use y3p_core::crypto::{
-    HashSetting, MasterPassword, RecoveryCode, SecretKey, VaultKey, derive, seal,
+    HashSetting, LockKey, MasterPassword, RecoveryCode, SecretKey, VaultKey, derive, seal,
 };
-use y3p_core::test_tools::{pairing_from_contents, password_bytes, storage_update_from_contents};
+use y3p_core::test_tools::{
+    lock_key, pairing_from_contents, password_bytes, storage_update_from_contents,
+};
 use y3p_core::{
-    Algorithm, Answers, ClockReport, Credential, DeviceId, EntryId, Env, Error, Field, Kit,
-    LocalPurpose, NewHeader, Notes, OtpSettings, Pairing, Report, Saved, SavedState, Seen, Shared,
-    Slots, Stamp, Storage, StoredFile, Vault, VaultId, content_digest, decode_body, encode_body,
-    fingerprint, open_file, open_local, open_with_passkey, random_symbols, read_header, read_kit,
-    read_pairing, read_storage_update, seal_file, seal_local, totp, unwrap_password,
-    unwrap_recovery, write_kit, write_pairing, write_storage_update,
+    Algorithm, Answers, ClockReport, Credential, DeviceId, EntryId, Env, Error, Field, KeysToWrap,
+    Kit, LocalPurpose, NewHeader, Notes, OtpSettings, Pairing, Report, Saved, SavedState, Seen,
+    Shared, Slots, Stamp, Storage, StoredFile, Vault, VaultId, content_digest, decode_body,
+    encode_body, fingerprint, open_file, open_local, open_with_passkey, random_symbols,
+    read_header, read_kit, read_pairing, read_storage_update, seal_file, seal_local, totp,
+    unwrap_password, unwrap_recovery, write_kit, write_pairing, write_storage_update,
 };
 
 use crate::notation::{bytes, unhex, value};
@@ -97,6 +99,7 @@ macro_rules! vaults {
 vaults! {
     clock: "clock",
     edit: "edit",
+    lock: "lock",
     key_search: "key-search",
     remember: "remember",
     round: "round",
@@ -108,7 +111,7 @@ vaults! {
 
 fn run_all(area: &str, text: &str) {
     let json: Json = serde_json::from_str(text).unwrap();
-    assert_eq!(json["format"], "0001");
+    assert_eq!(json["format"], "0002");
     let cases = json["cases"].as_array().unwrap();
     let mut names = BTreeSet::new();
     for case in cases {
@@ -148,7 +151,7 @@ struct Case {
 /// Runs the check for every case. Everything in a case must be used.
 fn check_all(text: &str, check: fn(&mut Case)) {
     let area: Json = serde_json::from_str(text).unwrap();
-    assert_eq!(area["format"], "0001");
+    assert_eq!(area["format"], "0002");
     let cases = area["cases"].as_array().unwrap();
     assert!(!cases.is_empty());
     let file = |case: &Json| {
@@ -350,9 +353,9 @@ fn slots_with(slot: &[u8]) -> Slots {
             &[0; 16],
             &1_u64.to_be_bytes(),
             &[0; 8],
-            &[0, 0, 0, 153],
+            &[0, 0, 0, 185],
         ];
-        [&head.concat()[..], &[1], &[0; 152]].concat()
+        [&head.concat()[..], &[1], &[0; 184]].concat()
     };
     let mut slots = [slot, &other];
     slots.sort_by_key(|slot| slot[0]);
@@ -563,9 +566,9 @@ mod check {
         case.same("wrap", key("wrap"));
         case.same("check", key("check"));
         let aad = case.expect_bytes("aad");
-        let vault_key = case.vault_key().unwrap();
-        let wrapped = seal(&key("wrap"), &nonce, &aad, vault_key.as_bytes()).unwrap();
-        case.same("wrapped_key", wrapped);
+        let keys = [case.input_bytes("vault_key"), case.input_bytes("lock_key")].concat();
+        let wrapped = seal(&key("wrap"), &nonce, &aad, &keys).unwrap();
+        case.same("wrapped_keys", wrapped);
     }
 
     pub fn password_slot(case: &mut Case) {
@@ -592,10 +595,15 @@ mod check {
         let (salt, nonce) = (case.input_bytes("slot_salt"), case.input_array("nonce"));
         let key = VaultKey::from_bytes(&unhex(case.input["vault_key"].as_str().unwrap())).unwrap();
         assert_eq!(SecretKey::of(vault, &key).as_bytes(), secret.as_bytes());
+        let lock = LockKey::from_bytes(&unhex(case.input["lock_key"].as_str().unwrap())).unwrap();
+        let keys = KeysToWrap {
+            vault: &key,
+            lock: &lock,
+        };
         let mut slots = Slots::default();
         let random = &mut Listed([&hash_salt[..], &salt, &nonce].concat());
         slots
-            .set_password(random, vault, stamp, &password, &secret, &key, setting)
+            .set_password(random, vault, stamp, &password, &secret, keys, setting)
             .unwrap();
         let slot = slots.to_bytes();
         case.same("slot", &slot);
@@ -627,16 +635,25 @@ mod check {
         let Some(code) = code else {
             // Nothing in the slot needs the key.
             let key = VaultKey::from_bytes(&[0; 32]).unwrap();
+            let keys = KeysToWrap {
+                vault: &key,
+                lock: &lock_key(),
+            };
             slots
-                .set_recovery(&mut Listed(vec![]), vault, stamp, None, &key)
+                .set_recovery(&mut Listed(vec![]), vault, stamp, None, keys)
                 .unwrap();
             return case.same("slot", slots.to_bytes());
         };
         let (salt, nonce) = (case.input_bytes("slot_salt"), case.input_array("nonce"));
         let key = VaultKey::from_bytes(&unhex(case.input["vault_key"].as_str().unwrap())).unwrap();
+        let lock = LockKey::from_bytes(&unhex(case.input["lock_key"].as_str().unwrap())).unwrap();
+        let keys = KeysToWrap {
+            vault: &key,
+            lock: &lock,
+        };
         let random = &mut Listed([&salt[..], &nonce].concat());
         slots
-            .set_recovery(random, vault, stamp, Some(&code), &key)
+            .set_recovery(random, vault, stamp, Some(&code), keys)
             .unwrap();
         let slot = slots.to_bytes();
         case.same("slot", &slot);
@@ -974,6 +991,23 @@ mod check {
     /// The unit test of the core writes the example: that needs an open vault.
     pub fn passkey(case: &mut Case) {
         let secret: [u8; 32] = case.input_bytes("secret").try_into().unwrap();
+        if case.has("sealed_lock_key") {
+            let sealed = case.input_bytes("sealed_lock_key");
+            let opened = y3p_core::test_tools::open_lock_key(case.vault(), &secret, &sealed);
+            assert!(case.result(opened).is_none());
+            return;
+        }
+        if case.has("lock_key") {
+            let (key, nonce) = (case.input_bytes("lock_key"), case.input_array("nonce"));
+            let sealed = case.expect_bytes("sealed_lock_key");
+            assert!(y3p_core::test_tools::open_lock_key(case.vault(), &secret, &sealed).is_ok());
+            let info = case.expect_bytes("info");
+            let of_passkey = derive(&[&secret], &[], &[&info]);
+            case.same("key", &of_passkey[..]);
+            let again = seal(&of_passkey, &nonce, &info, &key).unwrap();
+            assert_eq!(sealed, [&nonce[..], &again].concat());
+            return;
+        }
         if case.has("sealed_key") {
             let sealed = case.input_bytes("sealed_key");
             let opened = open_with_passkey(case.vault(), &secret, &sealed);

@@ -95,7 +95,7 @@ pub fn small_slots() -> Vec<u8> {
 
 /// A password slot that no password opens.
 pub fn password_slot(device: &str, tick: u64, fill: u8) -> Vec<u8> {
-    let contents = [&[1][..], &[fill; 152]].concat();
+    let contents = [&[1][..], &[fill; 184]].concat();
     slot(1, 0, tick, device_id(device).0, &contents)
 }
 
@@ -110,7 +110,7 @@ pub fn empty_kit(device: &str, tick: u64) -> Vec<u8> {
 
 /// A recovery slot that no kit opens.
 pub fn kit_slot(device: &str, tick: u64, fill: u8) -> Vec<u8> {
-    slot(2, 0, tick, device_id(device).0, &[fill; 136])
+    slot(2, 0, tick, device_id(device).0, &[fill; 168])
 }
 
 pub fn with_slots(file: Json, slots: &[Vec<u8>]) -> Json {

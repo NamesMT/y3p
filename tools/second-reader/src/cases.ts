@@ -6,6 +6,7 @@ import type { Copy, FieldPick } from './compare.ts'
 import type { Change, NewEntry, NewKit, SlotRandom } from './edit.ts'
 import type { KeySource, PairingCode } from './join.ts'
 import type { Fields, Json } from './json.ts'
+import type { LockInput } from './lock.ts'
 import type { Report, StoredFile } from './round.ts'
 import type { Stamp } from './shapes.ts'
 import type { Finished, Mark, Vault } from './vault.ts'
@@ -19,15 +20,17 @@ import { VaultError } from './errors.ts'
 import { openFile, writeFile } from './file.ts'
 import { findKey, joinVault, restoreBackup } from './join.ts'
 import { fromJson, joinParts, mapFromJson, toJson } from './json.ts'
+import { entryLock, showVersions } from './lock.ts'
 import { passwordBytes } from './nfkc.ts'
 import { needsSaving, oldSlots, runRound } from './round.ts'
-import { emptyRecoverySlot, writeSlots } from './slots.ts'
+import { emptyRecoverySlot, PASSWORD_BYTES, writeSlots } from './slots.ts'
 import * as uploads from './upload.ts'
 import { addUpload, copyOf, openSaved, readVaultFile, sealVault } from './vault.ts'
 
 // format.md, section 12. All files here are of this vault, unless they say otherwise.
 const VAULT_ID = unhex('000102030405060708090a0b0c0d0e0f')
 const VAULT_KEY = unhex('202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f')
+const LOCK_KEY = unhex('404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f')
 const ZERO_SALT = new Uint8Array(32)
 const ZERO_NONCE = new Uint8Array(24)
 
@@ -38,7 +41,7 @@ const stamp = (json: Json): Stamp => fromJson(json) as Stamp
 /** The slots of a file that names none. */
 function smallSlots(): Uint8Array {
   const deviceId = new Uint8Array(8).fill(0xA1)
-  const contents = new Uint8Array(153)
+  const contents = new Uint8Array(PASSWORD_BYTES)
   contents[0] = 1
   return writeSlots([
     {
@@ -280,37 +283,66 @@ function errorOf(run: () => void): string | undefined {
   }
 }
 
-const actions: Record<string, (vault: Vault, argument: any) => Vault> = {
+function withLock(run: (input: Fields, lock: LockInput) => Fields) {
+  return (input: Fields): Fields => {
+    const nonces: string[] = input.nonces ?? []
+    let used = 0
+    const lock: LockInput = {
+      lockKey: input.lock_key && unhex(input.lock_key),
+      nonce: () => {
+        const next = nonces[used++]
+        if (next === undefined)
+          throw new VaultError('RandomFailed')
+        return unhex(next)
+      },
+    }
+    const checkUsed = () => {
+      if (used < nonces.length && input.spare_nonces !== true)
+        throw new Error('Unused nonces')
+    }
+    try {
+      return run(input, lock)
+    }
+    finally {
+      checkUsed()
+    }
+  }
+}
+
+const actions: Record<string, (vault: Vault, argument: any, lock: LockInput) => Vault> = {
+  lock: (vault, id, lock) => edits.editEntry(vault, unhex(id), 'lock', lock),
+  unlock: (vault, id, lock) => edits.editEntry(vault, unhex(id), 'unlock', lock),
   add: (vault, json) => edits.addEntry(vault, unhex(json.id), newEntry(json)),
   import: (vault, list) => edits.addImported(vault, list.map((json: Fields) => ({
     id: unhex(json.id),
     entry: newEntry(json),
   }))),
-  change: (vault, { id, changes }) => edits.editEntry(vault, unhex(id), changes.map(changeOf)),
-  pick: (vault, { id, field, version }) => edits.editEntry(vault, unhex(id), [
+  change: (vault, { id, changes }, lock) => edits.editEntry(vault, unhex(id), changes.map(changeOf), lock),
+  pick: (vault, { id, field, version }, lock) => edits.editEntry(vault, unhex(id), [
     {
       field: BigInt(field),
       pick: stamp(version),
     },
-  ]),
+  ], lock),
   clear: (vault, { id, field }) => edits.clearHistory(vault, unhex(id), BigInt(field)),
   trash: (vault, id) => edits.trashEntry(vault, unhex(id)),
   restore: (vault, id) => edits.restoreEntry(vault, unhex(id)),
   erase: (vault, id) => edits.eraseEntry(vault, unhex(id)),
   rename_vault: (vault, name) => edits.setVaultName(vault, joinParts(name)),
   rename_device: (vault, name) => edits.setDeviceName(vault, joinParts(name)),
-  change_password: (vault, json) => edits.setPassword(vault, passwordBytes(json.password), slotRandom(json)),
-  new_kit: (vault, json) => edits.makeKit(vault, kitOf(json)),
+  change_password: (vault, json, lock) => edits.setPassword(vault, passwordBytes(json.password), slotRandom(json), lock.lockKey ?? LOCK_KEY),
+  new_kit: (vault, json, lock) => edits.makeKit(vault, kitOf(json), lock.lockKey ?? LOCK_KEY),
   remove_device: (vault, id) => edits.removeDevice(vault, unhex(id)),
 }
 
-export function editCase(input: Fields): Fields {
+function editCase(input: Fields, lock: LockInput): Fields {
   const [[action, argument]] = Object.entries<any>(input.do) as [[string, any]]
   if (action === 'new_vault') {
     const made = edits.newVault({
       vaultId: unhex(argument.vault_id),
       deviceId: unhex(argument.device_id),
       vaultKey: unhex(argument.vault_key),
+      lockKey: unhex(argument.lock_key),
       name: argument.name,
       deviceName: argument.device_name,
       password: passwordBytes(argument.password),
@@ -343,7 +375,14 @@ export function editCase(input: Fields): Fields {
       }),
     }
   }
-  const after = actions[action]!(vault, argument)
+  if (action === 'show') {
+    const id = unhex(argument.id)
+    const key = lock.lockKey && entryLock(lock.lockKey, vault.vaultId, id)
+    return {
+      versions: toJson(showVersions(vault.shared, id, BigInt(argument.field), key)),
+    }
+  }
+  const after = actions[action]!(vault, argument, lock)
   return {
     ...changes(vault, after),
     ...savedAfter(input, after, needsSaving(vault, after)),
@@ -586,7 +625,7 @@ function copyFrom(vault: Vault, json: Fields): Copy {
   }
 }
 
-export function compareCase(input: Fields): Fields {
+function compareCase(input: Fields, lock: LockInput): Fields {
   const vault = open(input)
   if (!('copy' in input)) {
     const answers = lacks(vault.shared, readMark(encode(fromJson(input.mark))))
@@ -596,6 +635,7 @@ export function compareCase(input: Fields): Fields {
     }
   }
   const copy = copyFrom(vault, input.copy)
+  const keys = { ...lock, copyLockKey: input.copy_lock_key && unhex(input.copy_lock_key) }
   if ('picks' in input) {
     const after = bringBack(vault, copy, input.picks.map(({ id, fields }: Fields) => ({
       id: unhex(id),
@@ -607,14 +647,14 @@ export function compareCase(input: Fields): Fields {
                 version: version && stamp(version),
               }
             : { address }),
-    })))
+    })), keys)
     return {
       ...changes(vault, after),
       ...savedAfter(input, after, needsSaving(vault, after)),
     }
   }
   const results: Fields = {
-    differences: compareWith(vault, copy).map(({ id, here, canBeTaken, differences }) => {
+    differences: compareWith(vault, copy, keys).map(({ id, here, canBeTaken, differences }) => {
       const result: Fields = {
         id: hex(id),
         here,
@@ -652,10 +692,12 @@ export function compareCase(input: Fields): Fields {
   return results
 }
 
-export function copyCase(input: Fields): Fields {
+function copyCase(input: Fields, lock: LockInput): Fields {
   const target = open(input)
   const source = copyFrom(target, input.source)
   const { vault, copied, left, conflicts } = copyEntries(target, source, {
+    ...lock,
+    sourceLockKey: input.source_lock_key && unhex(input.source_lock_key),
     ids: input.ids
       ? ids(input.ids)
       : null,
@@ -675,12 +717,13 @@ export function copyCase(input: Fields): Fields {
 /** The areas that the crossing test uses too. */
 export const vaultAreas: Record<string, (input: Fields) => Fields> = {
   'clock': clockCase,
-  'edit': editCase,
+  'edit': withLock(editCase),
+  'lock': withLock(editCase),
   'key-search': keySearchCase,
   'remember': rememberCase,
   'round': roundCase,
   'restore': restoreCase,
   'upload': uploadCase,
-  'compare': compareCase,
-  'copy': copyCase,
+  'compare': withLock(compareCase),
+  'copy': withLock(copyCase),
 }

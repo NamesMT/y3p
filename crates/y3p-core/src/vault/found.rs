@@ -379,7 +379,7 @@ fn known_files(notes: &Notes) -> impl Iterator<Item = KnownFile> {
 mod tests {
     use crate::cbor::Value;
     use crate::limits::{MAX_BODY_ITEMS, MAX_OWN_UPLOADS};
-    use crate::testing::{A, B, C, at};
+    use crate::testing::{A, B, C, at, with_lock};
     use crate::vault::testing::{
         Machine, NOW, Other, T, World, entry, example, key, name, open, password, passwords, place,
         short_of, single, snapshot, text, with_password,
@@ -730,7 +730,7 @@ mod tests {
             [
                 (first, text("Laptop")),
                 (first + 1, Value::Uint(NOW + 1000)),
-                (first + 2, Value::Uint(1)),
+                (first + 2, Value::Uint(2)),
             ]
         );
         assert_eq!(notes.last_tick, first + 2);
@@ -758,7 +758,7 @@ mod tests {
         let record = &vault.shared.devices[&new.0[..]];
         assert_eq!(record.keys().collect::<Vec<_>>(), [&2, &3]);
         assert_eq!(single(record, 2), (T + 9, Value::Uint(NOW)));
-        assert_eq!(single(record, 3), (T + 10, Value::Uint(1)));
+        assert_eq!(single(record, 3), (T + 10, Value::Uint(2)));
     }
 
     /// The example of "Copied devices". The table of it is a test of `Shared`.
@@ -832,7 +832,7 @@ mod tests {
             let (env, stamp) = (&mut Machine::at(0), at(own(), T + 50));
             let slots = &mut other_kit.slots;
             slots
-                .set_recovery(env, place().0, stamp, None, &key())
+                .set_recovery(env, place().0, stamp, None, with_lock(&key()))
                 .unwrap();
             let edit = Field::Single(at(own(), 3), Value::Null);
             ours.shared.settings.insert(50, edit);

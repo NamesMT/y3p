@@ -36,6 +36,8 @@ pub enum Error {
     /// The saved vault has changed since it was opened. Open what is saved and make
     /// the change there.
     SavedVaultChanged,
+    /// A secret of the entry has the extra lock, and the call has no key for it.
+    Locked,
     /// The edit does not apply to this type or state of entry.
     NotAllowedForType,
     /// A value outside its allowed range.
@@ -66,6 +68,7 @@ impl fmt::Display for Error {
             Self::NotFound => "not found",
             Self::StorageChanged => "file in storage has changed",
             Self::SavedVaultChanged => "saved vault has changed",
+            Self::Locked => "entry has an extra lock",
             Self::NotAllowedForType => "not allowed for this type of entry",
             Self::InvalidValue => "invalid value",
             Self::ReadOnly => "vault is read-only",

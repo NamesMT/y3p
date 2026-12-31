@@ -9,11 +9,12 @@ use std::mem::take;
 use zeroize::Zeroizing;
 
 use crate::body::{entry_length, is_entry_value};
-use crate::cbor::Value;
+use crate::cbor::{Value, compare};
 use crate::limits::{
     MAX_ACCOUNT_BYTES, MAX_ADDRESS_BYTES, MAX_ICON_BYTES, MAX_NAME_BYTES, MAX_NOTES_BYTES,
     MAX_PASSWORD_BYTES, MAX_TOKEN_BYTES, MAX_WEBSITES,
 };
+use crate::lock::{EntryLock, LOCKED, is_sealed, needs_seal};
 use crate::totp::{Algorithm, OtpSettings, base32, totp};
 use crate::{
     DeviceId, Entry, EntryId, Error, Field, History, ItemKey, Record, Seen, Shared, Stamp,
@@ -133,6 +134,12 @@ pub struct EntrySummary {
     pub last_change: Option<(u64, DeviceId)>,
     /// How many bytes it takes in the contents of a file, with its older versions.
     pub size: usize,
+    /// Whether the user has put the extra lock on it.
+    pub locked: bool,
+    /// It is locked, but another device brought a value that is not sealed yet.
+    pub partly_locked: bool,
+    /// The secrets whose value in use needs a key ([`EntryLock`]). Not only in a locked entry.
+    pub sealed: Vec<HistoryField>,
 }
 
 /// Leaves out everything that people typed.
@@ -178,6 +185,10 @@ pub struct RevealedVersion {
     pub current: bool,
     /// Whether it is one of the versions that were changed on two devices.
     pub conflicting: bool,
+    /// Its sealed value does not open, and `value` is empty.
+    pub unreadable: bool,
+    /// It has the extra lock and nobody gave the key, so `value` is empty.
+    pub locked: bool,
 }
 
 /// Leaves out the value.
@@ -283,7 +294,12 @@ impl Write {
 
 /// Whether this version understands a field of an entry.
 pub(crate) fn is_known(field: u64) -> bool {
-    (NAME..=WEBSITES).contains(&field)
+    (NAME..=WEBSITES).contains(&field) || field == LOCKED
+}
+
+/// Whether a field of an entry keeps older versions.
+pub(crate) fn is_secret(field: u64) -> bool {
+    (NOTES..=TOKEN).contains(&field)
 }
 
 /// The table of section 6 of merging: which fields an entry of a type has.
@@ -299,7 +315,18 @@ pub(crate) fn fits(kind: u64, field: u64) -> bool {
 /// Whether this version can use a field of an entry of this type. A password can have a one-time
 /// code beside it: nothing here makes such an entry, but a later version can.
 pub(crate) fn holds(kind: u64, field: u64) -> bool {
-    fits(kind, field) || (kind == LOGIN && field == HistoryField::Otp.number())
+    fits(kind, field)
+        || (kind == LOGIN && field == HistoryField::Otp.number())
+        || (field == LOCKED && fits(kind, NAME))
+}
+
+/// The value of a version. `Locked` if it is sealed and there is no key.
+fn open_with(key: Option<&EntryLock>, field: HistoryField, value: &Value) -> Result<Value, Error> {
+    match key {
+        Some(key) => key.open(field, value),
+        None if is_sealed(value) => Err(Error::Locked),
+        None => Ok(value.clone()),
+    }
 }
 
 /// By the number of the field, in ascending order each.
@@ -379,6 +406,20 @@ impl Entry {
         Ok(())
     }
 
+    /// Whether this needs the key of a locked entry: a secret, or a website that is new or counts
+    /// for more pages. Otherwise somebody at an open vault could have the password filled into a
+    /// page of their own.
+    fn needs_key(&self, write: &Write) -> bool {
+        match &write.address {
+            None => is_secret(write.field) && needs_seal(&write.value),
+            Some(address) => {
+                let held = self.websites().find(|(held, _)| *held == address);
+                write.value != Value::Null
+                    && held.is_none_or(|(_, value)| compare(&write.value, value).is_gt())
+            }
+        }
+    }
+
     /// Takes the stamp of a change and adds it to the included list.
     pub(crate) fn next_stamp(&mut self, next: &mut NextStamp<'_>) -> Result<Stamp, Error> {
         let stamp = next()?;
@@ -394,7 +435,12 @@ impl Entry {
         Ok(stamp)
     }
 
-    fn put(&mut self, write: Write, stamp: Stamp, keep: &OpenVersions) -> Result<(), Error> {
+    pub(crate) fn put(
+        &mut self,
+        write: Write,
+        stamp: Stamp,
+        keep: &OpenVersions,
+    ) -> Result<(), Error> {
         let Write {
             field,
             address,
@@ -499,6 +545,9 @@ impl Entry {
             has_unknown_fields: self.has_unknown_fields(),
             last_change: newest.map(|stamp| (stamp.date_ms(), stamp.device)),
             size: entry_length(self),
+            locked: self.is_locked(),
+            partly_locked: self.is_partly_locked(),
+            sealed: self.sealed_now(),
         }
     }
 
@@ -559,11 +608,26 @@ impl Shared {
         next: &mut NextStamp<'_>,
         edits: Vec<Edit>,
     ) -> Result<(), Error> {
+        self.edit_with(id, next, edits, false)
+    }
+
+    /// `has_key`: the caller seals the entry afterwards. Otherwise `Locked` for a secret of a
+    /// locked entry.
+    pub(crate) fn edit_with(
+        &mut self,
+        id: EntryId,
+        next: &mut NextStamp<'_>,
+        edits: Vec<Edit>,
+        has_key: bool,
+    ) -> Result<(), Error> {
         self.change(id, |entry| {
             if edits.is_empty() {
                 return Err(Error::InvalidValue);
             }
             let writes = entry.checked(edits)?;
+            if !has_key && entry.is_locked() && writes.iter().any(|write| entry.needs_key(write)) {
+                return Err(Error::Locked);
+            }
             entry.put_all(writes, next, &OpenVersions::new())
         })
     }
@@ -578,6 +642,18 @@ impl Shared {
         field: HistoryField,
         pick: Stamp,
     ) -> Result<(), Error> {
+        self.choose_version_with(id, next, field, pick, false)
+    }
+
+    /// `has_key` as in [`Shared::edit_with`]. A sealed value stays sealed, and needs no key.
+    pub(crate) fn choose_version_with(
+        &mut self,
+        id: EntryId,
+        next: &mut NextStamp<'_>,
+        field: HistoryField,
+        pick: Stamp,
+        has_key: bool,
+    ) -> Result<(), Error> {
         self.change(id, |entry| {
             if !holds(entry.kind, field.number()) {
                 return Err(Error::NotAllowedForType);
@@ -586,6 +662,9 @@ impl Shared {
             let picked = versions
                 .and_then(|versions| versions.get(&pick))
                 .ok_or(Error::NotFound)?;
+            if !has_key && entry.is_locked() && needs_seal(&picked.value) {
+                return Err(Error::Locked);
+            }
             let write = Write {
                 field: field.number(),
                 address: None,
@@ -655,13 +734,23 @@ impl Shared {
 
     /// The one-time code of a visible entry at a time in milliseconds since 1970.
     pub fn code(&self, id: EntryId, unix_ms: u64) -> Result<Code, Error> {
+        self.code_with(id, unix_ms, None)
+    }
+
+    pub(crate) fn code_with(
+        &self,
+        id: EntryId,
+        unix_ms: u64,
+        key: Option<&EntryLock>,
+    ) -> Result<Code, Error> {
         let entry = self.visible(id)?;
         if !holds(entry.kind, HistoryField::Otp.number()) {
             return Err(Error::NotAllowedForType);
         }
         let history = entry.history(HistoryField::Otp);
         let (_, version) = history.and_then(History::current).ok_or(Error::NotFound)?;
-        let settings = OtpSettings::from_value(&version.value).ok_or(Error::InvalidContents)?;
+        let value = open_with(key, HistoryField::Otp, &version.value)?;
+        let settings = OtpSettings::from_value(&value).ok_or(Error::InvalidContents)?;
         let (code, valid_seconds) = totp(&settings, unix_ms)?;
         Ok(Code {
             code,
@@ -677,8 +766,17 @@ impl Shared {
     }
 
     /// The versions of a secret field, newest first, also of an entry in the trash.
-    /// Empty if there are none.
+    /// Empty if there are none. Those with the extra lock are listed without their value.
     pub fn reveal(&self, id: EntryId, field: HistoryField) -> Result<Vec<RevealedVersion>, Error> {
+        self.reveal_with(id, field, None)
+    }
+
+    pub(crate) fn reveal_with(
+        &self,
+        id: EntryId,
+        field: HistoryField,
+        key: Option<&EntryLock>,
+    ) -> Result<Vec<RevealedVersion>, Error> {
         let entry = self.entries.get(&id).ok_or(Error::NotFound)?;
         let Some(history) = entry.history(field) else {
             return Ok(vec![]);
@@ -692,14 +790,18 @@ impl Shared {
         let versions = history.versions.iter().rev();
         versions
             .map(|(stamp, version)| {
-                let otp = OtpSettings::from_value(&version.value);
-                let value = match &otp {
-                    Some(settings) => base32(&settings.secret),
-                    None => version
-                        .value
-                        .clone()
-                        .into_text()
-                        .ok_or(Error::InvalidContents)?,
+                let opened = match open_with(key, field, &version.value) {
+                    Ok(value) => Some(value),
+                    Err(Error::Damaged | Error::InvalidContents | Error::Locked) => None,
+                    Err(error) => return Err(error),
+                };
+                let locked = opened.is_none() && key.is_none();
+                let unreadable = opened.is_none() && !locked;
+                let otp = opened.as_ref().and_then(OtpSettings::from_value);
+                let value = match (&otp, opened) {
+                    (Some(settings), _) => base32(&settings.secret),
+                    (None, Some(value)) => value.into_text().ok_or(Error::InvalidContents)?,
+                    (None, None) => Zeroizing::default(),
                 };
                 Ok(RevealedVersion {
                     stamp: *stamp,
@@ -709,6 +811,8 @@ impl Shared {
                     conflicting: conflicting
                         .binary_search_by_key(&stamp, |(stamp, _)| stamp)
                         .is_ok(),
+                    unreadable,
+                    locked,
                 })
             })
             .collect()
@@ -2251,6 +2355,8 @@ mod tests {
             otp: Some((Algorithm::Sha1, 6, 30)),
             current,
             conflicting: false,
+            unreadable: false,
+            locked: false,
         };
         assert_eq!(
             shared.reveal(E, HistoryField::Otp),

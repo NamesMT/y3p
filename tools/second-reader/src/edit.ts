@@ -2,43 +2,30 @@
 
 import type { CborMap, Value } from './cbor.ts'
 import type { Item, Version } from './fields.ts'
+import type { LockInput } from './lock.ts'
 import type { Trash } from './merge.ts'
 import type { List, Stamp } from './shapes.ts'
 import type { Credential, Slot } from './slots.ts'
 import type { Vault } from './vault.ts'
 import { isEntryValue } from './body.ts'
-import { equal, hex, utf8 } from './bytes.ts'
+import { equal, FORMAT_VERSION, hex, utf8 } from './bytes.ts'
 import { compareValues, encode } from './cbor.ts'
 import { knownFiles, nextTick, noteTime, trashDate } from './clock.ts'
 import { secretKeyOf, sha256 } from './crypto.ts'
 import { check } from './errors.ts'
-import { compareStamps, covers, joinByKey, joinFields, joinLists, readHistory } from './fields.ts'
+import { canHave, compareStamps, covers, hasField, isHistory, isKnownType, joinByKey, joinFields, joinLists, readHistory, versionsOf } from './fields.ts'
 import { randomSymbols } from './kit.ts'
+import { entryLock, isLocked, openValue, sealEntry, secretsOf } from './lock.ts'
 import { joinTrash } from './merge.ts'
 import { nfkc } from './nfkc.ts'
 import { emptyRecoverySlot, isLaterPassword, makeSlot, slotKey } from './slots.ts'
-import { addStamp, checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf, withoutId, withPair } from './vault.ts'
+import { addStamp, checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf, valueOf, withoutId, withPair } from './vault.ts'
 
 const WEBSITES = 10n
 const KEPT_REPLACED = 10
 const MAX_WEBSITES = 100
 const MAX_IMPORT_BYTES = 3_145_728
 
-/** The fields that can be edited, by entry type. */
-const FIELDS = new Map([
-  [
-    1n,
-    [1n, 2n, 3n, 4n, 5n, 6n, WEBSITES],
-  ],
-  [
-    2n,
-    [1n, 2n, 3n, 4n, 5n, 7n, WEBSITES],
-  ],
-  [
-    3n,
-    [1n, 2n, 3n, 4n, 5n, 8n, 9n],
-  ],
-])
 const CAN_BE_NULL = [2n, 3n, 4n, 9n]
 const KIB = 1024
 const LIMITS = new Map([
@@ -50,11 +37,6 @@ const LIMITS = new Map([
   [8n, 64 * KIB],
 ])
 const MAX_ADDRESS = 2 * KIB
-
-export const isHistory = (field: bigint): boolean => field >= 5n && field <= 8n
-export const hasField = (type: bigint, field: bigint): boolean => FIELDS.get(type)?.includes(field) ?? false
-/** Also a one-time code beside a password, which no edit makes. */
-export const canHave = (type: bigint, field: bigint): boolean => hasField(type, field) || (type === 2n && field === 6n)
 
 /** One value that an edit writes, or the version whose value it takes. */
 export type Change
@@ -70,9 +52,6 @@ function fieldOf(change: Change): bigint {
 }
 
 const itemsOf = (record: CborMap): Item[] => ((record.get(WEBSITES) as Value[] | undefined)?.[1] ?? []) as Item[]
-export function versionsOf(record: CborMap, field: bigint): Version[] {
-  return ((record.get(field) as Value[] | undefined)?.[2] ?? []) as Version[]
-}
 
 function byteLength(value: Value): number {
   return typeof value === 'string'
@@ -96,9 +75,9 @@ function isTooLong(change: Change): boolean {
 
 /** Checks 3 to 6 for the values of one entry. */
 function checkChanges(type: bigint, record: CborMap, changes: Change[], isNew: boolean): void {
-  check(changes.every(change => ('pick' in change
-    ? canHave
-    : hasField)(type, fieldOf(change))), 'NotAllowedForType') // 3
+  check(changes.every(change => 'pick' in change
+    ? isHistory(change.field) && canHave(type, change.field)
+    : hasField(type, fieldOf(change))), 'NotAllowedForType') // 3
   const items = itemsOf(record) // 4
   for (const change of changes) {
     if ('pick' in change)
@@ -149,18 +128,27 @@ export function newStamp(vault: Vault): Stamp {
   ]
 }
 
-/** `write(history, stamp, value)`. `open` has the stamps of what was not replaced before this edit. */
-export function writeVersion(field: Value | undefined, stamp: Stamp, value: Value, open?: Stamp[], alsoSeen: Stamp[] = []): Value {
+interface WriteOptions {
+  /** What was not replaced before this edit. */
+  open?: Stamp[]
+  alsoSeen?: Stamp
+  trim?: boolean
+}
+
+/** `write(history, stamp, value)`. */
+export function writeVersion(field: Value | undefined, stamp: Stamp, value: Value, { open, alsoSeen, trim = true }: WriteOptions = {}): Value {
   const [, cleared, versions] = (field ?? [1n, [], []]) as [bigint, List, Version[]]
   let seen = versions.reduce((list, [at, , other]) => addStamp(joinLists(list, other), at), cleared)
-  const kept = open ?? readHistory([1n, cleared, versions]).open.map(([at]) => at)
-  for (const at of alsoSeen)
-    seen = addStamp(seen, at)
+  if (alsoSeen)
+    seen = addStamp(seen, alsoSeen)
   const all: Version[] = [
     ...versions,
     [stamp, value, seen],
   ]
   all.sort(([a], [b]) => compareStamps(a, b))
+  if (!trim)
+    return [1n, cleared, all]
+  const kept = open ?? readHistory([1n, cleared, versions]).open.map(([at]) => at)
   const old = readHistory([1n, cleared, all]).replaced.reverse().slice(KEPT_REPLACED)
   return drop(old.filter(at => !kept.some(other => compareStamps(at, other) === 0)).reduce(addStamp, cleared), all)
 }
@@ -187,6 +175,21 @@ export function putWebsite(entry: CborMap, address: string, stamp: Stamp, value:
   return putField(entry, WEBSITES, [3n, items], stamp)
 }
 
+function changeValue(record: CborMap, change: Change): Value {
+  return 'pick' in change
+    ? versionsOf(record, change.field).find(([at]) => compareStamps(at, change.pick) === 0)![1]
+    : change.value
+}
+
+function needsKey(record: CborMap, change: Change): boolean {
+  if ('address' in change) {
+    const old = itemsOf(record).find(([address]) => address === change.address)?.[2]
+    return change.value !== null && (old == null || (old === 0n && change.value === 1n))
+  }
+  const value = changeValue(record, change)
+  return isHistory(change.field) && value !== '' && !(value instanceof Uint8Array)
+}
+
 function writeChanges(vault: Vault, entry: CborMap, changes: Change[]): CborMap {
   const inOrder = [...changes].sort((a, b) =>
     Number(fieldOf(a) - fieldOf(b))
@@ -200,9 +203,7 @@ function writeChanges(vault: Vault, entry: CborMap, changes: Change[]): CborMap 
     if ('address' in change)
       return putWebsite(entry, change.address, stamp, change.value)
     const record = recordOf(entry)
-    const value = 'pick' in change
-      ? versionsOf(record, change.field).find(([at]) => compareStamps(at, change.pick) === 0)![1]
-      : change.value
+    const value = changeValue(record, change)
     return putField(entry, change.field, isHistory(change.field)
       ? writeVersion(record.get(change.field), stamp, value)
       : [0n, stamp, value], stamp)
@@ -238,7 +239,7 @@ export interface NewEntry {
 
 /** Checks 2 to 6 for a new entry. */
 function checkNewEntry({ type, changes }: NewEntry): void {
-  check(FIELDS.has(type), 'InvalidValue')
+  check(isKnownType(type), 'InvalidValue')
   checkChanges(type, new Map(), changes, true)
 }
 
@@ -251,13 +252,59 @@ export function addEntry(vault: Vault, id: Uint8Array, entry: NewEntry): Vault {
   })
 }
 
-export function editEntry(vault: Vault, id: Uint8Array, changes: Change[]): Vault {
-  checkText(changes)
+export function setLocked(vault: Vault, entry: CborMap, value: 0n | 1n): CborMap {
+  if (value === 1n && valueOf(recordOf(entry).get(16n)) === 1n)
+    return entry
+  const stamp = newStamp(vault)
+  return putField(entry, 16n, [0n, stamp, value], stamp)
+}
+
+function unlock(vault: Vault, entry: CborMap, key: Uint8Array): CborMap {
+  const record = recordOf(entry)
+  const opened = new Map<bigint, Value>()
+  for (const field of secretsOf(entry)) {
+    const current = versionsOf(record, field).at(-1)?.[1]
+    if (current instanceof Uint8Array)
+      opened.set(field, openValue(key, field, current))
+  }
+  for (const [field, value] of opened) {
+    const stamp = newStamp(vault)
+    const history = writeVersion(record.get(field), stamp, value, { trim: false })
+    entry = putField(entry, field, history, stamp)
+  }
+  return setLocked(vault, entry, 0n)
+}
+
+function finishEntry(vault: Vault, id: Uint8Array, before: CborMap, entry: CborMap, { lockKey, nonce }: LockInput): void {
+  if (lockKey && (isLocked(before) || isLocked(entry)))
+    entry = sealEntry(entry, entryLock(lockKey, vault.vaultId, id), nonce, before)
+  putEntry(vault, id, entry)
+}
+
+export function editEntry(vault: Vault, id: Uint8Array, edit: Change[] | 'lock' | 'unlock', input: LockInput): Vault {
+  if (Array.isArray(edit))
+    checkText(edit)
   checkCanEdit(vault) // 1
   const entry = lookUp(entriesOf(vault.shared), id) // 2
   check(entry !== undefined && !isInTrash(entry), 'NotFound')
-  checkChanges(entry.get(1n) as bigint, recordOf(entry), changes, false)
-  return changed(vault, vault => putEntry(vault, id, writeChanges(vault, entry, changes)))
+  const type = entry.get(1n) as bigint
+  const record = recordOf(entry)
+  if (Array.isArray(edit)) {
+    checkChanges(type, record, edit, false)
+    check(input.lockKey !== undefined || !isLocked(entry) || !edit.some(change => needsKey(record, change)), 'Locked')
+    return changed(vault, vault => finishEntry(vault, id, entry, writeChanges(vault, entry, edit), input))
+  }
+
+  check(isKnownType(type), 'NotAllowedForType')
+  if (edit === 'unlock') {
+    check(isLocked(entry) && !secretsOf(entry).some(field =>
+      record.has(field) && readHistory(record.get(field)!).hasConflict), 'NotAllowedForType')
+  }
+  const { lockKey } = input
+  check(lockKey !== undefined, 'Locked')
+  if (edit === 'unlock')
+    return changed(vault, vault => putEntry(vault, id, unlock(vault, entry, entryLock(lockKey, vault.vaultId, id))))
+  return changed(vault, vault => finishEntry(vault, id, entry, setLocked(vault, entry, 1n), input))
 }
 
 export function clearHistory(vault: Vault, id: Uint8Array, field: bigint): Vault {
@@ -354,7 +401,7 @@ function summaryOf(type: bigint, single: (field: bigint) => Value | undefined, s
   ]
   const value = secret(type + 5n)
   let parts: Value[] = []
-  if (value !== undefined && value !== '') {
+  if (value !== undefined && value !== '' && !(value instanceof Uint8Array)) {
     parts = [type, value]
     if (type === 2n) {
       parts.push(account, addresses.sort(compareValues), addresses.length === 0
@@ -484,15 +531,15 @@ function putSlot(vault: Vault, slot: Slot): void {
   vault.slots = joinByKey(vault.slots, [slot], slotKey, (_, y) => y)
 }
 
-function putNewSlot(vault: Vault, credential: Credential, random: SlotRandom): void {
+function putNewSlot(vault: Vault, credential: Credential, random: SlotRandom, lockKey: Uint8Array): void {
   const [tick, deviceId] = newStamp(vault)
-  putSlot(vault, makeSlot(vault.vaultId, credential, vault.vaultKey, { ...random, tick, deviceId }).slot)
+  putSlot(vault, makeSlot(vault.vaultId, credential, vault.vaultKey, lockKey, { ...random, tick, deviceId }).slot)
 }
 
-export function setPassword(vault: Vault, password: Uint8Array, random: SlotRandom): Vault {
+export function setPassword(vault: Vault, password: Uint8Array, random: SlotRandom, lockKey: Uint8Array): Vault {
   checkCanEdit(vault)
   const secretKey = secretKeyOf(vault.vaultKey, vault.vaultId)
-  return changed(vault, vault => putNewSlot(vault, { password, secretKey }, random))
+  return changed(vault, vault => putNewSlot(vault, { password, secretKey }, random, lockKey))
 }
 
 export interface NewKit {
@@ -505,9 +552,9 @@ export interface NewKit {
 export const recoverySlot = (slots: Slot[]): Slot => slots.find(({ type }) => type === 2)!
 export const passwordSlot = (slots: Slot[]): Slot => slots.find(({ type }) => type === 1)!
 
-function putKit(vault: Vault, { recovery, idRandom }: NewKit): void {
+function putKit(vault: Vault, { recovery, idRandom }: NewKit, lockKey: Uint8Array): void {
   if (recovery)
-    putNewSlot(vault, { recoveryCode: recovery.code }, recovery.random)
+    putNewSlot(vault, { recoveryCode: recovery.code }, recovery.random, lockKey)
   else
     putSlot(vault, emptyRecoverySlot(...newStamp(vault)))
   const key = sha256(recoverySlot(vault.slots).contents)
@@ -527,10 +574,10 @@ function putKit(vault: Vault, { recovery, idRandom }: NewKit): void {
   ])
 }
 
-export function makeKit(vault: Vault, kit: NewKit): Vault {
+export function makeKit(vault: Vault, kit: NewKit, lockKey: Uint8Array): Vault {
   checkCanEdit(vault)
   check(kit.recovery !== undefined || !isLaterPassword(passwordSlot(vault.slots)), 'NeedsNewerVersion')
-  return changed(vault, vault => putKit(vault, kit))
+  return changed(vault, vault => putKit(vault, kit, lockKey))
 }
 
 /** format.md, section 8: the current kit, or `null`. */
@@ -599,7 +646,7 @@ export function addOwnRecord(vault: Vault, name: Value | undefined): void {
   putDeviceField(vault, vault.deviceId, 3n, [
     0n,
     newStamp(vault),
-    0x0001n,
+    FORMAT_VERSION,
   ])
 }
 
@@ -607,6 +654,7 @@ export interface NewVault {
   vaultId: Uint8Array
   deviceId: Uint8Array
   vaultKey: Uint8Array
+  lockKey: Uint8Array
   name: string
   deviceName: string
   password: Uint8Array
@@ -657,9 +705,9 @@ export function newVault(input: NewVault, clock: Vault['clock']): Vault {
       input.name,
     ])
     const secretKey = secretKeyOf(input.vaultKey, input.vaultId)
-    putNewSlot(vault, { password: input.password, secretKey }, input.passwordRandom)
+    putNewSlot(vault, { password: input.password, secretKey }, input.passwordRandom, input.lockKey)
     if (input.kit)
-      putKit(vault, input.kit)
+      putKit(vault, input.kit, input.lockKey)
     else
       putSlot(vault, emptyRecoverySlot(...newStamp(vault)))
     addOwnRecord(vault, input.deviceName)

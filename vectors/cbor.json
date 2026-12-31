@@ -1,5 +1,5 @@
 {
-  "format": "0001",
+  "format": "0002",
   "cases": [
     { "name": "0", "input": { "cbor": "00" }, "expect": { "value": "0" } },
     { "name": "23, the last in 1 byte", "input": { "cbor": "17" }, "expect": { "value": "23" } },

@@ -135,22 +135,22 @@ fn before(cases: &mut Cases) {
         file("A", 9, 5, &empty(), &notes_at(5, 0)),
         "round",
     );
-    check("damaged", raw("593350560001".into()), "continue");
+    check("damaged", raw("593350560002".into()), "continue");
     check(
         "another format version",
-        raw("593350560002".into()),
+        raw("593350560003".into()),
         "NotRecognised",
     );
     check(
         "another object type",
-        raw("59335056000102".into()),
+        raw("59335056000202".into()),
         "NotRecognised",
     );
-    let large = raw(json!(["59335056000101", zeros]));
+    let large = raw(json!(["59335056000201", zeros]));
     check("over 4 MiB", large, "NotRecognised");
     let large = raw(json!(["00000000000000", zeros]));
     check("over 4 MiB, another file", large, "continue");
-    let large = raw(json!(["59335056000201", zeros]));
+    let large = raw(json!(["59335056000301", zeros]));
     check("over 4 MiB, another format version", large, "NotRecognised");
     let newer = with(eighth, json!({ "min_reader": 2 }));
     check("for a newer version", newer, "NeedsNewerVersion");

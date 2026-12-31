@@ -221,7 +221,26 @@ impl World {
             Some((id, entry)) if !self.random.percent(25) => self.edit_of(&hex(&id.0), entry),
             _ => self.other_edit(),
         };
-        self.step(at, "edit", json!({ "do": action }));
+        let mut input = json!({ "do": action });
+        self.unlock_values(&mut input);
+        let result = self.step(at, "edit", input);
+        for action in ["lock", "unlock"] {
+            if action_of(&self.steps) == action && result.get("shared").is_some() {
+                self.count(format!("done: {action}"));
+            }
+        }
+    }
+
+    /// Mostly the user gives the password for locked entries.
+    fn unlock_values(&mut self, input: &mut Json) {
+        // The core cannot lock or unlock without a key.
+        let action = &input["do"];
+        let is_lock = action.get("lock").or(action.get("unlock")).is_some();
+        if self.random.percent(80) || is_lock {
+            input["lock_key"] = hex(&(0x40..0x60).collect::<Vec<u8>>()).into();
+            input["nonces"] = (0..300).map(|_| self.random.hex(24)).collect();
+            input["spare_nonces"] = true.into();
+        }
     }
 
     fn other_edit(&mut self) -> Json {
@@ -320,7 +339,7 @@ impl World {
             })
             .collect();
         let kind = usize::try_from(entry.kind).unwrap_or(2);
-        match (self.random.below(12), self.random.pick(&histories)) {
+        match (self.random.below(16), self.random.pick(&histories)) {
             (0, Some((field, _))) => json!({ "clear": { "id": id, "field": field } }),
             (1 | 2, Some((field, history))) if (5..=8).contains(&field) => {
                 let stamps: Vec<_> = history
@@ -338,6 +357,8 @@ impl World {
                 json!({ "pick": { "id": id, "field": field, "version": version } })
             }
             (3 | 4, _) => json!({ "trash": id }),
+            (5 | 6, _) => json!({ "lock": id }),
+            (7, _) => json!({ "unlock": id }),
             _ => {
                 let change = self.change(kind, false);
                 json!({ "change": { "id": id, "changes": [change] } })
@@ -517,7 +538,14 @@ impl World {
     fn bring_back(&mut self, at: usize) {
         let (device, file) = self.random.pick(&self.old).unwrap();
         let copy = json!({ "device_id": device, "file": file });
-        let found = self.step(at, "compare", json!({ "copy": copy }));
+        let mut input = json!({ "copy": copy });
+        self.unlock_values(&mut input);
+        let mut picked = input.clone();
+        // Only bringing back seals something.
+        for name in ["nonces", "spare_nonces"] {
+            input.as_object_mut().unwrap().remove(name);
+        }
+        let found = self.step(at, "compare", input);
         let Some(differences) = found["differences"].as_array() else {
             return;
         };
@@ -538,7 +566,8 @@ impl World {
         if !picks.is_empty() {
             self.count("brought back");
         }
-        self.step(at, "compare", json!({ "copy": copy, "picks": picks }));
+        picked["picks"] = json!(picks);
+        self.step(at, "compare", picked);
         let mark = found["mark"].clone();
         self.step(at, "compare", json!({ "mark": mark }));
     }
@@ -599,8 +628,9 @@ const SMALL_SLOTS: &str = concat!(
     "00000000000000000000000000000000",
     "0000000000000001",
     "a1a1a1a1a1a1a1a1",
-    "00000099",
+    "000000b9",
     "01",
+    "0000000000000000000000000000000000000000000000000000000000000000",
     "0000000000000000000000000000000000000000000000000000000000000000",
     "0000000000000000000000000000000000000000000000000000000000000000",
     "0000000000000000000000000000000000000000000000000000000000000000",
@@ -618,6 +648,12 @@ fn cleaned(mut saved: Json) -> Json {
     let fields = saved.as_object_mut().unwrap();
     fields.retain(|_, value| !value.is_null() && *value != "none" && *value != false);
     saved
+}
+
+/// What the last step was asked to do.
+fn action_of(steps: &[Step]) -> &str {
+    let action = steps.last().unwrap().input["do"].as_object().unwrap();
+    action.keys().next().unwrap()
 }
 
 /// The steps for the command: each file is there once, and its name in its place.

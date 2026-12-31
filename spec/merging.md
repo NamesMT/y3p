@@ -1,6 +1,6 @@
 # Edits and merging
 
-> **Format version `0x0001`.** It is permanent. See [README.md](README.md).
+> **Format version `0x0002`.** See [README.md](README.md).
 
 Every device edits its own copy of the vault and merges the files of the others. Merging the same contents gives the same result in any order and any number of times, with one exception that section 5 describes. Which files are merged can depend on when the removal of a device becomes known, and on whether the user wants a late file of that device (section 7, step 3). Merging never looks at a clock, at which device is running it, or at what was saved before.
 
@@ -99,6 +99,7 @@ join(H1, H2):
   cleared  = join of both cleared lists
   versions = all versions of both sides
              same stamp on both sides: keep the one whose encoded [stamp, value, seen list] is greater
+             (fields 5 to 8 of an entry: a sealed value first, lock.md, section 3)
   drop every version whose stamp is covered by cleared
 ```
 
@@ -210,6 +211,7 @@ Entry E has included list `{A:5}`.
 - Every value that is written gets a new tick of its own. An edit that writes several values takes them in ascending order of field number, and within a set of items in ascending order of encoded key.
 - Every stamp used in an entry is added to its included list.
 - Writing the value that is already there is a normal edit.
+- Entries can have an extra lock. lock.md, section 4 says which edits then need a key.
 
 | Entry type | Fields that can be edited |
 |---|---|
@@ -312,7 +314,7 @@ This stops somebody who uses the client, and not somebody who reads the vault ke
 | Device name | Field 1 of this device's record |
 | Change the master password | A new type 1 slot with a new stamp and setting 1 (or 2 on a device short of memory), made with the secret key that belongs to the vault key (format.md, section 2). That key does not change, so the client has nothing else to store. This also replaces a password slot of a later version, if the user wants that |
 | New normal kit | A new random recovery code. A new type 2 slot with a new stamp. Then an item in settings field 3 with the next tick |
-| New strict kit | A type 2 slot with a new stamp and empty contents. Then the item. The kit holds the secret key, which does not change. `NeedsNewerVersion`, right after check 1, if the password slot is one of a later version (format.md, section 4): a strict kit works only with the master password, so this version could open the vault with neither |
+| New strict kit | A type 2 slot with a new stamp and empty contents. Then the item. The kit holds the secret key, which does not change. `NeedsNewerVersion`, right after check 1, if the password slot is one of a later version (format.md, section 4): a strict kit works only with the master password, so this version could open the vault with neither. `WrongCredential`, right after that, if the client did not ask for the master password that opens the vault now, but for the kit or an earlier password: a user who has forgotten the password would lose the vault |
 | Remove a device | Field 4 of its record, as described below. No tick |
 
 After a new master password or kit, the client also writes every earlier copy again that it keeps on this device (format.md, section 5).
@@ -336,7 +338,7 @@ For a stolen device the answer is fresh keys, not merging. The client never dele
 
 The **newest known file** of a device is the one with the greatest sequence, then the greatest short fingerprint, among its records in notes 2 and its file if that was just merged. The record of a backup does not count. If there is none: sequence 0 and 8 zero bytes.
 
-**New vault.** Random vault id, device id and vault key; no entries. The two names are checked like in an edit (checks 5 and 6). Ticks are taken in this order: vault name, password slot, recovery slot, kit item, then this device's record fields 1, 2 and 3. Without a kit, the recovery slot is empty, with a tick of its own like any slot. Only the kit item and its tick are left out. The notes start with empty arrays, and 0 in notes 3 and 4. All this happens in memory, and the vault is saved once, at the end.
+**New vault.** Random vault id, device id, vault key and lock key; no entries. The two names are checked like in an edit (checks 5 and 6). Ticks are taken in this order: vault name, password slot, recovery slot, kit item, then this device's record fields 1, 2 and 3. Without a kit, the recovery slot is empty, with a tick of its own like any slot. Only the kit item and its tick are left out. The notes start with empty arrays, and 0 in notes 3 and 4. All this happens in memory, and the vault is saved once, at the end.
 
 ## 7. Merging files
 
@@ -531,7 +533,7 @@ split(common):
      notes 1 = empty;  remove notes 7
      all other notes stay, also notes 2 and notes 3
   3. add a device record for new, one new tick each: field 1 the name in old's record
-     (left out if it has none), field 2 the clock, field 3 1
+     (left out if it has none), field 2 the clock, field 3 2
   4. report BecameNewDevice(old, new)
 ```
 
@@ -657,7 +659,7 @@ A removed device joins as a new one, beside its old saved vault. It never goes o
 
    Then look at every file that passed step 2 of the round, with the slot that the credential opened **in step 1**, also at one that step 3 of the round dropped. Report `PasswordChanged` or `KitChanged` for a slot of the merged vault if at least one of these files has another one. The slot from step 1 need not be the merged one, because the search begins with the slots that a pairing code expects. A slot in another file says nothing about the credential that was not entered. Example: somebody made a new slot for the same password, and also replaced the kit. If the search opened the new slot, joining with that password reports nothing. If it opened the old one, because the pairing code is from before the change, joining reports both. With a held vault key no credential was tried, so there is no such report, and the client does what section 7 says for both. A backup that is restored cannot have other slots than the restored vault. `EntryCameBack` is not given in this section, because everything is new.
 5. When joining with a pairing code: if no merged file has the expected slots fingerprint, report `SlotsNotExpected`.
-6. Add this device's record, one new tick each: field 1 its name, field 2 the clock, field 3 1.
+6. Add this device's record, one new tick each: field 1 its name, field 2 the clock, field 3 2.
 7. Seal and save the first file. Also store the secret key, which every later unlock with the master password needs. It is calculated from the vault key (format.md, section 2). If a secret key was typed and is another one, somebody with the vault key made the password slot with it: the password will not open the vault on this device, so the client offers to set one now. If a vault is saved in that place by now, for example because another tab was faster, this step fails, and the client opens that one. There is one place for the new vault of a vault id, whatever its new device id is, so that both tabs look at the same one. For a removed device it is beside the place of its old vault.
 
 If any step fails, nothing is created.
@@ -789,7 +791,7 @@ A name and a secret that are empty in the copy are left out because "no value" c
 
 **What can be taken.** Nothing, if the copy needs a newer version. Otherwise every entry except these: it has an unknown type, or a field that its type does not have, in the copy; or here it has another type or unknown fields. Such an entry is only shown.
 
-The fields that a type has are here those of the table in section 6, and field 6 for type 2. A field that this version does not know is never one of them. Section 13 means the same.
+The fields that a type has are here those of the table in section 6, field 16 (lock.md, section 4), and field 6 for type 2. A field that this version does not know is never one of them. Section 13 means the same.
 
 A copy that holds something unknown outside of its entries (format.md, section 10) has more than what is listed. So can one that needs a newer version, because something can have been left out when it was opened (format.md, section 8). The client says that.
 

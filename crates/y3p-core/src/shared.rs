@@ -6,6 +6,7 @@ use std::fmt;
 use std::mem::take;
 
 use crate::cbor::Value;
+use crate::edit::is_secret;
 use crate::{DeviceId, EntryId, Field, Seen, Stamp};
 
 /// The field of a device that says that it was removed (section 8 of the format).
@@ -83,7 +84,13 @@ impl Entry {
         Self {
             kind: self.kind.max(other.kind),
             included: self.included.join(&other.included),
-            fields: join_records(&self.fields, &other.fields),
+            fields: join_maps_by(&self.fields, &other.fields, |number, a, b| {
+                if is_secret(*number) {
+                    a.join_secret(b)
+                } else {
+                    a.join(b)
+                }
+            }),
             trash: match (&self.trash, &other.trash) {
                 (Some((date, list)), Some((other_date, other_list))) => {
                     Some((*date.max(other_date), list.join(other_list)))
@@ -270,9 +277,17 @@ fn join_maps<K: Ord + Clone, V: Clone>(
     b: &BTreeMap<K, V>,
     join: impl Fn(&V, &V) -> V,
 ) -> BTreeMap<K, V> {
+    join_maps_by(a, b, |_, a, b| join(a, b))
+}
+
+fn join_maps_by<K: Ord + Clone, V: Clone>(
+    a: &BTreeMap<K, V>,
+    b: &BTreeMap<K, V>,
+    join: impl Fn(&K, &V, &V) -> V,
+) -> BTreeMap<K, V> {
     let ours = a.iter().map(|(key, value)| {
         let theirs = b.get(key);
-        let value = theirs.map_or_else(|| value.clone(), |theirs| join(value, theirs));
+        let value = theirs.map_or_else(|| value.clone(), |theirs| join(key, value, theirs));
         (key.clone(), value)
     });
     let theirs = b.iter().filter(|(key, _)| !a.contains_key(key));

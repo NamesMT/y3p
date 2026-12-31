@@ -1,5 +1,6 @@
 import type * as raw from '../pkg/core.js'
 import type { Instance } from './instance'
+import type { EntryLock, Locks } from './lock'
 import type {
   Already,
   Answer,
@@ -32,6 +33,7 @@ import type {
   RoundOutcome,
   Saved,
   SavedState,
+  SealedForPasskey,
   Stamp,
   Storage,
   StoredFile,
@@ -60,7 +62,9 @@ import {
   storedFile,
   uint64,
   withCredential,
+  withLocks,
 } from './input'
+import { Lock } from './lock'
 import { toUtf8 } from './text'
 
 let endRound: (round: Round) => void
@@ -100,7 +104,8 @@ export class Vault extends Handle<raw.Vault> {
 
   /**
    * Wipes the keys and all contents from the memory of the core, also those in rounds that are not
-   * over, and in other copies of the vault. Every later call gives `HandleUsed`.
+   * over, and in other copies of the vault. Every later call gives `HandleUsed`. Not a `Lock` or an
+   * `EntryLock`: the client wipes these.
    */
   lock(): void {
     const vault = take(this)
@@ -128,12 +133,17 @@ export class Vault extends Handle<raw.Vault> {
 
   /**
    * Encrypts the key of the vault with the 32 secret bytes that a passkey gives (the `prf` extension of
-   * WebAuthn), to save it beside the vault on this device only: `Core.openWithPasskey` is the reverse.
-   * The client deletes it when the master password changes. Hashes once if a password approves it.
+   * WebAuthn), and that of its locked entries with those for a second input, `lockSecret`. So unlocking
+   * the vault never gives the second one: the client asks the passkey for it only when the user opens a
+   * locked entry. `InvalidValue` if the two are equal.
+   *
+   * The client deletes both when the master password changes. Hashes once if a password approves it.
    */
-  sealForPasskey(approval: Approval, secret: Uint8Array): Bytes {
+  sealForPasskey(approval: Approval, secret: Uint8Array, lockSecret: Uint8Array): SealedForPasskey {
     bytes(secret)
-    return this.#approved(approval, (vault, credential, old) => vault.sealForPasskey(credential, old, secret))
+    bytes(lockSecret)
+    return this.#approved(approval, (vault, credential, old) =>
+      vault.sealForPasskey(credential, old, secret, lockSecret))
   }
 
   /**
@@ -257,6 +267,96 @@ export class Vault extends Handle<raw.Vault> {
     return this.#approved(approval, (vault, credential, old) => vault.newKit(credential, old, kind))
   }
 
+  // Entries with the extra lock. An open vault does not have the key for their secrets.
+
+  /**
+   * The key of the locked entries, for one action of the user. `WrongCredential` if the approval is
+   * wrong. Hashes once if it is a password. The client calls `Lock.wipe` right after the action.
+   */
+  openLock(approval: Approval): Lock {
+    const lock = this.#approved(approval, (vault, credential, old) => vault.openLock(credential, old))
+    return new Lock(instanceOf(this), lock)
+  }
+
+  /**
+   * The same, with what the passkey gave for the second input, and the `lock` of `sealForPasskey`.
+   * `WrongCredential` for another passkey.
+   */
+  openLockWithPasskey(lockSecret: Uint8Array, sealed: Uint8Array): Lock {
+    bytes(lockSecret)
+    bytes(sealed)
+    const lock = this.#call(vault => vault.openLockWithPasskey(lockSecret, sealed))
+    return new Lock(instanceOf(this), lock)
+  }
+
+  /**
+   * Puts the extra lock on an entry: its secrets, also the earlier ones, are encrypted once more. On
+   * one that is locked already, it only does that with what another device has brought since.
+   *
+   * The client then calls `sealCopy` for every earlier copy that this device keeps, and deals with the
+   * drafts of the entry. It says that backups, other devices that have not synced and storage can still
+   * have the secrets without the lock. `NotAllowedForType` for an unknown type.
+   */
+  lockEntry(key: EntryLock): void {
+    const entry = use(key)
+    this.#call(vault => vault.lockEntry(entry))
+  }
+
+  /**
+   * Takes the extra lock off for good. The secrets in use are plain again, as new versions, and the
+   * earlier ones stay as they are. `NotAllowedForType` if there is no lock, and while a secret was
+   * changed on two devices: the user picks a version first.
+   */
+  unlockEntry(key: EntryLock): void {
+    const entry = use(key)
+    this.#call(vault => vault.unlockEntry(entry))
+  }
+
+  /** As `edit`, where that gives `Locked`: a new secret or another website for a locked entry. */
+  editLocked(key: EntryLock, edits: readonly Edit[]): void {
+    const vault = use(this)
+    const entry = use(key)
+    const instance = instanceOf(this)
+    const all = rawEdits(instance, edits)
+    instance.call(() => vault.editLocked(entry, all))
+  }
+
+  /** As `chooseVersion`, where that gives `Locked`. */
+  chooseVersionLocked(key: EntryLock, field: HistoryField, pick: Stamp): void {
+    const entry = use(key)
+    const tick = uint64(pick.tick)
+    const device = bytes(pick.device)
+    this.#call(vault => vault.chooseVersionLocked(entry, field, tick, device))
+  }
+
+  /**
+   * As `reveal`, also for sealed versions. One that does not open is `unreadable`, and the others are
+   * there all the same.
+   */
+  revealLocked(key: EntryLock, field: HistoryField): RevealedVersion[] {
+    const entry = use(key)
+    return this.#call(vault => vault.revealLocked(entry, field))
+  }
+
+  /** As `code`, also for a sealed one. */
+  codeLocked(key: EntryLock): OneTimeCode {
+    const entry = use(key)
+    return this.#call(vault => vault.codeLocked(entry))
+  }
+
+  /**
+   * Encrypts the secrets of a locked entry in an earlier copy of this vault too, or gives `null` if there
+   * is nothing to do. The result is only for `openCopy`, as that of `rewriteCopy`.
+   *
+   * **If this fails, the client keeps the copy as it is**: it can be the only file that the user can still
+   * open. It says that the copy has the secrets without the extra lock, and offers to delete it.
+   */
+  sealCopy(key: EntryLock, file: Uint8Array): Bytes | null {
+    bytes(file)
+    const entry = use(key)
+    return this.#call(vault => vault.sealCopy(entry, file))
+  }
+
   /** The kit that works now, or `null` if there is none. */
   kit(): KitInfo | null {
     return this.#call(vault => vault.kit())
@@ -304,6 +404,9 @@ export class Vault extends Handle<raw.Vault> {
    * Writes these values of an entry, all of them or none. The client gives only what the user
    * changed: each one replaces what another device wrote in the meantime. An empty list gives
    * `InvalidValue`, and so do two edits of the same field or website.
+   *
+   * `Locked` for a new secret, another website or a wider one, if the entry has the extra lock:
+   * `editLocked` does it.
    */
   edit(id: Uint8Array, edits: readonly Edit[]): void {
     const vault = use(this)
@@ -315,7 +418,7 @@ export class Vault extends Handle<raw.Vault> {
 
   /**
    * Writes the value of the version `pick` again, as the newest one. Picking the current version
-   * ends a conflict.
+   * ends a conflict. `Locked` if the entry has the extra lock and this version has not.
    */
   chooseVersion(id: Uint8Array, field: HistoryField, pick: Stamp): void {
     bytes(id)
@@ -353,13 +456,16 @@ export class Vault extends Handle<raw.Vault> {
     return this.#call(vault => vault.list())
   }
 
-  /** The versions of a secret field, newest first. Also of an entry in the trash. */
+  /**
+   * The versions of a secret field, newest first. Also of an entry in the trash. Those that are
+   * sealed are `locked`, and `revealLocked` shows them: also earlier ones after the lock was taken off.
+   */
   reveal(id: Uint8Array, field: HistoryField): RevealedVersion[] {
     bytes(id)
     return this.#call(vault => vault.reveal(id, field))
   }
 
-  /** The one-time code of an entry now. `NotFound` if it is in the trash. */
+  /** The one-time code of an entry now. `NotFound` if it is in the trash, and `Locked` if it is sealed. */
   code(id: Uint8Array): OneTimeCode {
     bytes(id)
     return this.#call(vault => vault.code(id))
@@ -410,10 +516,13 @@ export class Vault extends Handle<raw.Vault> {
    *   is here too: of such an entry, only secrets that this vault does not have are listed;
    * - secrets that were replaced in the copy already: `OtherCopy.reveal` has them;
    * - what only a later version understands, if `OtherCopy.hasUnknownOutsideEntries`.
+   *
+   * `Locked` if a side has sealed values and `locks` no key for it. That an entry is locked is no
+   * difference.
    */
-  compare(copy: OtherCopy): Difference[] {
+  compare(copy: OtherCopy, locks: Locks = {}): Difference[] {
     const other = use(copy)
-    return this.#call(vault => vault.compare(other))
+    return withLocks(instanceOf(this), locks, keys => this.#call(vault => vault.compare(other, keys)))
   }
 
   /**
@@ -428,13 +537,17 @@ export class Vault extends Handle<raw.Vault> {
    * client compares again. `NotAllowedForType` if `Difference.canTake` is `false`. `TooLarge` if the
    * vault would not fit into a file any more, or if more than 10 versions of one secret would be
    * written to an entry that is here, because then the one in use would be lost: the user picks less.
+   *
+   * What comes back into a locked entry is locked, and so is an entry that is locked in the copy.
    */
-  bringBack(copy: OtherCopy, picks: readonly EntryPick[]): void {
+  bringBack(copy: OtherCopy, picks: readonly EntryPick[], locks: Locks = {}): void {
     const vault = use(this)
     const other = use(copy)
     const instance = instanceOf(this)
-    const all = rawPicks(instance, picks)
-    instance.call(() => vault.bringBack(other, all))
+    withLocks(instance, locks, (keys) => {
+      const all = rawPicks(instance, picks)
+      instance.call(() => vault.bringBack(other, all, keys))
+    })
   }
 
   /**
@@ -504,12 +617,15 @@ export class Vault extends Handle<raw.Vault> {
    *
    * Of each secret, at most 11 versions go along: first those that nothing replaced, then the newest.
    *
+   * Locked entries stay locked, with the key of the target: so they need `locks` of both vaults, or the
+   * call gives `Locked`. One with a secret that does not open is in `Copied.refused`.
+   *
    * `ReadOnly` if the target takes no edits. `InvalidValue` if both are the same vault, also if one is
    * a restored backup, for an empty list, for the same id twice, or if the target knows an id that is
    * kept. `NotAllowedForType` for a given
    * entry in the trash if `trash` is `false`. `TooLarge` if the target would not fit into a file.
    */
-  copyTo(target: Vault, ids: readonly Uint8Array[] | null, trash: boolean, keepIds: boolean): Copied {
+  copyTo(target: Vault, ids: readonly Uint8Array[] | null, trash: boolean, keepIds: boolean, locks: Locks = {}): Copied {
     const vault = use(this)
     const other = use(target)
     // The core cannot take the same object twice, and would stop.
@@ -518,7 +634,9 @@ export class Vault extends Handle<raw.Vault> {
     const picked = nullable(ids, entryIds)
     const withTrash = boolean(trash)
     const withIds = boolean(keepIds)
-    return instanceOf(this).call(() => vault.copyTo(other, picked, withTrash, withIds))
+    const instance = instanceOf(this)
+    return withLocks(instance, locks, keys =>
+      instance.call(() => vault.copyTo(other, picked, withTrash, withIds, keys)))
   }
 
   // Devices.

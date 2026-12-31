@@ -31,6 +31,8 @@ mod client;
 mod end;
 #[path = "simulator/fresh.rs"]
 mod fresh;
+#[path = "simulator/locks.rs"]
+mod locks;
 #[path = "simulator/moves.rs"]
 mod moves;
 #[path = "simulator/oracle.rs"]
@@ -257,6 +259,7 @@ profiles! {
     clocks: CLOCKS,
     large: LARGE,
     settings: SETTINGS,
+    locks: LOCKS,
     uploads: UPLOADS,
     moves: MOVES,
     moves_and_removals: MOVES_AND_REMOVALS,

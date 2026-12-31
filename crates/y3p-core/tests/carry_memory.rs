@@ -36,7 +36,7 @@ fn code(header: &str) -> String {
 
 #[test]
 fn argon2_does_not_run_before_every_other_check() {
-    let good = code("WTNQQwABAQE");
+    let good = code("WTNQQwACAQE");
     let password = "00000-00000";
     let too_long = format!("{good}{}", "A".repeat(87_382));
     for (step, text, password, error) in [
@@ -46,10 +46,10 @@ fn argon2_does_not_run_before_every_other_check() {
         (5, &format!("{good}="), password, Error::Damaged),
         (6, &code("XTNQQ_8BAQE"), password, Error::UnknownFormat),
         (7, "y3p-pair:WTNQQwA", password, Error::Damaged),
-        (8, &code("WTNQQwACAQE"), password, Error::UnknownFormat),
+        (8, &code("WTNQQwADAQE"), password, Error::UnknownFormat),
         (9, &good[..good.len() - 2], password, Error::Damaged),
-        (10, &code("WTNQQwABAgE"), password, Error::WrongCodeKind),
-        (11, &code("WTNQQwABAQM"), password, Error::Damaged),
+        (10, &code("WTNQQwACAgE"), password, Error::WrongCodeKind),
+        (11, &code("WTNQQwACAQM"), password, Error::Damaged),
         (12, &good, "00000-0000", Error::TypingMistake),
     ] {
         let result = measure(|| read_pairing(text, password));
@@ -57,7 +57,7 @@ fn argon2_does_not_run_before_every_other_check() {
     }
     let update = measure(|| read_storage_update("y3p-store:", password, None));
     assert_eq!(update, (Some(Error::Damaged), false));
-    let update = good.replace("pair:WTNQQwABAQE", "store:WTNQQwABAgE");
+    let update = good.replace("pair:WTNQQwACAQE", "store:WTNQQwACAgE");
     let no_vault = measure(|| read_storage_update(&update, password, None));
     assert_eq!(no_vault, (Some(Error::NotFound), false));
 

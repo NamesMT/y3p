@@ -211,6 +211,7 @@ impl Vault {
 #[cfg(test)]
 mod tests {
     use super::{ChangedSince, OldSlots};
+    use crate::Locks;
     use crate::cbor::Value;
     use crate::crypto::{HashSetting, VaultKey};
     use crate::testing::{A, B, BODY, C, at, example_slots, hex, seen, up};
@@ -425,9 +426,9 @@ mod tests {
         // Compared with the vault, both say the same.
         vault.shared.entries.clear();
         let [old, copy] = [old, copy].map(|file| vault.open_copy(&file).unwrap());
-        let found = vault.compare(&old);
+        let found = vault.compare(&old, Locks::default()).unwrap();
         assert_eq!(found.len(), 1);
-        assert_eq!(vault.compare(&copy), found);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), found);
     }
 
     /// Also contents that this version refuses, because they are never looked at.
@@ -716,13 +717,15 @@ mod tests {
         // The backup has its password.
         assert_eq!(vault.changed_since(&mark), Ok(others(1)));
 
-        let (world, mut vault, id, saved) = with_password();
+        let (mut world, mut vault, id, saved) = with_password();
         let mark = vault.mark_of(&saved.file).unwrap();
         vault.trash(&world.env, id).unwrap();
         vault.erase(&world.env, id).unwrap();
         let copy = vault.open_copy(&saved.file).unwrap();
         let pick = Pick { id, fields: None };
-        vault.bring_back(&world.env, &copy, &[pick]).unwrap();
+        vault
+            .bring_back(&mut world.env, &copy, &[pick], Locks::default())
+            .unwrap();
         assert_eq!(vault.changed_since(&mark), Ok(important(&[id])));
     }
 

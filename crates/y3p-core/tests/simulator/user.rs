@@ -1,16 +1,17 @@
 //! What people do with their devices, and how a run goes.
 
+use std::collections::BTreeMap;
 use std::rc::Rc;
 
 use y3p_core::crypto::HashSetting;
 use y3p_core::test_tools::test_snapshot;
 use y3p_core::{
-    Algorithm, Approval, ClockCheck, Difference, Edit, EntryId, EntrySummary, EntryType, Error,
-    Here, HistoryField, Kit, KitKind, OtherCopy, OtpSettings, Pick, RevealedVersion, Shared, Vault,
+    Algorithm, ClockCheck, Difference, Edit, EntryId, EntrySummary, EntryType, Error, Here,
+    HistoryField, Kit, KitKind, Lock, Locks, OtherCopy, OtpSettings, Pick, RevealedVersion, Vault,
 };
 
 use crate::client::{NOW, Sync};
-use crate::oracle::Knowledge;
+use crate::locks::{Earlier, Key, is_copied_locked, is_locked};
 use crate::profiles::{Action, Profile};
 use crate::world::{At, DAY, Device, Disk, HOUR, Machine, Random, Tab, World, tag};
 
@@ -115,26 +116,28 @@ impl World {
             }
             Action::ChooseVersion => {
                 let (id, field, version) = self.pick_version(at)?;
-                let what = format!("picks {} in {}", *version.value, self.entry_name(id));
-                self.change(at, what, |vault, env| {
-                    vault.choose_version(env, id, field, version.stamp)
-                });
+                self.choose(at, id, field, version.stamp);
             }
             Action::BringBack => {
                 let copies = self.backups.iter().chain(&self.old_vaults);
-                let copies: Vec<_> = copies.cloned().collect();
-                let file = self.random.pick(&copies)?;
-                self.bring_back(at, &file);
+                let copies = copies.map(|file| self.earlier(file));
+                let ours = self.devices[at.device].copies.iter().cloned();
+                let copies: Vec<_> = copies.chain(ours).collect();
+                let copy = self.random.pick(&copies)?;
+                self.bring_back_some(at, &copy, Self::pick_some);
             }
             Action::Rename => self.rename(at),
             Action::NewKit => self.new_kit(at),
             Action::NewPassword => {
                 let password = format!("password {}", self.oracle.edits.len());
                 let setting = HashSetting::LowMemory;
+                let approval = self.approve(at, false);
                 self.change(at, "has a new master password".to_owned(), |vault, env| {
-                    vault.change_password(env, Approval::for_tests(vault), &password, setting)
+                    vault.change_password(env, approval, &password, setting)
                 });
+                self.oracle.count("new master password");
                 self.oracle.passwords.push(password);
+                self.rewrite_copies(at);
             }
             Action::Sync | Action::Upload => {
                 let how = Sync {
@@ -145,6 +148,23 @@ impl World {
             }
             Action::ManyUploads => return self.upload_often(at),
             Action::Save => {}
+            Action::LockEntry => {
+                let id = self.pick(at, false)?;
+                self.lock_entry(at, id);
+            }
+            Action::UnlockEntry => {
+                let id = self.pick(at, false)?;
+                self.unlock_entry(at, id);
+            }
+            Action::Forge => {
+                let id = self.pick(at, false)?;
+                // Only what is saved.
+                if self.vault(at).needs_saving() {
+                    return Some(());
+                }
+                self.forge_something(at, id)?;
+            }
+            Action::KeepCopy => return self.keep_copy(at),
             Action::Close => {
                 self.say(at.device, format!("closes tab {}", at.tab + 1));
                 self.close(at);
@@ -302,11 +322,22 @@ impl World {
         what: String,
         change: impl FnOnce(&mut Vault, &mut Machine) -> Result<T, Error>,
     ) -> T {
+        self.change_with(at, what, &Key::None, change)
+    }
+
+    /// The same with a key for the extra lock.
+    pub fn change_with<T>(
+        &mut self,
+        at: At,
+        what: String,
+        key: &Key,
+        change: impl FnOnce(&mut Vault, &mut Machine) -> Result<T, Error>,
+    ) -> T {
         let mut env = self.machine(at.device);
-        let before = test_snapshot(self.vault(at));
+        let (raw_before, before) = self.look(at);
         let result = change(self.vault(at), &mut env);
         let result = result.unwrap_or_else(|error| panic!("{what}: {error:?}"));
-        let after = test_snapshot(self.vault(at));
+        let (raw_after, after) = self.look(at);
         let (device, now) = (self.vault(at).device(), self.now(at.device));
         let Tab {
             knows, storage_ms, ..
@@ -316,6 +347,11 @@ impl World {
             .changed(knows, device, &before, &after, (now, *storage_ms));
         self.say(at.device, format!("tab {} {what}", at.tab + 1));
         self.must(changed);
+        let edited = self.oracle.edited(&raw_before.0, &raw_after.0, key);
+        self.must(edited);
+        let list = self.vault(at).list();
+        let shown = self.oracle.shows_locks(&raw_after.0, &list);
+        self.must(shown);
         result
     }
 
@@ -341,11 +377,22 @@ impl World {
         let mut all = vec![];
         for (field, _, only) in FIELDS {
             if only.is_none_or(|only| only == kind) {
-                let versions = self.vault(at).reveal(id, field).unwrap();
+                let versions = self.reveal(at, id, field);
                 all.extend(versions.into_iter().map(|version| (id, field, version)));
             }
         }
         self.random.pick(&all)
+    }
+
+    /// The versions of a secret, with the key if one of them is sealed.
+    pub fn reveal(&mut self, at: At, id: EntryId, field: HistoryField) -> Vec<RevealedVersion> {
+        self.look_without_key(at, id);
+        let versions = self.vault(at).reveal(id, field).unwrap();
+        if versions.iter().any(|version| version.locked) {
+            let key = self.lock_key(at).entry(id);
+            return self.vault(at).reveal_locked(&key, field).unwrap();
+        }
+        versions
     }
 
     fn kind(&mut self, at: At, id: EntryId) -> u64 {
@@ -431,12 +478,7 @@ impl World {
     pub fn write_edit(&mut self, at: At, id: EntryId, edit: Edit) {
         let number = self.oracle.edits.len();
         let what = format!("writes {edit:?} of {}: edit {number}", self.entry_name(id));
-        self.change(at, what, |vault, env| vault.edit(env, id, vec![edit]));
-    }
-
-    /// Compares the vault with another copy of it, and brings some of the differences back.
-    fn bring_back(&mut self, at: At, file: &[u8]) {
-        self.bring_back_some(at, file, Self::pick_some);
+        self.edit_with_key(at, id, what, edit);
     }
 
     pub fn pick_some(random: &mut Random, difference: &Difference) -> Option<Pick> {
@@ -461,32 +503,44 @@ impl World {
         })
     }
 
-    pub fn bring_all_back(&mut self, at: At, file: &[u8]) {
-        self.bring_back_some(at, file, Self::pick_all);
+    pub fn bring_all_back(&mut self, at: At, file: &Rc<[u8]>) {
+        let copy = self.earlier(file);
+        self.bring_back_some(at, &copy, Self::pick_all);
     }
 
-    fn bring_back_some(
+    /// Compares the vault with another copy of it, and brings some of the differences back.
+    pub fn bring_back_some(
         &mut self,
         at: At,
-        file: &[u8],
+        from: &Earlier,
         pick: impl Fn(&mut Random, &Difference) -> Option<Pick>,
     ) {
-        let copy = self.vault(at).open_copy(file).unwrap();
-        let file = self.oracle.file(file);
-        let (there, knows) = (Rc::clone(&file.shared), file.knows.clone());
-        self.bring_back_from(at, (&copy, &there, Some(&knows)), pick);
+        let copy = self.vault(at).open_copy(&from.file).unwrap();
+        let lock = self.lock_key(at);
+        self.bring_back_from(at, (&copy, from, &lock), pick);
     }
 
-    /// The same with an open copy, what is in it, and what its vault had seen. Nobody has seen
-    /// anything of a vault with another id.
+    /// The same with an open copy, and the lock key of its vault.
     pub fn bring_back_from(
         &mut self,
         at: At,
-        (copy, there, knows): (&OtherCopy, &Shared, Option<&Knowledge>),
+        (copy, from, there_key): (&OtherCopy, &Earlier, &Lock),
         pick: impl Fn(&mut Random, &Difference) -> Option<Pick>,
     ) {
-        let found = self.vault(at).compare(copy);
-        let here = test_snapshot(self.vault(at)).0;
+        let here_key = self.lock_key(at);
+        let locks = Locks {
+            here: Some(&here_key),
+            there: Some(there_key),
+        };
+        let (raw, here) = self.look(at);
+        let (raw, here, there) = (raw.0, here.0, &*from.shared);
+        let needs_locks = Self::needs_locks(&raw, &from.raw);
+        if needs_locks {
+            self.refused(at, Error::Locked, |vault, _| {
+                vault.compare(copy, Locks::default())
+            });
+        }
+        let found = self.vault(at).compare(copy, locks).unwrap();
         let result = self.oracle.compared(&here, there, &found);
         self.must(result);
 
@@ -502,11 +556,37 @@ impl World {
         let picks: Vec<_> = picked.iter().map(|(pick, _)| pick.clone()).collect();
         let first = self.oracle.edits.len();
         let what = format!("brings back {picks:?}: edits from {first}");
-        self.change(at, what, |vault, env| vault.bring_back(env, copy, &picks));
-        let after = test_snapshot(self.vault(at)).0;
+        // Without the keys nothing comes into a locked entry, or out of one.
+        let mut ids = picks.iter().map(|pick| &pick.id);
+        let is_any_locked = ids.any(|id| {
+            let entries = [&raw, &*from.raw].map(|vault| vault.entries.get(id));
+            entries.into_iter().flatten().any(is_locked)
+        });
+        if needs_locks || is_any_locked {
+            self.refused(at, Error::Locked, |vault, env| {
+                vault.bring_back(env, copy, &picks, Locks::default())
+            });
+        }
+        let theirs = picks
+            .iter()
+            .map(|pick| (pick.id, from.raw.entries[&pick.id].clone()));
+        let theirs: BTreeMap<_, _> = theirs.collect();
+        for (id, theirs) in &theirs {
+            let was_locked = raw.entries.get(id).is_some_and(is_locked);
+            match (was_locked, is_copied_locked(theirs)) {
+                (true, _) => self.oracle.count("value brought back into a locked entry"),
+                (false, true) => self.oracle.count("entry locked by bringing it back"),
+                (false, false) => {}
+            }
+        }
+        self.change_with(at, what, &Key::BringBack(theirs), |vault, env| {
+            vault.bring_back(env, copy, &picks, locks)
+        });
+        let after = self.look(at).1.0;
+        let there = (there, from.knows.as_ref());
         let result = self
             .oracle
-            .brought_back((there, knows), first, (&here, &after), &picked);
+            .brought_back(there, first, (&here, &after), &picked);
         self.must(result);
     }
 
@@ -538,9 +618,9 @@ impl World {
             KitKind::Strict
         };
         let what = format!("makes a kit: {kind:?}");
-        let kit = self.change(at, what, |vault, env| {
-            vault.new_kit(env, Approval::for_tests(vault), kind)
-        });
+        // A strict kit needs the master password.
+        let approval = self.approve(at, kind == KitKind::Strict);
+        let kit = self.change(at, what, |vault, env| vault.new_kit(env, approval, kind));
         let code = match kit.kit {
             Kit::Normal(code) => Some(*code.as_bytes()),
             Kit::Strict(_) => None,
@@ -548,6 +628,7 @@ impl World {
         let (_, slots, _) = test_snapshot(self.vault(at));
         let slot = slots.recovery().unwrap().contents.clone();
         self.oracle.kits.push((slot, kit.id.to_string(), code));
+        self.rewrite_copies(at);
     }
 
     fn upload_often(&mut self, at: At) -> Option<()> {
@@ -591,6 +672,7 @@ impl World {
     /// Another computer with the same disk.
     pub fn copy(&mut self, device: usize) -> Option<At> {
         let disk = self.devices[device].disk.clone()?;
+        let copies = self.devices[device].copies.clone();
         let Device {
             clock,
             epoch,
@@ -604,6 +686,7 @@ impl World {
         let new = self.add_device(name);
         let copy = self.device(new);
         (copy.disk, copy.clock) = (Some(disk), clock);
+        copy.copies = copies;
         (copy.epoch, copy.notice_due) = (epoch, notice_due);
         Some(new)
     }

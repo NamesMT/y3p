@@ -15,6 +15,7 @@ use y3p_core::{
 };
 
 use crate::client::View;
+use crate::locks::{Keys, LOCKED, Seal};
 use crate::user::FIELDS;
 use crate::world::{DAY, Disk, tag};
 
@@ -35,6 +36,8 @@ pub struct Knowledge {
     stamps: BTreeSet<(usize, Stamp)>,
     /// The numbers of what put entries in the trash, erased them or cleared versions.
     pub removals: BTreeSet<usize>,
+    /// Every version that came into it sealed, also what is gone since.
+    pub seals: BTreeSet<Seal>,
     /// All files whose contents are in it.
     pub files: BTreeSet<Tag>,
     /// Those of them that its notes have to remember.
@@ -55,6 +58,11 @@ pub enum Spot {
 }
 
 impl File {
+    /// What is in it, with its locks.
+    pub fn raw(&self) -> Rc<Shared> {
+        Rc::clone(&self.raw)
+    }
+
     pub fn digest(&self) -> [u8; 32] {
         self.digest
     }
@@ -128,7 +136,9 @@ pub struct File {
     /// The saved file that it replaces.
     before: Option<Tag>,
     pub notes: Notes,
+    /// With every sealed value open.
     pub shared: Rc<Shared>,
+    raw: Rc<Shared>,
     digest: [u8; 32],
     pub was_stored: bool,
     /// What was in storage when the client looked, before it uploaded this file.
@@ -161,6 +171,12 @@ pub struct Merged<'a> {
 }
 
 pub struct Oracle {
+    /// Opens what is sealed in this vault.
+    pub keys: Rc<Keys>,
+    /// Every version that was ever sealed on some device.
+    pub seals: BTreeSet<Seal>,
+    /// Edits that somebody with the vault key wrote by hand, against all rules.
+    pub forged: BTreeSet<usize>,
     pub edits: Vec<Edit>,
     pub removals: Vec<Removal>,
     pub renames: Vec<Rename>,
@@ -316,6 +332,8 @@ fn values_now(entry: &Entry) -> BTreeMap<(u64, Option<ItemKey>), Value> {
     let mut now: BTreeMap<_, _> = values
         .map(|(field, _, key, value)| ((field, key), value))
         .collect();
+    // The lock is no value that people compare.
+    now.retain(|(field, _), _| *field != LOCKED);
     now.retain(|_, value| *value != Value::Null && *value != Value::Text(String::new()));
     now
 }
@@ -419,10 +437,13 @@ fn check(is_right: bool, problem: impl FnOnce() -> String) -> Result<(), String>
 
 impl Oracle {
     /// The first saved vault is there already.
-    pub fn new(saved: &Saved, place: DeviceId) -> Self {
+    pub fn new(saved: &Saved, place: DeviceId, keys: Keys) -> Self {
         let file = tag(&saved.file);
         let header = read_header(&saved.file).unwrap();
         let mut oracle = Self {
+            keys: Rc::new(keys),
+            seals: BTreeSet::new(),
+            forged: BTreeSet::new(),
             edits: vec![],
             removals: vec![],
             renames: vec![],
@@ -455,6 +476,7 @@ impl Oracle {
                 before: None,
                 notes: Notes::default(),
                 shared: Rc::default(),
+                raw: Rc::default(),
                 digest: [0; 32],
                 was_stored: false,
                 looked_at: BTreeSet::new(),
@@ -1062,6 +1084,7 @@ impl Oracle {
         let file = tag(&saved.file);
         let header = read_header(&saved.file).unwrap();
         knows.files.insert(file);
+        self.note_seals(knows, &snapshot.0);
         self.files.insert(
             file,
             File {
@@ -1070,7 +1093,8 @@ impl Oracle {
                 knows: knows.clone(),
                 before: before.map(|before| tag(&before.file)),
                 notes: snapshot.2.clone(),
-                shared: Rc::new(snapshot.0.clone()),
+                shared: Rc::new(self.keys.open_all(&snapshot.0)),
+                raw: Rc::new(snapshot.0.clone()),
                 digest: content_digest(&snapshot.0, &snapshot.1).unwrap(),
                 was_stored: false,
                 looked_at: BTreeSet::new(),
@@ -1095,6 +1119,7 @@ impl Oracle {
         let file = &self.files[&tag(&new.saved.file)];
         self.kept.edits.extend(&file.knows.edits);
         self.kept.removals.extend(&file.knows.removals);
+        self.kept.seals.extend(&file.knows.seals);
         let Some(old) = old.filter(|old| old.saved.file != new.saved.file) else {
             return Ok(());
         };
@@ -1647,7 +1672,17 @@ impl Oracle {
         Ok(kept)
     }
 
-    /// The vault has merged those files that its notes know now, and its own.
+    /// Those files that the notes of the vault know now, and its own.
+    pub fn merged_files(&self, own: Option<DeviceId>, view: &View, after: &Snapshot) -> Vec<Tag> {
+        let files = view.files.iter().map(|(device, file)| (*device, tag(file)));
+        let files = files.filter(|(device, file)| {
+            self.files.contains_key(file)
+                && (is_in_notes(&after.2, *device, *file) || own == Some(*device))
+        });
+        files.map(|(_, file)| file).collect()
+    }
+
+    /// The vault has merged these files.
     fn merges(
         &mut self,
         knows: &mut Knowledge,
@@ -1656,17 +1691,13 @@ impl Oracle {
         view: &View,
         after: &Snapshot,
     ) {
-        for (device, bytes) in &view.files {
-            let number = tag(bytes);
-            let Some(file) = self.files.get(&number) else {
-                continue;
-            };
-            if !is_in_notes(&after.2, *device, number) && own != Some(*device) {
-                continue;
-            }
+        for number in self.merged_files(own, view, after) {
+            let file = &self.files[&number];
+            let device = &file.place;
             knows.edits.extend(&file.knows.edits);
             knows.stamps.extend(&file.knows.stamps);
             knows.removals.extend(&file.knows.removals);
+            knows.seals.extend(&file.knows.seals);
             // A file of a removed device can be known only through others.
             let is_removed = mark(&after.0, *device).is_some();
             if !knows.files.contains(&number) && !is_removed {

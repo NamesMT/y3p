@@ -2,7 +2,7 @@
 
 import type { CborMap, Value } from '../src/cbor.ts'
 import { readFileSync } from 'node:fs'
-import { hex, unhex } from '../src/bytes.ts'
+import { FORMAT_VERSION, hex, unhex } from '../src/bytes.ts'
 
 export type Json = string | number | boolean | null | Json[] | { [key: string]: Json }
 export type Fields = Record<string, any>
@@ -17,7 +17,7 @@ export const vectorsFolder = new URL('../../../vectors/', import.meta.url)
 
 export function readCases(area: string): Case[] {
   const { format, cases, ...rest } = JSON.parse(readFileSync(new URL(`${area}.json`, vectorsFolder), 'utf8'))
-  if (format !== '0001' || Object.keys(rest).length > 0)
+  if (format !== FORMAT_VERSION.toString(16).padStart(4, '0') || Object.keys(rest).length > 0)
     throw new Error(`${area}.json has another form`)
   return cases
 }

@@ -169,7 +169,7 @@ pub fn file() -> Cases {
             );
             stated_hex(FORMAT, "info", &file.info());
             stated_hex(FORMAT, "body key", &file.key());
-            stated_hex(FORMAT, "encrypted, start", &whole[464..496]);
+            stated_hex(FORMAT, "encrypted, start", &whole[528..560]);
             stated_hex(FORMAT, "tag", &whole[whole.len() - 16..]);
             stated(FORMAT, "| File length |", &format!("{} bytes", whole.len()));
             stated_hex(FORMAT, "| Fingerprint | `", &Sha256::digest(&whole));
@@ -188,7 +188,7 @@ pub fn file() -> Cases {
         "".into(),
     );
     let slots = [
-        &example_slots()[..190],
+        &example_slots()[..222],
         &no_recovery(TICK),
         &slot(9, 1, 5, [7; 8], b"later"),
     ];
@@ -244,7 +244,7 @@ pub fn file() -> Cases {
             "58".into(),
             UnknownFormat,
         ),
-        ("step 2 before 4", changed(0, "583350560001"), UnknownFormat),
+        ("step 2 before 4", changed(0, "583350560002"), UnknownFormat),
         ("step 3: empty", "".into(), Damaged),
         ("step 3: 1 byte", "59".into(), Damaged),
         ("step 3: 5 bytes", "59335056ff".into(), Damaged),
@@ -255,14 +255,14 @@ pub fn file() -> Cases {
         ),
         (
             "step 4: another version before it",
-            "593350560002".into(),
+            "593350560003".into(),
             UnknownFormat,
         ),
-        ("step 4 before 6", changed(4, "000202"), UnknownFormat),
-        ("step 5: 6 bytes", "593350560001".into(), Damaged),
+        ("step 4 before 6", changed(4, "000302"), UnknownFormat),
+        ("step 5: 6 bytes", "593350560002".into(), Damaged),
         (
             "step 6 before 7: 7 bytes of type 2",
-            "59335056000102".into(),
+            "59335056000202".into(),
             NeedsNewerVersion,
         ),
         ("step 6: type 0", changed(6, "00"), NeedsNewerVersion),
@@ -293,7 +293,7 @@ pub fn file() -> Cases {
             changed(97, "00040000"),
             Damaged,
         ),
-        ("step 9: no body", part(0, 464), Damaged),
+        ("step 9: no body", part(0, 528), Damaged),
         ("step 9: a body of only a tag", part(0, 480), Damaged),
         ("step 9: 1 byte short", part(0, all - 1), Damaged),
         ("step 9: 1 byte long", json!([part(0, all), "00"]), Damaged),
@@ -309,7 +309,7 @@ pub fn file() -> Cases {
         ("step 13: other device id", changed(23, "a2"), Damaged),
         (
             "step 13: forged date of the recovery slot",
-            changed(308, "7f"),
+            changed(340, "7f"),
             Damaged,
         ),
         (
@@ -319,7 +319,7 @@ pub fn file() -> Cases {
         ),
         (
             "step 13: first byte of the body",
-            changed(464, "44"),
+            changed(528, "44"),
             Damaged,
         ),
         (
@@ -331,18 +331,18 @@ pub fn file() -> Cases {
             "step 13: without its recovery slot contents",
             json!([
                 part(0, 97),
-                "000000e3",
-                part(101, 324),
+                "00000103",
+                part(101, 356),
                 "00000000",
-                part(464, all),
+                part(528, all),
             ]),
             Damaged,
         ),
         (
             "step 13: header of this file, body of another",
             json!([
-                part(0, 464),
-                { "file_of": TWO_BLOCKS, "start": 464, "end": two_blocks.len() },
+                part(0, 528),
+                { "file_of": TWO_BLOCKS, "start": 528, "end": two_blocks.len() },
             ]),
             Damaged,
         ),
@@ -449,13 +449,13 @@ pub fn file() -> Cases {
         ),
         (
             "over 4 MiB, step 6: type 2",
-            "59335056000102".into(),
+            "59335056000202".into(),
             large,
             NeedsNewerVersion,
         ),
         (
             "over 16 MiB, step 6: type 2",
-            "59335056000102".into(),
+            "59335056000202".into(),
             16 * MIB + 1,
             NeedsNewerVersion,
         ),

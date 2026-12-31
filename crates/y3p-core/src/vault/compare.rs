@@ -1,6 +1,7 @@
 //! Comparing the vault with another copy of it, and bringing values back from there
 //! (section 12 of merging).
 
+use crate::lock::VaultHash;
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 
@@ -11,13 +12,12 @@ use super::rounds::vault_length;
 use super::{Credential, VAULT_NAME, Vault, name_in};
 use crate::body::{READER_VERSION, has_unknown_outside_entries};
 use crate::cbor::{Value, compare};
-use crate::crypto::{VaultKey, clear_stack_after};
 use crate::edit::{ACCOUNT, ICON, ICON_HUE, NAME, TOKEN_EXPIRY, WEBSITES, Write, fits, is_known};
 use crate::field::REPLACED_VERSIONS;
 use crate::limits::MAX_LOCAL_FILE_BYTES;
 use crate::{
     Entry, EntryId, EntrySummary, Env, Error, Field, History, HistoryField, ItemKey, NextStamp,
-    RevealedVersion, Seen, Shared, Stamp, VaultId, Version, fingerprint, read_header,
+    RevealedVersion, Seen, Shared, Stamp, Version, read_header,
 };
 
 /// How many versions of a history come with an entry that is not here.
@@ -28,9 +28,7 @@ const MOST_VERSIONS: usize = 11;
 /// other keys ([`Vault::as_copy`]), or any backup ([`OtherCopy::open`]). Dropping it wipes it.
 #[derive(Debug)]
 pub struct OtherCopy {
-    pub(super) vault: VaultId,
-    /// Anybody can write the id of another vault into a file, but not with its key.
-    key_hash: [u8; 32],
+    pub(super) vault: VaultHash,
     pub(super) shared: Shared,
     latest_date: u64,
     pub(super) needs_newer_version: bool,
@@ -120,15 +118,29 @@ impl OtherCopy {
         open_one(file, None, credential).map(Self::from_opened)
     }
 
+    /// The lock key of a file of any vault, for its locked entries. `WrongCredential` for the vault
+    /// key: only the master password or the kit gives it. The other errors are those of
+    /// [`OtherCopy::open`].
+    pub fn open_lock(file: &[u8], credential: Credential<'_>) -> Result<crate::Lock, Error> {
+        let opened = open_one(file, None, credential)?;
+        Ok(crate::Lock {
+            vault: VaultHash::of(opened.header.vault, &opened.key),
+            key: opened.lock.ok_or(Error::WrongCredential)?,
+        })
+    }
+
     fn from_opened(opened: Opened) -> Self {
-        let vault = opened.header.vault;
         Self {
-            vault,
-            key_hash: hash_of(&opened.key),
+            vault: VaultHash::of(opened.header.vault, &opened.key),
             shared: opened.shared,
             latest_date: opened.notes.latest_date,
             needs_newer_version: opened.header.min_reader > READER_VERSION,
         }
+    }
+
+    /// The same copy with other contents: its sealed values, open.
+    pub(super) fn with(&self, shared: Shared) -> Self {
+        Self { shared, ..*self }
     }
 
     /// The name of its vault. Empty if there is none.
@@ -183,38 +195,23 @@ impl Vault {
     /// vault with the same ids ([`Vault::copy_to`]).
     pub fn as_copy(&self) -> OtherCopy {
         OtherCopy {
-            vault: self.id,
-            key_hash: hash_of(&self.key),
+            vault: self.hash(),
             shared: self.shared.clone(),
             latest_date: self.notes.latest_date,
             needs_newer_version: self.read_only,
         }
     }
 
-    /// The entries of the copy that are not the same here, by ascending id. Compares
-    /// values, never stamps. An entry that is in the trash there is only listed if it is not
-    /// here at all, or if a secret of it has a value that is in no version here.
-    ///
-    /// Not listed: entries that only this vault has, a name or secret that is empty in the copy,
-    /// and versions that somebody had replaced there. [`OtherCopy::reveal`] shows those.
-    pub fn compare(&self, copy: &OtherCopy) -> Vec<Difference> {
+    /// `ours` is what this vault holds, perhaps with every sealed value open.
+    pub(super) fn differences(&self, ours: &Shared, copy: &OtherCopy) -> Vec<Difference> {
         let entries = copy.shared.entries.keys();
         entries
-            .filter_map(|id| self.difference(copy, *id))
+            .filter_map(|id| difference(ours, copy, *id))
             .collect()
     }
 
-    /// Writes the picked values as new edits, all of them or none. Takes nothing else from the copy.
-    ///
-    /// The picks are compared with the vault as it is now: what does not differ any more gives
-    /// `NotFound`. `NotAllowedForType` if [`Difference::can_take`] is `false`. No pick, an empty
-    /// one, or the same twice: `InvalidValue`. `TooLarge` if no file could hold the result, or if
-    /// more than 10 versions of one secret of an entry here would be written.
-    ///
-    /// So the value that was in use here stays as an earlier version if the field has a history.
-    /// A name, account, icon, expiry or website has none: the client shows both before it calls
-    /// this.
-    pub fn bring_back(
+    /// The rest of [`Vault::bring_back`], once every sealed value is open. It writes plain values.
+    pub(super) fn bring_back_opened(
         &mut self,
         env: &dyn Env,
         copy: &OtherCopy,
@@ -222,9 +219,8 @@ impl Vault {
     ) -> Result<(), Error> {
         self.check_writable()?;
         let found = picks.iter().map(|pick| {
-            let found = self
-                .difference(copy, pick.id)
-                .zip(copy.shared.entries.get(&pick.id));
+            let found =
+                difference(&self.shared, copy, pick.id).zip(copy.shared.entries.get(&pick.id));
             found.ok_or(Error::NotFound)
         });
         let found: Vec<_> = found.collect::<Result<_, _>>()?;
@@ -254,7 +250,7 @@ impl Vault {
 
         let mut ticks = self.ticks(env.now_ms());
         // The stamps of another vault mean nothing here, and its ticks can be used up.
-        let is_same_vault = copy.vault == self.id && copy.key_hash == hash_of(&self.key);
+        let is_same_vault = copy.vault == self.hash();
         if is_same_vault {
             // Otherwise the edits of the device that made the copy could win over later ones here.
             ticks.last = ticks.last.max(copy.shared.greatest_tick());
@@ -279,43 +275,6 @@ impl Vault {
         self.replace_entries(changed, MAX_LOCAL_FILE_BYTES)?;
         self.changed(&ticks);
         Ok(())
-    }
-
-    fn difference(&self, copy: &OtherCopy, id: EntryId) -> Option<Difference> {
-        let there = copy.shared.entries.get(&id)?;
-        let here = self.shared.entries.get(&id);
-        let can_take = !copy.needs_newer_version
-            && there.is_understood()
-            && here.is_none_or(|here| here.kind == there.kind && !here.has_unknown_fields());
-
-        let mut fields = vec![];
-        let here = match here {
-            Some(here) => {
-                fields = different_fields(there, here);
-                if there.in_trash() {
-                    keep_lost_secrets(&mut fields);
-                }
-                let is_listed = !fields.is_empty()
-                    || !there.in_trash() && (here.in_trash() || differs_in_unknown(there, here));
-                if !is_listed {
-                    return None;
-                }
-                if here.in_trash() {
-                    Here::InTrash
-                } else {
-                    Here::Live
-                }
-            }
-            None if self.shared.erased.contains_key(&id) => Here::Erased,
-            None => Here::Missing,
-        };
-        Some(Difference {
-            id,
-            there: there.summary(id),
-            here,
-            fields,
-            can_take,
-        })
     }
 
     /// Puts these entries in place of what is there. `TooLarge` if the file of the vault would
@@ -345,8 +304,43 @@ impl Vault {
     }
 }
 
-fn hash_of(key: &VaultKey) -> [u8; 32] {
-    clear_stack_after(|| fingerprint(key.as_bytes()))
+fn difference(ours: &Shared, copy: &OtherCopy, id: EntryId) -> Option<Difference> {
+    let there = copy.shared.entries.get(&id)?;
+    let here = ours.entries.get(&id);
+    let can_take = !copy.needs_newer_version
+        && there.is_understood()
+        // Opened before, so this is one that does not open.
+        && !there.has_sealed()
+        && here.is_none_or(|here| here.kind == there.kind && !here.has_unknown_fields() && !here.has_sealed());
+
+    let mut fields = vec![];
+    let here = match here {
+        Some(here) => {
+            fields = different_fields(there, here);
+            if there.in_trash() {
+                keep_lost_secrets(&mut fields);
+            }
+            let is_listed = !fields.is_empty()
+                || !there.in_trash() && (here.in_trash() || differs_in_unknown(there, here));
+            if !is_listed {
+                return None;
+            }
+            if here.in_trash() {
+                Here::InTrash
+            } else {
+                Here::Live
+            }
+        }
+        None if ours.erased.contains_key(&id) => Here::Erased,
+        None => Here::Missing,
+    };
+    Some(Difference {
+        id,
+        there: there.summary(id),
+        here,
+        fields,
+        can_take,
+    })
 }
 
 pub(super) fn empty_entry(kind: u64) -> Entry {
@@ -698,6 +692,7 @@ mod tests {
     use std::collections::BTreeMap;
 
     use super::{Difference, DifferentField, FieldName, Here, OtherCopy, Pick};
+    use crate::Locks;
     use crate::cbor::Value;
     use crate::crypto::{HashSetting, VaultKey};
     use crate::limits::{MAX_NAME_BYTES, MAX_TICK};
@@ -796,23 +791,25 @@ mod tests {
 
     /// The only difference.
     fn one(vault: &Vault, copy: &OtherCopy) -> Difference {
-        let mut found = vault.compare(copy);
+        let mut found = vault.compare(copy, Locks::default()).unwrap();
         assert_eq!(found.len(), 1, "{found:?}");
         found.remove(0)
     }
 
     fn bring_all(vault: &mut Vault, copy: &OtherCopy) {
-        let found = vault.compare(copy).into_iter();
+        let found = vault.compare(copy, Locks::default()).unwrap().into_iter();
         let picks: Vec<_> = found
             .filter(|found| found.can_take)
             .map(|found| all(found.id))
             .collect();
-        vault.bring_back(&Machine::at(NOW), copy, &picks).unwrap()
+        vault
+            .bring_back(&mut Machine::at(NOW), copy, &picks, Locks::default())
+            .unwrap()
     }
 
     fn refused(vault: &mut Vault, copy: &OtherCopy, picks: &[Pick]) -> Error {
         let before = snapshot(vault);
-        let error = vault.bring_back(&Machine::at(NOW), copy, picks);
+        let error = vault.bring_back(&mut Machine::at(NOW), copy, picks, Locks::default());
         assert_eq!(snapshot(vault), before, "{error:?}");
         error.unwrap_err()
     }
@@ -829,6 +826,24 @@ mod tests {
     }
 
     // Opening.
+
+    #[test]
+    fn a_file_gives_its_lock_only_for_a_password_or_kit() {
+        let file = crate::vault::testing::example_saved().file;
+        let key = key();
+        let by_key = OtherCopy::open_lock(&file, crate::Credential::Key(&key));
+        assert_eq!(by_key.err(), Some(crate::Error::WrongCredential));
+        let secret = crate::vault::testing::secret();
+        let credential = crate::Credential::Password {
+            password: crate::vault::testing::PASSWORD,
+            secret: &secret,
+        };
+        let lock = OtherCopy::open_lock(&file, credential).unwrap();
+        assert_eq!(
+            lock.key.as_bytes(),
+            crate::test_tools::lock_key().as_bytes()
+        );
+    }
 
     #[test]
     fn backup_from_before_a_new_password_and_kit_opens() {
@@ -908,13 +923,13 @@ mod tests {
                 ],
             ),
         );
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         // What only this vault has is not listed.
         vault
             .shared
             .entries
             .insert(EntryId([1; 16]), entry_of(2, &[]));
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         assert_eq!(refused(&mut vault, &copy, &[all(E)]), Error::NotFound);
     }
 
@@ -956,7 +971,7 @@ mod tests {
         assert_eq!(found.fields, expected);
 
         bring_all(&mut vault, &copy);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         let list = vault.list();
         let brought = &list[0];
         assert_eq!((brought.name.as_str(), brought.icon_hue), ("Post", Some(0)));
@@ -982,7 +997,7 @@ mod tests {
             assert_eq!(found.fields.len(), 1);
             assert_eq!(found.fields[0].field, name);
             bring_all(&mut vault, &copy);
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         }
     }
 
@@ -993,7 +1008,10 @@ mod tests {
         let id = entry();
         let same = b"12345678901234567890";
         other.edit(env, id, vec![otp(same, 6)]).unwrap();
-        assert_eq!(vault.compare(&copy(&mut other)), []);
+        assert_eq!(
+            vault.compare(&copy(&mut other), Locks::default()).unwrap(),
+            []
+        );
         other.edit(env, id, vec![otp(same, 8)]).unwrap();
         let copy = copy(&mut other);
         assert_eq!(one(&vault, &copy).fields.len(), 1);
@@ -1012,10 +1030,13 @@ mod tests {
 
         world.env.now += 1000;
         let pick = some(id, &[&found.fields[0]]);
-        assert_eq!(vault.bring_back(&world.env, &copy, &[pick]), Ok(()));
+        assert_eq!(
+            vault.bring_back(&mut world.env, &copy, &[pick], Locks::default()),
+            Ok(())
+        );
         let shown = ["start", "new", "start"].map(|value| (value.to_owned(), false));
         assert_eq!(versions(&vault, id, PASSWORD), shown);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         assert!(vault.needs_saving());
     }
 
@@ -1045,7 +1066,7 @@ mod tests {
         bring_all(&mut vault, &copy);
         assert_eq!(vault.list()[0].account, None);
         assert_eq!(*vault.list()[0].name, "Mail");
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
     }
 
     #[test]
@@ -1072,12 +1093,14 @@ mod tests {
 
         // One alone, and then the others: the one that the copy does not have goes.
         let pick = some(id, &[&found.fields[2]]);
-        vault.bring_back(env, &copy, &[pick]).unwrap();
+        vault
+            .bring_back(env, &copy, &[pick], Locks::default())
+            .unwrap();
         assert_eq!(one(&vault, &copy).fields, named[..2]);
         assert_eq!(vault.list()[0].websites.len(), 3);
         bring_all(&mut vault, &copy);
         assert_eq!(vault.list()[0].websites, other.list()[0].websites);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
     }
 
     // What is here of an entry.
@@ -1085,10 +1108,10 @@ mod tests {
     /// In the copy, the entry is live.
     #[test]
     fn entry_is_found_where_it_is_here() {
-        let env = &Machine::at(NOW + 1000);
+        let env = &mut Machine::at(NOW + 1000);
         let (_, mut vault, id, saved) = with_password();
         let copy = vault.open_copy(&saved.file).unwrap();
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
 
         // Also without another value.
         vault.trash(env, id).unwrap();
@@ -1098,8 +1121,11 @@ mod tests {
         let picks = [all(id), some(id, &[])];
         for pick in picks {
             let mut vault = open(env, &vault.save(&mut Machine::at(NOW)).unwrap()).unwrap();
-            assert_eq!(vault.bring_back(env, &copy, &[pick]), Ok(()));
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(
+                vault.bring_back(env, &copy, &[pick], Locks::default()),
+                Ok(())
+            );
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
             assert_eq!(vault.list()[1].in_trash, None);
         }
 
@@ -1107,9 +1133,11 @@ mod tests {
         let found = one(&vault, &copy);
         assert_eq!((found.id, found.here), (id, Here::Erased));
         assert_eq!((&found.fields[..], found.can_take), (&[][..], true));
-        vault.bring_back(env, &copy, &[all(id)]).unwrap();
+        vault
+            .bring_back(env, &copy, &[all(id)], Locks::default())
+            .unwrap();
         assert_eq!(passwords(&vault, id), ["start"]);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         assert_saves(&mut vault);
 
         // And again.
@@ -1154,7 +1182,7 @@ mod tests {
                 brought.included,
                 seen(&[at(vault.device, vault.notes.last_tick)])
             );
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
             assert_saves(&mut vault);
         }
     }
@@ -1172,7 +1200,7 @@ mod tests {
         ];
         for here in [here.clone(), trashed(here)] {
             let (mut vault, copy) = versus(here, trashed(entry_of(2, &there)));
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
             vault.shared.entries.clear();
             assert_eq!(one(&vault, &copy).here, Here::Missing);
             assert!(one(&vault, &copy).there.in_trash.is_some());
@@ -1218,7 +1246,7 @@ mod tests {
             let shown = ["changed", "start"].map(|value| (value.to_owned(), false));
             assert_eq!(versions(&vault, E, PASSWORD), shown);
             assert_eq!(versions(&vault, E, HistoryField::Notes)[0].0, "notes");
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         }
 
         // It can only be shown if a later version wrote something in it.
@@ -1248,7 +1276,7 @@ mod tests {
             bring_all(&mut vault, &copy);
             let shown = versions(&vault, E, PASSWORD);
             assert_eq!([&*shown[0].0, &*shown[1].0], ["known", "loser"]);
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         }
     }
 
@@ -1270,17 +1298,19 @@ mod tests {
         assert_eq!(found.there.conflicts, [PASSWORD]);
 
         // Picked alone, it is what the user wants now.
-        let env = &Machine::at(NOW);
+        let env = &mut Machine::at(NOW);
         let mut picked = open(env, &{ vault }.save(&mut Machine::at(NOW)).unwrap()).unwrap();
         let mut whole = open(env, &picked.save(&mut Machine::at(NOW)).unwrap()).unwrap();
         let pick = some(E, &[&found.fields[0]]);
-        picked.bring_back(env, &copy, &[pick]).unwrap();
+        picked
+            .bring_back(env, &copy, &[pick], Locks::default())
+            .unwrap();
         assert_eq!(versions(&picked, E, PASSWORD)[0].0, "loser");
         // With the whole entry, the value that is current there is current here.
         bring_all(&mut whole, &copy);
         let shown = ["both", "loser", "both", "known"].map(|value| (value.to_owned(), false));
         assert_eq!(versions(&whole, E, PASSWORD), shown);
-        assert_eq!(whole.compare(&copy), []);
+        assert_eq!(whole.compare(&copy, Locks::default()).unwrap(), []);
     }
 
     /// The current value of the copy is current here too, and is written once more after the
@@ -1313,7 +1343,7 @@ mod tests {
         bring_all(&mut vault, &copy);
         assert_eq!(versions(&vault, E, PASSWORD)[0].0, "ours");
         assert_eq!(passwords(&vault, E), ["loser", "ours"]);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
 
         // Nothing is in use on both sides, and so it stays.
         for here in [&[(7, history(&[(at(A, 5), "")]))][..], &[]] {
@@ -1323,7 +1353,7 @@ mod tests {
             let shown = versions(&vault, E, PASSWORD);
             assert_eq!(shown[0], (String::new(), false));
             assert_eq!(shown[1], ("loser".to_owned(), false));
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         }
     }
 
@@ -1338,7 +1368,7 @@ mod tests {
         bring_all(&mut vault, &copy);
         let shown = ["ours", "loser", "ours"].map(|value| (value.to_owned(), false));
         assert_eq!(versions(&vault, E, PASSWORD), shown);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         assert_saves(&mut vault);
     }
 
@@ -1378,7 +1408,9 @@ mod tests {
             }
             // Fewer of them can be taken.
             let pick = some(E, &fields[fields.len().saturating_sub(10)..]);
-            vault.bring_back(&Machine::at(NOW), &copy, &[pick]).unwrap();
+            vault
+                .bring_back(&mut Machine::at(NOW), &copy, &[pick], Locks::default())
+                .unwrap();
             let shown = versions(&vault, E, PASSWORD);
             assert_eq!(shown[0].0, format!("v{count}"));
             assert!(shown.iter().any(|(value, _)| value == "mine"), "{count}");
@@ -1414,7 +1446,9 @@ mod tests {
         let found = one(&vault, &copy);
         let sites = found.fields.iter().filter(|field| field.version.is_none());
         let pick = some(E, &sites.collect::<Vec<_>>());
-        vault.bring_back(&Machine::at(NOW), &copy, &[pick]).unwrap();
+        vault
+            .bring_back(&mut Machine::at(NOW), &copy, &[pick], Locks::default())
+            .unwrap();
         assert_eq!(one(&vault, &copy).fields.len(), 30_000);
     }
 
@@ -1438,10 +1472,12 @@ mod tests {
         let twice = [some(E, &[fields[0], fields[0]])];
         assert_eq!(refused(&mut vault, &copy, &twice), Error::InvalidValue);
         let picks = [some(E, &fields)];
-        vault.bring_back(&Machine::at(NOW), &copy, &picks).unwrap();
+        vault
+            .bring_back(&mut Machine::at(NOW), &copy, &picks, Locks::default())
+            .unwrap();
         let shown = ["z", "y", "x", "ours"].map(|value| (value.to_owned(), false));
         assert_eq!(versions(&vault, E, PASSWORD), shown);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
     }
 
     /// Of more than 11 versions the oldest replaced ones stay behind, never one that is open.
@@ -1475,7 +1511,7 @@ mod tests {
             "16", "15", "14", "13", "12", "11", "10", "9", "8", "7", "open",
         ];
         assert_eq!(shown, expected);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
     }
 
     // What this version does not understand.
@@ -1506,7 +1542,7 @@ mod tests {
         ];
         for (number, (here, there, expected)) in cases.into_iter().enumerate() {
             let (mut vault, copy) = versus(here.clone(), there.clone());
-            let found = vault.compare(&copy);
+            let found = vault.compare(&copy, Locks::default()).unwrap();
             let fields = found.first().map(|found| found.fields.len());
             assert_eq!(fields, expected, "{number}");
             if let Some(found) = found.first() {
@@ -1561,11 +1597,23 @@ mod tests {
             let (vault, copy) = versus(entry(&here), entry(&same));
             // Something here that is empty there counts too, as for known fields.
             let expected = usize::from(number == 4);
-            assert_eq!(vault.compare(&copy).len(), expected, "{number}");
+            assert_eq!(
+                vault.compare(&copy, Locks::default()).unwrap().len(),
+                expected,
+                "{number}"
+            );
             let (vault, copy) = versus(entry(&here), entry(&other));
-            assert_eq!(vault.compare(&copy).len(), 1, "{number}");
+            assert_eq!(
+                vault.compare(&copy, Locks::default()).unwrap().len(),
+                1,
+                "{number}"
+            );
             let (vault, copy) = versus(entry_of(2, &[]), entry(&other));
-            assert_eq!(vault.compare(&copy).len(), 1, "{number}");
+            assert_eq!(
+                vault.compare(&copy, Locks::default()).unwrap().len(),
+                1,
+                "{number}"
+            );
         }
         let empty = [
             single(at(A, 5), ""),
@@ -1574,7 +1622,7 @@ mod tests {
         ];
         for field in empty {
             let (vault, copy) = versus(entry_of(2, &[]), entry_of(2, &[(11, field)]));
-            assert_eq!(vault.compare(&copy), []);
+            assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         }
     }
 
@@ -1657,7 +1705,10 @@ mod tests {
         for (picks, error) in cases {
             assert_eq!(refused(&mut vault, &copy, picks), *error, "{picks:?}");
         }
-        assert_eq!(vault.bring_back(&Machine::at(NOW), &copy, &[good]), Ok(()));
+        assert_eq!(
+            vault.bring_back(&mut Machine::at(NOW), &copy, &[good], Locks::default()),
+            Ok(())
+        );
     }
 
     /// What does not differ any more since the user saw it is not written.
@@ -1715,9 +1766,11 @@ mod tests {
             kit: None,
         };
         let (mut vault, _) = Vault::create(env, &new, ClockReport::default()).unwrap();
-        let copied = old.copy_to(env, &mut vault, None, true, true).unwrap();
+        let copied = old
+            .copy_to(env, &mut vault, None, true, true, Locks::default())
+            .unwrap();
         assert!(copied.entries.iter().all(|(from, to)| from == to));
-        assert_eq!(vault.compare(&old.as_copy()), []);
+        assert_eq!(vault.compare(&old.as_copy(), Locks::default()).unwrap(), []);
 
         vault.edit(env, id, vec![password("laptop")]).unwrap();
         old.edit(env, id, vec![password("phone")]).unwrap();
@@ -1732,7 +1785,7 @@ mod tests {
         history.write(last, text("last")).unwrap();
 
         let copy = old.as_copy();
-        let found = vault.compare(&copy);
+        let found = vault.compare(&copy, Locks::default()).unwrap();
         let here = |id| found.iter().find(|found| found.id == id).unwrap().here;
         assert_eq!((here(late), here(id)), (Here::Missing, Here::Live));
         let before = vault.notes.last_tick;
@@ -1762,7 +1815,7 @@ mod tests {
                 );
             }
         }
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         vault.save(&mut world.env).unwrap();
     }
 
@@ -1809,7 +1862,7 @@ mod tests {
         ];
         let (mut vault, copy) = versus(entry_of(2, &[]), entry_of(2, &there));
         bring_all(&mut vault, &copy);
-        assert_eq!(vault.compare(&copy), []);
+        assert_eq!(vault.compare(&copy, Locks::default()).unwrap(), []);
         assert_eq!(vault.list()[0].websites.len(), 101);
     }
 
@@ -1826,7 +1879,7 @@ mod tests {
         // Without the large one there is room.
         assert!(
             vault
-                .bring_back(&Machine::at(NOW), &copy, &picks[1..])
+                .bring_back(&mut Machine::at(NOW), &copy, &picks[1..], Locks::default())
                 .is_ok()
         );
     }
@@ -1896,7 +1949,9 @@ mod tests {
         let found = one(&laptop, &copy);
         let pick = some(id, &[&found.fields[1]]);
         assert_eq!(found.fields[1].field, FieldName::Secret(PASSWORD));
-        laptop.bring_back(&world.env, &copy, &[pick]).unwrap();
+        laptop
+            .bring_back(&mut world.env, &copy, &[pick], Locks::default())
+            .unwrap();
         laptop.trash(&world.env, id).unwrap();
         laptop.erase(&world.env, id).unwrap();
         world.upload(&mut phone);
@@ -1971,7 +2026,7 @@ mod tests {
 
         let mut new = world.join();
         let copy = new.open_copy(&old.file).unwrap();
-        let found = new.compare(&copy);
+        let found = new.compare(&copy, Locks::default()).unwrap();
         let here = |id| found.iter().find(|found| found.id == id).unwrap().here;
         assert_eq!((here(late), here(id)), (Here::Missing, Here::Live));
         bring_all(&mut new, &copy);
@@ -1983,7 +2038,7 @@ mod tests {
         assert_eq!(passwords(&laptop, id), ["laptop", "phone", "start"]);
         // The lists and devices of the old vault are not taken.
         assert!(new.shared.is_removed(device));
-        assert_eq!(new.compare(&copy), []);
+        assert_eq!(new.compare(&copy, Locks::default()).unwrap(), []);
     }
 
     /// "offline" is the oldest version here. Taking two versions writes twice, and nobody could
@@ -2002,7 +2057,7 @@ mod tests {
             let mut vault = example();
             vault.shared.entries = [(E, here.clone())].into();
             let mut copy = with(&[there(E, "red", "blue")]);
-            copy.vault = vault_id;
+            copy.vault = super::VaultHash::of(vault_id, &vault.key);
             bring_all(&mut vault, &copy);
             let found = passwords(&vault, E);
             assert_eq!(found, ["blue", "here", "offline", "red"]);

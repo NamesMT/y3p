@@ -33,7 +33,7 @@ impl NewFile<'_> {
     fn start(&self, random: &[u8]) -> Vec<u8> {
         let slots_length = u32::try_from(self.slots.len()).unwrap();
         [
-            &b"Y3PV\0\x01\x01"[..],
+            &b"Y3PV\0\x02\x01"[..],
             &self.vault.0,
             &self.device.0,
             &self.sequence.to_be_bytes(),

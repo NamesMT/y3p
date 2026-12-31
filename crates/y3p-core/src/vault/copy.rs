@@ -1,5 +1,6 @@
 //! Copying entries into another open vault, with new stamps (section 13 of merging).
 
+use crate::lock::VaultHash;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Vault;
@@ -7,7 +8,8 @@ use super::compare::{OtherCopy, empty_entry, whole_entry};
 use crate::cbor::Value;
 use crate::edit::{OpenVersions, Write};
 use crate::limits::MAX_LOCAL_FILE_BYTES;
-use crate::{Entry, EntryId, Env, Error, NextStamp, Shared, VaultId};
+use crate::lock::Locks;
+use crate::{Entry, EntryId, Env, Error, NextStamp, Shared};
 
 /// What [`Vault::copy_to`] did.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
@@ -39,7 +41,13 @@ impl Vault {
     /// `NotAllowedForType` for a given entry in the trash if `trash` is `false`. `TooLarge` if no
     /// file could hold the target.
     ///
-    /// Takes 16 random bytes for each entry that it copies, or none with `keep_ids`.
+    /// `locks.here` is the key of this vault, and `locks.there` that of the target: `Locked` if a
+    /// copied entry needs one. Locked entries stay locked, and so does everything of an entry with
+    /// a sealed earlier version. One with a value that does not open is left out and named too.
+    ///
+    /// For each entry that it copies, takes 16 random bytes, or none with `keep_ids`, and 24 for each
+    /// value that it seals.
+    #[allow(clippy::too_many_arguments)]
     pub fn copy_to(
         &self,
         env: &mut dyn Env,
@@ -47,13 +55,18 @@ impl Vault {
         ids: Option<&[EntryId]>,
         trash: bool,
         keep_ids: bool,
+        locks: Locks<'_>,
     ) -> Result<Copied, Error> {
-        let source = Source {
-            vault: self.id,
+        let source = self.source();
+        source.copy_to(env, target, ids, trash, keep_ids, locks)
+    }
+
+    pub(super) fn source(&self) -> Source<'_> {
+        Source {
+            vault: self.hash(),
             shared: &self.shared,
             needs_newer_version: self.read_only,
-        };
-        source.copy_to(env, target, ids, trash, keep_ids)
+        }
     }
 
     /// The random id of an entry that is added together with `others`. Only a broken random
@@ -81,6 +94,7 @@ impl Vault {
 
 impl OtherCopy {
     /// The same as [`Vault::copy_to`], out of this copy: for turning a backup into a separate vault.
+    #[allow(clippy::too_many_arguments)]
     pub fn copy_to(
         &self,
         env: &mut dyn Env,
@@ -88,34 +102,45 @@ impl OtherCopy {
         ids: Option<&[EntryId]>,
         trash: bool,
         keep_ids: bool,
+        locks: Locks<'_>,
     ) -> Result<Copied, Error> {
-        let source = Source {
+        let source = self.source();
+        source.copy_to(env, target, ids, trash, keep_ids, locks)
+    }
+
+    pub(super) fn source(&self) -> Source<'_> {
+        Source {
             vault: self.vault,
             shared: &self.shared,
             needs_newer_version: self.needs_newer_version,
-        };
-        source.copy_to(env, target, ids, trash, keep_ids)
+        }
     }
 }
 
 /// Where the entries come from.
-struct Source<'a> {
-    vault: VaultId,
+pub(super) struct Source<'a> {
+    vault: VaultHash,
     shared: &'a Shared,
     needs_newer_version: bool,
 }
 
 impl Source<'_> {
-    fn copy_to(
+    pub(super) fn copy_to(
         &self,
         env: &mut dyn Env,
         target: &mut Vault,
         ids: Option<&[EntryId]>,
         trash: bool,
         keep_ids: bool,
+        locks: Locks<'_>,
     ) -> Result<Copied, Error> {
+        if locks.here.is_some_and(|lock| lock.vault != self.vault)
+            || locks.there.is_some_and(|lock| lock.vault != target.hash())
+        {
+            return Err(Error::WrongPlace);
+        }
         target.check_writable()?;
-        if self.vault == target.id {
+        if self.vault.id == target.id {
             return Err(Error::InvalidValue);
         }
         let mut copied = Copied::default();
@@ -128,8 +153,24 @@ impl Source<'_> {
             let mut kept = picked.iter().filter(|(_, there)| !is_refused(there));
             kept.try_for_each(|(id, _)| target.unknown_id(*id, &entries).map(|_| ()))?;
         }
+        for (_, there) in &picked {
+            if !is_refused(there)
+                && (there.has_sealed() && locks.here.is_none()
+                    || there.is_copied_locked() && locks.there.is_none())
+            {
+                return Err(Error::Locked);
+            }
+        }
         for (from, there) in picked {
-            if is_refused(there) {
+            let mut opened = there.clone();
+            if let Some(lock) = locks.here.filter(|_| there.has_sealed()) {
+                lock.entry(from).open_all(&mut opened)?;
+            }
+            if there.is_copied_locked() {
+                opened.set_lock_on();
+            }
+            // Still sealed: it does not open.
+            if is_refused(there) || opened.has_sealed() {
                 copied.refused.push(from);
                 continue;
             }
@@ -138,7 +179,11 @@ impl Source<'_> {
             } else {
                 target.new_id(env, &entries)?
             };
-            entries.insert(to, copy_of(there, &mut || ticks.next_stamp())?);
+            let mut entry = copy_of(&opened, &mut || ticks.next_stamp())?;
+            if let Some(lock) = locks.there.filter(|_| entry.is_locked()) {
+                lock.entry(to).seal_all(env, &mut entry, None)?;
+            }
+            entries.insert(to, entry);
             copied.entries.push((from, to));
             if !there.conflicts().is_empty() {
                 copied.conflicts.push(from);
@@ -203,6 +248,7 @@ mod tests {
     use std::collections::BTreeSet;
 
     use super::Copied;
+    use crate::Locks;
     use crate::cbor::Value;
     use crate::crypto::{HashSetting, VaultKey};
     use crate::limits::{MAX_NAME_BYTES, MAX_TICK};
@@ -257,7 +303,8 @@ mod tests {
 
     fn copy(from: &Vault, to: &mut Vault, ids: Option<&[EntryId]>, trash: bool) -> Copied {
         let env = &mut machine(to);
-        from.copy_to(env, to, ids, trash, false).unwrap()
+        from.copy_to(env, to, ids, trash, false, Locks::default())
+            .unwrap()
     }
 
     /// Copies the only entry, and gives the new one.
@@ -284,7 +331,7 @@ mod tests {
         trash: bool,
     ) -> Error {
         let before = snapshot(to);
-        let error = from.copy_to(env, to, ids, trash, false);
+        let error = from.copy_to(env, to, ids, trash, false, Locks::default());
         assert_eq!(snapshot(to), before, "{error:?}");
         error.unwrap_err()
     }
@@ -666,24 +713,33 @@ mod tests {
             fills: 0,
             ..Machine::at(NOW + 1000)
         };
-        let copied = from.copy_to(env, &mut target, None, true, true).unwrap();
+        let copied = from
+            .copy_to(env, &mut target, None, true, true, Locks::default())
+            .unwrap();
         assert_eq!(copied.entries, [(E, E), (F, F)]);
         assert_eq!(values(&target, E), ["one"]);
         assert!(target.shared.entries[&F].in_trash());
 
         from.shared.entries = [(G, login(7, "three")), (E, login(8, "four"))].into();
         let before = snapshot(&target);
-        let again = from.copy_to(env, &mut target, None, true, true);
+        let again = from.copy_to(env, &mut target, None, true, true, Locks::default());
         assert_eq!(again, Err(Error::InvalidValue));
         // Before the ticks are looked at
         let last = target.notes.last_tick;
         target.notes.last_tick = MAX_TICK;
-        let again = from.copy_to(env, &mut target, Some(&[G, E]), true, true);
+        let again = from.copy_to(
+            env,
+            &mut target,
+            Some(&[G, E]),
+            true,
+            true,
+            Locks::default(),
+        );
         assert_eq!(again, Err(Error::InvalidValue));
         target.notes.last_tick = last;
         target.erase(env, F).unwrap();
         from.shared.entries = [(F, login(9, "five"))].into();
-        let again = from.copy_to(env, &mut target, None, true, true);
+        let again = from.copy_to(env, &mut target, None, true, true, Locks::default());
         assert_eq!(again, Err(Error::InvalidValue), "erased there");
         assert_ne!(snapshot(&target), before);
         assert_eq!(values(&target, E), ["one"]);
@@ -706,7 +762,9 @@ mod tests {
         };
         let (mut vault, _) = Vault::create(env, &new, Default::default()).unwrap();
         // Into a vault that was never saved.
-        let copied = old.copy_to(env, &mut vault, None, true, false).unwrap();
+        let copied = old
+            .copy_to(env, &mut vault, None, true, false, Locks::default())
+            .unwrap();
         assert_eq!(copied.entries.len(), 2);
         let sealed = vault.save(env).unwrap();
 

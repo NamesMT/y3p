@@ -1,5 +1,5 @@
 {
-  "format": "0001",
+  "format": "0002",
   "cases": [
     {
       "name": "our server",
@@ -16,10 +16,10 @@
       "expect": {
         "password": "7K3Q9-X2MWD",
         "cbor": "a20150000102030405060708090a0b0c0d0e0f038201a2017468747470733a2f2f73796e632e6578616d706c650266636f64652d31",
-        "header": "59335043000102010102030405060708090a0b0c0d0e0f108182838485868788898a8b8c8d8e8f909192939495969798",
+        "header": "59335043000202010102030405060708090a0b0c0d0e0f108182838485868788898a8b8c8d8e8f909192939495969798",
         "hash": "209c0b0a454f697a88bfb3cc5b64ec7da6d20587a0bd44485bece88ae6fb3c80",
         "key": "cfeb0ec4ef54fee421e7e3f26a0ca69f2390a990eecad26709679eb005c5bb81",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       }
     },
     {
@@ -48,10 +48,10 @@
       "expect": {
         "password": "Z0123-456RV",
         "cbor": "a20150000102030405060708090a0b0c0d0e0f038202a7017268747470733a2f2f73332e6578616d706c65026965752d776573742d3103667661756c7473046c6d7920666f6c6465722fc3a905656b65792d3106687365637265742d3107f4",
-        "header": "59335043000102010102030405060708090a0b0c0d0e0f10a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8",
+        "header": "59335043000202010102030405060708090a0b0c0d0e0f10a1a2a3a4a5a6a7a8a9aaabacadaeafb0b1b2b3b4b5b6b7b8",
         "hash": "e94664b79f29dd7471dc1db8df8804c1b4f2c03d4d1cf8ba7f2a0604bf1ce4e2",
         "key": "6b46f9fd400e088907de1722d5f6fb7af7c241a6a043fad160f37fd8b38eadbe",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QoaKjpKWmp6ipqqusra6vsLGys7S1tre4DF1cFxIXGzAjk0Ab2Czp8u2ZG9humNBINZElOHikWyn2Ngyz5kFOfTdm01lDj9LX-h3Wwt9qvSpr5KSsSNwkHKwf1Bv0FfDzykfKr4ouNLzd6SGJHGrXNpqy55URUePUwt_TAcgb04wdsaqyoGtU"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QoaKjpKWmp6ipqqusra6vsLGys7S1tre4DF1cFxIXGzAjk0Ab2Czp8u2ZG9humNBINZElOHikWyn2Ngyz5kFOfTdm01lDj9LX-h3Wwt9qvSpr5KSsSNwkHKwf1Bv0FfDzykfKr4ouNLzd6SGJHGrXNpqy55URUeNf9U3xxjDFC4jYL9CRTjvE"
       }
     },
     {
@@ -59,7 +59,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-pair:WTNQQwABAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW"
+        "code": "y3p-pair:WTNQQwACAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxoAzSmAWDX2zQRZCZSofsnqo3QRnFAFbqo4GMikhW6Tj1UmJr_yHs6dgwCXyQuTBUA2srI8EbNWANQmW-FFn3_h3g7Rgyj8"
       },
       "expect": { "error": "WrongCodeKind" }
     },
@@ -68,7 +68,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
-        "code": "WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "UnknownFormat" }
     },
@@ -77,7 +77,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-store:WTNQQwABAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW"
+        "code": "y3p-store:WTNQQwACAQEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxoAzSmAWDX2zQRZCZSofsnqo3QRnFAFbqo4GMikhW6Tj1UmJr_yHs6dgwCXyQuTBUA2srI8EbNWANQmW-FFn3_h3g7Rgyj8"
       },
       "expect": { "error": "WrongCodeKind" }
     },
@@ -86,7 +86,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxokrMpA64NMmKlanyXIz7bu_0TerKVzBnG_Be3QfJr1EFUmJr_yHs6dgwCXyQuTNToYuOG7OWFhMHFtbVjLh8LBoeV-bTGW"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QISIjJCUmJygpKissLS4vMDEyMzQ1Njc4yDJTRmyQnkNL7VvWCVGx_ZMugAXySfnNfAsOi_QbiWSixcBBA9Ebj-VnOfZLr5Q7_JSiBpO_47T1-vGtSCj4BcnaBYwbBzpHMxoAzSmAWDX2zQRZCZSofsnqo3QRnFAFbqo4GMikhW6Tj1UmJr_yHs6dgwCXyQuTBUA2srI8EbNWANQmW-FFn3_h3g7Rgyj8"
       },
       "expect": { "error": "WrongCredential" }
     },
@@ -95,7 +95,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFZmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFZmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "WrongCredential" }
     },
@@ -104,7 +104,7 @@
       "input": {
         "vault_key": null,
         "password": "7K3Q9-X2MW",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "TypingMistake" }
     },
@@ -113,7 +113,7 @@
       "input": {
         "vault_key": null,
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "NotFound" }
     },
@@ -122,7 +122,7 @@
       "input": {
         "vault_key": null,
         "password": "7K3Q9-X2MWE",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "NotFound" }
     },
@@ -131,7 +131,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWE",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "WrongCredential" }
     },
@@ -140,7 +140,7 @@
       "input": {
         "vault_key": "2122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f40",
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "WrongCredential" }
     },
@@ -149,7 +149,7 @@
       "input": {
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QkZKTlJWWl5iZmpucnZ6foKGio6SlpqeoeRFqyFSVHzslXrZZc_FChw8_sdqdbwCFqEM0gPutuiYr8Hoiwl6In3NETQjXjXOwA6qvQZi-bznpbkQafjqsLDr5R2HC"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QkZKTlJWWl5iZmpucnZ6foKGio6SlpqeoeRFqyFSVHzslXrZZc_FChw8_sdqdbwCFqEM0gPutuiYr8Hoiwl6In3NETQjXjXOwA6qvQZiYgbWralzWIpx8RbIJBbsN"
       },
       "expect": { "error": "WrongCredential" }
     },
@@ -790,7 +790,7 @@
         "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
         "password": "7K3Q9-X2MWD",
         "unlocked_vault": "0102030405060708090a0b0c0d0e0f10",
-        "code": "y3p-store:WTNQQwABAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZBLi8Pm5gig4w1q6cmY9l_f"
+        "code": "y3p-store:WTNQQwACAgEBAgMEBQYHCAkKCwwNDg8QgYKDhIWGh4iJiouMjY6PkJGSk5SVlpeYFJmtbnYm3KSfsicDfIl6oxY-qymmrMexYmVs1pXbKzUifZJQkdf96hJIVVjABK6E_1pmOZCdEPFNTXyyzhwvf7L_KDin"
       },
       "expect": { "error": "WrongPlace" }
     },

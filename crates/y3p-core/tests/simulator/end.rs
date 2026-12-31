@@ -48,12 +48,15 @@ impl World {
             let vault = self.vault(at);
             let place = vault.device();
             let snapshot = test_snapshot(vault);
+            let list = vault.list();
             let is_active = vault
                 .devices()
                 .iter()
                 .any(|device| device.this && !device.removed);
             assert!(is_active, "{name} is not in the list of devices");
-            let conflicts = vault.list().into_iter();
+            let shown = self.oracle.shows_locks(&snapshot.0, &list);
+            self.must(shown);
+            let conflicts = list.into_iter();
             let conflicts: BTreeMap<_, _> =
                 conflicts.map(|entry| (entry.id, entry.conflicts)).collect();
             let digest = |file: &[u8]| self.oracle.files[&crate::world::tag(file)].digest();
@@ -92,8 +95,15 @@ impl World {
                 }
             }
         }
-        let result = self.oracle.end(&first.expect("some device is left"));
+        let raw = first.expect("some device is left");
+        let opened = self.oracle.keys.open_snapshot(&raw);
+        let result = self.oracle.end(&opened);
         self.must(result);
+        let result = self.oracle.end_locks(&raw.0, &opened.0);
+        self.must(result);
+        for file in self.backups.clone() {
+            self.check_lock_keys(&file);
+        }
     }
 
     /// If a tab could not save that its upload finished, only the open vault knows that. After
@@ -117,7 +127,7 @@ impl World {
         );
     }
 
-    /// The last password and the last kit open the vault, and the kit has its id.
+    /// The last password and the last kit open the vault, with its lock key, and the kit has its id.
     fn check_credentials(&mut self, at: At, (_, slots, _): &Snapshot) {
         let saved = self.disk(at).unwrap().saved.clone();
         let place = (self.vault, self.disk(at).unwrap().place);
@@ -142,6 +152,7 @@ impl World {
             let opens = opens(Credential::Recovery(&code));
             assert!(opens, "the kit does not open the vault");
         }
+        self.check_lock_keys(&saved.file);
         // Slow, so only if it was changed.
         if self.oracle.passwords.len() > 1 {
             let mut passwords = self.oracle.passwords.iter().rev();
@@ -325,7 +336,14 @@ impl Oracle {
     fn takes_its_place(&self, other: usize, number: usize, stamp: Stamp) -> bool {
         let (other, edit) = (&self.edits[other], &self.edits[number]);
         let bytes = |edit: &Edit| encode(&edit.value).unwrap();
-        (&other.spot, other.stamp) == (&edit.spot, stamp) && *bytes(other) > *bytes(edit)
+        // One that is sealed wins over a plain one, and of two that are, any of them can.
+        let is_sealed = match edit.spot {
+            Spot::Field(id, field, None) => self.was_sealed((id, field, stamp)),
+            _ => false,
+        };
+        (&other.spot, other.stamp) == (&edit.spot, stamp)
+            && other.value != edit.value
+            && (is_sealed || *bytes(other) > *bytes(edit))
     }
 
     /// The edits with the same device id that can hide this one, and were not made after it:
@@ -602,7 +620,7 @@ impl Oracle {
     }
 
     /// The edits that this value can be.
-    fn who_wrote(&self, spot: &Spot, stamp: &Stamp, value: &Value) -> BTreeSet<usize> {
+    pub fn who_wrote(&self, spot: &Spot, stamp: &Stamp, value: &Value) -> BTreeSet<usize> {
         let kept = self.kept.edits.iter().copied();
         kept.filter(|number| self.wrote(*number, spot, stamp, value))
             .collect()
@@ -654,16 +672,19 @@ impl Oracle {
     pub fn only_kept_in(&mut self, disks: &[Tag], stored: &[Tag]) {
         let mut edits = BTreeSet::new();
         let mut removals = BTreeSet::new();
+        let mut seals = BTreeSet::new();
         let on_disks = disks.iter().flat_map(|last| self.line(*last));
         for file in on_disks.chain(stored.iter().copied()) {
             // Storage can have a damaged one.
             if let Some(File { knows, .. }) = self.files.get(&file) {
                 edits.extend(&knows.edits);
                 removals.extend(&knows.removals);
+                seals.extend(&knows.seals);
             }
         }
         self.kept.edits = edits;
         self.kept.removals = removals;
+        self.kept.seals = seals;
     }
 
     /// The user copied the saved file without the client.

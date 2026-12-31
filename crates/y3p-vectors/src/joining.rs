@@ -420,6 +420,34 @@ pub fn merge() -> Cases {
     let name_4 = "merging.md 5: trash, step 4";
     merging(all, name_4, &expect, &again, Some(again.clone()));
 
+    // Section 3 of lock.md: a sealed value beats a plain one, although text is greater.
+    let versions = |field: u64, first: Json, second: Json| {
+        let fields = record([(
+            field,
+            history("", [("A:5", first, ""), ("A:6", second, "A:5")]),
+        )]);
+        shared([(e, entry(2, "A:6", fields))], [])
+    };
+    let sealed = |byte: u8| bytes(byte, 104);
+    let (a, b) = (
+        versions(7, sealed(1), text("new")),
+        versions(7, text("old"), sealed(1)),
+    );
+    let name_ = "lock.md 3: of two versions with one stamp, the sealed one stays";
+    merging(all, name_, &a, &b, Some(versions(7, sealed(1), sealed(1))));
+    let (a, b) = (
+        versions(8, sealed(1), sealed(3)),
+        versions(8, sealed(2), sealed(2)),
+    );
+    let name_ = "lock.md 3: of two sealed ones, the greater bytes stay";
+    merging(all, name_, &a, &b, Some(versions(8, sealed(2), sealed(3))));
+    let (a, b) = (
+        versions(11, sealed(1), sealed(1)),
+        versions(11, text("old"), text("new")),
+    );
+    let name_ = "lock.md 3: in an unknown field, bytes are like every other value";
+    merging(all, name_, &a, &b, Some(b.clone()));
+
     // Section 4, row by row.
     let (a, b) = (
         only("/1/1", single("A:3", text("a"))),
@@ -645,10 +673,10 @@ pub fn merge() -> Cases {
 fn joining_slots(cases: &mut Cases) {
     // Contents that nobody could open, but joining does not look at them.
     let password = |tick: u64, device: u8, salt: u8| {
-        let contents = [&[1][..], &[salt; 152]].concat();
+        let contents = [&[1][..], &[salt; 184]].concat();
         slot(1, 0, tick, [device; 8], &contents)
     };
-    let recovery = |tick: u64, byte: u8| slot(2, 0, tick, up(0xa1), &[byte; 136]);
+    let recovery = |tick: u64, byte: u8| slot(2, 0, tick, up(0xa1), &[byte; 168]);
     let unknown = |id: u8, contents: &[u8]| slot(9, id, 1, [1; 8], contents);
     let (one, none) = (password(5, 1, 1), no_recovery(5));
     for (name, a, b, expect) in [

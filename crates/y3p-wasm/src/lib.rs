@@ -16,6 +16,7 @@
 mod compare;
 mod host;
 mod input;
+mod lock;
 mod output;
 mod vault;
 
@@ -53,6 +54,7 @@ const TYPES: &str = "import type {
   RevealedVersion,
   RoundOutcome,
   Saved as SavedVault,
+  SealedForPasskey,
   SavedState,
   Storage as StorageLogin,
   ToSave,

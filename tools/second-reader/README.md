@@ -19,30 +19,34 @@ pnpm -F @local/second-reader lint
 | `src/bytes.ts` | format.md, section 1 |
 | `src/crypto.ts` | format.md, section 2 |
 | `src/file.ts` | format.md, sections 3, 5 and 6 |
-| `src/slots.ts` | format.md, section 4 |
+| `src/slots.ts` | format.md, section 4, and lock.md, section 1 |
 | `src/cbor.ts` | format.md, section 7 |
 | `src/shapes.ts`, `src/body.ts` | format.md, sections 8 and 9 |
 | `src/nfkc.ts`, `src/unicode-18.ts` | codes.md, section 1 |
 | `src/kit.ts` | codes.md, sections 2 and 3 |
 | `src/pairing.ts` | codes.md, section 4 |
 | `src/local-secret.ts` | codes.md, section 5 |
-| `src/totp.ts` | codes.md, section 6 |
-| `src/fields.ts` | merging.md, sections 1 and 3 |
+| `src/totp.ts` | codes.md, section 6, and lock.md, section 5 |
+| `src/passkey.ts` | codes.md, section 7, and lock.md, section 2 |
+| `src/lock.ts` | lock.md, sections 3 to 7 |
+| `src/fields.ts` | merging.md, sections 1, 3 and 6, and lock.md, section 3 |
 | `src/merge.ts` | merging.md, sections 4 and 5 |
 | `src/clock.ts` | merging.md, section 2 |
-| `src/edit.ts` | merging.md, section 6 |
+| `src/edit.ts` | merging.md, section 6, and lock.md, sections 4 and 8 |
 | `src/vault.ts` | merging.md, section 7: "The saved vault", and writing its next file |
 | `src/round.ts` | merging.md, sections 7 and 8 |
 | `src/upload.ts` | merging.md, sections 9 and 14, and what comes before a pairing code (codes.md, section 4) |
 | `src/join.ts` | format.md, section 6: "Finding the key among several files", and merging.md, section 10 |
-| `src/compare.ts` | merging.md, section 12 |
-| `src/copy.ts` | merging.md, section 13 |
+| `src/compare.ts` | merging.md, section 12, and lock.md, section 6 |
+| `src/copy.ts` | merging.md, section 13, and lock.md, section 7 |
 | `src/split.ts` | merging.md, section 7: step 1 of `split(common)` |
 | `src/cross.ts` | The crossing command, below |
 
-A number in a comment beside a check is its step in the spec. Left out: what only a client does, such as asking the user, locks and waiting for storage.
+A number in a comment beside a check is its step in the spec. Left out: what only a client does, such as asking the user, keeping earlier copies and waiting for storage.
 
 `test/vectors.test.ts` has one test for each file in `vectors/`. It fails for a new file, and for a case with a field that it does not use. `src/cases.ts` has the areas that begin with an open vault, because the crossing command does these too.
+
+For `change_password` and `new_kit`, the cases assume the credential was checked. When they omit `lock_key`, the reader takes the lock key of format.md, section 12. An entry edit gets a key only if the input gives one.
 
 `src/unicode-18.ts` is made from the data files of Unicode 18.0.0, because Node 26 has those of Unicode 17. To make it again, put `UnicodeData.txt`, `CompositionExclusions.txt` and `NormalizationTest.txt` from <https://www.unicode.org/Public/18.0.0/ucd/> in a folder. The script also checks the result with all lines of `NormalizationTest.txt`. This data has its own license, which must stay with it: [LICENSE-UNICODE](LICENSE-UNICODE).
 
@@ -90,16 +94,18 @@ This is not a round of merging.md, section 7: nobody raises the clock, remembers
 or `error`, with a name from the table in `spec/README.md`. If the input itself has another form than this, the command stops with exit code 1 and writes nothing.
 
 ```json
-{ "cases": [{ "name": "example", "file": "593350560001...", "contents": "a501..." }, { "name": "changed", "error": "Damaged" }] }
+{ "cases": [{ "name": "example", "file": "593350560002...", "contents": "a501..." }, { "name": "changed", "error": "Damaged" }] }
 ```
 
 ### Devices
 
 `crates/y3p-vectors/tests/cross/devices.rs` makes random devices of one vault, which edit, sync, upload, export, restore, compare, remove each other, get copied, go back to an older disk and leave their storage. Storage loses, damages and forges files. The core does each step, and goes on with its result. The command gets all steps, and must give the same results.
 
-**Input:** `steps`, a list of `{"area": ..., "input": ...}`. Each is a case of an area with an open vault, as in [`vectors/README.md`](../../vectors/README.md), with two differences:
+**Input:** `steps`, a list of `{"area": ..., "input": ...}`. Each is a case of an area with an open vault, as in [`vectors/README.md`](../../vectors/README.md), with these differences:
 
 - Files are not in parts. Each `file` is a name in the object `files` beside `steps`, which has its bytes.
 - `seal` has the 32 bytes of the file salt and the 24 of the nonce for the file that the device saves then.
+- An `edit` step also takes `lock` and `unlock`, with `lock_key` and `nonces` as in `lock.json`.
+- In `edit`, `lock` and `compare`, `spare_nonces: true` allows unused nonces. Otherwise they are an input error. Too few give `RandomFailed`.
 
 **Output:** `steps`, with what `expect` would have. With `seal`, a step that can save something also has `saved`, in the form of `input.vault`: `device_id`, `mark`, `removed`, `last_finished` or `null`, and `file` if it is a new one.

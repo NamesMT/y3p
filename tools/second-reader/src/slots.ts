@@ -15,6 +15,7 @@ export interface Slot {
 export const PASSWORD_SLOT = 1
 export const RECOVERY_SLOT = 2
 export const MAX_SLOTS_BYTES = 262_144
+export const PASSWORD_BYTES = 185
 const HEAD_LENGTH = 37
 const NO_ID = new Uint8Array(16)
 
@@ -65,9 +66,9 @@ export function readSlot(input: Uint8Array): { slot: Slot, length: number } {
   }
   check(slot.tick >= 1n && slot.tick <= MAX_TICK, 'Damaged')
   if (slot.type === PASSWORD_SLOT)
-    check(isZero(slot.id) && (isLaterPassword(slot) || slot.contents.length === 153), 'Damaged')
+    check(isZero(slot.id) && (isLaterPassword(slot) || slot.contents.length === PASSWORD_BYTES), 'Damaged')
   if (slot.type === RECOVERY_SLOT)
-    check(isZero(slot.id) && (slot.contents.length === 136 || slot.contents.length === 0), 'Damaged')
+    check(isZero(slot.id) && (slot.contents.length === 168 || slot.contents.length === 0), 'Damaged')
   return { slot, length }
 }
 
@@ -110,7 +111,7 @@ export interface SlotInputs {
   nonce: Uint8Array
 }
 
-export function makeSlot(vaultId: Uint8Array, credential: Credential, vaultKey: Uint8Array, inputs: SlotInputs) {
+export function makeSlot(vaultId: Uint8Array, credential: Credential, vaultKey: Uint8Array, lockKey: Uint8Array, inputs: SlotInputs) {
   const { tick, deviceId, setting = 0, hashSalt = new Uint8Array(), slotSalt, nonce } = inputs
   const type = 'password' in credential
     ? PASSWORD_SLOT
@@ -118,15 +119,15 @@ export function makeSlot(vaultId: Uint8Array, credential: Credential, vaultKey: 
   const keys = slotKeys(credential, vaultId, slotSalt, hashSalt, setting)
   const head = { type, id: NO_ID, tick, deviceId }
   const aad = slotAad(vaultId, head, setting)
-  const wrappedKey = seal(keys.wrap, nonce, aad, vaultKey)
+  const wrappedKeys = seal(keys.wrap, nonce, aad, join(vaultKey, lockKey))
   const start = type === PASSWORD_SLOT
     ? join(Uint8Array.of(setting), hashSalt)
     : new Uint8Array()
   const slot: Slot = {
     ...head,
-    contents: join(start, slotSalt, nonce, wrappedKey, keys.check),
+    contents: join(start, slotSalt, nonce, wrappedKeys, keys.check),
   }
-  return { ...keys, aad, wrappedKey, slot }
+  return { ...keys, aad, wrappedKeys, slot }
 }
 
 export function emptyRecoverySlot(tick: bigint, deviceId: Uint8Array): Slot {
@@ -139,8 +140,8 @@ export function emptyRecoverySlot(tick: bigint, deviceId: Uint8Array): Slot {
   }
 }
 
-/** Opening a slot: gives the vault key. */
-export function openSlot(vaultId: Uint8Array, slot: Slot, credential: Credential): Uint8Array {
+/** Only the vault key stays with the open vault. */
+export function openSlot(vaultId: Uint8Array, slot: Slot, credential: Credential) {
   checkCredential(credential)
   check(!isLaterPassword(slot), 'NeedsNewerVersion') // 1
   check(slot.contents.length > 0, 'WrongCredential')
@@ -153,8 +154,11 @@ export function openSlot(vaultId: Uint8Array, slot: Slot, credential: Credential
   const hashSalt = slot.contents.slice(1, 17)
   const rest = slot.contents.slice(start)
   const keys = slotKeys(credential, vaultId, rest.slice(0, 32), hashSalt, setting)
-  check(equal(keys.check, rest.slice(104)), 'WrongCredential') // 2. Not in constant time: this tool is only for tests.
-  const vaultKey = open(keys.wrap, rest.slice(32, 56), slotAad(vaultId, slot, setting), rest.slice(56, 104))
-  check(vaultKey !== undefined, 'Damaged') // 3
-  return vaultKey
+  check(equal(keys.check, rest.slice(136)), 'WrongCredential') // 2. Not in constant time: this tool is only for tests.
+  const plain = open(keys.wrap, rest.slice(32, 56), slotAad(vaultId, slot, setting), rest.slice(56, 136))
+  check(plain !== undefined, 'Damaged') // 3
+  return {
+    vaultKey: plain.slice(0, 32),
+    lockKey: plain.slice(32),
+  }
 }

@@ -8,6 +8,31 @@ import { compareValues, encode } from './cbor.ts'
 export type Version = [stamp: Stamp, value: Value, seen: List]
 export type Item = [key: Value, stamp: Stamp, value: Value]
 
+/** The fields that can be edited, by entry type. */
+const FIELDS = new Map([
+  [
+    1n,
+    [1n, 2n, 3n, 4n, 5n, 6n, 10n],
+  ],
+  [
+    2n,
+    [1n, 2n, 3n, 4n, 5n, 7n, 10n],
+  ],
+  [
+    3n,
+    [1n, 2n, 3n, 4n, 5n, 8n, 9n],
+  ],
+])
+export const isKnownType = (type: bigint): boolean => FIELDS.has(type)
+export const isHistory = (field: bigint): boolean => field >= 5n && field <= 8n
+export const hasField = (type: bigint, field: bigint): boolean => FIELDS.get(type)?.includes(field) ?? false
+/** Includes the lock and a one-time code beside a password. */
+export const canHave = (type: bigint, field: bigint): boolean => hasField(type, field) || (type === 2n && field === 6n) || (isKnownType(type) && field === 16n)
+
+export function versionsOf(record: CborMap, field: bigint): Version[] {
+  return ((record.get(field) as Value[] | undefined)?.[2] ?? []) as Version[]
+}
+
 /** Everything of both sides, in order of the encoded key. What has the same key on both sides is joined. */
 export function joinByKey<T>(a: T[], b: T[], keyOf: (item: T) => Value, joinItems: (x: T, y: T) => T): T[] {
   const all = new Map<string, T>()
@@ -70,9 +95,16 @@ function joinSingles(a: Value[], b: Value[]): Value[] {
     : b
 }
 
-function joinHistories(a: Value[], b: Value[]): Value[] {
+function joinHistories(a: Value[], b: Value[], secret: boolean): Value[] {
   const cleared = joinLists(a[1] as List, b[1] as List)
-  const versions = joinByKey(a[2] as Version[], b[2] as Version[], ([stamp]) => stamp, greaterValue)
+  const versions = joinByKey(a[2] as Version[], b[2] as Version[], ([stamp]) => stamp, (x, y) => {
+    if (secret && (x[1] instanceof Uint8Array) !== (y[1] instanceof Uint8Array)) {
+      return x[1] instanceof Uint8Array
+        ? x
+        : y
+    }
+    return greaterValue(x, y)
+  })
   const kept = versions.filter(([stamp]) => !covers(cleared, stamp))
   return [1n, cleared, kept]
 }
@@ -89,7 +121,7 @@ function joinItems(a: Value[], b: Value[]): Value[] {
   return [3n, items]
 }
 
-export function joinFields(a: Value, b: Value): Value {
+export function joinFields(a: Value, b: Value, secret = false): Value {
   const [x, y] = [a, b] as [Value[], Value[]]
   const [kind, otherKind] = [x[0], y[0]] as [bigint, bigint]
   if (kind !== otherKind) {
@@ -102,17 +134,17 @@ export function joinFields(a: Value, b: Value): Value {
     joinHistories,
     joinMarks,
     joinItems,
-  ][Number(kind)]!(x, y)
+  ][Number(kind)]!(x, y, secret)
 }
 
 /** Section 4: all field numbers of both sides. */
-export function joinRecords(a: CborMap, b: CborMap): CborMap {
+export function joinRecords(a: CborMap, b: CborMap, entry = false): CborMap {
   const joined = new Map(a)
   for (const [number, field] of b) {
     const other = joined.get(number)
     joined.set(number, other === undefined
       ? field
-      : joinFields(other, field))
+      : joinFields(other, field, entry && isHistory(number)))
   }
   return joined
 }
