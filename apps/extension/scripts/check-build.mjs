@@ -54,7 +54,10 @@ export function mistakes(app, out) {
   const places = [
     path.resolve(app, '../..'),
     homedir(),
-  ].map(folder => `${folder}${path.sep}`)
+  ]
+    // A folder like `/src` tells nothing about a computer, and the paths inside of crates have it too.
+    .filter(folder => folder.split(path.sep).length > 2)
+    .map(folder => `${folder}${path.sep}`)
 
   const listed = fs.existsSync(path.join(out, 'licenses.txt'))
     ? fs.readFileSync(path.join(out, 'licenses.txt'), 'utf8')

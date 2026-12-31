@@ -71,7 +71,8 @@ run(path.resolve('node_modules/.bin/wasm-opt'), ['-O3', wasm, '-o', wasm])
 writeFileSync(path.join(out, 'licenses.txt'), licenses(crate))
 
 const module = readFileSync(wasm)
-const paths = [root, cargoHome].filter(folder => module.includes(folder))
+// A folder like `/src` tells nothing about a computer, and the paths inside of crates have it too.
+const paths = [root, cargoHome].filter(folder => folder.split(path.sep).length > 2 && module.includes(folder))
 if (paths.length > 0) {
   console.error(`contains paths of this computer: ${paths.join(', ')}`)
   process.exitCode = 1
