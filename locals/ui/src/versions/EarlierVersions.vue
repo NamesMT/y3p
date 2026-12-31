@@ -153,7 +153,7 @@ watch(cleared, (left) => {
             <p v-else-if="version.locked">
               <LockedValue />
             </p>
-            <p v-else aria-hidden="true">
+            <p v-else-if="field !== 'sitePasskey'" aria-hidden="true">
               ••••••••
             </p>
             <p v-if="version.otp" class="text-small text-muted-foreground">
@@ -161,10 +161,10 @@ watch(cleared, (left) => {
             </p>
           </div>
           <div v-if="!version.unreadable" class="flex flex-wrap gap-2.5">
-            <Button kind="quiet" :aria-label="t(isShown(field, version.id) ? 'versions.hideOne' : 'versions.showOne', { which: nameOf(field, version) })" @click="isShown(field, version.id) ? $emit('hide') : $emit('show', field, version.id)">
+            <Button v-if="field !== 'sitePasskey'" kind="quiet" :aria-label="t(isShown(field, version.id) ? 'versions.hideOne' : 'versions.showOne', { which: nameOf(field, version) })" @click="isShown(field, version.id) ? $emit('hide') : $emit('show', field, version.id)">
               {{ isShown(field, version.id) ? t('common.hide') : t('common.show') }}
             </Button>
-            <Button kind="quiet" :aria-label="t('versions.copyOne', { which: nameOf(field, version) })" @click="$emit('copy', field, version.id)">
+            <Button v-if="field !== 'sitePasskey'" kind="quiet" :aria-label="t('versions.copyOne', { which: nameOf(field, version) })" @click="$emit('copy', field, version.id)">
               {{ t('common.copy') }}
             </Button>
             <Button

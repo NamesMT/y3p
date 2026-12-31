@@ -19,9 +19,10 @@ const { session } = chrome.storage
 const isAutofill = ({ call }: WaitingCall): boolean => call.type === 'get' && call.isConditional
 
 /** `false` also if the page has changed: its document has another id then. */
-async function tell({ tabId, documentId }: Pick<WaitingCall['asker'], 'tabId' | 'documentId'>, message: ToBridge | ToOpenBridge): Promise<boolean> {
+async function tell({ tabId, frameId, documentId }: WaitingCall['asker'], message: ToBridge | ToOpenBridge): Promise<boolean> {
   try {
-    return await chrome.tabs.sendMessage(tabId, message, { documentId }) === true
+    // With the document alone Chrome can wait for a page in the back/forward cache to come back.
+    return await chrome.tabs.sendMessage(tabId, message, { frameId, documentId }) === true
   }
   catch {
     return false
@@ -89,18 +90,19 @@ async function showNumber(tabId: number, count: number): Promise<void> {
 
 // What the popup says about the page of a tab. It holds for that document only.
 
-async function keepFor(name: string, { tabId, documentId }: WaitingCall['asker']): Promise<void> {
-  await session.set({ [name + tabId]: documentId })
+type Frame = Pick<WaitingCall['asker'], 'frameId' | 'documentId'>
+async function keepFor(name: string, { tabId, frameId, documentId }: WaitingCall['asker']): Promise<void> {
+  await session.set({
+    [name + tabId]: { frameId, documentId },
+  })
 }
 async function isFor(name: string, tabId: number): Promise<boolean> {
-  const { [name + tabId]: documentId } = await session.get<Record<string, string>>(name + tabId)
-  return !!documentId && await isThere(tabId, documentId)
+  const { [name + tabId]: frame } = await session.get<Record<string, Frame>>(name + tabId)
+  return !!frame && await isThere(tabId, frame)
 }
 /** Whether the bridge is in the page. Any answer is from it. */
-export async function isThere(tabId: number, documentId?: string): Promise<boolean> {
-  return await chrome.tabs.sendMessage(tabId, { sitePasskeys: 'still', id: '' } satisfies ToOpenBridge, documentId
-    ? { documentId }
-    : { frameId: 0 }).then(() => true, () => false)
+export async function isThere(tabId: number, frame?: Frame): Promise<boolean> {
+  return await chrome.tabs.sendMessage(tabId, { sitePasskeys: 'still', id: '' } satisfies ToOpenBridge, frame ?? { frameId: 0 }).then(() => true, () => false)
 }
 
 /** Another extension has fixed its own function in this page. */

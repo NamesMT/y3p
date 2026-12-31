@@ -5,15 +5,25 @@ import type { UnlockResult, Vaults } from './vault/client'
 import type { FromPasskey, Typed } from './vault/protocol'
 import { toUtf8 } from '@y3p/core'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
-import { askPasskey, hasPasskeys } from './passkey'
+import { askForBoth, askPasskey, hasPasskeys } from './passkey'
 import { codeOf, VaultError, wipe } from './vault/protocol'
 import { unlockText } from './vault/texts'
 
 /** `null` for one that did not open it, or that the user gave up. */
 export type Unlocked = 'open' | 'newPassword' | null
 
-/** The state of the lock screen, and of the page for a kit code. `openCopy` can open something else instead. */
-export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null>>, isOnlyHere: (number: number) => void, openCopy?: (number: number, typed: Typed, picked: LockAfter | null, signal: AbortSignal, onlyNow: boolean) => Promise<UnlockResult> | null) {
+interface Others {
+  /** Can open something else instead. */
+  openCopy?: (number: number, typed: Typed, picked: LockAfter | null, signal: AbortSignal, onlyNow: boolean) => Promise<UnlockResult> | null
+  /**
+   * Gets once more what has just opened the vault, for the entries with the extra lock, and wipes it. Only for the password and a
+   * passkey.
+   */
+  opened?: (number: number, given: Typed | FromPasskey) => void
+}
+
+/** The state of the lock screen, and of the page for a kit code. */
+export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null>>, isOnlyHere: (number: number) => void, { openCopy, opened }: Others = {}) {
   const number = computed(() => current.value?.number ?? null)
   /** Until the vault is unlocked, only this page knows it. */
   const picked = ref<LockAfter | null>(null)
@@ -164,11 +174,26 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
         ? 'strict'
         : 'normal'
       : null
-    return await open(how, (to, signal) => openCopy?.(to, typed, picked.value, signal, onlyNow) ?? vaults.unlock(to, typed, state.lockAfter, signal, onlyNow))
+    const again = opened && password !== null && code === undefined
+      ? {
+          password: toUtf8(password),
+        }
+      : undefined
+    return await open(how, (to, signal) => openCopy?.(to, typed, picked.value, signal, onlyNow) ?? vaults.unlock(to, typed, state.lockAfter, signal, onlyNow), () => again)
   }
 
-  async function open(kit: 'normal' | 'strict' | 'passkey' | null, run: (to: number, signal: AbortSignal) => Promise<UnlockResult | null>): Promise<Unlocked> {
+  async function open(kit: 'normal' | 'strict' | 'passkey' | null, run: (to: number, signal: AbortSignal) => Promise<UnlockResult | null>, again: () => Typed | FromPasskey | undefined): Promise<Unlocked> {
     const to = number.value!
+    const unlocked = await tryOpen(to, kit, run)
+    const given = again()
+    if (unlocked === 'open' && given)
+      opened!(to, given)
+    else
+      wipe(given)
+    return unlocked
+  }
+
+  async function tryOpen(to: number, kit: 'normal' | 'strict' | 'passkey' | null, run: (to: number, signal: AbortSignal) => Promise<UnlockResult | null>): Promise<Unlocked> {
     const signal = nextAttempt()
     problem.value = undefined
     Object.assign(state, { working: true, wrong: false })
@@ -229,22 +254,34 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
     },
     withPassword: (password: string) => unlock(password),
     /** Only in the handler of a click: browsers want that. */
-    withPasskey: () => open('passkey', async (to, signal): Promise<UnlockResult | null> => {
-      const asking = question = new AbortController()
-      const secret = await askPasskey(passkey!, AbortSignal.any([signal, asking.signal]))
-      if (question === asking)
-        question = null
-      if (secret === 'none')
-        return null
-      if (secret === 'cannot')
-        throw new VaultError('WrongCredential')
-      const given: FromPasskey = { passkey: secret }
-      if (signal.aborted || asking.signal.aborted) {
-        wipe(given)
-        return null
-      }
-      return await vaults.unlock(to, given, state.lockAfter, signal, onlyNow)
-    }),
+    withPasskey: () => {
+      let again: FromPasskey | undefined
+      return open('passkey', async (to, signal): Promise<UnlockResult | null> => {
+        const asking = question = new AbortController()
+        const both = AbortSignal.any([signal, asking.signal])
+        const secret = await (opened
+          ? askForBoth(passkey!, both)
+          : askPasskey(passkey!, both))
+        if (question === asking)
+          question = null
+        if (secret === 'none')
+          return null
+        if (secret === 'cannot')
+          throw new VaultError('WrongCredential')
+        const given: FromPasskey = {
+          passkey: secret instanceof Uint8Array
+            ? secret
+            : secret.key,
+        }
+        if (!(secret instanceof Uint8Array))
+          again = { passkey: secret.lock }
+        if (signal.aborted || asking.signal.aborted) {
+          wipe(given)
+          return null
+        }
+        return await vaults.unlock(to, given, state.lockAfter, signal, onlyNow)
+      }, () => again)
+    },
     /** Without a code, it is the one that was scanned. */
     withKit(code: string, password: string | null) {
       if (code || !scanned) {

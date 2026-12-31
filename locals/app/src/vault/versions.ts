@@ -27,7 +27,7 @@ function find(vault: Source, id: string, field: HistoryField, version: string): 
 }
 
 /** Those with versions that an entry of this type can have. */
-function fieldsOf({ kind, hasCode }: EntrySummary): HistoryField[] {
+function fieldsOf({ kind, hasCode, conflicts }: EntrySummary): HistoryField[] {
   return [
     ...new Set<HistoryField>([
       ...kind
@@ -35,6 +35,10 @@ function fieldsOf({ kind, hasCode }: EntrySummary): HistoryField[] {
         : [],
       ...hasCode
         ? ['otp' as const]
+        : [],
+      // It never changes, so only a conflict about its lock is something for the user.
+      ...conflicts.includes('sitePasskey')
+        ? ['sitePasskey' as const]
         : [],
       'notes',
     ]),

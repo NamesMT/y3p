@@ -1,25 +1,21 @@
 import type { EntryView } from '@local/ui'
 import type { SiteCall, SiteCreate, SiteGet } from './types'
-import { coversWebsite, websiteAddress } from '@y3p/core'
+import { coversRpId, coversWebsite } from '@y3p/core'
 import { publicSuffixes } from '../fill/match'
 
 // Which passkeys fit what a website asks for. The origin has to come from the browser.
 
 /** The website that the passkey is for. `null`: not for y3p, and the browser then says what is wrong. */
 export async function rpIdOf(call: SiteCall, origin: string): Promise<string | null> {
-  if (websiteAddress(origin) !== origin)
+  const host = URL.parse(origin)?.hostname
+  if (!host)
     return null
-  const { hostname } = new URL(origin)
-  // An IP address can have no passkeys.
-  if (/^[\d.]+$|:/.test(hostname))
-    return null
-  if (call.rpId === null || call.rpId === hostname)
-    return hostname
-  const address = `https://${call.rpId}`
-  const covers = (isPublicSuffix: (host: string) => boolean) =>
-    coversWebsite({ address, subdomains: true }, `https://${hostname}`, isPublicSuffix)
-  return covers(() => false) && covers(await publicSuffixes())
-    ? call.rpId
+  const rpId = call.rpId ?? host
+  // An exact match needs no Public Suffix List.
+  return coversRpId(rpId, origin, rpId === host
+    ? () => true
+    : await publicSuffixes())
+    ? rpId
     : null
 }
 

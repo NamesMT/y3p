@@ -95,8 +95,10 @@ function choose(key: string, side: 'there' | 'here' | undefined) {
         @update:model-value="side => choose(field.key, side)"
       >
         <RadioCard v-for="{ side, label } in sides" :key="side" :value="side" :label="label" :hint="from(field, side)">
+          <!-- Nobody ever sees the key itself. -->
+          <bdi v-if="field.field === 'sitePasskey'" class="wrap-anywhere">{{ entryOf(side)?.sitePasskey?.userName }}</bdi>
           <ShownValue
-            v-if="isSecret(field)"
+            v-else-if="isSecret(field)"
             :name="`${fieldTitle(field)}, ${from(field, side)}`"
             :shown="find(field.key, side)"
             :locked="entryOf(side)?.locked"

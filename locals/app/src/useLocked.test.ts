@@ -272,7 +272,7 @@ it('locks an entry, and says what still has no lock', async () => {
   locked.lock(1, 'aa')
   await vi.waitFor(() => expect(locked.question.value).toMatchObject({ type: 'lock' }))
   await locked.withPassword(RIGHT)
-  expect(vaults.run).toHaveBeenLastCalledWith(1, 'lockEntry', 'aa')
+  expect(vaults.run).toHaveBeenLastCalledWith(1, 'lockEntry', 'aa', [])
   expect(locked.result.value).toEqual({
     unsealedCopies: 2,
     copies: ['a'],
@@ -295,6 +295,73 @@ it('locks an entry, and says what still has no lock', async () => {
   await locked.withPassword(RIGHT)
   expect(locked.question.value).toBeNull()
   expect(toasts).toEqual(['added Bank', 'removed Bank'])
+})
+
+it('offers the lock for the password and the passkey of the same account together', async () => {
+  const { locked, vaults, held } = setUp()
+  const [bank] = vaults.entries().value
+  const account = {
+    ...bank!,
+    locked: false,
+    sealed: [],
+    canEdit: true,
+    account: 'alex',
+    websites: [
+      { address: 'https://bank.example', subdomains: true },
+    ],
+    hasPassword: false,
+    sitePasskey: null,
+  }
+  const passkey = {
+    rpId: 'bank.example',
+    credentialId: 'AA',
+    userHandle: 'AA',
+    userName: 'alex',
+    displayName: '',
+    createdAt: 0,
+  }
+  vaults.entries = () => ref([
+    { ...account, hasPassword: true },
+    { ...account, id: 'cc', sitePasskey: passkey },
+    {
+      ...account,
+      id: 'dd',
+      account: 'sam',
+      hasPassword: true,
+    },
+  ]) as never
+  vaults.run.mockResolvedValue({ unsealedCopies: 0, copies: [] })
+  for (const [together, others] of [
+    [
+      true,
+      ['cc'],
+    ],
+    [false, []],
+  ] as const) {
+    locked.lock(1, 'aa')
+    await vi.waitFor(() => expect(locked.question.value).toMatchObject({ type: 'lock', companion: 'passkey', hasSitePasskey: false }))
+    expect(locked.lockTogether.value).toBe(true)
+    locked.lockTogether.value = together
+    await locked.withPassword(RIGHT)
+    expect(vaults.run).toHaveBeenLastCalledWith(1, 'lockEntry', 'aa', others)
+    expect(held.size).toBe(0)
+    locked.done()
+  }
+  locked.lock(1, 'cc')
+  await vi.waitFor(() => expect(locked.question.value).toMatchObject({ companion: 'password', hasSitePasskey: true }))
+})
+
+it('asks for the request of a website also while the key is there', async () => {
+  const { locked, held } = setUp()
+  const site = 'https://bank.example'
+  held.add('1')
+  const run = vi.fn(async () => 'signed')
+  const signed = locked.confirmed(1, site, run)
+  await vi.waitFor(() => expect(locked.question.value).toMatchObject({ website: site }))
+  expect(run).not.toHaveBeenCalled()
+  await locked.withPassword(RIGHT)
+  expect(await signed).toBe('signed')
+  expect(held.size).toBe(0)
 })
 
 it('says once that the rest got the lock, and at once if a copy still lacks it', async () => {

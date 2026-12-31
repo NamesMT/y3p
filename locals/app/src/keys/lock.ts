@@ -129,10 +129,14 @@ export function sealAfter(saving: Saving, before: EntrySummary[], ids: string[])
     : undefined
 }
 
-/** Also for one that is locked already: then for what another device has brought since. */
-export async function lockEntry(saving: Saving, id: string): Promise<Unsealed> {
-  saving.vault.lockEntry(neededKey(saving.vault, id))
-  return await sealKept(saving, [id])
+/**
+ * Also for one that is locked already: then for what another device has brought since. `others`: those that belong to the same
+ * account.
+ */
+export async function lockEntry(saving: Saving, id: string, others: string[] = []): Promise<Unsealed> {
+  const ids = [id, ...others]
+  ids.forEach(id => saving.vault.lockEntry(neededKey(saving.vault, id)))
+  return await sealKept(saving, ids)
 }
 
 /** For good. The earlier versions stay sealed. */

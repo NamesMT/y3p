@@ -151,6 +151,12 @@ console.log(text, new Worker(new URL('./worker.js', import.meta.url), { type: 'm
   })
   assert.match(ofModule, /\none 1\.0\.0 \(MIT\/Apache-2\.0\)\ntwo 2\.0\.0 \(MIT\)\n=+\n\nTheir text\n\n=+\nthree 3\.0\.0 \(Unicode-3\.0\)\n=+\n\nIts text\n$/)
   await assert.rejects(noticesOf(withModule), /^core_bg\.wasm: no text of the licence$/m)
+  const forCrate = name => noticesOf({
+    ...withModule,
+    'licenses.txt': `${line}\n${name} 2.6.1 (BSD-3-Clause)\n${line}\n\nIts text\n`,
+  })
+  assert.match(await forCrate('subtle'), /subtle 2\.6\.1 \(BSD-3-Clause\)/)
+  await assert.rejects(forCrate('another'), /this licence is not allowed/)
   await assert.rejects(noticesOf({
     ...withModule,
     'licenses.txt': `${line}\none 1.0.0 (GPL-2.0-only)\n${line}\n\nIts text\n`,

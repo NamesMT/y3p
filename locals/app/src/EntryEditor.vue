@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { ChangedField, FormChanges, FormValues, Problem, VaultView } from '@local/ui'
+import type { ChangedField, EntryView, FormChanges, FormValues, Problem, VaultView } from '@local/ui'
 import type { FormResult, OpenForm } from './drafts'
 import type { Editing } from './useForm'
 import type { Locked } from './useLocked'
@@ -18,6 +18,8 @@ const { locked, editing, saved } = defineProps<{
   locked: Locked
   own: VaultView[]
   editing: Editing
+  /** The other entries of the same account */
+  companions?: readonly EntryView[]
   inPopup?: boolean
   /** Not an event: when this is called, the form is gone already. */
   saved: (id: string | null, form: OpenForm) => void
@@ -176,6 +178,7 @@ async function copy(password: string, done: () => void) {
       ref="fields"
       :kind="form.kind"
       :entry="entry"
+      :companions="companions"
       :values="values"
       :changes="before"
       :vaults="own"

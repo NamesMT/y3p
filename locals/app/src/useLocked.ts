@@ -1,3 +1,4 @@
+import type { PasskeyWebsite } from '@local/ui'
 import type { Unsealed } from './keys/lock'
 import type { Passkey, PasskeyAnswer } from './passkey'
 import type { ReadOnlyPreview } from './useBackup'
@@ -9,6 +10,7 @@ import { toUtf8 } from '@y3p/core'
 import { onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { triesText } from './page/backup/texts'
 import { askPasskey, hasPasskeys } from './passkey'
+import { companions } from './site-passkeys/fitting'
 import { toastOf } from './toast'
 import { untilLocked } from './vault/locked'
 import { codeOf, VaultError, wipe } from './vault/protocol'
@@ -27,11 +29,17 @@ export interface Question {
   number: number | null
   vaultName: string
   host?: string
+  /** It wants a passkey, and the user confirms that it is them */
+  website?: PasskeyWebsite
   count?: number
   hasPasskey: boolean
   canUseKit: boolean
   /** For a backup, which nothing else opens */
   onlyKit?: 'normal' | 'strict'
+  /** Before locking: it has the passkey of a website. */
+  hasSitePasskey?: boolean
+  /** What else the account has that is not locked */
+  companion?: 'passkey' | 'password'
 }
 
 type About = Pick<Question, 'type' | 'entry' | 'name' | 'host' | 'count' | 'number'> & Partial<Question>
@@ -87,6 +95,8 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
   const wrong = shallowRef<() => string>()
   /** Why the rest did not work, although it was right */
   const failed = shallowRef<() => string>()
+  /** Whether the rest of the account gets the extra lock too */
+  const lockTogether = ref(true)
   /** After an entry was locked */
   const result = shallowRef<Unsealed | null>(null)
 
@@ -269,8 +279,15 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
     close: () => vaults.closeEntry(number, entry),
   })
 
+  const keyOfAll = (number: number): Key => ({
+    id: String(number),
+    number,
+    open: given => vaults.openAll(number, given),
+    close: () => vaults.closeAll(number),
+  })
+
   /** `missing` gives what to ask for after `run` threw `Locked`. */
-  async function opened<T>(run: () => Promise<T>, keys: Key[], about: (key: Key) => About, { keeps, asksFirst = false, missing = () => keys }: { keeps?: object, asksFirst?: boolean, missing?: () => Key[] } = {}): Promise<T> {
+  async function opened<T>(run: () => Promise<T>, keys: Key[], about: (key: Key) => About, { keeps, asksFirst = false, missing = () => keys }: { keeps?: object, /** `always`: also for a key that is there */ asksFirst?: boolean | 'always', missing?: () => Key[] } = {}): Promise<T> {
     const owner = keeps ?? {}
     const isNew = !keys.some(({ id }) => holdings.get(id)?.owners.has(owner))
     let isDone = false
@@ -284,8 +301,11 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
       }
     }
     try {
-      if (asksFirst)
-        await askFor(missing())
+      if (asksFirst) {
+        await askFor(asksFirst === 'always'
+          ? keys
+          : missing())
+      }
       for (;;) {
         try {
           const given = await run()
@@ -315,6 +335,21 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
     wrong,
     failed,
     result,
+    lockTogether,
+
+    /**
+     * For the request of a website for a passkey. It always asks, so the answer is about this request, and `run` has the key of
+     * all entries.
+     */
+    confirmed: <T>(number: number, website: PasskeyWebsite, run: () => Promise<T>): Promise<T> => opened(run, [
+      keyOfAll(number),
+    ], () => ({
+      type: 'ask',
+      entry: null,
+      name: '',
+      website,
+      number,
+    }), { asksFirst: 'always' }),
 
     /**
      * Runs it, and if it throws `Locked`, once more with the key of this entry. That goes right after it, or with the last
@@ -336,12 +371,7 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
      */
     withAll<T>(numbers: number[], { entry, keeps, asksFirst }: { entry?: string, keeps?: object, asksFirst?: boolean }, run: () => Promise<T>): Promise<T> {
       const countIn = (number: number) => vaults.entries(number).value.filter(({ locked, sealed }) => locked || sealed.length).length
-      const keys = numbers.map((number): Key => ({
-        id: String(number),
-        number,
-        open: given => vaults.openAll(number, given),
-        close: () => vaults.closeAll(number),
-      }))
+      const keys = numbers.map(keyOfAll)
       return opened(run, keys, ({ number }) => ({
         type: 'ask',
         entry: entry ?? null,
@@ -387,17 +417,32 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
     /** This form or page is gone, or needs no key any more. If it is asking for one, the question goes too. */
     letGo,
 
-    /** Puts the extra lock on an entry. */
-    lock(number: number, entry: string): void {
-      void ask({
+    /** Puts the extra lock on an entry, and offers that for the passkey or the password of the same account. */
+    async lock(number: number, entry: string): Promise<void> {
+      const found = find(number, entry)
+      const others = found
+        ? (await companions(vaults.entries(number).value, found)).filter(({ locked, canEdit }) => !locked && canEdit)
+        : []
+      lockTogether.value = true
+      await ask({
         type: 'lock',
         entry,
         name: nameIn(number, entry),
         number,
-      }, keyOf(number, entry), {
+        hasSitePasskey: !!found?.sitePasskey,
+        ...others.length && {
+          companion: found!.sitePasskey
+            ? 'password' as const
+            : 'passkey' as const,
+        },
+      }, others.length
+        ? keyOfAll(number)
+        : keyOf(number, entry), {
         async use() {
           const mine = asked
-          const made = await vaults.run(number, 'lockEntry', entry)
+          const made = await vaults.run(number, 'lockEntry', entry, lockTogether.value
+            ? others.map(({ id }) => id)
+            : [])
           if (asked === mine)
             result.value = made
         },

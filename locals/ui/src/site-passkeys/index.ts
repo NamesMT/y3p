@@ -1,4 +1,5 @@
 export { default as CreatePasskey } from './CreatePasskey.vue'
+export { isPasskeyOnly } from './entry'
 export { default as PasskeyEnded } from './PasskeyEnded.vue'
 export { default as PasskeyExists } from './PasskeyExists.vue'
 export { default as PasskeyHere } from './PasskeyHere.vue'

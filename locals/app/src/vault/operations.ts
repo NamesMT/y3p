@@ -17,6 +17,7 @@ import { endFresh, noteOldStorage, tickFresh } from '../keys/fresh'
 import { confirmKit, newKit } from '../keys/kit'
 import { deleteCopies, lockEntry, sealAfter, unlockEntry } from '../keys/lock'
 import { addPasskey, passkeyOf, removePasskey } from '../keys/passkey'
+import { createSitePasskey, signIn } from '../site-passkeys/operations'
 import { isCloud } from '../sync/names'
 import { accountIn, placeOf } from '../sync/place'
 import { entriesOf } from './entries'
@@ -108,6 +109,7 @@ export const shows = {
   version: versionText,
   plainParts: partsOf,
   plainFile,
+  signIn,
 } satisfies Record<Show, unknown>
 
 /**
@@ -133,6 +135,7 @@ export const edits = {
   lockEntry,
   unlockEntry,
   deleteCopies,
+  createSitePasskey,
 
   /** `null` if it was saved but the answer got lost. */
   saveForm: saveForm as (...args: Parameters<typeof saveForm>) => Promise<FormAnswer | null>,

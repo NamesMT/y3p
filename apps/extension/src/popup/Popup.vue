@@ -6,6 +6,7 @@ import type { CopyHow, PopupProblem } from '@local/ui'
 import type { EntryType } from '@y3p/core'
 import { openForms, POPUP_DELAY } from '@local/app/drafts'
 import Locked from '@local/app/Locked.vue'
+import { useCompanions } from '@local/app/site-passkeys/useCompanions'
 import { useAllCodes } from '@local/app/useAllCodes'
 import { useEntries } from '@local/app/useEntries'
 import { useForm } from '@local/app/useForm'
@@ -16,9 +17,10 @@ import { useUnlock } from '@local/app/useUnlock'
 import { useVaults } from '@local/app/useVaults'
 import { entryGone } from '@local/app/vault/texts'
 import { t } from '@local/locales'
-import { AddEntry, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
+import { AddEntry, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { goToFullPage, openFullPage } from '../open'
+import { useHere } from '../site-passkeys/useHere'
 import { useFill } from '../useFill'
 
 const { vaults } = defineProps<{ vaults: Vaults }>()
@@ -27,6 +29,7 @@ const { vaults } = defineProps<{ vaults: Vaults }>()
 const EntryEditor = defineAsyncComponent(() => import('@local/app/EntryEditor.vue'))
 const DraftFound = defineAsyncComponent(() => import('@local/app/Drafts.vue'))
 const Stopped = defineAsyncComponent(() => import('@local/app/Stopped.vue'))
+const SiteRequest = defineAsyncComponent(() => import('@local/app/site-passkeys/SiteRequest.vue'))
 
 const { own, listed: allVaults, current, entries, hasNone, isSlow, use, lock } = useVaults(vaults)
 const problems = useProblems(vaults, current)
@@ -37,6 +40,12 @@ const { state: unlocking, withPassword, withPasskey } = useUnlock(vaults, curren
 const kind = ref<EntryType>('code')
 const allCodes = useAllCodes(vaults, current, entries)
 const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, locked, current)
+/** Passkeys for the page */
+const { website: passkeyWebsite, state: passkeyState, matching: passkeysHere, answering, ...here } = useHere(vaults)
+const fitting = computed(() => [
+  ...matching.value,
+  ...passkeysHere.value.get(current.value?.number ?? 0)?.filter(id => !matching.value.includes(id)) ?? [],
+])
 /** The user goes to another kind, or an entry was saved: from then on, it stays. */
 let isKindChosen = false
 watch(firstKind, (first) => {
@@ -50,6 +59,8 @@ function choose(chosen: EntryType) {
 const { shown, unreadable, outcome, copy, show, hide } = useEntries(vaults, locked, current, entries)
 const forms = openForms(vaults, POPUP_DELAY)
 const { editing, drafts, add, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, locked, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
+
+const companions = useCompanions(entries, computed(() => editing.value?.entry))
 
 /** Of an entry of the current vault. The list has a place for one outcome only: the last. */
 function sayNothing() {
@@ -75,6 +86,11 @@ async function copyEntry(id: string, how?: CopyHow) {
   const said = await copy(id)
   if (!picked && said?.type === 'copied')
     await filler.copied(id)
+}
+
+/** A row with nothing to copy: only a passkey */
+function openEntry(id: string) {
+  return leaveFor(openFullPage(`${current.value!.number}/${id}`))
 }
 
 /** Secrets that did not open the last time, although the key was right */
@@ -118,7 +134,7 @@ function showSaved({ vault, id }: SavedCode, savedKind: EntryType = 'code') {
 }
 
 // The question stands below the list that it is about.
-watch([kind, editing, scansFor], filler.refuse)
+watch([kind, editing, scansFor, answering], filler.refuse)
 
 async function unlock(trying: Promise<Unlocked>) {
   const { number } = current.value!
@@ -190,8 +206,12 @@ function settle() {
       </header>
       <Stopped inside :problems="problems" :vault="current" @take="settle" @restore="settle" @earlier="settle" @forget="settle" />
     </PopupBox>
+    <div v-else-if="answering" class="h-[560px] w-[420px] overflow-y-auto">
+      <SiteRequest :key="answering.id" :vaults="vaults" :locked="locked" :waiting="answering" :channel="here.channel" signs-at-once @recover="number => leaveFor(openFullPage(`recover=${number}`))" />
+    </div>
     <Scan v-else-if="scansFor !== null" :key="scansFor" :vaults="vaults" :forms="forms" :number="scansFor" @saved="showSaved" @camera="toCamera(scansFor)" @close="scansFor = null" />
     <PopupBox v-else-if="!current.open">
+      <PasskeyHere v-if="passkeyState === 'missed' && passkeyWebsite" :website="passkeyWebsite" state="missed" />
       <LockScreen
         :key="unlocking.lastLock"
         v-model:lock-after="unlocking.lockAfter"
@@ -209,7 +229,7 @@ function settle() {
       />
     </PopupBox>
     <PopupBox v-else-if="editing">
-      <EntryEditor ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
+      <EntryEditor ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" :companions="companions" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
     </PopupBox>
     <PopupFrame
       v-else
@@ -230,7 +250,7 @@ function settle() {
         :entries="entries"
         :kind="kind"
         :website="website"
-        :matching="matching"
+        :matching="fitting"
         :shown="{ ...allCodes, ...shown }"
         :outcome="filled ?? outcome"
         :filling="filling"
@@ -239,11 +259,13 @@ function settle() {
         @show="show"
         @hide="id => hide('secret', id)"
         @fill="fill"
+        @open="openEntry"
       >
         <template v-if="!current.readOnly" #beside>
           <AddEntry :kind="kind" @add="add(kind)" />
         </template>
         <template #top>
+          <PasskeyHere v-if="passkeyState && passkeyWebsite" :website="passkeyWebsite" :state="passkeyState" @sign-in="here.signIn" @reload="here.reload" />
           <ChooseToFill v-if="filler.picksKind(kind)" :website="website!" :no-match="filler.hasNoMatch(kind)" />
           <DraftFound v-if="drafts.length" :drafts="drafts" @open="openDraft" @discard="discardDraft" />
           <OtherVault v-if="other && website" :vault="other" :website="website" @switch="use" />

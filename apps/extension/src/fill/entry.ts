@@ -10,8 +10,10 @@ import { fill } from './start'
 
 // Which entries can be filled, and with what.
 
-/** Whether there is a website where it can be filled. */
-const isForPages = ({ kind, inTrashSince }: EntryView) => (kind === 'code' || kind === 'password') && inTrashSince === null
+/** Whether there is a website where it can be filled. With only a passkey, there is nothing to fill. */
+function isForPages({ kind, inTrashSince, sitePasskey, hasPassword }: EntryView) {
+  return (kind === 'code' || (kind === 'password' && (hasPassword || !sitePasskey))) && inTrashSince === null
+}
 
 /** The entries that can be filled on a page, by their websites. The origin has to come from Chrome. */
 export async function fillable(entries: readonly EntryView[], origin: string): Promise<EntryView[]> {

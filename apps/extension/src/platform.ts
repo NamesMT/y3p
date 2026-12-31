@@ -70,7 +70,8 @@ export const platform: Platform = {
   openWebsite,
 
   get handOver() {
-    return chrome.extension.getViews({ type: 'popup' }).includes(globalThis as unknown as Window)
+    // The window for passkeys closes as soon as the website has its answer.
+    return location.pathname === '/passkey.html' || chrome.extension.getViews({ type: 'popup' }).includes(globalThis as unknown as Window)
       ? handOver
       : null
   },

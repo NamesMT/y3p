@@ -34,6 +34,7 @@ const SHOWS = [
   'version',
   'plainParts',
   'plainFile',
+  'signIn',
 ] as const
 export type Show = typeof SHOWS[number]
 export const isShow = (name: string): name is Show => (SHOWS as readonly string[]).includes(name)

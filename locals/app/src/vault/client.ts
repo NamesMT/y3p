@@ -18,6 +18,7 @@ import { isOfThisPage, MINUTE, openName, OWN_TIME, ownName, readKept, readTimes,
 import { hasSlept, lockEverywhere, locksOf, lockWithComputer, sayAsleep } from '../session/locking'
 import { readTries, waitAfter, writeTries } from '../session/tries'
 import { deviceSettings, isPasswordDue, readSettings, settingsNumber, VAULT_SETTINGS, writeSettings } from '../settings'
+import { keepHasSitePasskeys } from '../site-passkeys/known'
 import { isSamePlace } from '../store/database'
 import { grouped } from '../sync/notes'
 import { SyncPages } from '../sync/pages'
@@ -344,8 +345,12 @@ export function openVaults(): Vaults {
       seen.set(number, held.has(number)
         ? said.seen
         : { ...said.seen, open: null })
-      if (open && held.has(number))
+      if (open && held.has(number)) {
         void keepName(number, open.name)
+        // Nothing asks there.
+        if (!platform.isWebsite)
+          void keepHasSitePasskeys(number, open.entries.some(({ sitePasskey, inTrashSince }) => sitePasskey && inTrashSince === null)).catch(() => {})
+      }
     }
     return line
   }

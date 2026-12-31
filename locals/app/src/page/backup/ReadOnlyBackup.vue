@@ -7,6 +7,7 @@ import { t } from '@local/locales'
 import { Button, EarlierVersions, EntryDetail, EntryList, entryName, kindsTitle, Notice, toast, unreadableText } from '@local/ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { copy as copyText } from '../../clipboard'
+import { useCompanions } from '../../site-passkeys/useCompanions'
 import { codeOf } from '../../vault/protocol'
 
 /**
@@ -24,6 +25,10 @@ const kind = ref<EntryType | 'trash'>(types.find(count) ?? 'code')
 const query = ref('')
 const id = ref<string | null>(null)
 const entry = computed((): EntryView | null => preview.entries.find(entry => entry.id === id.value) ?? null)
+
+const companions = useCompanions(inUse, computed(() => entry.value?.inTrashSince === null
+  ? entry.value
+  : null))
 
 const secret = ref<Shown | null>(null)
 const notes = ref<string | null>(null)
@@ -225,10 +230,12 @@ function choose(type: EntryType | 'trash') {
         v-else-if="entry"
         :key="entry.id"
         :entry="entry"
+        :companions="companions"
         :shown="secret"
         :notes="notes"
         :code="code"
         read-only
+        @open="other => id = other.id"
         @copy="copy"
         @show="what => show(what)"
         @hide="hide"

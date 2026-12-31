@@ -9,7 +9,7 @@ const emit = defineEmits<{
   /** The user wants to pick a version of this entry first. */
   versions: [entry: string]
 }>()
-const { question, working, changing, wrong, failed, result } = locked
+const { question, working, changing, wrong, failed, result, lockTogether } = locked
 
 const shared = computed(() => question.value && {
   name: question.value.name,
@@ -33,8 +33,8 @@ function toVersions() {
 
 <template>
   <template v-if="question && shared">
-    <AskForEntry v-if="question.type === 'ask'" :key="question.turn" v-bind="shared" :host="question.host" :count="question.count" :only-kit="question.onlyKit" />
-    <LockEntry v-else-if="question.type === 'lock'" :key="`lock ${question.turn}`" v-bind="shared" :result="result" :problem="failed?.()" @delete-copies="locked.deleteCopies" @done="locked.done" />
+    <AskForEntry v-if="question.type === 'ask'" :key="question.turn" v-bind="shared" :host="question.host" :website="question.website" :count="question.count" :only-kit="question.onlyKit" />
+    <LockEntry v-else-if="question.type === 'lock'" :key="`lock ${question.turn}`" v-bind="shared" v-model:lock-together="lockTogether" :companion="question.companion" :has-site-passkey="question.hasSitePasskey" :result="result" :problem="failed?.()" @delete-copies="locked.deleteCopies" @done="locked.done" />
     <RemoveLock v-else :key="`remove ${question.turn}`" v-bind="shared" :has-conflict="locked.hasConflict(question)" :problem="failed?.()" @versions="toVersions" />
   </template>
 </template>

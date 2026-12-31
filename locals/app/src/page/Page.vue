@@ -17,6 +17,7 @@ import { openForms } from '../drafts'
 import EntryEditor from '../EntryEditor.vue'
 import Locked from '../Locked.vue'
 import { platform } from '../platform'
+import { useCompanions } from '../site-passkeys/useCompanions'
 import Stopped from '../Stopped.vue'
 import { useAllCodes } from '../useAllCodes'
 import { useBackup } from '../useBackup'
@@ -73,7 +74,7 @@ const keysStep = shallowRef<KeysStep | null>(null)
 const syncStep = shallowRef<SyncStep | null>(null)
 const backup = useBackup(vaults, locked, current, problems, computed(() => tries.value > 0 || needsPassword.value !== null || keysStep.value !== null || syncStep.value !== null), use)
 const { step: backupStep, waiting, taking, isHome } = backup
-const { state: unlocking, withPassword, withPasskey, withKit, withScanned, offerEveryTime, giveUp, hasPicked } = useUnlock(vaults, current, problems.isOnlyHere, backup.openCopy)
+const { state: unlocking, withPassword, withPasskey, withKit, withScanned, offerEveryTime, giveUp, hasPicked } = useUnlock(vaults, current, problems.isOnlyHere, { openCopy: backup.openCopy })
 /** The user types a kit code. */
 const isRecovering = ref(false)
 /** From the kit, instead */
@@ -153,6 +154,10 @@ const { editing, drafts, look, add, edit, openDraft, discardDraft, discard, leav
   kind.value = saved
   entryId.value = id
 })
+/** Of the entry in the form, or else of the one that is shown */
+const companions = useCompanions(entries, computed(() => editing.value
+  ? editing.value.entry
+  : entry.value))
 
 // Over something else, "Saved" would speak of that.
 watch(() => [
@@ -706,7 +711,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         @switch="goToVault"
         @recover="giveUp(), isRecovering = true"
       />
-      <EntryEditor v-else-if="editing" ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" :saved="onSaved" @vault="toVault" @close="discard" @act="act" />
+      <EntryEditor v-else-if="editing" ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" :companions="companions" :saved="onSaved" @vault="toVault" @close="discard" @act="act" />
       <BackupHome v-else-if="isHome" :backup="backup" :keys="keys" :vaults="vaults" :vault="current" />
       <Trash
         v-else-if="inTrash"
@@ -744,6 +749,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         v-else-if="entry"
         :key="entry.id"
         :entry="entry"
+        :companions="companions"
         :read-only="current.readOnly"
         :shown="shown[entry.id]"
         :notes="notes[entry.id]"
@@ -753,6 +759,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         @copy="what => copyEntry(entry!, what)"
         @show="what => reveal(entry!.id, what)"
         @hide="what => hide(what)"
+        @open="({ id }) => openEntry(id)"
         @edit="edit(entry.id)"
         @versions="versions.open(entry.id)"
         @move="moving.ask(entry)"

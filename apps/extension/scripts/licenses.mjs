@@ -140,6 +140,7 @@ export function collectLicenses(root = repository) {
   const known = new Set([
     'manifest.json',
     'popup.html',
+    'passkey.html',
     'vault.html',
     'test.html',
   ])
@@ -208,7 +209,7 @@ export function collectLicenses(root = repository) {
       }
       const name = `${part.name} (${part.license})`
       const text = part.text()
-      if (!isAllowed(part.license, part.isData))
+      if (!part.isException && !isAllowed(part.license, part.isData))
         mistakes.add(`${name}: this licence is not allowed`)
       else if (!text)
         mistakes.add(`${name}: no text of the licence`)
@@ -343,6 +344,8 @@ function ofCrates(file, name) {
         return {
           name: crate,
           license,
+          // The exception for p256's dependency in deny.toml applies only to this crate.
+          isException: crate.startsWith('subtle ') && license === 'BSD-3-Clause',
           text: () => blocks[index + 1].trim(),
         }
       }))
