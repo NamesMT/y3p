@@ -1334,7 +1334,9 @@ impl Oracle {
                 "the late file of a removed device is not merged".to_owned()
             })?;
         }
-        let dropped = self.dropped(round).into_iter();
+        let dropped = self
+            .dropped(round.view, Some(&round.before.0), round.merge_removed)
+            .into_iter();
         let expected: BTreeSet<_> = dropped.filter(|device| !is_known(*device)).collect();
         let given = round.reports.iter().filter_map(|report| match report {
             Report::RemovedDeviceChanged(device) => Some(*device),
@@ -1348,7 +1350,7 @@ impl Oracle {
 
     /// Every notice in a file that was merged is reported.
     fn moved(&self, round: &Merged<'_>) -> Result<(), String> {
-        let dropped = self.dropped(round);
+        let dropped = self.dropped(round.view, Some(&round.before.0), round.merge_removed);
         let files = round.view.files.iter();
         let mut files = files.filter(|(place, _)| !dropped.contains(place));
         let has_notice = files.any(|(_, file)| self.notices.contains(&tag(file)));
@@ -1475,14 +1477,19 @@ impl Oracle {
 
     /// The devices whose files a removal drops, by step 3 of a round: the earliest removal
     /// comes first, and what a dropped file says does not count any more. What the user wants
-    /// is not dropped.
-    fn dropped(&self, round: &Merged<'_>) -> BTreeSet<DeviceId> {
-        let files = round.view.files.iter();
+    /// is not dropped. A new device has nothing before.
+    pub fn dropped(
+        &self,
+        view: &View,
+        before: Option<&Shared>,
+        merge_removed: &BTreeSet<DeviceId>,
+    ) -> BTreeSet<DeviceId> {
+        let files = view.files.iter();
         let files = files.filter_map(|(_, file)| self.files.get(&tag(file)));
         let files: Vec<&File> = files.collect();
         let sources = files.iter().map(|file| (&*file.shared, Some(file.place)));
         let mut marks = vec![];
-        for (shared, source) in sources.chain([(&round.before.0, None)]) {
+        for (shared, source) in sources.chain(before.map(|before| (before, None))) {
             let others = files.iter().filter(|file| Some(file.place) != source);
             marks.extend(others.filter_map(|file| {
                 let (last, date) = mark(shared, file.place)?;
@@ -1497,7 +1504,7 @@ impl Oracle {
                 dropped.insert(removed);
             }
         }
-        &dropped - round.merge_removed
+        &dropped - merge_removed
     }
 
     /// This device took a new id, because a file is from a copy of it.
@@ -1511,7 +1518,7 @@ impl Oracle {
             .filter(|file| self.files.contains_key(file));
         let others = round.view.files.iter().filter(|(device, _)| *device != old);
         // What a dropped file says does not count.
-        let dropped = self.dropped(round);
+        let dropped = self.dropped(round.view, Some(&round.before.0), round.merge_removed);
         let others = others.filter_map(|(_, file)| self.files.get(&tag(file)));
         let others = others.filter(|file| !dropped.contains(&file.place));
         let known = others
@@ -1646,6 +1653,7 @@ impl Oracle {
         others_have: impl Fn(usize) -> bool,
     ) -> Result<BTreeSet<usize>, String> {
         let mut kept = BTreeSet::new();
+        let shared = after;
         let after = self.values(after);
         let before = self.values(before).into_iter();
         // Of a single value with two ids, only one is left.
@@ -1656,6 +1664,20 @@ impl Oracle {
                 at.device == new && (other, at.tick, text) == (spot, stamp.tick, content)
             };
             if stamp.device != old || !after.contains(&value) || after.iter().any(has_new_id) {
+                continue;
+            }
+            // The same, but then two who had erased the entry had together seen all of our copy. Only
+            // that of the others is left.
+            let ours = Stamp {
+                device: new,
+                ..*stamp
+            };
+            let is_erased = spot.entry().is_some_and(|id| {
+                let erased = shared.erased.get(&id);
+                erased.is_some_and(|erased| erased.covers(&ours))
+                    && !shared.entries[&id].included.covers(&ours)
+            });
+            if is_erased {
                 continue;
             }
             let is_it = |number: &usize| self.wrote(*number, spot, stamp, content);

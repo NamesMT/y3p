@@ -422,11 +422,14 @@ impl Oracle {
         &mut self,
         before: Option<&Shared>,
         (was, now): (Option<DeviceId>, DeviceId),
-        view: &View,
+        (view, dropped): (&View, &BTreeSet<DeviceId>),
         after: &Snapshot,
     ) -> Result<(), String> {
-        let files = self.merged_files(was, view, after);
-        let files: Vec<_> = files.iter().map(|file| self.files[file].raw()).collect();
+        // The notes can know a file of a removed device from an earlier round.
+        let files = self.merged_files(was, view, after).into_iter();
+        let files = files.map(|file| &self.files[&file]);
+        let files = files.filter(|file| !dropped.contains(&file.place));
+        let files: Vec<_> = files.map(crate::oracle::File::raw).collect();
         let sources = files.iter().map(|file| (&**file, false));
         // All sealed values of a version, and the greatest one that surely stays.
         let mut sealed: BTreeMap<Version, (BTreeSet<Vec<u8>>, Vec<u8>)> = BTreeMap::new();
@@ -531,7 +534,7 @@ impl Oracle {
                     }
                     continue;
                 }
-                let why = self.why_plain((*id, field, stamp), &writes, &locks);
+                let why = self.why_plain((*id, field, stamp), &writes, &locks, entry);
                 kinds.push(why.ok_or_else(|| {
                     let what = if was_sealed {
                         "was sealed"
@@ -548,14 +551,18 @@ impl Oracle {
         Ok(())
     }
 
-    /// Two things can leave a value plain. Erasing an entry takes the lock and the sealed values
+    /// Three things can leave a value plain. Erasing an entry takes the lock and the sealed values
     /// with it, and an older copy can come back. And after a device took a new id, a version can be
-    /// there with both, but only that of whoever locked the entry is sealed.
+    /// there with both, but only that of whoever locked the entry is sealed. Or whoever locked it
+    /// had cleared that one, before or after, and the other one came later. Then the entry was either
+    /// unlocked for good, or the user must see that a part of it is not locked. That the core says so
+    /// is checked for every device (`shows_locks`).
     fn why_plain(
         &self,
         (id, field, stamp): Version,
         writes: &BTreeSet<usize>,
         locks: &BTreeSet<usize>,
+        entry: &Entry,
     ) -> Option<&'static str> {
         let mut removals = self.kept.removals.iter().map(|at| &self.removals[*at]);
         let is_back = removals.any(|removal| {
@@ -569,7 +576,25 @@ impl Oracle {
             let mut others = self.stamps(*edit).into_iter();
             others.any(|other| other != stamp && self.was_sealed((id, field, other)))
         });
-        is_split.then_some("value is plain with one device id, and sealed with another")
+        if is_split {
+            return Some("value is plain with one device id, and sealed with another");
+        }
+        // Each edit that it can be was cleared by somebody who knew it.
+        let is_cleared = |edit: &usize| {
+            let other_ids = self
+                .stamps(*edit)
+                .into_iter()
+                .filter(|other| *other != stamp);
+            let mut removals = self.kept.removals.iter().map(|at| &self.removals[*at]);
+            other_ids.count() > 0
+                && removals.any(|removal| {
+                    removal.entry == id && removal.how == How::Cleared && removal.saw.contains(edit)
+                })
+        };
+        let is_cleared = !writes.is_empty() && writes.iter().all(is_cleared);
+        let is_told = is_partly_locked(entry) || !is_locked(entry) && lock_field(entry) == Some(0);
+        (is_cleared && is_told)
+            .then_some("value is plain with one device id, and cleared with another")
     }
 }
 
