@@ -13,6 +13,7 @@ const GET: SiteGet = {
   timeout: null,
   prf: null,
   prfFor: {},
+  wantsAppid: false,
 }
 
 beforeEach(() => {

@@ -98,6 +98,7 @@ export function checkedCall(value: unknown): SiteCall | null {
               prfOf(asked),
             ]))
           : refuse(),
+        wantsAppid: isBoolean(call.wantsAppid),
       } satisfies SiteGet
     }
     if (call.type !== 'create')
@@ -158,7 +159,7 @@ export function callOf({ type, mediation, publicKey }: Asked): { call: SiteCall,
     const isConditional = mediation === 'conditional'
     if (!isConditional && !isMissing(mediation) && mediation !== 'optional' && mediation !== 'required')
       return null
-    if (!isMissing(extensions.payment) || !isMissing(extensions.appid) || !isMissing(extensions.remoteDesktopClientOverride)
+    if (!isMissing(extensions.payment) || !isMissing(extensions.remoteDesktopClientOverride)
       || extensions.enforceCredentialProtectionPolicy) {
       return null
     }
@@ -192,6 +193,7 @@ export function callOf({ type, mediation, publicKey }: Asked): { call: SiteCall,
         verification: options.userVerification ?? 'preferred',
         prf: prf?.eval ?? null,
         prfFor: byId,
+        wantsAppid: !isMissing(extensions.appid),
       }
     }
     else {

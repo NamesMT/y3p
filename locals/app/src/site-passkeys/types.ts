@@ -16,6 +16,8 @@ export interface SiteGet {
   timeout: number | null
   prf: PrfAsked | null
   prfFor: Record<B64, PrfAsked>
+  /** It also takes old security keys. The answer says that this is none. */
+  wantsAppid: boolean
 }
 export interface SiteCreate {
   type: 'create'

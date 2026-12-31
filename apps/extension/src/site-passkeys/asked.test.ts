@@ -26,6 +26,7 @@ it('fills in what a website leaves out', () => {
     timeout: null,
     prf: null,
     prfFor: {},
+    wantsAppid: false,
   } satisfies SiteGet)
   expect(ask('create', {
     ...CREATE,
@@ -43,6 +44,12 @@ it('fills in what a website leaves out', () => {
     prf: { eval: null },
     wantsCredProps: false,
   } satisfies SiteCreate)
+})
+
+it('ignores the address for old security keys, but knows that the website gave it', () => {
+  const extensions = { appid: 'https://shop.example/keys', appidExclude: 'https://shop.example/keys' }
+  expect(ask('get', { challenge: 'AQID', extensions })).toMatchObject({ wantsAppid: true })
+  expect(ask('create', { ...CREATE, extensions })).toEqual(ask('create', CREATE))
 })
 
 it('reads prf values for single passkeys', () => {
