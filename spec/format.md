@@ -501,7 +501,7 @@ An **entry with unknown parts** has an unknown type or an unknown field. Clients
 
 - Refuse to move an entry with unknown parts to another vault.
 - Say that an entry is locked, or partly locked, by the rules of lock.md, section 4, also if only an unknown secret is the reason. An unknown secret that is plain in a locked entry is sealed like the others, by locking the entry again.
-- Before an entry with an unknown secret is unlocked for good, say that a secret which this version cannot show becomes readable too. If that is refused with `NeedsNewerVersion`, because an unknown secret is in conflict, say that only a newer y3p can end the conflict.
+- Before an entry is unlocked for good, say that its secrets become readable for whoever has the vault open. That includes an unknown secret, and need not be said apart: a client cannot tell one from other unknown fields. If it is refused with `NeedsNewerVersion`, because an unknown secret is in conflict, say that only a newer y3p can end the conflict.
 - Ask of an open vault, and of another copy of it, whether it holds **something unknown outside of its entries**: a settings field other than 1 and 3, a field of a device record other than 1 to 4, or a record in a collection with body key 16 and up. It also counts if the minimum reader version is above 1, because something can have been left out. Slots and notes do not count. Then:
   - After copying entries to another vault, also all of them, say that something is only in the old one, and to keep that and update. Never say that everything was copied, or that the old vault is not needed any more.
   - When comparing with another copy that has it, say that the copy can hold something that is not listed.
