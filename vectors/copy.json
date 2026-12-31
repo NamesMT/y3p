@@ -1784,6 +1784,55 @@
         "new_ids": []
       },
       "expect": { "copied": [], "left": ["01010101010101010101010101010101"], "conflicts": [] }
+    },
+    {
+      "name": "left out, a locked entry with an unknown secret: no key is needed",
+      "input": {
+        "vault": {
+          "device_id": "f1f1f1f1f1f1f1f1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "90", "4": "0" }
+        },
+        "source": {
+          "vault_id": "09090909090909090909090909090909",
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "3",
+          "salt": "02",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:01010101010101010101010101010101",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "7"]],
+                  "3": {
+                    "17": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          "h:010101010101010101010101010101010101010101010101dc0a2d7c9526eda4876db80b03db339b8fe1e58826e19a3b7465bdf730e5da3a8b859588c7f0da690986d82ea513c1e9b369cbaa258fcb906c655fb30e1be70ddf9ddfcc7602a5add7bd3d75bf5e1d08",
+                          []
+                        ]
+                      ]
+                    ]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "9", "4": "0" }
+        },
+        "clock_wrong": true,
+        "new_ids": []
+      },
+      "expect": { "copied": [], "left": ["01010101010101010101010101010101"], "conflicts": [] }
     }
   ]
 }

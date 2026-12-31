@@ -397,6 +397,43 @@ fn only(place: &str, new: Json) -> Json {
     set(&empty(), place, new)
 }
 
+/// The secrets of later versions (format.md, section 8): a sealed value beats a plain one in
+/// them too, on either side, and nowhere else.
+fn later_secrets(all: &mut Cases) {
+    let e = &id(0xe1);
+    let one = |kind: u64, number: u64, field: Json| {
+        shared([(e, entry(kind, "A:5", record([(number, field)])))], [])
+    };
+    let kept = |value: Json| history("", [("A:5", value, "")]);
+    let (sealed, plain) = (|| bytes(1, 104), || text("x"));
+    for (what, kind, number) in [
+        ("field 17", 2, 17),
+        ("field 255", 2, 255),
+        ("field 17 of an unknown type", 9, 17),
+    ] {
+        let (a, b) = (
+            one(kind, number, kept(sealed())),
+            one(kind, number, kept(plain())),
+        );
+        let name = format!("lock.md 3: an unknown secret, {what}: the sealed value stays");
+        merging(all, &name, &a, &b, Some(a.clone()));
+        let name = format!("{name}, the other way");
+        merging(all, &name, &b, &a, Some(a.clone()));
+    }
+    let single = |value: Json| single("A:5", value);
+    for (what, number, a, b) in [
+        ("history 256", 256, kept(sealed()), kept(plain())),
+        ("a single value 17", 17, single(sealed()), single(plain())),
+        ("history 17 and a mark", 17, kept(sealed()), mark(plain())),
+    ] {
+        let (a, b) = (one(2, number, a), one(2, number, b));
+        let name = format!("lock.md 3: no unknown secret, {what}: like every other value");
+        merging(all, &name, &a, &b, Some(b.clone()));
+        let name = format!("{name}, the other way");
+        merging(all, &name, &b, &a, Some(b.clone()));
+    }
+}
+
 pub fn merge() -> Cases {
     let mut cases = Cases::default();
     let all = &mut cases;
@@ -447,6 +484,7 @@ pub fn merge() -> Cases {
     );
     let name_ = "lock.md 3: in an unknown field, bytes are like every other value";
     merging(all, name_, &a, &b, Some(b.clone()));
+    later_secrets(all);
 
     // Section 4, row by row.
     let (a, b) = (

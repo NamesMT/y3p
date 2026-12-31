@@ -85,6 +85,8 @@ pub fn compare() -> Cases {
     other_keys(&mut cases);
     backups(&mut cases);
     comparing_locked(&mut cases);
+    bringing_back_locked(&mut cases);
+    comparing_later_secrets(&mut cases);
     cases
 }
 
@@ -207,6 +209,165 @@ fn comparing_locked(cases: &mut Cases) {
     cases.runs(COMPARE, name, with(input, with(keys, sealing(&[2]))), hand);
 }
 
+/// Two picks, and the order of the checks (lock.md, section 6).
+fn bringing_back_locked(cases: &mut Cases) {
+    let both = json!({ "lock_key": hex(&lock_key()), "copy_lock_key": hex(&lock_key()) });
+    let there = json!({ "copy_lock_key": hex(&lock_key()) });
+    let (first, second) = (bytes(1, 16), bytes(2, 16));
+    let one = |value: &str| password("A:5", history("", [("A:5", text(value), "")]));
+    let mine = shared([(&first, one("x")), (&second, one("x"))], []);
+    let theirs = |id: u8| {
+        let value = sealed_in(&[id; 16], 7, 1, &text("y"));
+        locked_with("A:7", [("A:5", value, "")])
+    };
+    let theirs = shared([(&first, theirs(1)), (&second, theirs(2))], []);
+    let picks = json!({ "picks": [{ "id": plain(&first) }, { "id": plain(&second) }] });
+    let input = |last| with(with(here(&mine, last), copy_of(&theirs)), picks.clone());
+    let fields = |id: u8, nonce: u8, at: [&str; 2]| {
+        let sealed = |nonce, value: &str| sealed_in(&[id; 16], 7, nonce, &text(value));
+        let versions = [
+            ("A:5", sealed(nonce, "x"), ""),
+            (at[0], sealed(nonce + 1, "y"), "A:5"),
+        ];
+        record([(7, history("", versions)), (16, locked(at[1]))])
+    };
+    let name = "two entries that are locked only in the copy: one is done before the next";
+    let hand = json!({
+        "/shared/3/0/1/3": fields(1, 2, ["N:91", "N:92"]),
+        "/shared/3/1/1/3": fields(2, 4, ["N:93", "N:94"]),
+        "/notes/3": "94",
+    });
+    let keys = with(both, sealing(&[2, 3, 4, 5]));
+    cases.runs(COMPARE, name, with(input(90), keys), hand);
+    let name = "the key of the vault is missing, before check 7";
+    let without = with(input(MAX_TICK), there.clone());
+    cases.stops(COMPARE, name, without, Locked);
+
+    let row = |tick: u64| {
+        let nonce = u8::try_from(tick).unwrap();
+        let value = sealed(7, nonce, &text(&tick.to_string()));
+        json!([stamp(&format!("A:{tick}")), value, []])
+    };
+    let rows: Vec<_> = (1..=11).map(row).collect();
+    let fields = record([(7, json!(["1", [], rows])), (16, locked("A:12"))]);
+    let copy = copy_of(&only(entry(2, "A:12", fields)));
+    let input = with(with(here(&only(one("x")), 90), copy), whole());
+    let name = "the key of the vault is missing, after check 6";
+    cases.stops(COMPARE, name, with(input, there), TooLarge);
+}
+
+/// The secrets of later versions, fields 17 to 255 (format.md, section 8).
+fn comparing_later_secrets(cases: &mut Cases) {
+    let both = json!({ "lock_key": hex(&lock_key()), "copy_lock_key": hex(&lock_key()) });
+    let of = |field: Json| entry(2, "A:9", record([(17, field)]));
+    let one = |value: Json| history("", [("A:5", value, "")]);
+    let x = |nonce| one(sealed(17, nonce, &text("x")));
+    let same = || json!({ "/differences": [] });
+    let listed = || {
+        json!({
+            "/differences/0/id": plain(&e()),
+            "/differences/0/can_take": false,
+            "/differences/0/fields": [],
+        })
+    };
+    let compare = |mine: Json, theirs: Json| with(here(&only(mine), 90), copy_of(&only(theirs)));
+
+    for (name, mine, theirs, hand) in [
+        ("the same value in other bytes", x(1), x(2), same()),
+        (
+            "sealed here, and the same value plain",
+            x(1),
+            one(text("x")),
+            same(),
+        ),
+        (
+            "another value",
+            x(1),
+            one(sealed(17, 2, &text("y"))),
+            listed(),
+        ),
+        (
+            "a value that does not open",
+            x(1),
+            one(bytes(1, 104)),
+            listed(),
+        ),
+        (
+            "the same that does not open",
+            one(bytes(1, 104)),
+            one(bytes(1, 104)),
+            same(),
+        ),
+        (
+            "null in place of empty text",
+            one(text("")),
+            one(Json::Null),
+            listed(),
+        ),
+        (
+            "null on both sides",
+            one(Json::Null),
+            one(Json::Null),
+            same(),
+        ),
+        (
+            "empty text in place of null",
+            one(Json::Null),
+            one(text("")),
+            same(),
+        ),
+        (
+            "sealed null and plain null",
+            one(sealed(17, 1, &Json::Null)),
+            one(Json::Null),
+            same(),
+        ),
+    ] {
+        let input = with(compare(of(mine), of(theirs)), both.clone());
+        cases.runs(COMPARE, format!("unknown secret: {name}"), input, hand);
+    }
+    let name = "unknown secret: sealed only in the copy, without its key";
+    cases.stops(COMPARE, name, compare(of(one(text("x"))), of(x(1))), Locked);
+    let name = "check 3: another value in an unknown secret";
+    let input = compare(of(x(1)), of(one(text("y"))));
+    let input = with(with(input, whole()), both.clone());
+    cases.stops(COMPARE, name, input, NotAllowedForType);
+
+    // Section 12, "Which entries are listed", the last row.
+    let replaced = history("", [("A:5", text("x"), ""), ("A:6", text("y"), "A:5")]);
+    let none = || entry(2, "A:9", json!({}));
+    let numbered = |number, field| entry(2, "A:9", record([(number, field)]));
+    let as_single = || single("A:5", text("x"));
+    for (name, mine, theirs, hand) in [
+        ("missing here", none(), of(one(text("x"))), listed()),
+        (
+            "null, and missing here",
+            none(),
+            of(one(Json::Null)),
+            listed(),
+        ),
+        (
+            "no history here",
+            of(as_single()),
+            of(one(text("x"))),
+            listed(),
+        ),
+        ("empty text", none(), of(one(text(""))), same()),
+        (
+            "an earlier version here",
+            of(replaced),
+            of(one(text("x"))),
+            same(),
+        ),
+        ("a single value 17", none(), of(as_single()), same()),
+        ("history 256", none(), numbered(256, one(text("x"))), same()),
+    ] {
+        let input = compare(mine, trashed(theirs, 9, "A:9"));
+        let name = format!("in the trash of the copy, unknown secret: {name}");
+        cases.runs(COMPARE, name, input, hand);
+    }
+}
+
 /// Section 7 of lock.md: from the vault 0909… with a lock key of its own.
 fn copying_locked(cases: &mut Cases) {
     let first = bytes(1, 16);
@@ -264,6 +425,13 @@ fn copying_locked(cases: &mut Cases) {
     input["new_ids"] = json!([]);
     let hand = json!({ "/copied": [], "/left": ["01".repeat(16)], "/shared": null });
     let name = "left out, a sealed value that does not open";
+    cases.runs(COPY, name, input, hand.clone());
+
+    let later = sealed_there(&[1; 16], 17, 1, &text("x"));
+    let later = record([(17, history("", [("A:5", later, "")]))]);
+    let mut input = source(entry(2, "A:7", later));
+    input["new_ids"] = json!([]);
+    let name = "left out, a locked entry with an unknown secret: no key is needed";
     cases.runs(COPY, name, input, hand);
 }
 

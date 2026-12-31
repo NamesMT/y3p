@@ -311,6 +311,7 @@ pub fn body() -> Cases {
     shapes(&mut bodies);
     settings_and_devices(&mut bodies);
     entry_fields(&mut bodies);
+    later_secrets(&mut bodies);
     all_notes(&mut bodies);
     newer(&mut bodies);
     bodies.0
@@ -1005,6 +1006,59 @@ fn entry_fields(bodies: &mut Bodies) {
     );
     let name = "step 8, wrong kind: password in an entry of an unknown type";
     bodies.refused(name, &unknown_type, InvalidContents);
+}
+
+/// "Unknown secrets": a byte string is a sealed value in histories 17 to 255 of an entry, and
+/// nowhere else.
+fn later_secrets(bodies: &mut Bodies) {
+    let short = || bytes(1, 103);
+    let kept = |value: Json| history("", [("A:5", value, "")]);
+    for number in [17, 255] {
+        let body = with_field(number, kept(text("x")));
+        let what = format!("unknown secret {number}");
+        let good = [
+            bytes(1, 104),
+            bytes(1, 168),
+            "t:".into(),
+            Json::Null,
+            json!(true),
+            json!([short()]),
+            json!({ "1": short() }),
+        ];
+        let bad = [
+            ("no bytes", bytes(1, 0)),
+            ("sealed, without a block", bytes(1, 40)),
+            ("sealed, 1 byte short", short()),
+            ("sealed, 1 byte long", bytes(1, 105)),
+        ];
+        let place = format!("/3/0/1/3/{number}/2/0/1");
+        bodies.at(&what, &body, &place, &good, &bad);
+        let name = format!("newer, step 8, {what}: sealed, 1 byte short");
+        let body = with_field(number, kept(short()));
+        bodies.refused_with(2, &name, &body, InvalidContents);
+    }
+    let earlier = [("A:5", short(), ""), ("A:6", text("x"), "A:5")];
+    let name = "step 8, unknown secret 17: an earlier version, 1 byte short";
+    let body = with_field(17, history("", earlier));
+    bodies.refused(name, &body, InvalidContents);
+    let of_type = set(&with_field(17, kept(short())), "/3/0/1/1", "9".into());
+    let name = "step 8, unknown secret 17 in an entry of an unknown type: 1 byte short";
+    bodies.refused(name, &of_type, InvalidContents);
+
+    let single = single("A:5", short());
+    let items = items([(short(), "A:5", short())]);
+    for (what, body) in [
+        ("history 11", with_field(11, kept(short()))),
+        ("history 15", with_field(15, kept(short()))),
+        ("history 256", with_field(256, kept(short()))),
+        ("a single value 17", with_field(17, single)),
+        ("a mark 17", with_field(17, mark(short()))),
+        ("items 17", with_field(17, items)),
+        ("history 17 of the settings", setting(17, kept(short()))),
+        ("history 17 of a device", device_field(17, kept(short()))),
+    ] {
+        bodies.valid(&format!("any bytes, as no unknown secret: {what}"), &body);
+    }
 }
 
 fn all_notes(bodies: &mut Bodies) {
