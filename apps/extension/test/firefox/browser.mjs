@@ -160,9 +160,9 @@ ${fs.readFileSync(background, 'utf8')}`)
       extensionData: { type: 'path', path: extension },
     })
     const { context } = await until(async () => (await send('browsingContext.getTree')).contexts.find(c => c.url.endsWith('/vault.html')))
-    async function evaluate(expression) {
+    async function evaluate(expression, target = context) {
       const result = await send('script.evaluate', {
-        target: { context },
+        target: { context: target },
         expression,
         awaitPromise: true,
       })

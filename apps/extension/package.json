@@ -31,6 +31,7 @@
   "devDependencies": {
     "@aklinker1/zero-zip": "catalog:",
     "@local/browser-tests": "workspace:*",
+    "@local/passkey-lab": "workspace:*",
     "@local/sync-lab": "workspace:*",
     "@local/tsconfig": "workspace:*",
     "@types/chrome": "catalog:",

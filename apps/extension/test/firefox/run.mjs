@@ -8,6 +8,7 @@ import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 import { setTimeout as delay } from 'node:timers/promises'
+import { startLab } from '@local/passkey-lab'
 import { startServer } from '@local/sync-lab/services'
 import { LINK, pngOf } from '../codes.ts'
 import { firefox, until } from './browser.mjs'
@@ -162,7 +163,8 @@ async function stopSending(browser, server) {
 }
 
 /** Passkeys of websites, on the page that is open: how y3p gets a request, and what the browser gets. */
-async function catchRequests({ evaluate, send }, address) {
+async function catchRequests(browser, address) {
+  const { evaluate, send } = browser
   const { context } = await send('browsingContext.create', { type: 'tab' })
   await send('browsingContext.navigate', { context, url: address, wait: 'complete' })
   const tab = await evaluate(`chrome.tabs.query({url:'http://localhost/*'}).then(([tab]) => tab.id)`)
@@ -252,7 +254,66 @@ async function catchRequests({ evaluate, send }, address) {
   // After a reload, y3p has no part in the page any more.
   await send('browsingContext.reload', { context, wait: 'complete' })
   assert.equal(await run('isNative()'), true)
+
+  const lab = await startLab({ host: 'localhost', secure: false })
+  try {
+    await send('browsingContext.navigate', {
+      context,
+      url: lab.url('/strict'),
+      wait: 'complete',
+    })
+    await evaluate('chrome.action.openPopup()')
+    await until(() => run('!navigator.credentials.get.toString().includes("get()")'))
+    await evaluate(`chrome.extension.getViews({type:'popup'})[0]?.close()`)
+    await usePasskey(browser, context, run, lab)
+  }
+  finally {
+    await lab.close()
+  }
   await send('browsingContext.close', { context })
+}
+
+/** The lab requires user verification for both requests. */
+async function usePasskey(browser, context, run, lab) {
+  const { send } = browser
+  async function answer(button, choice) {
+    await send('browsingContext.activate', { context })
+    await run(`document.getElementById('${button}').click()`)
+    const approval = await until(async () => (await send('browsingContext.getTree')).contexts.find(c => c.url.includes('/passkey.html#')))
+    const prompt = page({
+      evaluate: expression => browser.evaluate(expression, approval.context),
+    })
+    // Both the window and its confirmation dialog ignore clicks for their first 500 ms.
+    async function choose(name) {
+      await delay(600)
+      await prompt.press(name)
+    }
+    await prompt.shows('localhost')
+    await choose(choice)
+    if (choice !== 'Cancel') {
+      await prompt.shows('Confirm it’s you')
+      await prompt.fill('Master password of Personal', password)
+      await choose('Continue')
+    }
+    const result = await until(() => run('lab.results.shift()'))
+    await until(async () => !(await send('browsingContext.getTree')).contexts.some(c => c.context === approval.context))
+    return result
+  }
+  const created = await answer('register', 'Create passkey')
+  assert.equal(created.verdict?.verified, true, JSON.stringify(created.verdict ?? created.error))
+  const vault = page(browser)
+  await vault.press('Lock Personal')
+  await vault.fill('Master password', password)
+  await vault.press('Unlock')
+  await vault.row('Shop')
+  assert.equal((await answer('sign-in', 'Cancel')).error, 'NotAllowedError')
+  const signed = await answer('sign-in', 'Sign in')
+  assert.equal(signed.verdict?.verified, true, JSON.stringify(signed.verdict ?? signed.error))
+  assert.equal(signed.json.id, created.json.id)
+  assert.deepEqual(lab.answers.map(a => [a.kind, a.userVerified]), [
+    ['registration', true],
+    ['authentication', true],
+  ])
 }
 
 /** Our server, and in front of it what counts the requests of one browser. */

@@ -354,6 +354,9 @@ importers:
       '@local/browser-tests':
         specifier: workspace:*
         version: link:../../locals/browser-tests
+      '@local/passkey-lab':
+        specifier: workspace:*
+        version: link:../../tools/passkey-lab
       '@local/sync-lab':
         specifier: workspace:*
         version: link:../../tools/sync-lab
