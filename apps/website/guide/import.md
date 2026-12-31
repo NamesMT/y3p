@@ -30,6 +30,24 @@ You see a list before anything is saved. It names what y3p can’t take, such as
 
 A download without a password is usually a text file, which can’t carry hexadecimal keys. If y3p names such entries as left out, set a password in that extension and take the file with the password.
 
+### Bitwarden {#bitwarden}
+
+1. In the web app of Bitwarden, open **Settings**, **Export**. The extension and the desktop app can export too.
+2. Choose the format **.json (Encrypted)** and the type **Password protected**, and type a new password for the file.
+3. In y3p, choose **Bitwarden**, then **Open the file**. Type the password of the file and press **Open**.
+
+**Account restricted** is the wrong type: only your Bitwarden account can open such a file. y3p also reads **.json** and **.csv**, but these are not encrypted: delete them soon. The CSV file lacks passkeys and the rules for websites. y3p can’t open **.zip**.
+
+A login with a password and a code becomes two entries. Notes and earlier passwords come too.
+
+| In Bitwarden | In y3p |
+|---|---|
+| Website with the usual rule or **Base domain** | This address and its subdomains |
+| **Host**, **Starts with** or **Exact** | Only this address. y3p never compares what follows the host |
+| **Regular expression** or **Never** | Left out |
+
+**These stay in Bitwarden:** passkeys, custom fields, cards, identities, secure notes, SSH keys, attached files and codes of Steam. The list names each entry that lacks something. It also says if there were folders or collections. Favorites and the question for the master password before an entry opens are not taken either.
+
 ### Check your codes {#check-your-codes}
 
 1. Look through the list and press **Import**. The button also says how many codes.
@@ -54,7 +72,7 @@ Then the export file or a picture may be its only copy. Keep that in a safe plac
 5. Sign in to some websites with the new passwords.
 6. If something was left out, copy what you need from the CSV file: it may be the only copy. Then delete the file, also from the recycle bin.
 
-y3p reads the files of Chrome, Edge, Firefox, Safari, 1Password, LastPass, Dashlane and Proton Pass. For another app, the first line must have these names of columns: `password`, and a name or a website.
+y3p reads the files of Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane and Proton Pass. For another app, the first line must have these names of columns: `password`, and a name or a website.
 
 | In y3p | Column in the file |
 |---|---|

@@ -12,7 +12,7 @@ y3p = yep, another authenticator, cross-platform
 • コードやパスワードをクリック 1 回でコピー
 • 頼んだときだけページに入力
 • ページ上の QR コード、画像、カメラからコードを追加
-• Google Authenticator、2FAS、authenticator.cc、パスワードの CSV ファイルからインポート
+• Google Authenticator、2FAS、authenticator.cc、Bitwarden、パスワードの CSV ファイルからインポート
 
 【あなただけのもの】
 • アカウントなし、広告なし、初期状態では分析なし

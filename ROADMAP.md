@@ -8,7 +8,7 @@ Nothing here has a date, and the order can change. Do you miss something? [Tell 
 
 - **Firefox:** it builds and passes its tests. What is left is trying it by hand, and Mozilla’s store. [More](./docs/firefox.md)
 - **Unlock with biometrics or a passkey** (fingerprint, face, PIN or security key) works in the web app and in Chrome, and is off at first. In the Firefox extension it waits [for](https://bugzilla.mozilla.org/show_bug.cgi?id=1693562) [Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=2026687).
-- **Import from Bitwarden,** and a guide and tests for the text exports of Ente Auth and Aegis, which already work. Then the encrypted files of these two, and those of Proton Authenticator.
+- **Ente Auth and Aegis:** a guide and tests for their text exports, which already work. Then the encrypted files of these two, and those of Proton Authenticator.
 
 ## 2. Safe to recommend
 

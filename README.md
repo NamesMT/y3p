@@ -28,7 +28,7 @@ y3p keeps your sign-in codes and passwords on your own devices, and syncs them t
 - **An extra lock for what matters most.** Put it on your bank or email, and y3p asks each time before it uses their secrets, even while the vault is open.
 - **A way back.** A recovery kit on paper, encrypted backups, earlier versions of each entry, and a trash.
 - **Codes and passwords, together or apart.** One vault for everything, or two with different master passwords.
-- **Easy to move in, easy to leave.** Bring your codes from Google Authenticator, 2FAS or authenticator.cc, and your passwords from a CSV file. Export everything whenever you want.
+- **Easy to move in, easy to leave.** Bring your codes from Google Authenticator, 2FAS or authenticator.cc, and your passwords from Bitwarden or a CSV file. Export everything whenever you want.
 - **No account, no ads, no analytics by default.**
 - **Ten languages, three looks,** light and dark, for the keyboard, the mouse, fingers and screen readers.
 

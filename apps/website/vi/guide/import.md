@@ -30,6 +30,24 @@ Bạn sẽ thấy một danh sách trước khi bất cứ thứ gì được l�
 
 Tệp tải xuống không có mật khẩu thường là tệp văn bản, không chứa được khóa dạng thập lục phân. Nếu y3p báo rằng những mục như vậy không được nhập, hãy đặt mật khẩu trong tiện ích đó rồi lấy tệp có mật khẩu.
 
+### Bitwarden {#bitwarden}
+
+1. Trong ứng dụng web của Bitwarden, mở **Cài đặt**, **Xuất**. Tiện ích và ứng dụng máy tính cũng xuất được.
+2. Chọn định dạng **.json (Encrypted)** và kiểu **Mật khẩu đã được bảo vệ**, rồi nhập một mật khẩu mới cho tệp.
+3. Trong y3p, chọn **Bitwarden**, rồi nhấn **Mở tệp**. Nhập mật khẩu của tệp và nhấn **Mở**.
+
+Đừng chọn kiểu **Tài khoản bị hạn chế**: chỉ tài khoản Bitwarden của bạn mới mở được tệp đó. y3p cũng đọc được **.json** và **.csv**, nhưng các tệp này không được mã hóa: hãy sớm xóa chúng. Tệp CSV thiếu khóa truy cập và quy tắc của trang web. y3p không mở được **.zip**.
+
+Một thông tin đăng nhập có cả mật khẩu và mã sẽ thành hai mục. Ghi chú và các mật khẩu trước đây cũng được nhập.
+
+| Trong Bitwarden | Trong y3p |
+|---|---|
+| Trang web có quy tắc mặc định hoặc **Tên miền gốc** | Địa chỉ này và các tên miền phụ |
+| **Máy chủ**, **Bắt đầu với** hoặc **Chính xác** | Chỉ địa chỉ này. y3p không bao giờ so sánh phần sau tên máy chủ |
+| **Biểu thức chính quy** hoặc **Không bao giờ** | Không được nhập |
+
+**Những thứ này ở lại Bitwarden:** khóa truy cập, trường tùy chỉnh, thẻ, danh tính, ghi chú bảo mật, khóa SSH, tệp đính kèm và mã của Steam. Danh sách nêu tên từng mục bị thiếu gì đó, và cho biết có thư mục hay bộ sưu tập nào không. Mục yêu thích và yêu cầu nhập mật khẩu chính trước khi mở một mục cũng không được nhập.
+
 ### Kiểm tra mã của bạn {#check-your-codes}
 
 1. Xem qua danh sách rồi nhấn **Nhập**. Nút này cũng cho biết số mã sẽ nhập.
@@ -54,7 +72,7 @@ Khi đó tệp xuất hoặc một ảnh có thể là bản sao duy nhất củ
 5. Đăng nhập vào một vài trang web bằng các mật khẩu vừa nhập vào y3p.
 6. Nếu có gì không được nhập, hãy sao chép những gì bạn cần từ tệp CSV: tệp có thể là bản sao duy nhất. Sau đó, xóa tệp, kể cả trong thùng rác.
 
-y3p đọc được các tệp của Chrome, Edge, Firefox, Safari, 1Password, LastPass, Dashlane và Proton Pass. Với ứng dụng khác, dòng đầu tiên phải có các tên cột sau: `password`, và tên hoặc trang web.
+y3p đọc được các tệp của Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane và Proton Pass. Với ứng dụng khác, dòng đầu tiên phải có các tên cột sau: `password`, và tên hoặc trang web.
 
 | Trong y3p | Cột trong tệp |
 |---|---|

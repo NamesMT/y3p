@@ -210,6 +210,7 @@ const sources = [
   'Google Authenticator',
   '2FAS',
   'authenticator.cc',
+  'Bitwarden',
   'CSV',
 ]
 

@@ -30,6 +30,24 @@ Você vê uma lista antes que qualquer coisa seja salva. Ela indica o que o y3p 
 
 O download sem senha costuma ser um arquivo de texto, que não consegue conter chaves hexadecimais. Se o y3p indicar esses itens como não importados, defina uma senha nessa extensão e use o arquivo com senha.
 
+### Bitwarden {#bitwarden}
+
+1. No app da web do Bitwarden, abra **Configurações**, **Exportação**. A extensão e o app para computador também conseguem exportar.
+2. Escolha o formato **.json (Encrypted)** e o tipo **Protegida por senha**, e digite uma senha nova para o arquivo.
+3. No y3p, escolha **Bitwarden**, depois **Abrir o arquivo**. Digite a senha do arquivo e clique em **Abrir**.
+
+**Restrita à conta** é o tipo errado: só a sua conta do Bitwarden consegue abrir um arquivo assim. O y3p também lê **.json** e **.csv**, mas esses não são criptografados: exclua-os logo. No arquivo CSV faltam as chaves de acesso e as regras dos sites. O y3p não consegue abrir **.zip**.
+
+Uma credencial com senha e código vira dois itens. As notas e as senhas anteriores também vêm.
+
+| No Bitwarden | No y3p |
+|---|---|
+| Site com a regra padrão ou **Domínio base** | Este endereço e seus subdomínios |
+| **Servidor**, **Começa com** ou **Exato** | Só este endereço. O y3p nunca compara o que vem depois do servidor |
+| **Expressão regular** ou **Nunca** | Fica de fora |
+
+**Isto fica no Bitwarden:** chaves de acesso, campos personalizados, cartões, identidades, anotações seguras, chaves SSH, arquivos anexados e códigos do Steam. A lista indica cada item em que falta algo. Ela também diz se havia pastas ou coleções. Os favoritos e o pedido da senha mestra antes de abrir um item também não são importados.
+
 ### Confira seus códigos {#check-your-codes}
 
 1. Confira a lista e clique em **Importar**. O botão também diz quantos códigos são.
@@ -54,7 +72,7 @@ Então o arquivo de exportação ou uma imagem pode ser a única cópia disso. G
 5. Faça login em alguns sites com as novas senhas.
 6. Se algo ficou de fora, copie o que você precisa do arquivo CSV: ele pode ser a única cópia. Depois exclua o arquivo, também da lixeira.
 
-O y3p lê os arquivos do Chrome, Edge, Firefox, Safari, 1Password, LastPass, Dashlane e Proton Pass. Para outro app, a primeira linha precisa ter estes nomes de colunas: `password`, e um nome ou um site.
+O y3p lê os arquivos do Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane e Proton Pass. Para outro app, a primeira linha precisa ter estes nomes de colunas: `password`, e um nome ou um site.
 
 | No y3p | Coluna no arquivo |
 |---|---|

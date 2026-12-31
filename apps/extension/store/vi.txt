@@ -12,7 +12,7 @@ NHANH GỌN MỖI NGÀY
 • Sao chép mã hoặc mật khẩu bằng một cú nhấp
 • Điền vào trang, chỉ khi bạn yêu cầu
 • Thêm mã từ mã QR trên trang, từ ảnh hoặc bằng camera
-• Nhập từ Google Authenticator, 2FAS, authenticator.cc và tệp CSV chứa mật khẩu
+• Nhập từ Google Authenticator, 2FAS, authenticator.cc, Bitwarden và tệp CSV chứa mật khẩu
 
 CHỈ CỦA RIÊNG BẠN
 • Không tài khoản, không quảng cáo, mặc định không phân tích

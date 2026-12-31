@@ -30,6 +30,24 @@ Vous voyez une liste avant que quoi que ce soit ne soit enregistré. Elle indiqu
 
 Un téléchargement sans mot de passe est en général un fichier texte, qui ne peut pas contenir de clés hexadécimales. Si y3p indique que ces entrées sont laissées de côté, définissez un mot de passe dans cette extension et prenez le fichier avec le mot de passe.
 
+### Bitwarden {#bitwarden}
+
+1. Dans l’application web de Bitwarden, ouvrez **Paramètres**, **Export**. L’extension et l’application de bureau peuvent exporter aussi.
+2. Choisissez le format **.json (Encrypted)** et le type **Protégé par mot de passe**, et saisissez un nouveau mot de passe pour le fichier.
+3. Dans y3p, choisissez **Bitwarden**, puis **Ouvrir le fichier**. Saisissez le mot de passe du fichier et cliquez sur **Ouvrir**.
+
+**Restreint à ce compte** n’est pas le bon type : seul votre compte Bitwarden peut ouvrir un tel fichier. y3p lit aussi **.json** et **.csv**, mais ceux-ci ne sont pas chiffrés : supprimez-les rapidement. Il manque au fichier CSV les clés d’accès et les règles des sites web. y3p ne peut pas ouvrir **.zip**.
+
+Un identifiant avec un mot de passe et un code devient deux entrées. Les notes et les mots de passe antérieurs sont repris aussi.
+
+| Dans Bitwarden | Dans y3p |
+|---|---|
+| Site web avec la règle habituelle ou **Domaine de base** | Cette adresse et ses sous-domaines |
+| **Hôte**, **Commence par** ou **Exact** | Seulement cette adresse. y3p ne compare jamais ce qui suit l’hôte |
+| **Expression régulière** ou **Jamais** | Laissé de côté |
+
+**Restent dans Bitwarden :** les clés d’accès, les champs personnalisés, les cartes, les identités, les notes sécurisées, les clés SSH, les fichiers joints et les codes de Steam. La liste indique chaque entrée à laquelle il manque quelque chose. Elle dit aussi s’il y avait des dossiers ou des collections. Les favoris et la demande du mot de passe maître avant d’ouvrir une entrée ne sont pas repris non plus.
+
 ### Vérifier vos codes {#check-your-codes}
 
 1. Parcourez la liste et cliquez sur **Importer**. Le bouton indique aussi le nombre de codes.
@@ -54,7 +72,7 @@ Le fichier d’exportation ou une image peut alors en être la seule copie. Gard
 5. Connectez-vous à quelques sites web avec les nouveaux mots de passe.
 6. Si quelque chose a été laissé de côté, copiez ce qu’il vous faut depuis le fichier CSV : il peut être la seule copie. Puis supprimez le fichier, y compris de la corbeille.
 
-y3p lit les fichiers de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Dashlane et Proton Pass. Pour une autre application, la première ligne doit contenir ces noms de colonnes : `password`, et un nom ou un site web.
+y3p lit les fichiers de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane et Proton Pass. Pour une autre application, la première ligne doit contenir ces noms de colonnes : `password`, et un nom ou un site web.
 
 | Dans y3p | Colonne dans le fichier |
 |---|---|

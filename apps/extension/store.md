@@ -35,7 +35,7 @@ QUICK EVERY DAY
 • Copy a code or password with one click
 • Fill it into the page, only when you ask
 • Add codes from a QR code on the page, a picture or your camera
-• Import from Google Authenticator, 2FAS, authenticator.cc and CSV files with passwords
+• Import from Google Authenticator, 2FAS, authenticator.cc, Bitwarden and CSV files with passwords
 
 YOURS ALONE
 • No account, no ads, no analytics by default

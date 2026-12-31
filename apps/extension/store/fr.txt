@@ -12,7 +12,7 @@ RAPIDE AU QUOTIDIEN
 • Copiez un code ou un mot de passe en un clic
 • Remplissez-le dans la page, uniquement à votre demande
 • Ajoutez des codes depuis un code QR sur la page, une image ou votre caméra
-• Importez depuis Google Authenticator, 2FAS, authenticator.cc et des fichiers CSV de mots de passe
+• Importez depuis Google Authenticator, 2FAS, authenticator.cc, Bitwarden et des fichiers CSV de mots de passe
 
 RIEN QU’À VOUS
 • Pas de compte, pas de publicité, et par défaut pas de mesure d’audience

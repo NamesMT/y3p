@@ -12,7 +12,7 @@ RÁPIDO NO DIA A DIA
 • Copie um código ou uma senha com um clique
 • Preencha na página, só quando você pedir
 • Adicione códigos a partir de um QR code na página, de uma imagem ou da sua câmera
-• Importe do Google Authenticator, do 2FAS, do authenticator.cc e de arquivos CSV com senhas
+• Importe do Google Authenticator, do 2FAS, do authenticator.cc, do Bitwarden e de arquivos CSV com senhas
 
 SÓ SEU
 • Sem conta, sem anúncios, sem coleta de dados de uso por padrão

@@ -12,7 +12,7 @@ SCHNELL IM ALLTAG
 • Kopiere einen Code oder ein Passwort mit einem Klick
 • Fülle sie auf der Seite aus, nur wenn du es verlangst
 • Füge Codes per QR-Code hinzu: von der Seite, aus einem Bild oder mit der Kamera
-• Importiere aus Google Authenticator, 2FAS, authenticator.cc und CSV-Dateien mit Passwörtern
+• Importiere aus Google Authenticator, 2FAS, authenticator.cc, Bitwarden und CSV-Dateien mit Passwörtern
 
 GEHÖRT NUR DIR
 • Kein Konto, keine Werbung, von Haus aus keine Analysedienste

@@ -12,7 +12,7 @@ y3p = yep, another authenticator, cross-platform
 • Копируйте код или пароль одним нажатием
 • Подставляйте их на страницу, только когда сами этого хотите
 • Добавляйте коды из QR-кода на странице, с изображения или камерой
-• Импортируйте из Google Authenticator, 2FAS, authenticator.cc и файлов CSV с паролями
+• Импортируйте из Google Authenticator, 2FAS, authenticator.cc, Bitwarden и файлов CSV с паролями
 
 ТОЛЬКО ВАШЕ
 • Без аккаунта, без рекламы, по умолчанию без аналитики
