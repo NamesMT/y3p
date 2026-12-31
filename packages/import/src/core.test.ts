@@ -1,5 +1,7 @@
 import type { Core, NewEntry, Vault } from '@y3p/core'
 import type { CodeItem, Importer } from './index'
+import { Buffer } from 'node:buffer'
+import { createHash, createPublicKey, verify } from 'node:crypto'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { loadImport, toNewEntry } from './index'
@@ -250,6 +252,38 @@ it('brings a login of Bitwarden into a vault, with its earlier passwords', () =>
     { address: 'https://mail.northwind.example', subdomains: true },
     { address: 'https://northwind.example', subdomains: false },
   ])
+})
+
+it('signs in with a passkey from a password-protected Bitwarden export', () => {
+  const { entries: [login] } = importer.readFile(file('bitwarden-passkey-password.json'), toUtf8('invented'))
+  const { entry } = toNewEntry(login!)
+  const [id] = vault.addEntries([entry])
+  expect(vault.lookFor([entry])).toEqual([
+    { type: 'same', id },
+  ])
+  const assertion = vault.signIn(id!, {
+    rpId: 'forum.example',
+    origin: 'https://forum.example',
+    challenge: toUtf8('invented challenge'),
+    topOrigin: null,
+    prf: null,
+  })
+  expect(assertion.credentialId.toHex()).toBe('000102030405460788090a0b0c0d0e0f')
+  expect(assertion.userHandle.toHex()).toBe('00fffe')
+  const data = Buffer.from(assertion.authenticatorData)
+  expect(data.readUInt32BE(33)).toBeGreaterThan(5)
+  // The public point of the invented credential, as the website would have saved it.
+  const key = createPublicKey({
+    format: 'jwk',
+    key: {
+      kty: 'EC',
+      crv: 'P-256',
+      x: 'UVw9brnjlrkE0_7Kf1T9zQzB6Ze_N13KUVrQpsO0A18',
+      y: 'RTa-OlDzGPv5pUdZAqIhUCvvDVfgjFOyzApW8X2fk1Q',
+    },
+  })
+  const hash = createHash('sha256').update(assertion.clientData).digest()
+  expect(verify('sha256', Buffer.concat([data, hash]), key, assertion.signature)).toBe(true)
 })
 
 it('keeps the spaces around a user name of Bitwarden', () => {
