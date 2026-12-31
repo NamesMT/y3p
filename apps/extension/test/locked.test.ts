@@ -4,7 +4,7 @@ import { rmSync } from 'node:fs'
 import { ANY_SITE, launch } from '@local/browser-tests'
 import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { answer, closed, DIALOG, fill, goToSettings, hasTitle, inVersion, isOwner, nav, press, rest, setPassword, show, shows, text, unlockWith } from './daily-help'
+import { answer, closed, DIALOG, fill, give, goToSettings, hasTitle, inVersion, isOwner, nav, press, rest, setPassword, show, shows, text, unlockWith } from './daily-help'
 import { profileFolder } from './store-help'
 import { codeOf, create, openApp, PASSWORD, vaultWorker } from './vault-help'
 
@@ -23,17 +23,6 @@ const dialog = (page: Page, part: string) => shows(page, part, DIALOG)
 const all = (page: Page) => page.eval(() => document.body.innerHTML + Array.from(document.querySelectorAll('input, textarea')).map(input => (input as HTMLInputElement).value).join())
 const valuesIn = (page: Page) => page.eval(() => Object.fromEntries(Array.from(document.querySelectorAll('input'), input => [input.name, input.value])))
 
-/** Answers the question for the master password. */
-async function give(page: Page, password = PASSWORD): Promise<void> {
-  await expect.poll(() => page.eval(selector => !!document.activeElement?.closest(selector), DIALOG), { timeout: 15_000 }).toBe(true)
-  await page.eval(() => {
-    const input = document.querySelector<HTMLInputElement>('[role=dialog] input')!
-    input.focus()
-    input.select()
-  })
-  await page.type(password)
-  await page.key('Enter')
-}
 async function addPassword(page: Page, number: number, name: string, website?: string): Promise<string> {
   return await page.eval(async (number, name, value, notes, website) => {
     await vaults.run(number, 'addEntries', [

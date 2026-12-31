@@ -7,6 +7,7 @@ import path from 'node:path'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { ANY_SITE, launch } from '@local/browser-tests'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { withReader } from './site-passkeys'
 import { closePages, create, lock, openApp, stopBackground } from './vault-help'
 
 // How y3p gets the request of a website for a passkey, and what it leaves to the browser. A page of the tests stands in for the window, and
@@ -980,22 +981,6 @@ describe('on every website', () => {
     return result.value
   }
   const isIn = (page: Page) => page.eval(() => !navigator.credentials.get.toString().includes('get()'))
-
-  /** Of the browser: a passkey that y3p has nothing to do with */
-  async function withReader(page: Page): Promise<void> {
-    await page.send('WebAuthn.enable')
-    await page.send('WebAuthn.addVirtualAuthenticator', {
-      options: {
-        protocol: 'ctap2',
-        ctap2Version: 'ctap2_1',
-        transport: 'internal',
-        hasResidentKey: true,
-        hasUserVerification: true,
-        isUserVerified: true,
-        automaticPresenceSimulation: true,
-      },
-    })
-  }
 
   it('is there before the scripts of a page, once', async () => {
     const page = await visit((await siteOf(`<script>globalThis.first = navigator.credentials.get.toString()</script>${HTML}`)).url('/'))

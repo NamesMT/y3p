@@ -146,6 +146,18 @@ export async function exportTo(page: Page, folder: string, button = 'Export encr
 /** An open dialog */
 export const DIALOG = '[role=alertdialog], [role=dialog]'
 export const closed = (page: Page) => expect.poll(() => page.eval(selector => !document.querySelector(selector), DIALOG), { timeout: 15_000 }).toBe(true)
+/** Answers the question for the master password. */
+export async function give(page: Page, password = PASSWORD): Promise<void> {
+  await expect.poll(() => page.eval(selector => !!document.activeElement?.closest(selector), DIALOG), { timeout: 15_000 }).toBe(true)
+  await page.eval(() => {
+    const input = document.querySelector<HTMLInputElement>('[role=dialog] input')!
+    input.focus()
+    input.select()
+  })
+  await page.type(password)
+  await page.key('Enter')
+}
+
 /** The button with this text in the open dialog. The page behind it can have one too. */
 export async function answer(page: Page, name: string): Promise<void> {
   await expect.poll(() => page.eval((selector, name) => {
