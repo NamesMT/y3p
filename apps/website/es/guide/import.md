@@ -36,17 +36,21 @@ Una descarga sin contraseña suele ser un archivo de texto, que no puede llevar 
 2. Elige el formato **.json (Encrypted)** y el tipo **Protegida con contraseña**, y escribe una contraseña nueva para el archivo.
 3. En y3p, elige **Bitwarden** y después **Abrir el archivo**. Escribe la contraseña del archivo y pulsa **Abrir**.
 
-**Cuenta restringida** es el tipo equivocado: solo tu cuenta de Bitwarden puede abrir un archivo así. y3p también lee **.json** y **.csv**, pero no están cifrados: elimínalos pronto. Al archivo CSV le faltan las llaves de acceso y las reglas de los sitios web. y3p no puede abrir **.zip**.
+**Cuenta restringida** es el tipo equivocado: solo tu cuenta de Bitwarden puede abrir un archivo así. y3p también lee **.json** y **.csv**, pero no están cifrados: elimínalos pronto. De los dos, **.json** es mejor: el archivo CSV solo tiene inicios de sesión y notas, sin llaves de acceso, contraseñas anteriores ni reglas de los sitios web. y3p no puede abrir **.zip**.
 
-Un inicio de sesión con contraseña y código se convierte en dos entradas. También vienen las notas y las contraseñas anteriores.
+Un inicio de sesión con contraseña y código se convierte en dos entradas. También vienen las notas y, desde JSON, las contraseñas anteriores. Los inicios de sesión archivados están en la lista, sin elegir al principio.
 
 | En Bitwarden | En y3p |
 |---|---|
-| Sitio web con la regla habitual o **Dominio base** | Esta dirección y sus subdominios |
-| **Servidor**, **Empieza con** o **Exacta** | Solo esta dirección. y3p nunca compara lo que sigue al servidor |
+| Sitio web con la regla **Dominio base** | Esta dirección y sus subdominios |
+| **Servidor**, **Empieza con** o **Exacta**, o ninguna regla propia | Solo esta dirección. y3p mira el servidor, no la ruta |
 | **Expresión regular** o **Nunca** | Queda fuera |
 
+Un sitio web sin regla propia sigue tu ajuste predeterminado de Bitwarden, que no está en el archivo.
+
 **Esto se queda en Bitwarden:** llaves de acceso, campos personalizados, tarjetas, identidades, notas seguras, claves SSH, archivos adjuntos y códigos de Steam. La lista indica cada entrada a la que le falta algo. También dice si había carpetas o colecciones. Tampoco se importan los favoritos ni la petición de la contraseña maestra antes de abrir una entrada.
+
+**¿Una organización comparte inicios de sesión contigo?** No están en la exportación de tu propia caja fuerte. La organización tiene su propia exportación.
 
 ### Comprueba tus códigos {#check-your-codes}
 
@@ -72,7 +76,7 @@ Entonces el archivo exportado o una imagen puede ser su única copia. Guárdalo 
 5. Inicia sesión en algunos sitios web con las contraseñas nuevas.
 6. Si quedó algo fuera, copia lo que necesites del archivo CSV: puede ser la única copia. Después elimina el archivo, también de la papelera.
 
-y3p lee los archivos de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane y Proton Pass. Para otra app, la primera línea debe tener estos nombres de columnas: `password`, y un nombre o un sitio web.
+y3p lee los archivos de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane y Proton Pass. Para otra app, la primera línea debe tener estos nombres de columnas: `password`, y un nombre o un sitio web. Para Bitwarden, es mejor [su archivo JSON](#bitwarden).
 
 | En y3p | Columna en el archivo |
 |---|---|

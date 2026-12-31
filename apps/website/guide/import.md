@@ -36,17 +36,21 @@ A download without a password is usually a text file, which can’t carry hexade
 2. Choose the format **.json (Encrypted)** and the type **Password protected**, and type a new password for the file.
 3. In y3p, choose **Bitwarden**, then **Open the file**. Type the password of the file and press **Open**.
 
-**Account restricted** is the wrong type: only your Bitwarden account can open such a file. y3p also reads **.json** and **.csv**, but these are not encrypted: delete them soon. The CSV file lacks passkeys and the rules for websites. y3p can’t open **.zip**.
+**Account restricted** is the wrong type: only your Bitwarden account can open such a file. y3p also reads **.json** and **.csv**, but these are not encrypted: delete them soon. **.json** is the better of the two: the CSV file has only logins and notes, without passkeys, earlier passwords or the rules for websites. y3p can’t open **.zip**.
 
-A login with a password and a code becomes two entries. Notes and earlier passwords come too.
+A login with a password and a code becomes two entries. Notes come too, and from JSON also earlier passwords. Archived logins are in the list, and not chosen at first.
 
 | In Bitwarden | In y3p |
 |---|---|
-| Website with the usual rule or **Base domain** | This address and its subdomains |
-| **Host**, **Starts with** or **Exact** | Only this address. y3p never compares what follows the host |
+| Website with the rule **Base domain** | This address and its subdomains |
+| **Host**, **Starts with** or **Exact**, or no rule of its own | Only this address. y3p looks at the host, not at the path |
 | **Regular expression** or **Never** | Left out |
 
+A website without a rule of its own follows your default in Bitwarden, which is not in the file.
+
 **These stay in Bitwarden:** passkeys, custom fields, cards, identities, secure notes, SSH keys, attached files and codes of Steam. The list names each entry that lacks something. It also says if there were folders or collections. Favorites and the question for the master password before an entry opens are not taken either.
+
+**Does an organization share logins with you?** An export of your own vault lacks them. The organization has an export of its own.
 
 ### Check your codes {#check-your-codes}
 
@@ -72,7 +76,7 @@ Then the export file or a picture may be its only copy. Keep that in a safe plac
 5. Sign in to some websites with the new passwords.
 6. If something was left out, copy what you need from the CSV file: it may be the only copy. Then delete the file, also from the recycle bin.
 
-y3p reads the files of Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane and Proton Pass. For another app, the first line must have these names of columns: `password`, and a name or a website.
+y3p reads the files of Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane and Proton Pass. For another app, the first line must have these names of columns: `password`, and a name or a website. For Bitwarden, [its JSON file](#bitwarden) is better.
 
 | In y3p | Column in the file |
 |---|---|

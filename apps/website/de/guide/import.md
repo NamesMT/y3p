@@ -36,17 +36,21 @@ Ein Download ohne Passwort ist meist eine Textdatei, die keine hexadezimalen Sch
 2. Wähle das Format **.json (Encrypted)** und den Typ **Passwortgeschützt**, und gib ein neues Passwort für die Datei ein.
 3. Wähle in y3p **Bitwarden**, dann **Datei öffnen**. Gib das Passwort der Datei ein und klicke auf **Öffnen**.
 
-**Konto eingeschränkt** ist der falsche Typ: Eine solche Datei kann nur dein Bitwarden-Konto öffnen. y3p liest auch **.json** und **.csv**, aber diese sind nicht verschlüsselt: Lösche sie bald. In der CSV-Datei fehlen Passkeys und die Regeln für Websites. **.zip** kann y3p nicht öffnen.
+**Konto eingeschränkt** ist der falsche Typ: Eine solche Datei kann nur dein Bitwarden-Konto öffnen. y3p liest auch **.json** und **.csv**, aber diese sind nicht verschlüsselt: Lösche sie bald. **.json** ist die bessere der beiden: Die CSV-Datei enthält nur Logins und Notizen, ohne Passkeys, frühere Passwörter und die Regeln für Websites. **.zip** kann y3p nicht öffnen.
 
-Aus einem Login mit Passwort und Code werden zwei Einträge. Notizen und frühere Passwörter kommen mit.
+Aus einem Login mit Passwort und Code werden zwei Einträge. Notizen kommen mit, aus JSON auch frühere Passwörter. Archivierte Logins stehen in der Liste und sind zunächst nicht ausgewählt.
 
 | In Bitwarden | In y3p |
 |---|---|
-| Website mit der üblichen Regel oder **Basis-Domain** | Diese Adresse und ihre Subdomains |
-| **Host**, **Beginnt mit** oder **Exakt** | Nur diese Adresse. Was nach dem Host steht, vergleicht y3p nie |
+| Website mit der Regel **Basis-Domain** | Diese Adresse und ihre Subdomains |
+| **Host**, **Beginnt mit** oder **Exakt**, oder keine eigene Regel | Nur diese Adresse. y3p achtet auf den Host, nicht auf den Pfad |
 | **Regulärer Ausdruck** oder **Nie** | Ausgelassen |
 
+Für eine Website ohne eigene Regel gilt deine Standardeinstellung in Bitwarden, und die steht nicht in der Datei.
+
 **Das bleibt in Bitwarden:** Passkeys, benutzerdefinierte Felder, Karten, Identitäten, sichere Notizen, SSH-Schlüssel, angehängte Dateien und Codes von Steam. Die Liste nennt jeden Eintrag, dem etwas fehlt. Sie sagt auch, ob es Ordner oder Sammlungen gab. Favoriten und die Frage nach dem Master-Passwort vor dem Öffnen eines Eintrags werden ebenfalls nicht übernommen.
+
+**Teilt eine Organisation Logins mit dir?** Im Export deines eigenen Tresors fehlen sie. Die Organisation hat einen eigenen Export.
 
 ### Deine Codes prüfen {#check-your-codes}
 
@@ -72,7 +76,7 @@ Dann ist die Exportdatei oder ein Bild vielleicht die einzige Kopie davon. Bewah
 5. Melde dich mit den neuen Passwörtern auf einigen Websites an.
 6. Wenn etwas ausgelassen wurde, kopiere aus der CSV-Datei, was du brauchst: Sie ist vielleicht die einzige Kopie. Lösche die Datei danach, auch aus dem Papierkorb.
 
-y3p liest die Dateien von Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane und Proton Pass. Für eine andere App muss die erste Zeile diese Spaltennamen enthalten: `password`, und einen Namen oder eine Website.
+y3p liest die Dateien von Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane und Proton Pass. Für eine andere App muss die erste Zeile diese Spaltennamen enthalten: `password`, und einen Namen oder eine Website. Für Bitwarden ist [die JSON-Datei](#bitwarden) besser.
 
 | In y3p | Spalte in der Datei |
 |---|---|

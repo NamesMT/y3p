@@ -36,17 +36,21 @@ Un téléchargement sans mot de passe est en général un fichier texte, qui ne 
 2. Choisissez le format **.json (Encrypted)** et le type **Protégé par mot de passe**, et saisissez un nouveau mot de passe pour le fichier.
 3. Dans y3p, choisissez **Bitwarden**, puis **Ouvrir le fichier**. Saisissez le mot de passe du fichier et cliquez sur **Ouvrir**.
 
-**Restreint à ce compte** n’est pas le bon type : seul votre compte Bitwarden peut ouvrir un tel fichier. y3p lit aussi **.json** et **.csv**, mais ceux-ci ne sont pas chiffrés : supprimez-les rapidement. Il manque au fichier CSV les clés d’accès et les règles des sites web. y3p ne peut pas ouvrir **.zip**.
+**Restreint à ce compte** n’est pas le bon type : seul votre compte Bitwarden peut ouvrir un tel fichier. y3p lit aussi **.json** et **.csv**, mais ceux-ci ne sont pas chiffrés : supprimez-les rapidement. Des deux, **.json** est préférable : le fichier CSV ne contient que les identifiants et les notes, sans les clés d’accès, les mots de passe antérieurs ni les règles des sites web. y3p ne peut pas ouvrir **.zip**.
 
-Un identifiant avec un mot de passe et un code devient deux entrées. Les notes et les mots de passe antérieurs sont repris aussi.
+Un identifiant avec un mot de passe et un code devient deux entrées. Les notes sont reprises aussi et, depuis JSON, les mots de passe antérieurs. Les identifiants archivés sont dans la liste, mais pas choisis au départ.
 
 | Dans Bitwarden | Dans y3p |
 |---|---|
-| Site web avec la règle habituelle ou **Domaine de base** | Cette adresse et ses sous-domaines |
-| **Hôte**, **Commence par** ou **Exact** | Seulement cette adresse. y3p ne compare jamais ce qui suit l’hôte |
+| Site web avec la règle **Domaine de base** | Cette adresse et ses sous-domaines |
+| **Hôte**, **Commence par** ou **Exact**, ou aucune règle propre | Seulement cette adresse. y3p regarde l’hôte, pas le chemin |
 | **Expression régulière** ou **Jamais** | Laissé de côté |
 
+Un site web sans règle propre suit votre réglage par défaut dans Bitwarden, qui n’est pas dans le fichier.
+
 **Restent dans Bitwarden :** les clés d’accès, les champs personnalisés, les cartes, les identités, les notes sécurisées, les clés SSH, les fichiers joints et les codes de Steam. La liste indique chaque entrée à laquelle il manque quelque chose. Elle dit aussi s’il y avait des dossiers ou des collections. Les favoris et la demande du mot de passe maître avant d’ouvrir une entrée ne sont pas repris non plus.
+
+**Une organisation partage des identifiants avec vous ?** Ils ne sont pas dans l’export de votre propre coffre. L’organisation a son propre export.
 
 ### Vérifier vos codes {#check-your-codes}
 
@@ -72,7 +76,7 @@ Le fichier d’exportation ou une image peut alors en être la seule copie. Gard
 5. Connectez-vous à quelques sites web avec les nouveaux mots de passe.
 6. Si quelque chose a été laissé de côté, copiez ce qu’il vous faut depuis le fichier CSV : il peut être la seule copie. Puis supprimez le fichier, y compris de la corbeille.
 
-y3p lit les fichiers de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane et Proton Pass. Pour une autre application, la première ligne doit contenir ces noms de colonnes : `password`, et un nom ou un site web.
+y3p lit les fichiers de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwarden, Dashlane et Proton Pass. Pour une autre application, la première ligne doit contenir ces noms de colonnes : `password`, et un nom ou un site web. Pour Bitwarden, [son fichier JSON](#bitwarden) est préférable.
 
 | Dans y3p | Colonne dans le fichier |
 |---|---|
