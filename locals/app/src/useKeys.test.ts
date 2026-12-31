@@ -3,7 +3,7 @@ import type { Fresh } from './store/second'
 import type { BackupStep } from './useBackup'
 import type { KeysStep } from './useKeys'
 import type { VaultProblem, Vaults } from './vault/client'
-import { beforeEach, expect, it, vi } from 'vitest'
+import { beforeEach, expect, it, onTestFinished, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref, shallowRef } from 'vue'
 import { sayAsleep } from './session/locking'
 import { useKeys } from './useKeys'
@@ -73,7 +73,9 @@ function setUp(...given: VaultView[]) {
   const fresh = ref<Fresh | null>(null)
   const step = shallowRef<KeysStep | null>(null)
   const show = vi.fn()
-  const keys = effectScope(true).run(() => useKeys({
+  const scope = effectScope(true)
+  onTestFinished(() => scope.stop())
+  const keys = scope.run(() => useKeys({
     views,
     problems,
     kit: () => ref({ id: 'OLD1', kind: 'normal', createdAt: 1 }),

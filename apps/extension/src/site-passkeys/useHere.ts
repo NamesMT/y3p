@@ -9,7 +9,7 @@ import { coversRpId, websiteAddress } from '@y3p/core'
 import { computed, onScopeDispose, ref, shallowRef, watch } from 'vue'
 import { isEverywhere } from '../permissions'
 import { armTab } from './arming'
-import { answer, heldFor, isMissed, isTaken, isThere, isWaiting } from './waiting'
+import { answer, heldFor, isThere, isWaiting, pageNotice } from './waiting'
 
 /** What the popup says about passkeys and the page behind it. */
 type Here = 'signIn' | 'ready' | 'reload' | 'missed' | 'other'
@@ -45,8 +45,11 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
     if (tab?.id === undefined)
       return
     tabId.value = tab.id
-    everywhere.value = await isEverywhere()
-    const before = await isThere(tab.id)
+    const [enabled, before] = await Promise.all([
+      isEverywhere(),
+      isThere(tab.id),
+    ])
+    everywhere.value = enabled
     isArmed.value = await armTab(tab) === 'armed'
     wasThere.value = before
     origin.value = tab.url
@@ -54,11 +57,7 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
       : null
     if (origin.value)
       isPublicSuffix.value = await publicSuffixes()
-    said.value = await isTaken(tab.id)
-      ? 'taken'
-      : await isMissed(tab.id)
-        ? 'missed'
-        : null
+    said.value = await pageNotice(tab.id)
     await findHeld()
   }
   look().catch(() => {})

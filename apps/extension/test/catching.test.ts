@@ -946,7 +946,7 @@ describe('after one click', () => {
     </script>`)).url('/'))
     const tab = await app.eval(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]!.id!)
     await arm(page)
-    await expect.poll(() => app.eval(tab => modules.isTaken(tab), tab)).toBe(true)
+    await expect.poll(() => app.eval(tab => modules.pageNotice(tab), tab)).toBe('taken')
     await ends(page, await ask(page, 'get'), { value: 'other' })
     await page.send('Page.reload')
     await sleep(500)

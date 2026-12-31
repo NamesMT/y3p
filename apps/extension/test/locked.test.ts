@@ -23,6 +23,15 @@ const dialog = (page: Page, part: string) => shows(page, part, DIALOG)
 const all = (page: Page) => page.eval(() => document.body.innerHTML + Array.from(document.querySelectorAll('input, textarea')).map(input => (input as HTMLInputElement).value).join())
 const valuesIn = (page: Page) => page.eval(() => Object.fromEntries(Array.from(document.querySelectorAll('input'), input => [input.name, input.value])))
 
+// The old page already says "Locked". Wait for the new document before inspecting its contents.
+async function reload(page: Page): Promise<void> {
+  const before = await page.eval(() => {
+    location.reload()
+    return performance.timeOrigin
+  })
+  await expect.poll(() => page.eval(() => document.readyState === 'complete' && performance.timeOrigin).catch(() => false), { timeout: 15_000 }).toBeGreaterThan(before)
+}
+
 async function addPassword(page: Page, number: number, name: string, website?: string): Promise<string> {
   return await page.eval(async (number, name, value, notes, website) => {
     await vaults.run(number, 'addEntries', [
@@ -171,7 +180,7 @@ describe('an entry with the extra lock', () => {
     })
     expect(await secretOf(app, 1, bank)).toBe('Locked')
 
-    await page.eval(() => location.reload())
+    await reload(page)
     await shows(page, 'Locked', 'article')
     expect(await all(page)).not.toContain(FIRST)
   })
@@ -564,7 +573,7 @@ describe('an entry with the extra lock', () => {
       { name: 'My bank', locked: true },
     ])
     expect(await secretOf(app, 3, await app.eval(() => vaults.entries(3).value[0]!.id))).toBe('Locked')
-    await page.eval(() => location.reload())
+    await reload(page)
     await nav(page, 'Still home')
   })
 

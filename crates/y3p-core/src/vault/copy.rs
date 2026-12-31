@@ -1,6 +1,5 @@
 //! Copying entries into another open vault, with new stamps (section 13 of merging).
 
-use crate::lock::VaultHash;
 use std::collections::{BTreeMap, BTreeSet};
 
 use super::Vault;
@@ -8,7 +7,7 @@ use super::compare::{OtherCopy, empty_entry, whole_entry};
 use crate::cbor::Value;
 use crate::edit::{OpenVersions, Write, is_secret};
 use crate::limits::MAX_LOCAL_FILE_BYTES;
-use crate::lock::{LOCKED, Locks};
+use crate::lock::{LOCKED, Locks, VaultHash};
 use crate::{Entry, EntryId, Env, Error, NextStamp, Shared};
 
 /// What [`Vault::copy_to`] did.
@@ -47,7 +46,6 @@ impl Vault {
     ///
     /// For each entry that it copies, takes 16 random bytes, or none with `keep_ids`, and 24 for each
     /// value that it seals.
-    #[allow(clippy::too_many_arguments)]
     pub fn copy_to(
         &self,
         env: &mut dyn Env,
@@ -57,16 +55,16 @@ impl Vault {
         keep_ids: bool,
         locks: Locks<'_>,
     ) -> Result<Copied, Error> {
-        let source = self.source();
-        source.copy_to(env, target, ids, trash, keep_ids, locks)
-    }
-
-    pub(super) fn source(&self) -> Source<'_> {
-        Source {
+        CopyEntries {
             vault: self.hash(),
             shared: &self.shared,
             needs_newer_version: self.read_only,
+            ids,
+            trash,
+            keep_ids,
+            locks,
         }
+        .copy_to(env, target)
     }
 
     /// The random id of an entry that is added together with `others`. Only a broken random
@@ -94,7 +92,6 @@ impl Vault {
 
 impl OtherCopy {
     /// The same as [`Vault::copy_to`], out of this copy: for turning a backup into a separate vault.
-    #[allow(clippy::too_many_arguments)]
     pub fn copy_to(
         &self,
         env: &mut dyn Env,
@@ -104,36 +101,33 @@ impl OtherCopy {
         keep_ids: bool,
         locks: Locks<'_>,
     ) -> Result<Copied, Error> {
-        let source = self.source();
-        source.copy_to(env, target, ids, trash, keep_ids, locks)
-    }
-
-    pub(super) fn source(&self) -> Source<'_> {
-        Source {
+        CopyEntries {
             vault: self.vault,
             shared: &self.shared,
             needs_newer_version: self.needs_newer_version,
+            ids,
+            trash,
+            keep_ids,
+            locks,
         }
+        .copy_to(env, target)
     }
 }
 
-/// Where the entries come from.
-pub(super) struct Source<'a> {
+/// A selection from an open vault or a read-only backup.
+struct CopyEntries<'a> {
     vault: VaultHash,
     shared: &'a Shared,
     needs_newer_version: bool,
+    ids: Option<&'a [EntryId]>,
+    trash: bool,
+    keep_ids: bool,
+    locks: Locks<'a>,
 }
 
-impl Source<'_> {
-    pub(super) fn copy_to(
-        &self,
-        env: &mut dyn Env,
-        target: &mut Vault,
-        ids: Option<&[EntryId]>,
-        trash: bool,
-        keep_ids: bool,
-        locks: Locks<'_>,
-    ) -> Result<Copied, Error> {
+impl CopyEntries<'_> {
+    fn copy_to(&self, env: &mut dyn Env, target: &mut Vault) -> Result<Copied, Error> {
+        let locks = &self.locks;
         if locks.here.is_some_and(|lock| lock.vault != self.vault)
             || locks.there.is_some_and(|lock| lock.vault != target.hash())
         {
@@ -146,10 +140,10 @@ impl Source<'_> {
         let mut copied = Copied::default();
         let mut entries = BTreeMap::new();
         let mut ticks = target.ticks(env.now_ms());
-        let picked = self.picked(ids, trash)?;
+        let picked = self.picked()?;
         // Something can be missing in every entry of a file for a later version.
         let is_refused = |entry: &Entry| self.needs_newer_version || !entry.is_understood();
-        if keep_ids {
+        if self.keep_ids {
             let mut kept = picked.iter().filter(|(_, there)| !is_refused(there));
             kept.try_for_each(|(id, _)| target.unknown_id(*id, &entries).map(|_| ()))?;
         }
@@ -178,7 +172,7 @@ impl Source<'_> {
                 copied.refused.push(from);
                 continue;
             }
-            let to = if keep_ids {
+            let to = if self.keep_ids {
                 from
             } else {
                 target.new_id(env, &entries)?
@@ -200,14 +194,10 @@ impl Source<'_> {
         Ok(copied)
     }
 
-    fn picked(
-        &self,
-        ids: Option<&[EntryId]>,
-        trash: bool,
-    ) -> Result<Vec<(EntryId, &Entry)>, Error> {
-        let is_wanted = |entry: &Entry| trash || !entry.in_trash();
+    fn picked(&self) -> Result<Vec<(EntryId, &Entry)>, Error> {
+        let is_wanted = |entry: &Entry| self.trash || !entry.in_trash();
         let entries = &self.shared.entries;
-        let Some(ids) = ids else {
+        let Some(ids) = self.ids else {
             let entries = entries.iter().map(|(id, entry)| (*id, entry));
             return Ok(entries.filter(|(_, entry)| is_wanted(entry)).collect());
         };

@@ -132,10 +132,17 @@ async function keepFor(name: string, { tabId, frameId, documentId }: WaitingCall
     [name + tabId]: { frameId, documentId },
   })
 }
-async function isFor(name: string, tabId: number): Promise<boolean> {
-  const { [name + tabId]: frame } = await session.get<Record<string, Frame>>(name + tabId)
-  return !!frame && await isThere(tabId, frame)
+export async function pageNotice(tabId: number): Promise<'taken' | 'missed' | null> {
+  const notices = await session.get<Record<string, Frame>>([TAKEN + tabId, MISSED + tabId])
+  const taken = notices[TAKEN + tabId]
+  if (taken && await isThere(tabId, taken))
+    return 'taken'
+  const missed = notices[MISSED + tabId]
+  return missed && await isThere(tabId, missed)
+    ? 'missed'
+    : null
 }
+
 /** Whether the bridge is in the page. Any answer is from it. */
 export async function isThere(tabId: number, frame?: Frame): Promise<boolean> {
   return await chrome.tabs.sendMessage(tabId, { sitePasskeys: 'still', id: '' } satisfies ToOpenBridge, frame ?? { frameId: 0 }).then(() => true, () => false)
@@ -143,10 +150,8 @@ export async function isThere(tabId: number, frame?: Frame): Promise<boolean> {
 
 /** Another extension has fixed its own function in this page. */
 export const keepTaken = (asker: WaitingCall['asker']): Promise<void> => keepFor(TAKEN, asker)
-export const isTaken = (tabId: number): Promise<boolean> => isFor(TAKEN, tabId)
 /** The page wanted a new passkey while all vaults were locked. The browser got the request. */
 export const keepMissed = (asker: WaitingCall['asker']): Promise<void> => keepFor(MISSED, asker)
-export const isMissed = (tabId: number): Promise<boolean> => isFor(MISSED, tabId)
 
 export async function forgetTab(tabId: number): Promise<void> {
   const calls = (await allCalls()).filter(({ asker }) => asker.tabId === tabId)

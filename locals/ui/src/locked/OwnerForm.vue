@@ -113,7 +113,7 @@ function usePasskey() {
       >
         <SecretInput v-model="typed" />
       </Field>
-      <Button v-if="canUseKit" kind="link" class="mt-1 text-left!" :disabled="isBusy" @click="change">
+      <Button v-if="canUseKit" kind="link" class="mt-1" :disabled="isBusy" @click="change">
         {{ way === 'kit' ? t('common.usePassword') : t('common.useKit') }}
       </Button>
     </div>
