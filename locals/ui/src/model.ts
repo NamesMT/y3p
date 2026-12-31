@@ -29,6 +29,12 @@ export interface VaultView {
   sync?: SyncView | null
 }
 
+/** What a list of vaults shows of one. */
+export interface ListedVault extends Pick<VaultView, 'number' | 'name' | 'open'> {
+  /** Only its place is there yet. */
+  isOpening?: boolean
+}
+
 /** What a vault can be kept in, beside this device. */
 export type StorageType = 'server' | 's3' | 'googleDrive' | 'oneDrive'
 

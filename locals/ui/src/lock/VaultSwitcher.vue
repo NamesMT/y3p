@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { VaultView } from '../model'
+import type { ListedVault } from '../model'
 import { t } from '@local/locales'
 import { ChevronDown } from '@lucide/vue'
 import { computed } from 'vue'
@@ -10,7 +10,7 @@ import VaultShape from './VaultShape.vue'
 /** The name of the current vault, and with two or more a menu to switch. */
 const { vaults, current } = defineProps<{
   /** Those that can be opened, in their order */
-  vaults: readonly VaultView[]
+  vaults: readonly ListedVault[]
   /** The number of the current one */
   current: number
   /** On the lock screen, as a part of the title */
@@ -45,13 +45,13 @@ function choose(number: string | undefined) {
       </button>
     </template>
     <MenuChoices :model-value="String(current)" :label="t('lock.vaults')" @update:model-value="choose">
-      <MenuChoice v-for="{ number, name, open } in vaults" :key="number" :value="String(number)">
+      <MenuChoice v-for="{ number, name, open, isOpening } in vaults" :key="number" :value="String(number)" :disabled="isOpening">
         <span class="min-w-0 flex flex-1 items-center gap-2">
           <VaultShape :number="number" class="size-4 shrink-0" />
           <span v-if="name !== null" class="text-small text-muted-foreground">{{ numberText(number) }}</span>
           <bdi class="min-w-0">{{ vaultName({ name, number }) }}</bdi>
         </span>
-        <span class="text-small text-muted-foreground font-normal">{{ t('lock.state', { state: open ? 'open' : 'locked' }) }}</span>
+        <span v-if="!isOpening" class="text-small text-muted-foreground font-normal">{{ t('lock.state', { state: open ? 'open' : 'locked' }) }}</span>
       </MenuChoice>
     </MenuChoices>
   </Menu>

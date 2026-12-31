@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EntryType } from '@y3p/core'
-import type { VaultView } from '../model'
+import type { ListedVault, VaultView } from '../model'
 import { t } from '@local/locales'
 import { ExternalLink, Lock, ScanLine } from '@lucide/vue'
 import { computed } from 'vue'
@@ -15,9 +15,11 @@ import PopupBox from './PopupBox.vue'
  * Around an open vault. The slot has the `EntryList`, and `bottom` what stays in sight below it, such as
  * `RememberSite`.
  */
-const { vaults, current } = defineProps<{
+const { vaults, listed, current } = defineProps<{
   /** All that can be opened, in their order */
   vaults: readonly VaultView[]
+  /** For the menu: also those that are still being opened */
+  listed?: readonly ListedVault[]
   /** The number of the one that is shown */
   current: number
 }>()
@@ -46,7 +48,7 @@ const tabs = computed(() => (['code', 'password', 'token'] as const).map(value =
       <div class="min-w-0 flex-1">
         <!-- A very long name scrolls. The free edge is for the mark of the focus. -->
         <h1 class="max-h-[4.5em] overflow-y-auto p-1 -m-1 font-650">
-          <VaultSwitcher :vaults="vaults" :current="current" @switch="$emit('switch', $event)" />
+          <VaultSwitcher :vaults="listed ?? vaults" :current="current" @switch="$emit('switch', $event)" />
         </h1>
         <VaultState :vault="vault" @sync="$emit('sync')" @backup="$emit('backup')" />
       </div>

@@ -58,7 +58,7 @@ const { vaults, receivePictures, web } = defineProps<{
 
 const start = readPlace(location.hash)
 const wish = readWish(location.hash)
-const { own, current, entries, hasNone, isSlow, use, show, lock } = useVaults(vaults, start?.vault ?? wish?.vault)
+const { own, listed: allVaults, current, entries, hasNone, isSlow, use, show, lock } = useVaults(vaults, start?.vault ?? wish?.vault)
 const problems = useProblems(vaults, current)
 /** Asks for what opens the extra lock of an entry. */
 const locked = useLocked(vaults)
@@ -586,7 +586,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
       @added="passwords => { importedInto = current!.number; importedPasswords = passwords }"
       @export="exportImported"
     />
-    <VaultFrame v-else ref="frame" :vaults="own" :current="current.number" :shows="inSettings ? 'settings' : isHome ? null : inTrash ? 'trash' : kind" :counts="counts" :says-backup="missing !== null" :front="front" @vault="goToVault" @show="goTo" @lock="lockVault" @backup="backUp" @sync="toSync" @back="toList">
+    <VaultFrame v-else ref="frame" :vaults="own" :listed="allVaults" :current="current.number" :shows="inSettings ? 'settings' : isHome ? null : inTrash ? 'trash' : kind" :counts="counts" :says-backup="missing !== null" :front="front" @vault="goToVault" @show="goTo" @lock="lockVault" @backup="backUp" @sync="toSync" @back="toList">
       <template v-if="waiting || (taking && !isOpen) || importInto !== null || offersDrafts || remindsOfTrash || cleansUp || newAccess || freshVault || missing || web?.waiting.value" #notice>
         <UpdateReady v-if="web?.waiting.value" :working="updating === 'working'" :refused="updating === 'refused'" @update="update" />
         <Notice v-if="newAccess" warning class="mx-3.5 my-2.5" :title="newAccess === 'password' ? t('page.newPassword') : t('page.newKit')">

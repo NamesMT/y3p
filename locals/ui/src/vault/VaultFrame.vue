@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { EntryType } from '@y3p/core'
 import type { FunctionalComponent, VNode } from 'vue'
-import type { VaultView } from '../model'
+import type { ListedVault, VaultView } from '../model'
 import { t } from '@local/locales'
 import { ChevronLeft, Lock, Settings, Trash2 } from '@lucide/vue'
 import { computed, nextTick, useTemplateRef, watch } from 'vue'
@@ -25,8 +25,10 @@ import { useKeptFocus } from './focus'
  * On a narrow page, as on a phone, one thing has the screen: the list, or with `front` what else is beside it. The
  * list then gets `notices`, for the top of what it scrolls: above it, they would leave it no room.
  */
-const { vaults, current, front = null } = defineProps<{
+const { vaults, listed, current, front = null } = defineProps<{
   vaults: VaultView[]
+  /** For the list of vaults, without the removed ones: also those that are still being opened */
+  listed?: ListedVault[]
   /** The number of the vault that is shown. */
   current: number
   shows: EntryType | 'trash' | 'settings' | null
@@ -59,7 +61,7 @@ const slots = defineSlots<{
 const isNarrow = useNarrow()
 const Notices: FunctionalComponent = () => slots.notice?.()
 
-const own = computed(() => vaults.filter(({ removed }) => !removed))
+const own = computed((): ListedVault[] => listed ?? vaults.filter(({ removed }) => !removed))
 const vault = computed(() => vaults.find(({ number }) => number === current))
 /** The menu of the bar shows the current one. If that was removed, the buttons stay. */
 const hasMenu = computed(() => own.value.some(({ number }) => number === current))
@@ -163,8 +165,9 @@ const chosen = 'border-foreground bg-foreground text-background forced-color-adj
           v-for="one in own"
           :key="one.number"
           type="button"
+          :disabled="one.isOpening"
           :aria-current="one.number === current"
-          :class="[item, hasMenu && 'max-lg:hidden', one.number === current ? 'border-input font-650' : plain]"
+          :class="[item, hasMenu && 'max-lg:hidden', one.number === current ? 'border-input font-650' : plain, one.isOpening && 'text-muted-foreground']"
           @click="$emit('vault', one.number)"
         >
           <VaultShape v-if="!one.name && own.length > 1" class="size-3 shrink-0" :number="one.number" />
@@ -172,7 +175,7 @@ const chosen = 'border-foreground bg-foreground text-background forced-color-adj
           <span v-if="one.name && own.length > 1" class="flex shrink-0 items-center gap-1 text-small text-muted-foreground font-normal">
             <VaultShape :number="one.number" class="size-2.5" />{{ numberText(one.number) }}
           </span>
-          <template v-if="!one.open">
+          <template v-if="!one.open && !one.isOpening">
             <Lock class="size-4 shrink-0" />
             <span class="sr-only">{{ t('page.locked') }}</span>
           </template>

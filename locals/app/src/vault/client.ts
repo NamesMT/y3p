@@ -311,6 +311,8 @@ export function openVaults(): Vaults {
   const settings = shallowReactive(new Map<number, KeptSettings>())
   const seen = shallowReactive(new Map<number, Seen>())
   const isReady = ref(false)
+  /** While this page starts: the vaults whose keys are here. `null` until all others were looked at. */
+  const starting = ref<number[] | null>(null)
   /** Why only the second copies are shown */
   const noStore = ref<NoStore | null>(null)
   const stopped = ref<DatabaseState['stopped']>(null)
@@ -734,8 +736,8 @@ export function openVaults(): Vaults {
       await lockWithComputer(lock)
   }
 
-  /** Locks what another page has locked, and opens what another one has unlocked. */
-  async function compare(): Promise<void> {
+  /** Locks what another page has locked, and opens what another one has unlocked. `opening` hears first which these are. */
+  async function compare(opening?: (numbers: number[]) => void): Promise<void> {
     lockDue()
     let known: [number, Hold][]
     let kept: Kept[] | undefined
@@ -757,6 +759,11 @@ export function openVaults(): Vaults {
       else if (held.get(number) === hold)
         lockHere(number)
     }
+    opening?.([
+      ...valid.values(),
+    ].flatMap(({ number, key }) => key
+      ? number
+      : []))
     await Promise.all([
       ...valid.values(),
     ].map(async ({ name, number, until, key }) => {
@@ -848,7 +855,7 @@ export function openVaults(): Vaults {
       ? null
       : Date.now()
     if (isVisible && isReady.value)
-      lockIfSlept().then(compare).then(readAgain).catch(() => {})
+      lockIfSlept().then(() => compare()).then(readAgain).catch(() => {})
   })
   if (platform.isWebsite)
     setInterval(lockDue, LOOK)
@@ -936,7 +943,11 @@ export function openVaults(): Vaults {
     await lockIfSlept()
     firstPlace = (await databaseState()).place
     const numbers = await readNumbers()
-    await compare()
+    // The others are only read, which is fast. So they are not kept waiting, and the page knows early what it has.
+    await compare((opening) => {
+      const others = numbers.filter(number => !opening.includes(number))
+      void Promise.all(others.map(number => look(number))).then(() => starting.value = numbers.filter(number => opening.includes(number)))
+    })
     await Promise.all(numbers.filter(number => !seen.has(number)).map(number => look(number)))
     isReady.value = true
     // What changed until now
@@ -1108,13 +1119,21 @@ export function openVaults(): Vaults {
     return result
   }
 
+  const nameOf = (number: number) => settings.get(number)?.name ?? null
+
   const vaults: Vaults = {
     isReady,
+    opening: computed(() => isReady.value
+      ? []
+      : starting.value?.filter(number => !seen.has(number)).map(number => ({
+        number,
+        name: nameOf(number),
+      })) ?? null),
 
     lastLocked: number => lastLock.get(number) ?? 0,
     views: computed(() => inOrder.value.map(({ number, removed, copyFor, open }): VaultView => ({
       number,
-      name: open?.name ?? settings.get(number)?.name ?? null,
+      name: open?.name ?? nameOf(number),
       open: open !== null,
       readOnly: !!copyFor || (open?.readOnly ?? false),
       removed,

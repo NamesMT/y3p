@@ -100,6 +100,8 @@ export type VaultProblem
 export interface Vaults {
   /** Whether `views` has all vaults. Before that, a page never offers to make the first one. */
   isReady: Readonly<Ref<boolean>>
+  /** Those that `views` still lacks, because they are being opened. `null` until the page knows which ones. */
+  opening: Readonly<Ref<Pick<VaultView, 'number' | 'name'>[] | null>>
   /** Changes even if the page had no key to drop. */
   lastLocked: (number: number) => number
   views: Readonly<Ref<VaultView[]>>

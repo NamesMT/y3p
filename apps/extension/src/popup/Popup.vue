@@ -28,7 +28,7 @@ const EntryEditor = defineAsyncComponent(() => import('@local/app/EntryEditor.vu
 const DraftFound = defineAsyncComponent(() => import('@local/app/Drafts.vue'))
 const Stopped = defineAsyncComponent(() => import('@local/app/Stopped.vue'))
 
-const { own, current, entries, hasNone, isSlow, use, lock } = useVaults(vaults)
+const { own, listed: allVaults, current, entries, hasNone, isSlow, use, lock } = useVaults(vaults)
 const problems = useProblems(vaults, current)
 /** Asks for what opens the extra lock of an entry. */
 const locked = useLocked(vaults)
@@ -216,6 +216,7 @@ function settle() {
       :key="current.number"
       :kind="kind"
       :vaults="own"
+      :listed="allVaults"
       :current="current.number"
       @update:kind="choose"
       @switch="use"
