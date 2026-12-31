@@ -75,7 +75,8 @@ async function run() {
       context.on('weberror', error => errors.push(error.error().message))
       // WebKit says of every page that it is not isolated from other origins, which only `SharedArrayBuffer` needs,
       // and that it does not know what Chrome and Firefox do when the keyboard of a phone opens.
-      const expected = /cross-origin isolated|"interactive-widget" not recognized/
+      // Playwright's own part of Firefox complains if a worker ends while it still loads.
+      const expected = /cross-origin isolated|"interactive-widget" not recognized|"NS_BINDING_ABORTED: " \{file: "chrome:\/\/juggler\//
       context.on('console', message => ['error', 'warning'].includes(message.type()) && !expected.test(message.text()) && errors.push(message.text()))
     }
     let step = 'start'
