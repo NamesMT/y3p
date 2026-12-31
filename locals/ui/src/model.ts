@@ -266,6 +266,30 @@ export interface EntryView {
   unsealedHere?: boolean
   /** The secrets in use that need the key, also in an entry that does not look locked */
   sealed: HistoryField[]
+  /** What can be read of its passkey for a website, also while the entry is locked */
+  sitePasskey?: SitePasskeyView | null
+}
+
+export interface SitePasskeyView {
+  /** This and the user handle in base64url without `=` */
+  credentialId: string
+  userHandle: string
+  /** The website that it is for: a host such as `example.com` */
+  rpId: string
+  /** As the website gave them when the passkey was made */
+  userName: string
+  displayName: string
+  createdAt: number
+  /** Made by another app with an algorithm that this version cannot use */
+  isUnknown?: boolean
+}
+
+/** A passkey that a website can take now. */
+export interface FittingPasskey {
+  vault: number
+  /** Only if several vaults are open */
+  vaultName: string | null
+  entry: EntryView
 }
 
 /** A secret that is on the screen. It was fetched for that, and is hidden again after 30 seconds. */
