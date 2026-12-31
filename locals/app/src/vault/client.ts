@@ -737,7 +737,7 @@ export function openVaults(): Vaults {
   }
 
   /** Locks what another page has locked, and opens what another one has unlocked. `opening` hears first which these are. */
-  async function compare(opening?: (numbers: number[]) => void): Promise<void> {
+  async function compare(opening?: (numbers: number[]) => Promise<void>): Promise<void> {
     lockDue()
     let known: [number, Hold][]
     let kept: Kept[] | undefined
@@ -759,7 +759,7 @@ export function openVaults(): Vaults {
       else if (held.get(number) === hold)
         lockHere(number)
     }
-    opening?.([
+    const looking = opening?.([
       ...valid.values(),
     ].flatMap(({ number, key }) => key
       ? number
@@ -781,6 +781,7 @@ export function openVaults(): Vaults {
         await platform.session.remove(ownName(number))
       }
     }))
+    await looking
   }
 
   // Sync: only of vaults that can be changed here.
@@ -944,9 +945,10 @@ export function openVaults(): Vaults {
     firstPlace = (await databaseState()).place
     const numbers = await readNumbers()
     // The others are only read, which is fast. So they are not kept waiting, and the page knows early what it has.
-    await compare((opening) => {
+    await compare(async (opening) => {
       const others = numbers.filter(number => !opening.includes(number))
-      void Promise.all(others.map(number => look(number))).then(() => starting.value = numbers.filter(number => opening.includes(number)))
+      await Promise.all(others.map(number => look(number)))
+      starting.value = numbers.filter(number => opening.includes(number))
     })
     await Promise.all(numbers.filter(number => !seen.has(number)).map(number => look(number)))
     isReady.value = true
