@@ -43,8 +43,8 @@ pub(crate) fn read(file: &Value, password: Option<&str>) -> Result<Found, Error>
     if !is("passwordProtected") {
         return Err(Error::OnlyForAccount);
     }
-    let hash = Hash::of(file)?;
-    let vault = open(file, &hash, password.ok_or(Error::NeedsPassword)?)?;
+    let sealed = Sealed::of(file)?;
+    let vault = sealed.open(password.ok_or(Error::NeedsPassword)?)?;
     if vault.get("encrypted").and_then(Value::as_bool) == Some(true) {
         return Err(Error::Damaged);
     }
@@ -108,45 +108,69 @@ impl Hash {
     }
 }
 
-/// Reads `2.iv|data|mac`, each in base64: AES-256-CBC, and HMAC-SHA256 of the other two.
+/// `2.iv|data|mac`, each in base64: AES-256-CBC, and HMAC-SHA256 of the other two.
 ///
 /// `encKeyValidation_DO_NOT_EDIT` in the file is only for finding out whether the password is
 /// right. The MAC shows that too.
-fn open(file: &Value, hash: &Hash, password: &str) -> Result<Json, Error> {
-    let member = |key| file.get(key).and_then(Value::as_str).ok_or(Error::Damaged);
-    let (kind, rest) = member("data")?.split_once('.').ok_or(Error::Damaged)?;
-    match link::number::<u8>(kind) {
-        Some(2) => {}
-        // The others up to 6 are older, or for keys.
-        Some(7..) => return Err(Error::NeedsNewerVersion),
-        _ => return Err(Error::Damaged),
-    }
-    let mut parts = rest.split('|').map(Base64::decode_vec);
-    let (Some(Ok(iv)), Some(Ok(data)), Some(Ok(mac)), None) =
-        (parts.next(), parts.next(), parts.next(), parts.next())
-    else {
-        return Err(Error::Damaged);
-    };
-    let iv = <[u8; 16]>::try_from(iv).map_err(|_| Error::Damaged)?;
-    let mut data = Zeroizing::new(data);
+struct Sealed<'a> {
+    hash: Hash,
+    salt: &'a str,
+    iv: [u8; 16],
+    data: Zeroizing<Vec<u8>>,
+    mac: [u8; 32],
+}
 
-    let key = hash.key(password, member("salt")?)?;
-    let stretched = |purpose: &[u8]| {
-        let mut key_of = Zeroizing::new([0; 32]);
-        let hkdf = Hkdf::<Sha256>::from_prk(&*key).ok()?;
-        hkdf.expand(purpose, &mut *key_of).ok()?;
-        Some(key_of)
-    };
-    let (Some(data_key), Some(mac_key)) = (stretched(b"enc"), stretched(b"mac")) else {
-        return Err(Error::Damaged);
-    };
-    let mut check = Hmac::<Sha256>::new_from_slice(&*mac_key).map_err(|_| Error::Damaged)?;
-    check.update(&iv);
-    check.update(&data);
-    check.verify_slice(&mac).map_err(|_| Error::WrongPassword)?;
-    let cipher = Decryptor::<Aes256>::new((&*data_key).into(), &iv.into());
-    let plain = cipher.decrypt_padded::<Pkcs7>(&mut data);
-    json::read(plain.map_err(|_| Error::Damaged)?)
+impl<'a> Sealed<'a> {
+    /// Finds all damage that shows without the password.
+    fn of(file: &'a Value) -> Result<Self, Error> {
+        let member = |key| file.get(key).and_then(Value::as_str).ok_or(Error::Damaged);
+        let (kind, rest) = member("data")?.split_once('.').ok_or(Error::Damaged)?;
+        match link::number::<u8>(kind) {
+            Some(2) => {}
+            // The others up to 6 are older, or for keys.
+            Some(7..) => return Err(Error::NeedsNewerVersion),
+            _ => return Err(Error::Damaged),
+        }
+        let mut parts = rest.split('|').map(Base64::decode_vec);
+        let (Some(Ok(iv)), Some(Ok(data)), Some(Ok(mac)), None) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            return Err(Error::Damaged);
+        };
+        // Whole blocks, and at least one.
+        if data.is_empty() || !data.len().is_multiple_of(16) {
+            return Err(Error::Damaged);
+        }
+        Ok(Self {
+            hash: Hash::of(file)?,
+            salt: member("salt")?,
+            iv: iv.try_into().map_err(|_| Error::Damaged)?,
+            data: data.into(),
+            mac: mac.try_into().map_err(|_| Error::Damaged)?,
+        })
+    }
+
+    fn open(mut self, password: &str) -> Result<Json, Error> {
+        let key = self.hash.key(password, self.salt)?;
+        let stretched = |purpose: &[u8]| {
+            let mut key_of = Zeroizing::new([0; 32]);
+            let hkdf = Hkdf::<Sha256>::from_prk(&*key).ok()?;
+            hkdf.expand(purpose, &mut *key_of).ok()?;
+            Some(key_of)
+        };
+        let (Some(data_key), Some(mac_key)) = (stretched(b"enc"), stretched(b"mac")) else {
+            return Err(Error::Damaged);
+        };
+        let mut check = Hmac::<Sha256>::new_from_slice(&*mac_key).map_err(|_| Error::Damaged)?;
+        check.update(&self.iv);
+        check.update(&self.data);
+        // The file can also be damaged: nothing shows which of the two it is.
+        let is_right = check.verify_slice(&self.mac);
+        is_right.map_err(|_| Error::WrongPassword)?;
+        let cipher = Decryptor::<Aes256>::new((&*data_key).into(), &self.iv.into());
+        let plain = cipher.decrypt_padded::<Pkcs7>(&mut self.data);
+        json::read(plain.map_err(|_| Error::Damaged)?)
+    }
 }
 
 fn read_items(vault: &Value) -> Result<Found, Error> {
@@ -217,10 +241,11 @@ fn login(item: &Value) -> Option<Login<'_>> {
             continue;
         }
         let with_subdomains = match present(website, "match").map(Value::as_u64) {
-            // Its usual rule: the same domain.
-            None | Some(Some(0)) => true,
-            // The same host, the start of the address, and the whole address.
-            Some(Some(1..=3)) => false,
+            // The same domain.
+            Some(Some(0)) => true,
+            // The same host, the start of the address, and the whole address. Without a rule, the
+            // one in the settings of the user counts, which is not in the file.
+            None | Some(Some(1..=3)) => false,
             _ => {
                 if lacks.is_empty() {
                     lacks.push(Lack::WebsiteRules);
@@ -250,14 +275,19 @@ fn login(item: &Value) -> Option<Login<'_>> {
     let left_out = earlier.len().saturating_sub(MAX_EARLIER);
     earlier.truncate(MAX_EARLIER);
 
-    let account = text(login, "username")?.trim();
+    // As it stands there, like the password.
+    let account = text(login, "username")?;
     let name = match text(item, "name")?.trim() {
         "" => websites.first().map_or("", |website| csv::host(website)),
         name => name,
     };
     Some(Login {
         item: Item {
-            name: owned(if name.is_empty() { account } else { name }),
+            name: owned(if name.is_empty() {
+                account.trim()
+            } else {
+                name
+            }),
             account: some(account),
             notes: some(text(item, "notes")?),
             secret: match text(login, "password")? {
@@ -269,6 +299,7 @@ fn login(item: &Value) -> Option<Login<'_>> {
             extra: Some(Extra {
                 subdomains,
                 in_trash: present(item, "deletedDate").is_some(),
+                archived: present(item, "archivedDate").is_some(),
                 earlier,
                 left_out,
                 lacks,
@@ -308,6 +339,7 @@ pub(crate) fn with_code(mut login: Item, totp: &str) -> Vec<Result<Item, Refusal
                 extra: login.extra.as_ref().map(|extra| Extra {
                     subdomains: extra.subdomains.clone(),
                     in_trash: extra.in_trash,
+                    archived: extra.archived,
                     ..Extra::default()
                 }),
             }),
@@ -442,12 +474,12 @@ mod tests {
         );
         assert_eq!(login.secret, password(" correct \"horse\", "));
         let taken = [
-            ("https://northwind.example/login", true),
+            ("https://northwind.example/login", false),
             ("https://mail.northwind.example", true),
             ("https://host.northwind.example:8443", false),
             ("https://northwind.example/start", false),
             ("https://exact.northwind.example/", false),
-            ("androidapp://example.northwind.app", true),
+            ("androidapp://example.northwind.app", false),
         ];
         assert_eq!(websites(login), taken);
         assert_eq!(
@@ -565,8 +597,10 @@ mod tests {
         let mac = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=";
         for (data, error) in [
             (format!("2.{block}|{block}|{mac}"), Error::WrongPassword),
-            (format!("2.{block}|{block}|{block}"), Error::WrongPassword),
+            (format!("2.{block}|{block}|{block}"), Error::Damaged),
             (format!("2.{mac}|{block}|{mac}"), Error::Damaged),
+            (format!("2.{block}|AAAA|{mac}"), Error::Damaged),
+            (format!("2.{block}||{mac}"), Error::Damaged),
             (format!("2.{block}|{block}"), Error::Damaged),
             (format!("2.{block}|{block}|{mac}|{mac}"), Error::Damaged),
             (format!("2.{block}|?|{mac}"), Error::Damaged),
@@ -579,6 +613,10 @@ mod tests {
         }
         assert_eq!(with("data", 1.into()), Error::Damaged);
         assert_eq!(with("salt", Value::Null), Error::Damaged);
+        // Nobody is asked for a password that cannot help.
+        let mut file: Value = serde_json::from_slice(PBKDF2).unwrap();
+        file["data"] = format!("2.{block}|{block}|{block}").into();
+        assert_eq!(read(&file, None), Err(Error::Damaged));
         assert_eq!(with("salt", text("other")), Error::WrongPassword);
     }
 
@@ -588,6 +626,7 @@ mod tests {
             item["login"]["uris"] = json!([
                 {"uri": "a.example"},
                 {"uri": " https://b.example ", "match": null},
+                {"uri": "https://e.example", "match": 0},
                 {"uri": "", "match": 4},
                 {"uri": null},
                 {"uri": "https://c.example", "match": 5},
@@ -599,9 +638,54 @@ mod tests {
         };
         assert_eq!(
             websites(item),
-            [("a.example", true), ("https://b.example", true)]
+            [
+                ("a.example", false),
+                ("https://b.example", false),
+                ("https://e.example", true)
+            ]
         );
         assert_eq!(extra(item).lacks, [Lack::WebsiteRules]);
+    }
+
+    #[test]
+    fn archived_logins_are_marked_with_their_codes() {
+        let found = one(|item| {
+            item["archivedDate"] = "2026-03-04T09:15:00.000Z".into();
+            item["login"]["totp"] = "GEZDGNBV".into();
+        });
+        let archived = found.entries.iter().map(|item| extra(item).archived);
+        assert_eq!(archived.collect::<Vec<_>>(), [true, true]);
+        assert!(!extra(&one(|_| {}).entries[0]).archived);
+
+        let csv = |date: &str| {
+            let text = format!(
+                "type,name,archivedDate,login_uri,login_password,login_totp\n\
+                 login,Northwind,{date},\"a.example,b.example\",one,GEZDGNBV\n"
+            );
+            read_file(text.as_bytes(), None).unwrap()
+        };
+        for item in csv("2026-03-04T09:15:00.000Z").entries {
+            assert!(extra(&item).archived);
+            assert_eq!(extra(&item).subdomains, [false, false]);
+        }
+        assert_eq!(csv("").entries[0].extra, None);
+    }
+
+    /// Bitwarden fills them in too.
+    #[test]
+    fn spaces_around_a_user_name_stay() {
+        let csv = "name,login_uri,login_username,login_password\n,, alex ,one\n";
+        for found in [
+            one(|item| {
+                item["name"] = "".into();
+                item["login"]["username"] = " alex ".into();
+            }),
+            read_file(csv.as_bytes(), None).unwrap(),
+        ] {
+            let item = &found.entries[0];
+            assert_eq!(item.name.as_str(), "alex");
+            assert_eq!(item.account.as_ref().unwrap().as_str(), " alex ");
+        }
     }
 
     #[test]

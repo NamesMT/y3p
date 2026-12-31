@@ -118,6 +118,7 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
                 None
             },
             in_trash: entry.get("inTrash").and_then(Value::as_bool) == Some(true),
+            archived: false,
             earlier,
             left_out,
             lacks: vec![],

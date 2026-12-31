@@ -28,6 +28,8 @@ export interface Extra {
   /** In days since 1970. */
   expiresOn: number | null
   inTrash: boolean
+  /** The user has put it aside in the other app. */
+  archived: boolean
   /**
    * Versions that are not in use any more: at most 10 of the notes, and 10 of the secret that the entry has.
    * Newest first for each of the two. A text can be empty.
@@ -189,7 +191,8 @@ export interface Importer {
    * The columns of Bitwarden are read too, where a code can also be only its key.
    *
    * A login of Bitwarden with a password and a code becomes two entries, each with the name, the account and the
-   * websites. A website counts with its subdomains if Bitwarden compares only the domain.
+   * websites. A website counts with its subdomains only if it has the rule for the domain itself: one without a
+   * rule has the usual one of the user, which is not in the file.
    *
    * The password is that of the file, in UTF-8 and exactly as it was typed. It is only used if the file
    * needs one. Hashing it can take some seconds.

@@ -28,6 +28,7 @@ it('types are those that the clients use', () => {
     look: Look | null
     expiresOn: number | null
     inTrash: boolean
+    archived: boolean
     earlier: Earlier[]
     leftOut: number
     lacks: Lack[]

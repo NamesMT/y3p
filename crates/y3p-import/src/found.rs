@@ -85,6 +85,8 @@ pub struct Extra {
     /// In days since 1970.
     pub expires_on: Option<u32>,
     pub in_trash: bool,
+    /// The user has put it aside in the other app.
+    pub archived: bool,
     /// Newest first for each field, and at most as many as a vault keeps. They can be empty.
     pub earlier: Vec<Earlier>,
     /// How many more there were.

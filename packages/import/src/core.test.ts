@@ -242,14 +242,24 @@ it('brings a login of Bitwarden into a vault, with its earlier passwords', () =>
   })))
   expect(entry.edits.some(({ type }) => type === 'iconHue')).toBe(false)
   vault.addEntries([entry])
-  // One address can have two rules. The wider one counts.
   expect(vault.list()[0]!.websites.toSorted((a, b) => a.address < b.address
     ? -1
     : 1)).toMatchObject([
     { address: 'https://exact.northwind.example', subdomains: false },
     { address: 'https://host.northwind.example:8443', subdomains: false },
     { address: 'https://mail.northwind.example', subdomains: true },
-    { address: 'https://northwind.example', subdomains: true },
+    { address: 'https://northwind.example', subdomains: false },
+  ])
+})
+
+it('keeps the spaces around a user name of Bitwarden', () => {
+  const csv = 'name,login_uri,login_username,login_password\nForum,, alex ,one\n'
+  const { entries: [login] } = importer.readFile(toUtf8(csv), null)
+  const { entry } = toNewEntry(login!)
+  const [id] = vault.addEntries([entry])
+  expect(vault.list()[0]!.account).toBe(' alex ')
+  expect(vault.lookFor([entry])).toEqual([
+    { type: 'same', id },
   ])
 })
 

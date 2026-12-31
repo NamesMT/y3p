@@ -94,6 +94,7 @@ fn extra(extra: &Extra) -> JsValue {
             extra.expires_on.map_or(JsValue::NULL, Into::into),
         ),
         ("inTrash", extra.in_trash.into()),
+        ("archived", extra.archived.into()),
         ("leftOut", extra.left_out.into()),
         (
             "earlier",

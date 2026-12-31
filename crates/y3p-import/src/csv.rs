@@ -4,7 +4,9 @@
 use zeroize::Zeroizing;
 
 use crate::after_scheme;
-use crate::found::{Error, Found, Item, MAX_ADDRESS_BYTES, MAX_WEBSITES, Reason, Refusal, Secret};
+use crate::found::{
+    Error, Extra, Found, Item, MAX_ADDRESS_BYTES, MAX_WEBSITES, Reason, Refusal, Secret,
+};
 use crate::{bitwarden, link};
 
 const MAX_COLUMNS: usize = 100;
@@ -38,6 +40,8 @@ struct Columns {
     otp: Option<usize>,
     /// Only of Bitwarden: its secure notes are in the list too.
     kind: Option<usize>,
+    /// Only of Bitwarden: when the user has put it aside.
+    archived: Option<usize>,
     is_bitwarden: bool,
     unread: Vec<usize>,
 }
@@ -74,6 +78,7 @@ impl Columns {
             notes: find(&["note", "notes", "extra"]),
             otp: find(&["otpauth", "totp", "otpsecret", "login_totp"]),
             kind: find(&["type"]).filter(|_| is_bitwarden),
+            archived: find(&["archivedDate"]).filter(|_| is_bitwarden),
             is_bitwarden,
             unread: vec![],
         };
@@ -127,7 +132,7 @@ fn rows(mut rest: &str, header: &Record, columns: &Columns) -> Result<Found, Err
             }
             continue;
         }
-        let item = login(columns, value);
+        let item = login(columns, value(columns.url).trim(), value);
         // Proton Pass writes the address there, and has a user name beside it only sometimes.
         let has_two = columns.username.is_some() && !value(columns.username).trim().is_empty();
         has_two_names |= has_two && !value(columns.email).trim().is_empty();
@@ -173,24 +178,56 @@ fn bitwarden_row<'a>(
     value: impl Fn(Option<usize>) -> &'a str,
 ) -> Vec<Result<Item, Refusal>> {
     let is_note = value(columns.kind).trim().eq_ignore_ascii_case("note");
-    let otp = value(columns.otp);
-    let mut item = login(columns, value);
+    let websites = split_websites(value(columns.url))
+        .into_iter()
+        .map(str::trim);
+    let mut websites = websites.filter(|website| !website.is_empty()).peekable();
+    let first = websites.peek().copied().unwrap_or("");
+    let mut item = login(columns, first, &value);
     if is_note {
         return vec![Err((Some(item.name), Reason::Note))];
     }
-    // All of them are in one value. A comma can also belong to a path: then the list shows a
-    // website that is none.
-    let websites = item.websites.iter().flat_map(|all| all.split(','));
-    let websites = websites
-        .map(str::trim)
-        .filter(|website| !website.is_empty());
+    // As it stands there, like the password.
+    let account = value(columns.username);
+    item.account = (!account.is_empty()).then(|| account.to_owned().into());
     item.websites = websites.map(|website| website.to_owned().into()).collect();
-    bitwarden::with_code(item, otp)
+    if !value(columns.archived).trim().is_empty() {
+        item.extra = Some(Extra {
+            subdomains: vec![false; item.websites.len()],
+            archived: true,
+            ..Extra::default()
+        });
+    }
+    bitwarden::with_code(item, value(columns.otp))
 }
 
-fn login<'a>(columns: &Columns, value: impl Fn(Option<usize>) -> &'a str) -> Item {
+/// Bitwarden writes all of them into one value, with commas between them. A comma can also belong
+/// to a path: so after an address with a path, a part without a scheme is not one of its own.
+fn split_websites(all: &str) -> Vec<&str> {
+    let mut places: Vec<(usize, usize)> = vec![];
+    let mut has_path = false;
+    let mut start = 0_usize;
+    for part in all.split(',') {
+        let end = start.saturating_add(part.len());
+        match places.last_mut() {
+            Some((_, last)) if has_path && !part.contains("://") => *last = end,
+            _ => {
+                let rest = part.split_once("://").map_or(part, |(_, rest)| rest);
+                let path = rest.split_once(['/', '?', '#']);
+                has_path = path.is_some_and(|(_, path)| !path.trim().is_empty());
+                places.push((start, end));
+            }
+        }
+        start = end.saturating_add(1);
+    }
+    let websites = places.into_iter();
+    websites
+        .filter_map(|(start, end)| all.get(start..end))
+        .collect()
+}
+
+fn login<'a>(columns: &Columns, url: &str, value: impl Fn(Option<usize>) -> &'a str) -> Item {
     let owned = |text: &str| Zeroizing::new(text.to_owned());
-    let url = value(columns.url).trim();
     let name = match value(columns.name).trim() {
         "" => host(url),
         name => name,
@@ -468,6 +505,32 @@ mod tests {
         ));
         assert_eq!(found.entries.len(), 1);
         assert_eq!(refused(&found), [(2, Some("A"), Reason::TooLong)]);
+    }
+
+    #[test]
+    fn the_websites_of_bitwarden_are_split_at_commas() {
+        for (all, wanted) in [
+            (
+                "https://a.example/reports,archive.example",
+                &["https://a.example/reports,archive.example"][..],
+            ),
+            (
+                "a.example/x?y=1,2,https://b.example/,c.example",
+                &["a.example/x?y=1,2", "https://b.example/", "c.example"],
+            ),
+            (
+                "a.example, b.example,,androidapp://c.example",
+                &["a.example", "b.example", "androidapp://c.example"],
+            ),
+            (",", &[]),
+        ] {
+            let found = read(&format!(
+                "name,login_uri,login_username,login_password\n,\"{all}\",alex,one\n"
+            ));
+            let (name, _, _, _, websites) = shown(&found.entries[0]);
+            assert_eq!(websites, wanted, "{all}");
+            assert_eq!(name, if all == "," { "alex" } else { "a.example" });
+        }
     }
 
     /// `spec/export.md`: a row for each website of an entry.

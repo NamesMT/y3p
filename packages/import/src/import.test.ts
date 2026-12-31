@@ -156,16 +156,17 @@ describe('readFile', () => {
     ])
     expect(plain.entries[0]!.extra).toEqual({
       subdomains: [
-        true,
+        false,
         true,
         false,
         false,
         false,
-        true,
+        false,
       ],
       look: null,
       expiresOn: null,
       inTrash: false,
+      archived: false,
       earlier: [
         {
           password: bytes('the one before'),
