@@ -218,6 +218,17 @@ describe('changed answers', () => {
     expect(await lab.send(json)).toMatchObject({ verified: false, error: 'The challenge was used' })
   })
 
+  it('accepts one sign-in per challenge even when two submissions arrive together', async () => {
+    await register()
+    const { json } = await call(page, 'signIn', { name: 'alex', hold: true })
+    const results = await Promise.all([
+      lab.send(json),
+      lab.send(json),
+    ])
+    expect(results.filter(result => result.verified)).toHaveLength(1)
+    expect(results.find(result => !result.verified)?.error).toBe('The challenge was used')
+  })
+
   it('refuses a registration with something changed, and the same passkey twice', async () => {
     await open('/button')
     const { json } = await call(page, 'register', { name: 'kim', hold: true })

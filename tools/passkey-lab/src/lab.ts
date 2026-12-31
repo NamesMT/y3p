@@ -6,7 +6,6 @@ import { Buffer } from 'node:buffer'
 import { randomBytes } from 'node:crypto'
 import { createServer } from 'node:http'
 import { createServer as createSecureServer } from 'node:https'
-import { certificate } from '@local/browser-tests'
 import { verifyAuthenticationResponse, verifyRegistrationResponse } from '@simplewebauthn/server'
 import { framePage, websitePage } from './pages.ts'
 import { shapes } from './shapes.ts'
@@ -228,6 +227,12 @@ export async function startLab({ host = 'shop.localhost', rpId = host, embedder 
         throw new Error('Unknown challenge')
       if (ceremony.isUsed)
         throw new Error('The challenge was used')
+      // Verification yields. Another answer can have finished before this one.
+      const accept = (): void => {
+        if (ceremony.isUsed)
+          throw new Error('The challenge was used')
+        ceremony.isUsed = true
+      }
       if (ceremony.kind !== kind)
         throw new Error('Another kind of answer')
       if (data.crossOrigin === true && typeof data.topOrigin !== 'string')
@@ -250,6 +255,7 @@ export async function startLab({ host = 'shop.localhost', rpId = host, embedder 
         if (credentials.has(registrationInfo.credential.id))
           throw new Error('The passkey is registered already')
         const { credential, userVerified, credentialBackedUp, aaguid } = registrationInfo
+        accept()
         credentials.set(credential.id, {
           credential,
           userId: ceremony.user!.id,
@@ -287,6 +293,7 @@ export async function startLab({ host = 'shop.localhost', rpId = host, embedder 
         })
         if (!verified)
           throw new Error('Not verified')
+        accept()
         stored.credential.counter = authenticationInfo.newCounter
         Object.assign(answer, {
           userVerified: authenticationInfo.userVerified,
@@ -296,7 +303,6 @@ export async function startLab({ host = 'shop.localhost', rpId = host, embedder 
           userName: stored.userName,
         })
       }
-      ceremony.isUsed = true
       answer.verified = true
     }
     catch (error) {
@@ -378,7 +384,7 @@ export async function startLab({ host = 'shop.localhost', rpId = host, embedder 
     answer(request, response).catch(() => response.destroy())
   }
   const server = secure
-    ? createSecureServer(certificate(), handle)
+    ? createSecureServer((await import('@local/browser-tests')).certificate(), handle)
     : createServer(handle)
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   const { port } = server.address() as AddressInfo
