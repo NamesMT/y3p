@@ -545,13 +545,19 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
   async function checkPlain(password: string, format: PlainFormat): Promise<void> {
     const now = step.value as Extract<BackupStep, { type: 'plain' }>
     await attempt(async () => {
-      // Also the key of the extra lock, until the file is saved or the user leaves
-      const checked = await vaults.openAll(now.number, {
-        password: toUtf8(password),
-      })
-      return checked.type === 'right'
-        ? await vaults.run(now.number, 'plainParts', format)
-        : checked
+      try {
+        // Also the key of the extra lock, until the file is saved or the user leaves
+        const checked = await vaults.openAll(now.number, {
+          password: toUtf8(password),
+        })
+        return checked.type === 'right'
+          ? await vaults.run(now.number, 'plainParts', format)
+          : checked
+      }
+      catch (error) {
+        void vaults.closeAll(now.number).catch(() => {})
+        throw error
+      }
     }, {
       done: (found) => {
         if ('type' in found)
@@ -567,7 +573,7 @@ export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<
   /** Straight from the click */
   async function savePlain(): Promise<void> {
     const now = step.value as Extract<BackupStep, { type: 'plain' }>
-    // It went when another vault was locked. Before the file: Chrome empties that as soon as it is picked.
+    // It went when another vault was locked. Then the user gives the password again.
     if (!vaults.holdsAll(now.number))
       return set({ ...now, parts: null })
     await attempt(() => exportPlain(vaults, now.number, now.format), {

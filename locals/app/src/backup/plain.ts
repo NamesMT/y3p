@@ -219,7 +219,7 @@ export function plainFile(vault: Vault, format: PlainFormat): Uint8Array<ArrayBu
 
 /**
  * Straight from the click. It is never a backup: y3p does not remember that it was made. With an entry that has the extra
- * lock, `openAll` comes before: Chrome empties the file as soon as it is picked.
+ * lock, `openAll` comes before.
  */
 export async function exportPlain(vaults: Vaults, number: number, format: PlainFormat): Promise<ExportResult> {
   if (!vaults.views.value.some(vault => vault.number === number && vault.open))
@@ -227,6 +227,8 @@ export async function exportPlain(vaults: Vaults, number: number, format: PlainF
   const name = `y3p-${fileTime()}-NOT-ENCRYPTED.${format === 'links'
     ? 'txt'
     : format}`
+  // Chrome empties the file as soon as it is picked. This reads the same secrets, so it fails before that.
+  await vaults.run(number, 'plainParts', format)
   const picked = await pickFile(name)
   if (!picked)
     return null

@@ -101,6 +101,8 @@ class Line {
 
   /** Everything but answers. */
   onSeen: (said: Extract<Said, { type: 'seen' | 'gone' }>) => void = () => {}
+  /** The worker has no key of the extra lock any more. */
+  onStopped: () => void = () => {}
   /** What was handed over is done. */
   onUploaded: (number: number) => void = () => {}
 
@@ -110,6 +112,8 @@ class Line {
         this.#take(said.id)?.resolve(said.result)
         break
       case 'error':
+        if (said.code === 'CoreStopped')
+          this.onStopped()
         this.#take(said.id)?.reject(new VaultError(said.code))
         break
       case 'need':
@@ -304,7 +308,7 @@ export function openVaults(): Vaults {
 
   const forgotten = new Set<number>()
   const held = new Map<number, Hold>()
-  /** The vaults for which the worker has the key of all entries with the extra lock. It goes with the worker. */
+  /** The vaults for which the worker has the key of all entries with the extra lock. It goes with the worker, or when the core stops. */
   const withAll = new Set<number>()
   /** When the last wrong password was typed in this page, or it was opened, by its own clock. */
   const lastWrong = new Map<number, number>()
@@ -323,6 +327,7 @@ export function openVaults(): Vaults {
   const newLine = (): Line => {
     const line = new Line()
     line.onUploaded = uploaded
+    line.onStopped = () => withAll.clear()
     line.onSeen = (said) => {
       if (said.type === 'gone') {
         seen.delete(said.number)
