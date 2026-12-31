@@ -38,6 +38,7 @@ export default defineConfig(({ command }) => ({
         'sync.html',
         'daily.html',
         'locked.html',
+        'site-passkeys.html',
         'import.html',
         'web.html',
       ].map(file => path.join(import.meta.dirname, 'dev', file)),

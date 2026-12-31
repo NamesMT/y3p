@@ -4,6 +4,7 @@ import { cutOff } from '@local/browser-tests/cut-off'
 import { afterAll, beforeAll, expect, inject, it } from 'vitest'
 import { states } from '../dev/daily-data'
 import { lockedStates } from '../dev/locked-data'
+import { dialogs, passkeyStates } from '../dev/site-passkeys.data'
 import { lines } from '../dev/sync-data'
 import { storeProblems } from '../dev/vaults-data'
 import { webStates } from '../dev/web-data'
@@ -29,7 +30,7 @@ async function resize(page: Page, width: number, height: number): Promise<void> 
   await page.eval(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))))
 }
 
-async function check(page: Page, name: string, sizes: [number, number][]): Promise<string[]> {
+async function check(page: Page, name: string, sizes: [number, number][], bothModes = false): Promise<string[]> {
   const found: string[] = []
   // A dialog that is still fading in has other colours.
   await page.eval(async () => {
@@ -43,13 +44,13 @@ async function check(page: Page, name: string, sizes: [number, number][]): Promi
   // Another language has the same roles and colours, and only other texts.
   for (const [width, height] of isTranslated
     ? []
-    : isDark
+    : isDark && !bothModes
       ? sizes.slice(0, 1)
       : sizes) {
     await resize(page, width, height)
     found.push(...(await axe(page, { colours: isDark })).map(text => `${name}, ${width} px: ${text}`))
   }
-  if (isDark)
+  if (isDark && !bothModes)
     return found
   // As Chrome's setting for the size of the text does it
   await page.eval(() => {
@@ -83,6 +84,21 @@ it('of the popup', async () => {
     found.push(...await check(page, state, [
       [420, 560],
     ]))
+    await page.close()
+  }
+  expect(found).toEqual([])
+}, 180_000)
+
+it('of passkeys for websites', async () => {
+  const found: string[] = []
+  for (const state of passkeyStates) {
+    const page = await browser.page(`${inLook('site-passkeys.html')}&state=${state}`)
+    if (dialogs.includes(state))
+      await expect.poll(() => page.eval(() => !!document.querySelector('[role=dialog]'))).toBe(true)
+    found.push(...await check(page, state, [
+      [400, 560],
+      [360, 700],
+    ], true))
     await page.close()
   }
   expect(found).toEqual([])
