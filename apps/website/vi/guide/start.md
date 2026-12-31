@@ -41,19 +41,19 @@ Bộ khôi phục là một mã trên giấy. Không có nó, bản sao lưu ch�
 2. Nhấn **In bộ khôi phục**, hoặc chép mã ra giấy.
 3. Nhấn **Tôi đã lưu**, nhập nhóm ký tự mà y3p hỏi, rồi nhấn **Xác nhận**.
 
-## Mở khóa bằng vân tay {#fingerprint}
+## Mở khóa bằng sinh trắc học/khóa truy cập {#passkey}
 
-Ứng dụng web và tiện ích Chrome cũng có thể mở khóa bằng vân tay, khuôn mặt, mã PIN của thiết bị hoặc khóa bảo mật.
+Ứng dụng web và tiện ích Chrome cũng có thể mở khóa bằng sinh trắc học hoặc khóa truy cập. Khi đó chỉ cần vân tay, khuôn mặt hoặc mã PIN là đủ. Khóa truy cập có thể lưu trong Windows Hello, Trình quản lý mật khẩu của Google hoặc Chuỗi khóa iCloud chẳng hạn, hoặc trên khóa bảo mật.
 
-1. Mở **Cài đặt**, rồi **Mở khóa**, và bật **Mở khóa bằng vân tay, khuôn mặt hoặc khóa bảo mật**.
-2. Nhập mật khẩu chính của bạn, rồi nhấn **Bật**. Trình duyệt sẽ yêu cầu vân tay của bạn.
+1. Mở **Cài đặt**, rồi **Mở khóa**, và bật **Mở khóa bằng sinh trắc học/khóa truy cập**.
+2. Nhập mật khẩu chính của bạn, rồi nhấn **Bật**. Trình duyệt sẽ hỏi nơi lưu khóa truy cập, và yêu cầu vân tay, khuôn mặt hoặc mã PIN của bạn.
 
-- **Bất kỳ ai mở khóa được thiết bị của bạn đều có thể mở kho.** Hãy để tùy chọn này tắt nếu người khác biết mã PIN hoặc có vân tay lưu trên thiết bị.
+- **Bất kỳ ai mở khóa được thiết bị của bạn đều có thể mở kho.** Hãy để tùy chọn này tắt nếu người khác biết mã PIN của thiết bị hoặc của khóa truy cập, hoặc có vân tay lưu trên thiết bị.
 - y3p vẫn hỏi mật khẩu chính hai tuần một lần để bạn không quên.
 - Tùy chọn này chỉ áp dụng cho một kho trên một thiết bị. Mật khẩu chính mới sẽ tắt nó đi.
 - Nếu bạn tắt đi, một khóa truy cập tên “y3p” có thể vẫn nằm trong trình quản lý mật khẩu của bạn. Khóa đó không còn mở được gì nữa, và bạn có thể xóa nó ở đó.
 
-Tính năng này cần trình duyệt và hệ điều hành mới, và không phải đầu đọc vân tay hay khóa bảo mật nào cũng làm được. Nếu thiết bị của bạn không hỗ trợ, y3p sẽ báo cho bạn biết và không có gì thay đổi.
+Tính năng này cần trình duyệt và hệ điều hành mới, và không phải nơi lưu khóa truy cập nào cũng làm được. Nếu nơi bạn chọn không hỗ trợ, y3p sẽ báo cho bạn biết và bạn có thể chọn nơi khác.
 
 ## Thêm mục đầu tiên {#first-entry}
 

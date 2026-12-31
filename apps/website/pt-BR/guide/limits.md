@@ -4,7 +4,7 @@
 
 - **Um computador com malware.** Ele pode ler o que você digita, copia e vê, e o cofre enquanto estiver aberto.
 - **Alguém no seu computador enquanto um cofre está aberto.** Essa pessoa pode ver tudo. O y3p pede a senha mestra antes de uma nova senha ou kit, de outro dispositivo e de mudanças na sincronização. Isso barra quem tem pouco tempo, mas não quem lê a chave na memória do navegador. Bloqueie o cofre ou o computador antes de sair.
-- **Alguém que pode desbloquear seu dispositivo,** se você [desbloquear com sua impressão digital](./start.md#fingerprint). Quem souber o PIN ou tiver uma impressão digital ou um rosto salvos nele também pode abrir o cofre.
+- **Alguém que pode desbloquear seu dispositivo,** se você [desbloquear com biometria ou uma chave de acesso](./start.md#passkey). Quem souber o PIN ou tiver uma impressão digital ou um rosto salvos nele também pode abrir o cofre.
 - **A área de transferência.** Outros programas podem lê-la. O y3p não consegue limpá-la depois que você fecha o Chrome ou a guia do app web da qual copiou. O app web muitas vezes só a limpa quando você volta para a guia dele. O histórico da área de transferência do Windows também pode guardar uma cópia.
 - **Um navegador que exclui seu cofre.** Ele pode excluir tudo o que o [app web](./web.md#keep-your-vault) salva. Guarde um [backup e o kit dele](./backup.md) longe deste dispositivo.
 

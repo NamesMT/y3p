@@ -41,19 +41,19 @@ Um kit de recuperação é um código no papel. Sem ele, um backup só abre nest
 2. Clique em **Imprimir kit** ou anote o código.
 3. Clique em **Já salvei**, digite o grupo que o y3p pedir e clique em **Confirmar**.
 
-## Desbloquear com sua impressão digital {#fingerprint}
+## Desbloquear com biometria/chave de acesso {#passkey}
 
-O app web e a extensão do Chrome também podem desbloquear com sua impressão digital, seu rosto, o PIN do seu dispositivo ou uma chave de segurança.
+O app web e a extensão do Chrome também podem ser desbloqueados com biometria ou uma chave de acesso. Sua impressão digital, seu rosto ou um PIN passam a bastar. A chave de acesso pode ficar, por exemplo, no Windows Hello, no Gerenciador de Senhas do Google ou nas Chaves do iCloud, ou em uma chave de segurança.
 
-1. Abra **Configurações**, depois **Desbloqueio**, e ative **Desbloquear com impressão digital, rosto ou chave de segurança**.
-2. Digite sua senha mestra e clique em **Ativar**. Seu navegador pede sua impressão digital.
+1. Abra **Configurações**, depois **Desbloqueio**, e ative **Desbloquear com biometria/chave de acesso**.
+2. Digite sua senha mestra e clique em **Ativar**. O navegador pergunta onde salvar a chave de acesso e pede sua impressão digital, seu rosto ou seu PIN.
 
-- **Quem puder desbloquear seu dispositivo poderá então abrir o cofre.** Deixe isso desativado se outras pessoas souberem o PIN ou tiverem uma impressão digital salva nele.
+- **Quem puder desbloquear seu dispositivo poderá abrir o cofre.** Deixe isso desativado se outras pessoas souberem o PIN do dispositivo ou da chave de acesso, ou tiverem uma impressão digital salva nele.
 - O y3p continua pedindo sua senha mestra a cada duas semanas para que você não se esqueça dela.
 - Isso vale para um cofre em um dispositivo. Uma nova senha mestra desativa a opção.
 - Se você desativar, uma chave de acesso chamada “y3p” pode continuar no seu gerenciador de senhas. Ela não abre mais nada, e você pode excluí-la por lá.
 
-É preciso um navegador e um sistema recentes, e nem todo leitor de impressão digital ou chave consegue fazer isso. Se o seu não conseguir, o y3p avisa e nada muda.
+É preciso um navegador e um sistema recentes, e nem todo lugar para chaves de acesso consegue fazer isso. Se o seu não conseguir, o y3p avisa e você pode escolher outro.
 
 ## Adicione seu primeiro item {#first-entry}
 

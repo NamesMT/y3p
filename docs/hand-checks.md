@@ -138,12 +138,12 @@ With the shipped build, two computers and one account at each. No test can open 
 6. Take back what you allowed, in the Google account. Both computers say that they need you, and **Sign in** repairs it, with everything still there.
 7. Stop syncing on one computer, then on the other with **delete the files**. In Google Drive, the files are in the trash, and the folder of the vault is empty.
 
-## 15. Fingerprint, face or security key
+## 15. Unlock with biometrics/passkey
 
-On a Windows computer with Windows Hello, a Mac with Touch ID and an Android phone, each with an invented vault. Tests only pretend to have a reader.
+On a Windows computer with Windows Hello, a Mac with Touch ID and an Android phone, each with an invented vault. On Windows, do it once with the passkey in Windows Hello and once in Google Password Manager. Tests only pretend to have a reader.
 
-1. In **Settings**, **Unlocking**, turn on **Unlock with fingerprint, face or security key**. Cancel the question of the browser once: y3p says **Not turned on**. Then press **Turn on** again and answer it.
-2. Lock the vault, and press **Use fingerprint, face or key**. It opens. In the extension, do the same in the popup: it stays open while the system asks.
+1. In **Settings**, **Unlocking**, turn on **Unlock with biometrics/passkey**. Cancel the question of the browser once: y3p says **Not turned on**. Then press **Turn on** again and answer it.
+2. Lock the vault, and press **Unlock with biometrics/passkey**. It opens. In the extension, do the same in the popup: it stays open while the system asks.
 3. On the phone, the keyboard does not open by itself on the lock screen.
 4. Change the master password. The lock screen asks for the new one, and the button is gone.
 5. Turn it on again, then off. The lock screen only asks for the password.

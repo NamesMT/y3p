@@ -1072,7 +1072,7 @@ describe('the settings', () => {
     const unlocking = await settings('unlocking')
     expect(await controls(unlocking)).toEqual([
       'combobox Ask for the master password again after: 30 minutes',
-      'switch Unlock with fingerprint, face or security key: false',
+      'switch Unlock with biometrics/passkey: false',
       'switch Lock when the computer locks: true',
       'switch Show the vault name while locked: false',
     ])

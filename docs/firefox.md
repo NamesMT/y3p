@@ -10,7 +10,7 @@ The desktop extension builds for Firefox 153 and newer. See the [build and test 
 - Firefox downloads backups. Choose the downloaded file again to verify it. Sync works with a y3p server that accepts Firefox origins, and with S3. A build with client ids has Google Drive and OneDrive too. Google needs one of its own for Firefox: a web application with the address `http://127.0.0.1/mozoauth2/…`, because it takes no domain of somebody else. The two addresses are in `src/platform.ts`.
 - y3p can’t run in private windows of Firefox: no vault opens there.
 - An upload that the popup leaves to the background has 25 seconds, and Firefox ends the background page after 30. The next sync does what was not finished.
-- No fingerprint, face or security key unlocks a vault: Firefox refuses an extension’s own address for a passkey, and closes the popup when it asks for one.
+- No passkey unlocks a vault: Firefox refuses an extension’s own address for a passkey, and closes the popup when it asks for one.
 - Firefox uses `contextMenus` as an optional permission. The build has no Chrome key. A build with client ids has the permission `identity` from the start, because Firefox can’t ask for it later.
 
 ## Automated checks

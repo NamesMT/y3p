@@ -8,8 +8,8 @@ import { add, changePassword, create, openApp, PASSWORD, testWorker } from './va
 
 // Unlocking with a fingerprint or the like: a reader that Chrome only pretends to have.
 
-const SWITCH = 'Unlock with fingerprint, face or security key'
-const BUTTON = 'Use fingerprint, face or key'
+const SWITCH = 'Unlock with biometrics/passkey'
+const BUTTON = 'Unlock with biometrics/passkey'
 const NEXT = 'five fresh words for this'
 
 declare global {
@@ -212,7 +212,7 @@ it('says so if a reader has no secret to give', async () => {
   await press(page, SWITCH)
   await isOwner(page, NEXT)
   await press(page, 'Turn on')
-  await shows(page, 'It can’t unlock a vault.')
+  await shows(page, 'A passkey can’t unlock a vault from there.')
   await press(page, 'Cancel')
   expect(await saved()).not.toContain(true)
 })
