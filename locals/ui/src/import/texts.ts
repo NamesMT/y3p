@@ -5,6 +5,7 @@ import { isolated, listText } from '../lib/texts'
 const apps = {
   '2fas': '2FAS',
   'authenticator': 'authenticator.cc',
+  'bitwarden': 'Bitwarden',
 }
 export function sourceName(source: ImportSource): string {
   switch (source) {
@@ -31,14 +32,21 @@ export function nameOf({ name, index }: ImportRow): string {
 
 const reasonText = (reason: ImportReason): string => t(`import.${reason}Reason`)
 
+const lackTexts = {
+  fields: 'import.withoutFields',
+  passkeys: 'import.withoutPasskeys',
+  websiteRules: 'import.withoutWebsiteRules',
+} as const
+
 /** What an entry loses when it is imported */
-export function withoutText({ leftOut, lostVersions }: ImportRow, isAdded: boolean): string {
+export function withoutText({ leftOut, lostVersions, lacks = [] }: ImportRow, isAdded: boolean): string {
   return [
     leftOut.length && t(isAdded ? 'import.addedWithout' : 'import.withoutWebsites', {
       number: leftOut.length,
       websites: leftOut.map(isolated).join(', '),
     }),
     lostVersions && t('import.withoutVersions', { number: lostVersions }),
+    ...lacks.map(lack => t(lackTexts[lack])),
   ].filter(Boolean).join(' · ')
 }
 

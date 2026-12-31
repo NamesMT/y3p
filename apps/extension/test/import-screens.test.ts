@@ -355,12 +355,12 @@ describe('import', () => {
     await give(page, 'passwords.csv', list)
     await hasTitle(page, 'Review 4 entries')
     await shows(page, 'Without a password')
-    await shows(page, 'y3p does not import these columns')
+    await shows(page, 'y3p does not import these parts of the file')
     await shows(page, 'Folder')
     await shows(page, 'http://router.example')
     await press(page, 'Import 3 entries')
     await hasTitle(page, '3 entries added')
-    await shows(page, 'y3p does not import these columns')
+    await shows(page, 'y3p does not import these parts of the file')
     await press(page, 'Open passwords')
     await shows(page, 'Forum')
     await shows(page, 'Router')
@@ -370,6 +370,50 @@ describe('import', () => {
     await give(page, 'passwords.csv', list)
     await shows(page, 'Already there')
     expect(await chosen(page)).toEqual([])
+  })
+
+  it('takes a file of Bitwarden with a password, and names what stays behind', async () => {
+    const page = await startImport('Bitwarden Open an export with passwords and codes')
+    await give(page, 'account.json', file('bitwarden-account.json'))
+    await shows(page, 'This file opens only in its Bitwarden account')
+    await shows(page, 'choose “.json (Encrypted)” and the type “Password protected”')
+    await give(page, 'bitwarden.json', file('bitwarden-password-argon2.json'))
+    await hasTitle(page, 'This file has a password')
+    await fill(page, 'Password of the file', 'Caf\u00E9 au lait ')
+    await press(page, 'Open')
+    await hasTitle(page, 'Review 14 entries')
+    for (const said of [
+      'Without its passkey',
+      'Without its custom fields',
+      'Without websites that have the rule',
+      'In the trash when it was exported',
+      'Passkey · Only a passkey',
+      'Wi-Fi · Secure note',
+      'Card · Payment card',
+      'folders',
+    ])
+      await shows(page, said)
+    await press(page, 'Import 5 entries')
+    await hasTitle(page, '5 entries added')
+    await shows(page, 'Without its passkey')
+    await expect.poll(saved).toEqual([
+      'Game Store',
+      'Northwind',
+      'Northwind',
+      'Only a code',
+      'forum.example',
+    ])
+    const northwind = await app.eval(async (number) => {
+      const { id, hue, websites } = vaults.entries(number).value.find(({ name, kind }) => name === 'Northwind' && kind === 'password')!
+      const [passwords] = await vaults.run(number, 'versions', id)
+      return {
+        hasHue: hue !== null,
+        subdomains: websites.map(({ subdomains }) => subdomains),
+        versions: passwords!.versions.length,
+      }
+    }, number)
+    expect(northwind).toMatchObject({ hasHue: true, versions: 3 })
+    expect(northwind.subdomains.toSorted()).toEqual([false, false, true, true])
   })
 
   it('takes back a file that y3p exported', async () => {

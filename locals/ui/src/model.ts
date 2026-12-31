@@ -1,5 +1,5 @@
 import type { Algorithm, EntryType, HistoryField, KitKind, OtpInfo, Website } from '@y3p/core'
-import type { Reason } from '@y3p/import'
+import type { Lack, Reason } from '@y3p/import'
 import type { Theme } from './theme'
 
 /**
@@ -511,6 +511,8 @@ export interface ImportRow {
   kind?: EntryType
   /** How many of its earlier versions a vault does not keep. */
   lostVersions?: number
+  /** What else of it a vault cannot hold. */
+  lacks?: readonly Lack[]
 }
 
 /** An earlier or current version of a secret field, without the secret. */
@@ -558,7 +560,7 @@ export type ChangedField = {
   [K in keyof FormValues]: { key: K, mine: FormValues[K], theirs: FormValues[K] }
 }[keyof FormValues]
 
-export type ImportSource = 'google' | '2fas' | 'authenticator' | 'codes' | 'passwords' | 'y3p'
+export type ImportSource = 'google' | '2fas' | 'authenticator' | 'bitwarden' | 'codes' | 'passwords' | 'y3p'
 /** Those that begin with a file, and not with the camera */
 export type FileSource = Exclude<ImportSource, 'google' | 'codes'>
 
@@ -593,6 +595,8 @@ export type ReadProblem
     | 'notPicture'
     | 'notBackup'
     | 'newer'
+  /** Bitwarden encrypted it for one account. */
+    | 'onlyForAccount'
     | 'damaged'
     | 'tooLarge'
     | 'slow'

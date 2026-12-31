@@ -17,7 +17,7 @@ const { rows, locked = 0, problem } = defineProps<{
   source: ImportSource
   rows: readonly ImportRow[]
   parts?: ImportParts | null
-  /** Columns of a list of passwords that y3p does not read */
+  /** Columns or lists of the file that y3p does not read */
   unread?: readonly string[]
   /** How many entries may need another password than the one that opened the file */
   locked?: number

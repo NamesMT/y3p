@@ -3,7 +3,7 @@ import { t } from '@local/locales'
 import { isolated } from '../lib/texts'
 import { Notice } from '../parts'
 
-/** What a list of passwords has and no entry can take */
+/** What a file has and no entry can take, as it is called there */
 defineProps<{ columns?: readonly string[] }>()
 </script>
 

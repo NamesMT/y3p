@@ -78,6 +78,31 @@ export const passwords: ImportRow[] = [
   }),
 ]
 
+/** From Bitwarden */
+export const bitwarden: ImportRow[] = [
+  row(0, 'Forum', {
+    kind: 'password',
+    websites: ['https://forum.example'],
+    leftOut: ['androidapp://example.forum'],
+    lacks: ['websiteRules', 'passkeys', 'fields'],
+  }),
+  row(1, 'Forum', {
+    websites: ['https://forum.example'],
+  }),
+  ...([
+    'passkey',
+    'note',
+    'card',
+    'identity',
+    'sshKey',
+    'document',
+  ] as const).map((reason, at) => row(at + 2, `Item ${at + 1}`, {
+    ...refused,
+    account: null,
+    reason,
+  })),
+]
+
 /** From a file of y3p */
 export const tokens: ImportRow[] = [
   row(0, 'Registry', { kind: 'token', lostVersions: 2 }),

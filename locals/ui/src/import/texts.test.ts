@@ -1,6 +1,6 @@
 import type { ImportRow } from '../model'
 import { describe, expect, it } from 'vitest'
-import { missingParts, statusText } from './texts'
+import { missingParts, statusText, withoutText } from './texts'
 
 const row: ImportRow = {
   index: 0,
@@ -93,6 +93,21 @@ describe('what is said about an entry', () => {
       ...row,
       ...change,
     })).toBe(text)
+  })
+
+  it('names all that stays behind of an entry', () => {
+    expect(withoutText({
+      ...row,
+      leftOut: ['http://a.example'],
+      lostVersions: 2,
+      lacks: ['passkeys', 'fields'],
+    }, false).split(' · ')).toEqual([
+      'Without the website \u2068http://a.example\u2069: y3p takes only https',
+      'Without 2 earlier versions: a vault keeps 10',
+      'Without its passkey: y3p can’t hold it yet',
+      'Without its custom fields: y3p can’t hold them',
+    ])
+    expect(withoutText(row, false)).toBe('')
   })
 
   it('names the way out for a hexadecimal key in the text file of authenticator.cc', () => {

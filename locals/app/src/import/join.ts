@@ -99,6 +99,8 @@ export function readProblem(problem: Problem, from: 'picture' | 'link' | 'file')
       return 'kit'
     case 'NeedsNewerVersion':
       return 'newer'
+    case 'OnlyForAccount':
+      return 'onlyForAccount'
     case 'TooLarge':
       return 'tooLarge'
     case 'Damaged':

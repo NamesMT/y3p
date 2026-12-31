@@ -20,7 +20,7 @@ const { rows, added, parts, backedUp, unread = [] } = defineProps<{
   parts?: ImportParts | null
   /** Whether an export that the saved kit opens has all of them */
   backedUp: boolean
-  /** Columns of a list of passwords that y3p does not read */
+  /** Columns or lists of the file that y3p does not read */
   unread?: readonly string[]
 }>()
 const emit = defineEmits<{ export: [], open: [kind: EntryType], scan: [] }>()

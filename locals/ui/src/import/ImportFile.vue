@@ -20,6 +20,7 @@ const emit = defineEmits<{ file: [file: File], back: [] }>()
 const about = {
   '2fas': 'import.file2fas',
   'authenticator': 'import.fileAuthenticator',
+  'bitwarden': 'import.fileBitwarden',
   'passwords': 'import.filePasswords',
   'y3p': 'import.fileY3p',
 } as const satisfies Record<FileSource, Key>

@@ -3,7 +3,7 @@ import type { Component } from 'vue'
 import type { CameraState, ImportParts, ReadProblem } from '../src/index'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import { Button, Camera, CodeFrom, DrawBox, ImportDone, ImportFile, ImportPassword, ImportReview, ImportSources, PageParts, PickCode, PopupBox, ScanPage } from '../src/index'
-import { camera, codes, few, hostile, many, passwords, rows, target, tokens, website, withPasswords } from './import-data'
+import { bitwarden, camera, codes, few, hostile, many, passwords, rows, target, tokens, website, withPasswords } from './import-data'
 
 // `import.html?screen=box` shows one screen, and without it there is a list of them. The tests change what a
 // screen gets with `globalThis.give`, and `events` has what it gave back.
@@ -29,6 +29,7 @@ const problems: ReadProblem[] = [
   'notPicture',
   'notBackup',
   'newer',
+  'onlyForAccount',
   'damaged',
   'tooLarge',
   'slow',
@@ -183,6 +184,10 @@ const screens: Record<string, () => [Component, object]> = {
     ImportFile,
     { into, source: 'authenticator', problem: 'notBackup' },
   ],
+  'file-bitwarden': () => [
+    ImportFile,
+    { into, source: 'bitwarden', problem: 'onlyForAccount' },
+  ],
   'file-passwords': () => [
     ImportFile,
     { into, source: 'passwords' },
@@ -222,6 +227,15 @@ const screens: Record<string, () => [Component, object]> = {
       source: 'passwords',
       rows: passwords,
       unread: ['folder', 'username2'],
+    },
+  ],
+  'review-bitwarden': () => [
+    ImportReview,
+    {
+      into,
+      source: 'bitwarden',
+      rows: bitwarden,
+      unread: ['folders'],
     },
   ],
   'review-parts': () => [

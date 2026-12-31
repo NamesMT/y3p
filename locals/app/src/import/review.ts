@@ -1,5 +1,5 @@
 import type { ImportReason, ImportRow } from '@local/ui'
-import type { Found, Item, Refused } from '@y3p/import'
+import type { Found, Item, Lack, Refused } from '@y3p/import'
 import type { Vaults } from '../vault/client'
 import type { ImportEntry, Looked } from './add'
 import { hueOf } from '@local/ui'
@@ -28,6 +28,7 @@ interface Prepared {
   entry: ImportEntry
   trashed: boolean
   lostVersions: number
+  lacks: Lack[]
   leftOut: string[]
 }
 
@@ -113,7 +114,7 @@ function prepare(item: Item): Prepared {
   const { name } = valuesOf(entry)
   return {
     // Our own export says which colour it has, or that it has none.
-    entry: name.trim() && !item.own
+    entry: name.trim() && !item.extra?.look
       ? {
           ...entry,
           edits: [
@@ -126,12 +127,13 @@ function prepare(item: Item): Prepared {
         }
       : entry,
     leftOut,
-    trashed: item.own?.inTrash ?? false,
-    lostVersions: item.own?.leftOut ?? 0,
+    trashed: item.extra?.inTrash ?? false,
+    lostVersions: item.extra?.leftOut ?? 0,
+    lacks: item.extra?.lacks ?? [],
   }
 }
 
-function rowOf(index: number, { entry, leftOut, trashed, lostVersions }: Prepared, { already, withEntry, inTrash, differs, error }: Looked): ImportRow {
+function rowOf(index: number, { entry, leftOut, trashed, lostVersions, lacks }: Prepared, { already, withEntry, inTrash, differs, error }: Looked): ImportRow {
   const { name, account, websites } = valuesOf(entry)
   return {
     index,
@@ -150,6 +152,7 @@ function rowOf(index: number, { entry, leftOut, trashed, lostVersions }: Prepare
     ...(trashed && { trashed }),
     ...(entry.kind !== 'code' && { kind: entry.kind }),
     ...(lostVersions && { lostVersions }),
+    ...(lacks.length && { lacks }),
   }
 }
 

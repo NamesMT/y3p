@@ -15,6 +15,7 @@ const hints = {
   'google': 'import.fromGoogle',
   '2fas': 'import.from2fas',
   'authenticator': 'import.fromAuthenticator',
+  'bitwarden': 'import.fromBitwarden',
   'codes': 'import.fromCodes',
   'passwords': 'import.fromPasswords',
   'y3p': 'import.fromY3p',

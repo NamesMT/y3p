@@ -80,7 +80,7 @@ export function useImport({ vaults, forms, number, picture, pictureDone, chosen,
     fileName: '',
     wrongPassword: false,
     rows: [] as ImportRow[],
-    /** Columns of a file that y3p does not read */
+    /** Columns or lists of a file that y3p does not read */
     unread: [] as string[],
     /** Another one if the list must forget the clicks of the user */
     list: 0,

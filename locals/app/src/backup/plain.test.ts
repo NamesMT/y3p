@@ -750,7 +750,7 @@ it('comes back as it was, except for the dates', async () => {
 
   const { entries: items, refused } = (await loadImport()).readFile(plainFile(vault, 'json'), null)
   expect(refused).toEqual([])
-  expect(items.filter(({ own }) => own!.inTrash).map(item => new TextDecoder().decode(item.name))).toEqual(['In the trash'])
+  expect(items.filter(({ extra }) => extra!.inTrash).map(item => new TextDecoder().decode(item.name))).toEqual(['In the trash'])
   const entries = items.map((item) => {
     const { entry, leftOut, earlier } = toNewEntry(item)
     expect(leftOut).toEqual([])

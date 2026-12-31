@@ -761,7 +761,7 @@ describe('after an import', () => {
   it('names what else of a file stays behind, and does not say to delete that file at once', async () => {
     const some = /only when you no longer need|may be the only copy/
     await show('review-passwords')
-    expect(await text('#unread')).toMatch(/does not import these columns.*folder.*username2.*copy what you need/s)
+    expect(await text('#unread')).toMatch(/does not import these parts of the file.*folder.*username2.*copy what you need/s)
     await show('done-passwords')
     const rows = await page.eval(() => (globalThis as any).passwords)
     await give({
