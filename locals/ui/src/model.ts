@@ -545,6 +545,8 @@ export interface ImportRow {
   archived?: boolean
   /** Without one it is a code. */
   kind?: EntryType
+  /** Only for logins with a readable passkey. */
+  passkey?: 'only' | 'withPassword'
   /** How many of its earlier versions a vault does not keep. */
   lostVersions?: number
   /** What else of it a vault cannot hold. */

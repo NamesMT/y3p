@@ -82,6 +82,7 @@ export const passwords: ImportRow[] = [
 export const bitwarden: ImportRow[] = [
   row(0, 'Forum', {
     kind: 'password',
+    passkey: 'withPassword',
     websites: ['https://forum.example'],
     leftOut: ['androidapp://example.forum'],
     lacks: ['websiteRules', 'passkeys', 'fields'],
@@ -103,10 +104,11 @@ export const bitwarden: ImportRow[] = [
   })),
   row(8, 'Old bank', {
     kind: 'password',
+    passkey: 'only',
     archived: true,
     chosen: false,
   }),
-  // The vault has it, but not its passkey.
+  // A passkey in the file could not be read.
   row(9, 'Shop', {
     kind: 'password',
     already: 'same',

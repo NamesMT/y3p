@@ -745,7 +745,7 @@ describe('after an import', () => {
   it('speaks of passwords after a list of them', async () => {
     await show('review-passwords')
     expect(await text('#import')).toBe('Import 3 entries')
-    expect(await text('#offered')).toContain('Same name, different password')
+    expect(await text('#offered')).toContain('Same name, different login')
     expect(await text('#offered')).toMatch(/Old forum\s.*In the trash when it was exported/s)
     expect(await text('#refused')).toContain('Metro Pass · Without a password')
     await show('done-passwords')
@@ -782,10 +782,10 @@ describe('after an import', () => {
   it('tells the password of a login from its code', async () => {
     await show('review-bitwarden')
     const offered = await text('#offered')
-    expect(offered).toMatch(/Forum\s+Password · .*Forum\s+One-time code · .*Old bank\s+Password · .*Archived in the other app/s)
+    expect(offered).toMatch(/Forum\s+Password and Passkey · .*Forum\s+One-time code · .*Old bank\s+Passkey · .*Archived in the other app/s)
     expect(await page.eval(() => document.querySelector('[data-index="8"] [role=checkbox]')!.ariaChecked)).toBe('false')
     await show('done-bitwarden')
-    expect(await text('#left')).toMatch(/Forum\s+Password · /)
+    expect(await text('#left')).toMatch(/Forum\s+Password and Passkey · /)
     // Without others, nobody needs it.
     await show('review')
     expect(await text('#offered')).not.toContain('One-time code')
@@ -794,8 +794,8 @@ describe('after an import', () => {
   it('names what is lost of an entry that was there before, and does not say to delete its file at once', async () => {
     await show('done-bitwarden')
     await press('Show all 9')
-    expect(await text('#left')).toMatch(/Shop\s+Password · alex@example.com · Already there · Without the website http:\/\/shop.example: .*Without 2 earlier versions: .*Without its passkey/)
-    expect(await text('#left')).toMatch(/Old bank\s+Password · alex@example.com · Archived in the other app/)
+    expect(await text('#left')).toMatch(/Shop\s+Password · alex@example.com · Already there · Without the website http:\/\/shop.example: .*Without 2 earlier versions: .*Some passkeys couldn’t be read/)
+    expect(await text('#left')).toMatch(/Old bank\s+Passkey · alex@example.com · Archived in the other app/)
     const rows: any[] = await page.eval(() => (globalThis as any).bitwarden)
     const shop = rows[9]
     const nothing = { leftOut: [], lostVersions: 0, lacks: [] }
