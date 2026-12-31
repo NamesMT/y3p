@@ -188,7 +188,17 @@ async function catchRequests(browser, address) {
     return await until(async () => (await calls())[0] ?? (await run('last') && 'browser')) !== 'browser' && (await calls())[0]
   })
   const window = () => evaluate(`chrome.windows.getAll({windowTypes:['popup']}).then(([it]) => it?.id ?? 0)`)
-  const close = async () => evaluate(`chrome.windows.remove(${await until(window)}).then(() => 1)`)
+  // After a simulated answer the extension can close the window first.
+  async function close(id) {
+    const number = id ?? await until(window)
+    try {
+      await evaluate(`chrome.windows.remove(${number}).then(() => 1)`)
+    }
+    catch (error) {
+      if (!id || !String(error).includes('Invalid window ID') || await window() !== 0)
+        throw error
+    }
+  }
   const answer = ({ id, asker }, answer) => evaluate(`chrome.tabs.sendMessage(${asker.tabId}, ${JSON.stringify({ sitePasskeys: 'answer', id, answer })}, {documentId:'${asker.documentId}'})`)
 
   // Without the click, the page has the function of Firefox.
@@ -205,7 +215,7 @@ async function catchRequests(browser, address) {
   const call = await caught()
   assert.equal(call.asker.origin, new URL(address).origin)
   assert.equal(call.call.challenge, 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc')
-  await until(window)
+  const callWindow = await until(window)
   assert.equal(await answer(call, {
     type: 'credential',
     json: {
@@ -225,7 +235,7 @@ async function catchRequests(browser, address) {
   }), true)
   await ends({ id: 'AQID', bytes: 3, isReal: true })
   await evaluate(`chrome.storage.session.remove('site-call-${call.id}').then(() => 1)`)
-  await close()
+  await close(callWindow)
 
   // The window is closed.
   await caught()
@@ -240,10 +250,10 @@ async function catchRequests(browser, address) {
     awaitPromise: true,
   })
   const left = await caught()
-  await until(window)
+  const leftWindow = await until(window)
   assert.equal(await answer(left, { type: 'browser' }), true)
   await evaluate(`chrome.storage.session.remove('site-call-${left.id}').then(() => 1)`)
-  await close()
+  await close(leftWindow)
   const { id, isReal } = await until(() => run('last'))
   assert.ok(isReal && id.length > 20)
   // Nothing in y3p fits.

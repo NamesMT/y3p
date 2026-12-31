@@ -6,8 +6,8 @@ import path from 'node:path'
 import { launch } from '@local/browser-tests'
 import { startLab } from '@local/passkey-lab'
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest'
-import { goToSettings, prepare, press, shows, unlockWith } from './daily-help'
-import { choose, passkeyWindow } from './site-passkeys'
+import { goToSettings, lockLast, openPopup, prepare, press, shows, unlockWith } from './daily-help'
+import { calm, choose, passkeyWindow } from './site-passkeys'
 import { PASSWORD } from './vault-help'
 
 const host = 'shop.example.org'
@@ -55,28 +55,73 @@ afterAll(async () => {
   rmSync(profile, { recursive: true, force: true, maxRetries: 5 })
 })
 
-it('shows both websites and signs for the listed origin with the other website’s RP ID', async () => {
-  const page = await browser.page(shop.url('/button'))
-  for (const [button, action, kind] of [
-    ['#register', 'Create passkey', 'registration'],
-    ['#sign-in', 'Sign in', 'authentication'],
-  ] as const) {
-    await page.click(button)
+async function registered() {
+  if (!shop.answers.length) {
+    const page = await browser.page(shop.url('/button'))
+    await page.click('#register')
     const prompt = await passkeyWindow(browser)
     await shows(prompt, host)
     await shows(prompt, rpId)
-    await choose(prompt, action)
+    await choose(prompt, 'Create passkey')
     await prompt.closed()
-    // The independent verifier checks the RP ID hash and the origin in clientDataJSON.
-    await expect.poll(() => shop.answers.at(-1), { timeout: 10_000 }).toMatchObject({
-      kind,
-      verified: true,
-      origin: shop.origin,
-      crossOrigin: false,
-      userName: 'alex',
-    })
+    await shows(page, 'Verified: alex', 'output')
+    await page.close()
   }
-  expect(shop.answers[1]!.credentialId).toBe(shop.answers[0]!.credentialId)
+  expect(shop.answers[0]).toMatchObject({
+    kind: 'registration',
+    verified: true,
+    origin: shop.origin,
+    crossOrigin: false,
+  })
+  return shop.answers[0]!.credentialId
+}
+
+it('shows both websites before unlocking and before approving a related sign-in', async () => {
+  const credentialId = await registered()
+  const vault = await browser.page('vault.html#1')
+  await lockLast(vault, 'Home')
+  const page = await browser.page(shop.url('/button'))
+  await page.click('#sign-in')
+  const prompt = await passkeyWindow(browser)
+  await shows(prompt, 'is asking for a passkey')
+  await shows(prompt, host)
+  await shows(prompt, rpId)
+  await calm()
+  await unlockWith(prompt, PASSWORD)
+  await shows(prompt, 'Sign in with a passkey')
+  await shows(prompt, host)
+  await shows(prompt, rpId)
+  await choose(prompt, 'Sign in')
+  await prompt.closed()
+  await shows(page, 'Verified: alex', 'output')
+  // The independent verifier checks the RP ID hash and the origin in clientDataJSON.
+  expect(shop.answers.at(-1)).toMatchObject({
+    kind: 'authentication',
+    verified: true,
+    credentialId,
+    origin: shop.origin,
+    crossOrigin: false,
+    userName: 'alex',
+  })
+})
+
+it('asks again in the popup before signing a conditional request with the only matching passkey', async () => {
+  const credentialId = await registered()
+  const before = shop.answers.length
+  const page = await browser.page(shop.url('/autofill'))
+  const popup = await openPopup(browser, page)
+  await choose(popup, 'Sign in with a passkey')
+  await shows(popup, host, 'body')
+  await shows(popup, rpId, 'body')
+  expect(shop.answers).toHaveLength(before)
+  await choose(popup, 'Sign in')
+  await shows(page, 'Verified: alex', 'output')
+  expect(shop.answers.at(-1)).toMatchObject({
+    kind: 'authentication',
+    verified: true,
+    credentialId,
+    origin: shop.origin,
+  })
 })
 
 it('leaves the same host on an unlisted port to Chrome', async () => {
@@ -84,4 +129,20 @@ it('leaves the same host on an unlisted port to Chrome', async () => {
   await page.click('#register')
   await shows(page, 'Error: SecurityError', 'output')
   expect(other.answers).toEqual([])
+})
+
+it('closes a pending related-origin prompt when access to all sites is revoked', async () => {
+  await registered()
+  const before = shop.answers.length
+  const vault = await browser.page('vault.html#1')
+  const page = await browser.page(shop.url('/button'))
+  await page.click('#sign-in')
+  const prompt = await passkeyWindow(browser)
+  await shows(prompt, 'Sign in with a passkey')
+  expect(await vault.eval(() => chrome.permissions.remove({
+    origins: ['https://*/*'],
+  }))).toBe(true)
+  await prompt.closed()
+  await expect.poll(() => vault.eval(async () => Object.keys(await chrome.storage.session.get(null)).filter(name => name.startsWith('site-call-')))).toEqual([])
+  expect(shop.answers).toHaveLength(before)
 })
