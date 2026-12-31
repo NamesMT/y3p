@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { EntryView } from '../model'
 import type { FreshListProps } from './fresh'
 import { t } from '@local/locales'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
@@ -13,7 +14,7 @@ import { kindName } from '../vault/texts'
 const { entries } = defineProps<FreshListProps>()
 defineEmits<{ tick: [id: string, isDone: boolean], open: [id: string], visit: [address: string], back: [] }>()
 
-function hint(entry: FreshListProps['entries'][number]) {
+function hint(entry: EntryView) {
   const kind = entry.kind
     ? kindName(entry.kind)
     : t('entry.newer')

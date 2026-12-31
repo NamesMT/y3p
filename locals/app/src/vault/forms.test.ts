@@ -137,6 +137,7 @@ it('keeps a passkey on the recovery checklist after a password change', async ()
   })
   const id = entry.toHex()
   const form = {
+    draft: 'a',
     ...await start(id),
     changes: { secret: 'replacement' },
   }
