@@ -271,7 +271,7 @@ function settle() {
             v-if="notice && passkeyState !== 'signIn'"
             :key="notice.signal.id"
             :entries="notice.affected"
-            :origin="notice.signal.origin"
+            :website="passkeyWebsite ?? notice.signal.origin"
             :details="notice.signal.kind === 'details' ? notice.signal : undefined"
             @review="openEntry"
             @dismiss="dismissSignal(notice.signal.id)"

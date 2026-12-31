@@ -4,6 +4,7 @@ import { t } from '@local/locales'
 import { onMounted, useTemplateRef } from 'vue'
 import T from '../lib/T.vue'
 import { Button } from '../parts'
+import RelatedDomain from './RelatedDomain.vue'
 import { useSafeWindow } from './safe'
 import SiteName from './SiteName.vue'
 
@@ -28,6 +29,7 @@ onMounted(() => heading.value?.focus())
           <span class="mb-1.5 block"><SiteName :website="website" /></span>
           {{ title }}
         </h1>
+        <RelatedDomain :website="website" />
         <p v-if="topWebsite" class="mt-2">
           <T k="sitePasskeys.inFrame" :v="{ topWebsite: typeof topWebsite === 'string' ? topWebsite : topWebsite.host }">
             <template #site>

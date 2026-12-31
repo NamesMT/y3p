@@ -13,9 +13,10 @@ export function registered(host: string, isPublicSuffix: (host: string) => boole
 }
 
 /** For the screens, which emphasize that part. The origin has to come from the browser. */
-export async function websiteOf(origin: string): Promise<PasskeyWebsite> {
+export async function websiteOf(origin: string, relatedRpId?: string): Promise<PasskeyWebsite> {
   return {
     host: origin,
+    ...(relatedRpId && { relatedRpId }),
     domain: registered(new URL(origin).hostname, await publicSuffixes()),
   }
 }

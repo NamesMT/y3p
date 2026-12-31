@@ -16,6 +16,7 @@ import {
   PasskeyExists,
   PasskeyHere,
   PasskeyLocked,
+  PasskeySignal,
   SignInWithPasskey,
   SitePasskeysSwitch,
   Trash,
@@ -24,18 +25,16 @@ import { bank } from './locked-data'
 import { creations, endings, passkeyStates, popup, requests } from './site-passkeys.data'
 import { vaults } from './vaults-data'
 
-const state = new URLSearchParams(location.search).get('state')
+const chosen = new URLSearchParams(location.search).get('state')
+const state = chosen?.replace(/^related-/, '')
 const inPopup = popup.find(name => state === `popup-${name}`)
 const ended = endings.find(name => name === state)
-const website = {
-  host: state === 'long'
-    ? `${'very-long.'.repeat(9)}example.co.uk`
-    : 'login.example.com',
-  domain: state === 'long'
-    ? 'example.co.uk'
-    : 'example.com',
-}
 const topWebsite = { host: 'shop.example.org', domain: 'example.org' }
+const website = chosen?.startsWith('related-')
+  ? { ...topWebsite, relatedRpId: 'example.com' }
+  : state === 'long'
+    ? { host: `${'very-long.'.repeat(9)}example.co.uk`, domain: 'example.co.uk' }
+    : { host: 'login.example.com', domain: 'example.com' }
 const account = state === 'long'
   ? `${'alex'.repeat(30)}@example.com`
   : 'alex@example.com'
@@ -66,6 +65,17 @@ const entry: EntryView = {
   hasPassword: state === 'both',
   locked: state === 'lockedForm',
 }
+const reported = state === 'signal-details'
+  ? [
+      entry,
+      {
+        ...entry,
+        id: '12',
+        name: 'Second passkey',
+        sitePasskey: { ...passkey, credentialId: 'ZGVm', userName: '' },
+      },
+    ]
+  : [entry]
 const personal = vaults[0]!
 const open = ref([
   personal,
@@ -158,6 +168,11 @@ function note(...event: unknown[]) {
           {{ name }}
         </Button>
       </nav>
+      <PasskeySignal
+        v-else-if="state === 'signal-missing' || state === 'signal-details'" :website="website" :entries="reported"
+        :details="state === 'signal-details' ? { name: 'new-alex@example.com', displayName: 'Alex Q' } : undefined"
+        @review="note('review', $event)" @dismiss="note('dismiss')"
+      />
       <template v-else-if="inPopup">
         <PasskeyHere :website="website" :state="inPopup" @sign-in="note('signIn')" @reload="note('reload')" />
         <EntryList v-if="inPopup !== 'missed'" :entries="[entry, login]" kind="password" @open="note('open', $event)" @copy="note('copy', $event)" />

@@ -5,6 +5,7 @@ import { computed, useTemplateRef, watch } from 'vue'
 import { address } from '../entry/texts'
 import { isolated } from '../lib/texts'
 import { Dialog } from '../parts'
+import RelatedDomain from '../site-passkeys/RelatedDomain.vue'
 import { useSafeWindow } from '../site-passkeys/safe'
 import SiteName from '../site-passkeys/SiteName.vue'
 import OwnerForm from './OwnerForm.vue'
@@ -73,6 +74,7 @@ const about = computed(() => website
   <Dialog open :title="title" :description="about" @update:open="$emit('cancel')">
     <h3 v-if="website" ref="heading" tabindex="-1" class="focus-visible:(shadow-none outline-none)">
       <SiteName :website="website" />
+      <RelatedDomain :website="website" />
       <span v-if="name || account" class="block wrap-anywhere text-small">
         <bdi v-if="name">{{ name }}</bdi><template v-if="name && account && account !== name"> · </template><bdi v-if="account !== name">{{ account }}</bdi>
       </span>

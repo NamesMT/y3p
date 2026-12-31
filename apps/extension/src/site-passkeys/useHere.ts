@@ -109,13 +109,16 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
   })
 
   const website = shallowRef<PasskeyWebsite | null>(null)
-  watch(() => state.value === 'signIn'
-    ? held.value!.waiting.asker.origin
-    : origin.value, async (origin, _, onCleanup) => {
+  watch(() => {
+    const request = state.value === 'signIn'
+      ? held.value?.waiting
+      : null
+    return { address: request?.asker.origin ?? origin.value, related: request?.related }
+  }, async ({ address, related }, _, onCleanup) => {
     let isLate = false
     onCleanup(() => isLate = true)
-    const found = origin
-      ? await websiteOf(origin)
+    const found = address
+      ? await websiteOf(address, related?.rpId)
       : null
     if (!isLate)
       website.value = found

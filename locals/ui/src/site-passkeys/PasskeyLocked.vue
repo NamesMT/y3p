@@ -5,6 +5,7 @@ import { t } from '@local/locales'
 import T from '../lib/T.vue'
 import LockScreen from '../lock/LockScreen.vue'
 import { Button } from '../parts'
+import RelatedDomain from './RelatedDomain.vue'
 import { useSafeWindow } from './safe'
 import SiteName from './SiteName.vue'
 
@@ -45,6 +46,7 @@ useSafeWindow()
             </template>
           </T>
         </p>
+        <RelatedDomain :website="website" />
         <p v-if="topWebsite" class="mt-1 wrap-anywhere">
           <T k="sitePasskeys.inFrame" :v="{ topWebsite: typeof topWebsite === 'string' ? topWebsite : topWebsite.host }">
             <template #site>

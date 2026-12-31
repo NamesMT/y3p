@@ -2,6 +2,7 @@
 import type { PasskeyWebsite } from './website'
 import { t } from '@local/locales'
 import { Button } from '../parts'
+import RelatedDomain from './RelatedDomain.vue'
 import { useSafeButtons } from './safe'
 import SiteName from './SiteName.vue'
 
@@ -19,6 +20,7 @@ const safe = useSafeButtons()
     <h2>
       <SiteName :website="website" />
     </h2>
+    <RelatedDomain :website="website" />
     <Button v-if="state === 'signIn'" @click="$emit('signIn')">
       {{ t('sitePasskeys.signInTitle') }}
     </Button>

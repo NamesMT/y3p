@@ -61,6 +61,43 @@ it('names both websites and emphasizes their own domains', async () => {
   expect(await page.eval(() => !!document.querySelector('[role=checkbox]'))).toBe(false)
 })
 
+it.each([
+  'locked',
+  'signIn',
+  'popup-signIn',
+  'create',
+  'verify',
+])('names both the asking site and the passkey domain for related-%s', async (state) => {
+  await open(`related-${state}`)
+  await expect.poll(text).toContain('shop.example.org')
+  expect(await page.eval(() => Array.from(document.querySelectorAll('bdi'), item => item.textContent))).toContain('example.com')
+  if (state === 'locked')
+    expect(await text()).toContain('shop.example.org is asking for a passkey.')
+  if (state === 'create')
+    expect(await page.eval(() => document.querySelector('input')!.value)).toBe('example.com')
+})
+
+it('dismisses a missing passkey report without opening the entry', async () => {
+  await open('signal-missing')
+  expect(await text()).toContain('This site says it no longer accepts this passkey.')
+  await ready()
+  await button('Close')
+  expect(await events()).toEqual([
+    ['dismiss'],
+  ])
+})
+
+it('opens the chosen entry from an account update for several passkeys', async () => {
+  await open('signal-details')
+  expect(await text()).toContain('new-alex@example.com')
+  expect(await text()).toContain('Alex Q')
+  await ready()
+  await page.click('button[aria-label="Review Second passkey"]')
+  expect(await events()).toEqual([
+    ['review', '12'],
+  ])
+})
+
 it('chooses by vault as well as id and requires verification for an extra lock', async () => {
   await open('choose')
   await ready()

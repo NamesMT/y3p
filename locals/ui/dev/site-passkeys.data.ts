@@ -22,7 +22,12 @@ export const popup = [
   'missed',
   'other',
 ] as const
-export const dialogs = ['lockPasskey', 'lockLogin', 'verify']
+export const dialogs = [
+  'lockPasskey',
+  'lockLogin',
+  'verify',
+  'related-verify',
+]
 
 export const passkeyStates = [
   ...requests,
@@ -30,6 +35,12 @@ export const passkeyStates = [
   ...endings,
   'exists',
   'locked',
+  'related-locked',
+  'related-signIn',
+  'related-popup-signIn',
+  'related-create',
+  'signal-missing',
+  'signal-details',
   ...popup.map(state => `popup-${state}`),
   ...dialogs,
   'entry',

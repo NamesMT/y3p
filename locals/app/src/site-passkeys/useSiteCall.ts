@@ -59,16 +59,14 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     knownNumbers.value = await withSitePasskeys().catch(() => [])
   }
   void Promise.all([
-    websiteOf(asker.origin),
+    websiteOf(asker.origin, waiting.related?.rpId),
     asker.topOrigin === null
       ? null
       : websiteOf(asker.topOrigin),
     rpIdOf(call, asker.origin, waiting.related),
     look(),
   ]).then(([site, top, id]) => {
-    website.value = waiting.related && typeof site !== 'string'
-      ? { ...site, relatedRpId: waiting.related.rpId }
-      : site
+    website.value = site
     topWebsite.value = top
     rpId.value = id
   })
