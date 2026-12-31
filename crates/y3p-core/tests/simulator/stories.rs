@@ -162,6 +162,33 @@ impl World {
     }
 }
 
+/// Two devices are offline, and each makes a passkey for the same account.
+#[test]
+fn both_passkeys_for_one_account_stay() {
+    let (mut world, _) = two_devices();
+    let made = [A, B].map(|at| {
+        let made = world.add_passkey(at, "alex");
+        assert!(world.save(at));
+        made
+    });
+    for at in [A, B, A] {
+        world.sync_now(at);
+    }
+    for at in [A, B] {
+        for (entry, credential_id) in &made {
+            let shown = world.shown(at, *entry).unwrap();
+            let passkey = shown.site_passkey.unwrap();
+            assert_eq!(passkey.credential_id, *credential_id);
+            assert_eq!(
+                (passkey.rp_id.as_str(), &passkey.user_handle[..]),
+                ("login.example", &b"alex"[..])
+            );
+            assert!(shown.conflicts.is_empty());
+        }
+    }
+    world.end();
+}
+
 /// D has the edit of the copy from B, and puts the entry in the trash. A sees only the file
 /// of D: it finds the copy because D passes on what B knew.
 #[test]

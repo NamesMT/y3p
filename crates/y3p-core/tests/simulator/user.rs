@@ -7,7 +7,8 @@ use y3p_core::crypto::HashSetting;
 use y3p_core::test_tools::test_snapshot;
 use y3p_core::{
     Algorithm, ClockCheck, Difference, Edit, EntryId, EntrySummary, EntryType, Error, Here,
-    HistoryField, Kit, KitKind, Lock, Locks, OtherCopy, OtpSettings, Pick, RevealedVersion, Vault,
+    HistoryField, Kit, KitKind, Lock, Locks, OtherCopy, OtpSettings, Pick, RevealedVersion,
+    SitePasskey, Vault, fingerprint,
 };
 
 use crate::client::{NOW, Sync};
@@ -15,12 +16,18 @@ use crate::locks::{Earlier, Key, is_copied_locked, is_locked};
 use crate::profiles::{Action, Profile};
 use crate::world::{At, DAY, Device, Disk, HOUR, Machine, Random, Tab, World, tag};
 
-/// The histories, with the number of the field, and the only type that has it.
-pub const FIELDS: [(HistoryField, u64, Option<u64>); 4] = [
+/// The passkey of a website. Beside it, field 257 says which one it is.
+pub const PASSKEY: u64 = 17;
+pub const PASSKEY_INFO: u64 = 257;
+
+/// The histories, with the number of the field, and the only type that has it. A passkey is only
+/// written into a password entry, but it counts for the lock of every type.
+pub const FIELDS: [(HistoryField, u64, Option<u64>); 5] = [
     (HistoryField::Notes, 5, None),
     (HistoryField::Otp, 6, Some(1)),
     (HistoryField::Password, 7, Some(2)),
     (HistoryField::Token, 8, Some(3)),
+    (HistoryField::SitePasskey, PASSKEY, None),
 ];
 
 /// One whole run.
@@ -432,12 +439,48 @@ impl World {
             1 => EntryType::Token,
             _ => EntryType::Password,
         };
-        let edits = vec![Edit::Name(self.text().into()), self.main_edit(kind as u64)];
+        let mut edits = vec![Edit::Name(self.text().into()), self.main_edit(kind as u64)];
+        if kind == EntryType::Password && self.random.percent(50) {
+            if self.random.percent(70) {
+                edits.pop();
+            }
+            edits.push(Edit::SitePasskey(self.passkey("alex")));
+            self.oracle.count("passkey added");
+        }
         let what = "adds an entry".to_owned();
         let id = self.change(at, what, |vault, env| vault.add_entry(env, kind, edits));
         let name = self.entry_name(id);
         self.say(at.device, format!("the new entry is {name}"));
         Some(id)
+    }
+
+    /// A new one. No other has its credential id.
+    fn passkey(&mut self, user: &str) -> SitePasskey {
+        let credential_id = format!("credential {}", self.oracle.edits.len()).into_bytes();
+        SitePasskey {
+            algorithm: 1,
+            private_key: fingerprint(&credential_id).to_vec().into(),
+            prf_secret: self.random.percent(50).then(|| vec![7; 32].into()),
+            counts_by_time: self.random.percent(50),
+            rp_id: "login.example".to_owned(),
+            user_handle: user.as_bytes().to_vec(),
+            user_name: user.to_owned().into(),
+            display_name: String::new().into(),
+            created_ms: 1_798_761_600_000,
+            credential_id,
+        }
+    }
+
+    /// Adds an entry that has only a passkey, and gives its credential id.
+    pub fn add_passkey(&mut self, at: At, user: &str) -> (EntryId, Vec<u8>) {
+        self.open(at);
+        let passkey = self.passkey(user);
+        let credential_id = passkey.credential_id.clone();
+        let edits = vec![Edit::SitePasskey(passkey)];
+        let id = self.change(at, "adds a passkey".to_owned(), |vault, env| {
+            vault.add_entry(env, EntryType::Password, edits)
+        });
+        (id, credential_id)
     }
 
     pub fn add_password(&mut self, at: At, password: &str) -> EntryId {

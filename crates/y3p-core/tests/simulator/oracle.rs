@@ -16,7 +16,7 @@ use y3p_core::{
 
 use crate::client::View;
 use crate::locks::{Keys, LOCKED, Seal};
-use crate::user::FIELDS;
+use crate::user::{FIELDS, PASSKEY};
 use crate::world::{DAY, Disk, tag};
 
 pub type Snapshot = (Shared, Slots, Notes);
@@ -77,7 +77,7 @@ impl Spot {
     }
 
     pub fn is_history(&self) -> bool {
-        matches!(self, Self::Field(_, 5..=8, _))
+        matches!(self, Self::Field(_, 5..=8 | PASSKEY, _))
     }
 }
 

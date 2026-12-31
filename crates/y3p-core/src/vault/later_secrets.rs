@@ -1,6 +1,7 @@
 //! Secrets that only a later version knows: histories with a field number from 18 to 255 in an
 //! entry (section 8 of the format). This version locks them like those that it knows. And what a
-//! comparison says about an entry with the extra lock.
+//! comparison says about an entry with the extra lock, and what nobody sees of the passkey of a
+//! website.
 
 use std::collections::BTreeMap;
 
@@ -16,8 +17,9 @@ use crate::lock::LOCKED;
 use crate::test_tools::example_lock;
 use crate::testing::{A, B, C, at};
 use crate::{
-    Approval, Entry, EntryId, EntryLock, EntrySummary, Error, Field, History, HistoryField, Lock,
-    Locks, Record, Seen, Stamp, VaultId, Version, decode_body, encode_body,
+    Approval, Edit, Entry, EntryId, EntryLock, EntrySummary, EntryType, Error, Field, History,
+    HistoryField, Lock, Locks, Record, Seen, SitePasskey, SitePasskeyInfo, Stamp, VaultId, Version,
+    decode_body, encode_body,
 };
 #[cfg(target_arch = "wasm32")]
 use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -620,6 +622,103 @@ fn an_entry_with_a_later_secret_is_not_copied_and_asks_for_no_key() {
         ..Copied::default()
     };
     assert_eq!(copied, Ok(expected));
+}
+
+/// A file with it must open, or one wrong value would take the whole vault with it.
+#[test]
+fn a_value_of_a_wrong_form_harms_nothing_from_17_on() {
+    for (field, number) in [(17, 17), (200, 200_u8)] {
+        for value in [text("no secret"), codes(), Value::Null, Value::Uint(1)] {
+            let entry = |tick, value| entry_of(2, &[(field, version(at(A, tick), value))]);
+            let one = entry(5, value.clone());
+            assert_eq!(reads(&one, 1), Ok(()));
+            assert!(one.join(&entry(6, codes())) == entry(6, codes()).join(&one));
+
+            let mut vault = vault_with(one.clone());
+            assert_eq!(compared(&vault, &copy_with(one)), []);
+            let copied = |vault: &Vault, locks| {
+                let mut target = example();
+                target.id = VaultId([9; 16]);
+                target.shared.entries.clear();
+                let env = &mut Machine::at(NOW);
+                let copied = vault.copy_to(env, &mut target, None, true, true, locks);
+                (copied.unwrap().refused.is_empty(), target)
+            };
+            // Only what this version knows goes to another vault.
+            let (is_copied, target) = copied(&vault, Locks::default());
+            assert_eq!(is_copied, field == 17);
+            if is_copied {
+                assert_eq!(values(&target, field), std::slice::from_ref(&value));
+            }
+
+            let env = &mut Machine::at(NOW);
+            env.given = vec![1; 24];
+            vault.lock_entry(env, &lock_of(E)).unwrap();
+            assert_eq!(values(&vault, field), [sealed(number, 1, &value)]);
+            vault.unlock_entry(env, &lock_of(E)).unwrap();
+            assert_eq!(values(&vault, field).last(), Some(&value));
+            if field == 17 {
+                let shown = vault.reveal(E, HistoryField::SitePasskey).unwrap();
+                assert!(shown[0].unreadable && shown[0].value.is_empty());
+                assert_eq!(summary(&vault).site_passkey, None);
+            }
+        }
+    }
+}
+
+/// Not even with the key of the extra lock.
+#[test]
+fn nothing_shows_the_private_key() {
+    let made = SitePasskey {
+        credential_id: vec![1; 16],
+        algorithm: 1,
+        private_key: vec![0x5a; 32].into(),
+        prf_secret: Some(vec![0x5b; 32].into()),
+        counts_by_time: true,
+        rp_id: "login.example".to_owned(),
+        user_handle: b"alex".to_vec(),
+        user_name: "alex".to_owned().into(),
+        display_name: "Alex".to_owned().into(),
+        created_ms: NOW,
+    };
+    let expected = SitePasskeyInfo {
+        credential_id: made.credential_id.clone(),
+        algorithm: 1,
+        rp_id: made.rp_id.clone(),
+        user_handle: made.user_handle.clone(),
+        user_name: made.user_name.clone(),
+        display_name: made.display_name.clone(),
+        created_ms: NOW,
+    };
+    assert_eq!(
+        format!("{made:?} {expected:?}"),
+        "SitePasskey { .. } SitePasskeyInfo { .. }"
+    );
+
+    let (mut vault, env) = (example(), &mut Machine::at(NOW));
+    let id = vault.add_entry(env, EntryType::Password, vec![Edit::SitePasskey(made)]);
+    let id = id.unwrap();
+    let info = |vault: &Vault| {
+        let list = vault.list().into_iter();
+        list.filter(|entry| entry.id == id)
+            .find_map(|entry| entry.site_passkey)
+    };
+    assert_eq!(info(&vault).as_ref(), Some(&expected));
+    let field = HistoryField::SitePasskey;
+    let shown = vault.reveal(id, field).unwrap();
+    assert_eq!(shown.len(), 1);
+    assert!(shown[0].value.is_empty() && !shown[0].unreadable);
+    assert_eq!(shown[0].site_passkey.as_ref(), Some(&expected));
+
+    let lock = lock_of(id);
+    vault.lock_entry(env, &lock).unwrap();
+    assert_eq!(info(&vault).as_ref(), Some(&expected));
+    let hidden = vault.reveal(id, field).unwrap();
+    assert!(hidden[0].locked && hidden[0].value.is_empty());
+    assert_eq!(hidden[0].site_passkey, None);
+    let shown = vault.reveal_locked(&lock, field).unwrap();
+    assert!(shown[0].value.is_empty());
+    assert_eq!(shown[0].site_passkey.as_ref(), Some(&expected));
 }
 
 // What a comparison says about the copy, which has its secrets open only to compare them.

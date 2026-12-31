@@ -15,7 +15,7 @@ use crate::client::NOW;
 use crate::oracle::{
     Edit, File, How, Oracle, Removal, Snapshot, Spot, Tag, unreplaced, values, versions,
 };
-use crate::user::FIELDS;
+use crate::user::{FIELDS, PASSKEY, PASSKEY_INFO};
 use crate::world::{At, Disk, World};
 
 const IN_TRASH: &str = "is in the trash, but nobody who put it there had seen it";
@@ -263,6 +263,7 @@ impl Oracle {
                 None => problems.push(what),
             }
         }
+        self.keeps_passkeys(&snapshot.0, &mut problems);
         for kind in kinds {
             self.count(kind);
         }
@@ -270,6 +271,37 @@ impl Oracle {
             Ok(())
         } else {
             Err(problems.join("\n"))
+        }
+    }
+
+    /// Whoever loses a passkey can lose the account with it. So nothing explains a lost one but that
+    /// somebody who had seen it erased its entry, not even a copied device.
+    fn keeps_passkeys(&mut self, shared: &Shared, problems: &mut Vec<String>) {
+        let mut kept = 0;
+        for number in self.kept.edits.clone() {
+            let edit = &self.edits[number];
+            let Spot::Field(id, PASSKEY, None) = edit.spot else {
+                continue;
+            };
+            let entry = shared.entries.get(&id);
+            let current = entry.and_then(|entry| versions(entry.fields.get(&PASSKEY)?).pop());
+            let info = entry.and_then(|entry| entry.fields.get(&PASSKEY_INFO));
+            let is_whole = match (&current, info, &edit.value) {
+                (
+                    Some((_, value)),
+                    Some(Field::Single(_, Value::Array(info))),
+                    Value::Array(passkey),
+                ) => *value == edit.value && info[..4] == passkey[..4],
+                _ => false,
+            };
+            if is_whole {
+                kept += 1;
+            } else if !self.is_removed(number, &[How::Erased]) {
+                problems.push(format!("{} is a passkey, and lost", self.describe(number)));
+            }
+        }
+        if kept > 0 {
+            self.count("passkey kept to the end");
         }
     }
 
