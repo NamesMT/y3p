@@ -5,7 +5,7 @@ import { isCommon } from '../first-run/common'
 import { passwordStrength } from '../first-run/password'
 import Problem from '../lib/Problem.vue'
 import { isolated } from '../lib/texts'
-import { Button, Dialog, Notice } from '../parts'
+import { Button, Checkbox, Dialog, Notice } from '../parts'
 import OwnerForm from './OwnerForm.vue'
 import { addedText } from './texts'
 
@@ -18,6 +18,9 @@ const { name, result = null } = defineProps<{
   name: string
   vaultName: string
   hasPasskey?: boolean
+  hasSitePasskey?: boolean
+  /** Offer the extra lock for the other, unlocked entry of this account too. */
+  companion?: 'passkey' | 'password'
   canUseKit?: boolean
   isBusy?: boolean
   /** What was given is right, and the entry is being changed: that can't be cancelled any more. */
@@ -41,6 +44,7 @@ const emit = defineEmits<{
   cancel: []
 }>()
 
+const lockTogether = defineModel<boolean>('lockTogether', { default: true })
 const isAsking = ref(false)
 const isWeak = ref(false)
 const title = computed(() => {
@@ -118,8 +122,14 @@ watch(() => result, async (result) => {
       />
     </template>
     <div v-else class="grid gap-4 wrap-anywhere">
-      <p>{{ t('locked.addAbout') }}</p>
+      <p>{{ t(companion || hasSitePasskey ? 'sitePasskeys.lockAbout' : 'locked.addAbout') }}</p>
       <p>{{ t('locked.addReadable') }}</p>
+      <Checkbox
+        v-if="companion"
+        v-model="lockTogether"
+        :label="t(companion === 'passkey' ? 'sitePasskeys.lockToo' : 'sitePasskeys.lockLoginToo')"
+        :hint="lockTogether ? undefined : t('sitePasskeys.unlocked')"
+      />
       <div>
         <h3 class="font-650">
           {{ t('locked.addLimits') }}

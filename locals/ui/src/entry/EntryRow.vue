@@ -8,6 +8,7 @@ import { secondsLeft, useNow } from '../lib/clock'
 import LockMark from '../locked/LockMark.vue'
 import { isSealed } from '../locked/texts'
 import { Button, IconButton } from '../parts'
+import { isPasskeyOnly } from '../site-passkeys/entry'
 import EntryCode from './EntryCode.vue'
 import EntryTile from './EntryTile.vue'
 import FillLine from './FillLine.vue'
@@ -40,6 +41,7 @@ const { entry, shown, outcome, picks } = defineProps<{
 defineEmits<{ copy: [how?: CopyHow], show: [], hide: [], fill: [], open: [] }>()
 
 const now = useNow()
+const passkeyOnly = computed(() => isPasskeyOnly(entry))
 
 /** In milliseconds: how long the next code may take before the row counts as hidden. The eye would flicker. */
 const RENEWAL = 3000
@@ -62,6 +64,7 @@ const copyName = computed(() => [
   spokenName(picks && entry.kind !== 'token'
     ? 'fill'
     : 'copy', entry),
+  entry.sitePasskey && t('sitePasskeys.inEntry'),
   entry.locked && t('locked.name'),
   expires.value,
 ].filter(Boolean).join('. '))
@@ -75,31 +78,32 @@ const copyName = computed(() => [
   <div role="row" class="group mb-rowgap" :data-current="current || undefined">
     <div
       class="flex flex-wrap cursor-pointer items-center rounded-ctl px-1.5 hover:bg-card group-data-[current]:(bg-card outline-1 outline-input outline -outline-offset-1) look-large:bg-card look-compact:group-odd:bg-card look-compact:hover:shadow-[inset_0_0_0_1px_var(--border)] look-large:hover:shadow-[inset_0_0_0_1px_var(--border)]"
-      @click="opens ? $emit('open') : $emit('copy', $event.ctrlKey || $event.metaKey ? 'withCtrl' : undefined)"
+      @click="opens || passkeyOnly ? $emit('open') : $emit('copy', $event.ctrlKey || $event.metaKey ? 'withCtrl' : undefined)"
     >
       <div :id="cell" role="gridcell" :aria-selected="opens ? isOpen : undefined" class="min-w-0 flex-1">
         <button
           type="button"
           tabindex="-1"
-          :aria-label="opens ? undefined : copyName"
+          :aria-label="opens || passkeyOnly ? undefined : copyName"
           class="min-h-row w-full flex cursor-pointer items-center gap-2.5 px-0.5 py-1.5 look-compact:py-0.75 look-large:(gap-3 px-1.5 py-2) text-left"
           :class="entry.kind !== 'code' && 'look-large:min-h-[calc(var(--row)*0.8)]'"
         >
           <EntryTile :entry="entry" />
           <span class="min-w-0 flex flex-1 flex-wrap items-center gap-x-2.5 look-large:(flex-col items-start)">
             <span :class="sharesName ? 'contents' : hasPage ? 'min-w-0 flex-[1_1_7rem] wrap-anywhere look-large:(max-w-full flex-none)' : 'min-w-0 flex-[1_1_9rem] wrap-anywhere look-large:(max-w-full flex-none)'">
-              <b class="font-semibold" :class="sharesName ? 'min-w-0 flex-[1_1_9rem] wrap-anywhere look-large:(max-w-full flex-none)' : 'mr-1.5 look-calm:mr-0'"><bdi>{{ entryName(entry) }}</bdi><LockMark v-if="entry.locked" :aria-hidden="!opens || undefined" class="ml-1" /></b>
+              <b class="font-semibold" :class="sharesName ? 'min-w-0 flex-[1_1_9rem] wrap-anywhere look-large:(max-w-full flex-none)' : 'mr-1.5 look-calm:mr-0'"><bdi>{{ entryName(entry) }}</bdi><LockMark v-if="entry.locked" :aria-hidden="(!opens && !passkeyOnly) || undefined" class="ml-1" /></b>
               {{ ' ' }}<span v-if="entry.account || expires || left" class="text-small text-muted-foreground" :class="sharesName ? 'order-last basis-full min-w-0 wrap-anywhere look-large:(order-none max-w-full basis-auto)' : 'look-calm:block'">
                 <bdi v-if="entry.account">{{ entry.account }}</bdi>{{ entry.account && expires && ' · ' }}{{ expires }}<span v-if="left" aria-hidden="true">{{ (entry.account || expires) && ' · ' }}{{ left }}</span>
               </span>
             </span>
-            <span v-if="isSealed(entry) && !isShown" class="text-small text-muted-foreground" aria-hidden="true">{{ t('locked.value') }}</span>
+            <span v-if="entry.sitePasskey" class="text-small wrap-anywhere">{{ t('sitePasskeys.inEntry') }}</span>
+            <span v-if="!passkeyOnly && isSealed(entry) && !isShown" class="text-small text-muted-foreground" aria-hidden="true">{{ t('locked.value') }}</span>
             <EntryCode v-else-if="entry.kind === 'code'" :shown="shown" />
-            <span v-else-if="text === null" class="whitespace-nowrap" aria-hidden="true">••••••••</span>
+            <span v-else-if="!passkeyOnly && text === null" class="whitespace-nowrap" aria-hidden="true">••••••••</span>
           </span>
         </button>
       </div>
-      <div v-if="!opens" role="gridcell">
+      <div v-if="!opens && !passkeyOnly" role="gridcell">
         <IconButton
           :label="spokenName(isShown ? 'hide' : 'show', entry)"
           :tabindex="current ? 0 : -1"
@@ -126,7 +130,7 @@ const copyName = computed(() => [
           {{ text }}
         </p>
       </div>
-      <div v-if="website" role="gridcell" class="basis-full pb-2">
+      <div v-if="website && !passkeyOnly" role="gridcell" class="basis-full pb-2">
         <FillLine :website="website" :entry="entry" :filling="filling" :tabindex="current ? 0 : -1" @click.stop="$emit('fill')" />
       </div>
     </div>

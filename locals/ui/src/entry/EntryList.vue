@@ -7,6 +7,7 @@ import { X } from '@lucide/vue'
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, useId, useTemplateRef, watch } from 'vue'
 import { speak } from '../lib/speak'
 import { IconButton, Input } from '../parts'
+import { isPasskeyOnly } from '../site-passkeys/entry'
 import { arrange, find, sameNames } from './arrange'
 import Countdown from './Countdown.vue'
 import EntryRow from './EntryRow.vue'
@@ -52,7 +53,7 @@ const emit = defineEmits<{
   show: [id: string]
   hide: [id: string]
   fill: [id: string]
-  /** Only with `opened` or `hasPages` */
+  /** With `opened` or `hasPages`, and for a passkey with nothing to copy. */
   open: [id: string]
 }>()
 const query = defineModel<string>('query', { default: '' })
@@ -167,7 +168,8 @@ function onSearchKey(event: KeyboardEvent) {
   else if (event.key === 'Enter' && !event.repeat && current.value !== null) {
     // This may bring up a button with the focus, and the rest of the same key press would press it.
     event.preventDefault()
-    if (opens.value) {
+    const entry = found.value.find(entry => entry.id === current.value)
+    if (opens.value || isPasskeyOnly(entry)) {
       open(current.value)
     }
     else {

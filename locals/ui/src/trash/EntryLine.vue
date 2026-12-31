@@ -6,6 +6,7 @@ import EntryTile from '../entry/EntryTile.vue'
 import { entryName } from '../entry/texts'
 import { dateText } from '../lib/texts'
 import LockMark from '../locked/LockMark.vue'
+import { isPasskeyOnly } from '../site-passkeys/entry'
 import { kindName } from '../vault/texts'
 
 /** Names an entry in a list of the trash. The slot has its buttons. */
@@ -16,7 +17,8 @@ const { entry, since } = defineProps<{
 }>()
 
 const about = computed(() => [
-  entry.kind && kindName(entry.kind),
+  entry.sitePasskey && t('sitePasskeys.inEntry'),
+  !isPasskeyOnly(entry) && entry.kind && kindName(entry.kind),
   entry.account,
   since && entry.inTrashSince !== null && t('trash.since', {
     date: dateText(entry.inTrashSince),
@@ -34,5 +36,8 @@ const about = computed(() => [
       </p>
     </div>
     <slot />
+    <p v-if="entry.sitePasskey" class="basis-full text-small wrap-anywhere">
+      {{ t('sitePasskeys.trashText') }}
+    </p>
   </li>
 </template>

@@ -11,6 +11,9 @@ import { dateText } from '../lib/texts'
 import LockedValue from '../locked/LockedValue.vue'
 import { isSealed } from '../locked/texts'
 import { Button, Field, Input, Notice, Select, Textarea } from '../parts'
+import { isPasskeyOnly } from '../site-passkeys/entry'
+import PasskeyPart from '../site-passkeys/PasskeyPart.vue'
+import PasskeyTrash from '../site-passkeys/PasskeyTrash.vue'
 import { focusAfterDialogs } from '../vault/focus'
 import { useHiding } from '../vault/hiding'
 import Pane from '../vault/Pane.vue'
@@ -45,6 +48,7 @@ const {
   kind: EntryType
   /** `null` for a new entry. */
   entry?: EntryView | null
+  companions?: readonly EntryView[]
   /** As they are saved, or `newValues()`. For an entry that exists, `secret` and `notes` are empty. */
   values: FormValues
   /** Changes to begin with: of a draft, or what was scanned. */
@@ -95,6 +99,7 @@ const emit = defineEmits<{
 type CodeSettings = Pick<FormValues, 'algorithm' | 'digits' | 'period'>
 
 const isNew = entry === null
+const passkeyOnly = isPasskeyOnly(entry)
 
 /** What is saved. The notes are `null` as long as nobody has seen them. */
 const saved = reactive<Omit<FormValues, 'notes'> & { notes: string | null }>({
@@ -254,7 +259,7 @@ function show() {
     if (isLocked.value)
       focusAfterDialogs(() => document.getElementById('entry-secret'))
     unlock(settings)
-    shown.value = true
+    shown.value = !passkeyOnly
   })
 }
 function hide() {
@@ -541,17 +546,21 @@ const digits = [6, 7, 8].map(number => ({
       </Field>
     </div>
 
+    <PasskeyPart v-if="entry?.sitePasskey" :passkey="entry.sitePasskey" />
     <div>
-      <Field id="entry-secret" :required="isNew" :label="kind === 'password' && !isNew && isSecretNew ? t('form.newPassword') : nameOfSecret" :hint="isNew ? undefined : isLocked ? t('locked.formHint') : t('form.changeSecret', { kind })" :error="errors.secret">
-        <div v-if="isLocked" class="flex flex-wrap items-center gap-4">
+      <Field id="entry-secret" :required="isNew" :label="kind === 'password' && !isNew && isSecretNew ? t('form.newPassword') : passkeyOnly ? t('sitePasskeys.optionalPassword') : nameOfSecret" :hint="isNew || passkeyOnly ? undefined : isLocked ? t('locked.formHint') : t('form.changeSecret', { kind })" :error="errors.secret">
+        <Button v-if="isLocked && passkeyOnly" id="entry-secret" kind="quiet" @click="show">
+          {{ t('common.unlock') }}
+        </Button>
+        <div v-else-if="isLocked" class="flex flex-wrap items-center gap-4">
           <LockedValue />
           <Button id="entry-secret" kind="quiet" :aria-label="t('form.showSecret', { kind })" @click="show">
             {{ t('common.show') }}
           </Button>
         </div>
         <div v-else class="flex flex-wrap gap-2.5">
-          <Input v-model="form.secret" :type="shown ? 'text' : 'password'" :placeholder="isNew ? '' : '••••••••••••••••'" class="flex-1 basis-45" @copy="onCopy" @cut="onCopy" />
-          <Button kind="quiet" :aria-label="t(shown ? 'form.hideSecret' : 'form.showSecret', { kind })" @click="shown ? hide() : show()">
+          <Input v-model="form.secret" :type="shown ? 'text' : 'password'" :placeholder="isNew || passkeyOnly ? '' : '••••••••••••••••'" class="flex-1 basis-45" @copy="onCopy" @cut="onCopy" />
+          <Button v-if="!passkeyOnly || form.secret" kind="quiet" :aria-label="t(shown ? 'form.hideSecret' : 'form.showSecret', { kind })" @click="shown ? hide() : show()">
             {{ shown ? t('common.hide') : t('common.show') }}
           </Button>
           <template v-if="kind === 'password'">
@@ -627,6 +636,7 @@ const digits = [6, 7, 8].map(number => ({
           {{ t('form.view') }}
         </Button>
       </div>
+      <PasskeyTrash v-if="!gone" :entry="entry" :companions="companions" />
       <div v-if="!gone" class="flex flex-wrap gap-2.5">
         <Button kind="danger" @click="$emit('trash')">
           {{ t('entry.toTrash') }}

@@ -11,6 +11,9 @@ import LockedValue from '../locked/LockedValue.vue'
 import LockMark from '../locked/LockMark.vue'
 import { isSealed, unreadableText } from '../locked/texts'
 import { Button, Notice } from '../parts'
+import { isPasskeyOnly } from '../site-passkeys/entry'
+import PasskeyPart from '../site-passkeys/PasskeyPart.vue'
+import PasskeyTrash from '../site-passkeys/PasskeyTrash.vue'
 import { useHiding } from './hiding'
 import { expiryText, websiteWithMatch } from './texts'
 
@@ -21,6 +24,7 @@ import { expiryText, websiteWithMatch } from './texts'
  */
 const { entry, shown = null, notes = null, code = null, unreadable = [] } = defineProps<{
   entry: EntryView
+  companions?: readonly EntryView[]
   /** The code, password or token. For a code, the app gives the next one when it is due. */
   shown?: Shown | null
   /** `null` while they are hidden, and empty if there are none. */
@@ -38,6 +42,7 @@ const emit = defineEmits<{
   copy: [what?: 'code']
   show: [what: 'secret' | 'notes' | 'code']
   hide: [what: 'secret' | 'notes' | 'code']
+  open: [entry: EntryView]
   edit: []
   versions: []
   move: []
@@ -54,8 +59,9 @@ useHiding(() => !!shown, () => emit('hide', 'secret'))
 useHiding(() => notes !== null, () => emit('hide', 'notes'))
 useHiding(() => !!code, () => emit('hide', 'code'))
 
+const passkeyOnly = computed(() => isPasskeyOnly(entry))
 const about = computed(() => [
-  entry.account,
+  entry.account !== entry.sitePasskey?.userName && entry.account,
   entry.expiresOn !== null && expiryText(entry.expiresOn),
 ].filter(Boolean).join(' · '))
 /** Of something that can't make codes, such as an entry in the trash */
@@ -108,7 +114,8 @@ const secret = computed(() => {
     </Notice>
     <Problem v-for="field in unreadable" :key="field" v-bind="unreadableText(field, entry.name)" />
 
-    <template v-if="entry.kind">
+    <PasskeyPart :passkey="entry.sitePasskey" :companions="companions" @open="$emit('open', $event)" />
+    <template v-if="entry.kind && !passkeyOnly">
       <p v-if="isSealed(entry) && !shown" class="text-[calc(var(--text)+0.3125rem)] font-650">
         <LockedValue />
       </p>
@@ -124,21 +131,24 @@ const secret = computed(() => {
       <p v-if="setupKey" class="text-small text-muted-foreground">
         {{ t('field.otp') }}
       </p>
-      <div class="flex flex-wrap gap-2.5">
+    </template>
+    <PasskeyTrash v-if="!entry.canEdit && !readOnly" :entry="entry" :companions="companions" />
+    <div v-if="entry.kind && (!passkeyOnly || !readOnly)" class="flex flex-wrap gap-2.5">
+      <template v-if="!passkeyOnly">
         <Button @click="$emit('copy')">
           {{ t('common.copy') }}
         </Button>
         <Button kind="quiet" @click="shown ? $emit('hide', 'secret') : $emit('show', 'secret')">
           {{ shown ? t('common.hide') : t('common.show') }}
         </Button>
-        <Button v-if="entry.canEdit && !readOnly" kind="quiet" data-focus @click="$emit('edit')">
-          {{ t('entry.edit') }}
-        </Button>
-        <Button v-else-if="!readOnly" kind="danger" @click="$emit('trash')">
-          {{ t('entry.toTrash') }}
-        </Button>
-      </div>
-    </template>
+      </template>
+      <Button v-if="entry.canEdit && !readOnly" :kind="passkeyOnly ? 'main' : 'quiet'" data-focus @click="$emit('edit')">
+        {{ t('entry.edit') }}
+      </Button>
+      <Button v-else-if="!readOnly" kind="danger" @click="$emit('trash')">
+        {{ t('entry.toTrash') }}
+      </Button>
+    </div>
 
     <dl class="grid grid-cols-[minmax(0,1fr)] gap-3 wrap-anywhere [&_dt]:(text-small text-muted-foreground)">
       <div v-if="entry.codeBeside">
@@ -153,7 +163,7 @@ const secret = computed(() => {
           </Button>
         </dd>
       </div>
-      <div v-if="entry.websites.length">
+      <div v-if="entry.websites.length && !passkeyOnly">
         <dt>{{ t('entry.fillsOn') }}</dt>
         <dd v-for="website in entry.websites" :key="website.address" class="mt-0.5">
           {{ websiteWithMatch(website) }}
