@@ -27,6 +27,10 @@ pub(crate) fn own(value: &Value) -> Option<Passkey> {
     if text(value, "algorithm")? != "ES256" {
         return None;
     }
+    // Only Bitwarden may omit these or write null instead of an empty string.
+    for name in ["userHandle", "userName", "userDisplayName"] {
+        value.get(name)?.as_str()?;
+    }
     let prf = match value.get("prfSecret")? {
         Value::Null => None,
         secret => Some(decode(secret.as_str()?).filter(|bytes| bytes.len() == 32)?),
@@ -164,7 +168,7 @@ fn milliseconds(date: &str) -> Option<u64> {
     let hour = component(23)?;
     let minute = component(59)?;
     let second = component(59)?;
-    if parts.next().is_some() {
+    if fraction.is_empty() || parts.next().is_some() {
         return None;
     }
     // Some programs write 6 or 9 digits.
@@ -314,6 +318,7 @@ mod tests {
         for date in [
             "1970-01-02",
             "1970-01-02T00:00:01",
+            "1970-01-02T00:00:01.Z",
             "1970-01-02T00:00:01.x23Z",
             "1970-01-02T24:00:00Z",
             "1970-01-02T00:00:00:00Z",
@@ -337,6 +342,12 @@ mod tests {
             file["items"][0]["login"]["fido2Credentials"][0][field] = wrong.into();
             let found = read_file(file.to_string().as_bytes(), None).unwrap();
             assert_eq!(found.refused[0].reason, Reason::Passkey);
+        }
+        for name in ["userHandle", "userName", "userDisplayName"] {
+            let mut file: Value = serde_json::from_slice(OWN).unwrap();
+            file["entries"][0]["passkey"][name] = Value::Null;
+            let found = read_file(file.to_string().as_bytes(), None).unwrap();
+            assert_eq!(found.refused[0].reason, Reason::Unreadable);
         }
         for (field, wrong) in [
             ("counter", "count"),
