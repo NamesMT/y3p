@@ -1,6 +1,6 @@
 # Checks by hand
 
-What no test can see: real keys, real windows of Chrome and Windows, a real camera and a real printer. Checks 1 to 16 are for Windows with Chrome, and check 15 also for a Mac and an Android phone. Check 17 is for an iPhone.
+What no test can see: real keys, real windows of Chrome and Windows, a real camera and a real printer. Checks 1 to 16 are for Windows with Chrome, and check 15 also for a Mac and an Android phone. Check 17 is for an iPhone. Those for Firefox are in [firefox.md](./firefox.md#still-to-check-by-hand).
 
 Use invented entries only, except in checks 6 and 7. Write down for each check: passed, or what happened instead, with the versions of Chrome (`chrome://version`) and Windows.
 

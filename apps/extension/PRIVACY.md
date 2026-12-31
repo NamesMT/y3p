@@ -21,6 +21,10 @@ Files that you export are saved where you choose. A backup is encrypted. An **ex
 
 ## Firefox
 
+What this policy says about Chrome also holds for Firefox, except for what follows.
+
+When you connect your first storage for sync, Firefox asks whether y3p may collect “authentication information” and “personally identifying information”. It calls everything that leaves the browser so. y3p sends only what the section above says, and only to the storage that you chose. We get none of it. When no vault syncs any more, y3p gives this permission back.
+
 Firefox keeps downloaded backups in your downloads unless you move or delete them.
 
 Chrome isolates the reader for imported files and pictures in a sandbox. Firefox ignores that sandbox. The reader disables its own access to the network, browser storage and other workers before reading your input. This gives less protection if the reader is compromised.

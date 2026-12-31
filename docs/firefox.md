@@ -11,19 +11,54 @@ The desktop extension builds for Firefox 153 and newer. See the [build and test 
 - y3p can’t run in private windows of Firefox: no vault opens there.
 - An upload that the popup leaves to the background has 25 seconds, and Firefox ends the background page after 30. The next sync does what was not finished.
 - No passkey unlocks a vault: Firefox refuses an extension’s own address for a passkey, and closes the popup when it asks for one.
-- Firefox uses `contextMenus` as an optional permission. The build has no Chrome key. A build with client ids has the permission `identity` from the start, because Firefox can’t ask for it later.
+- Firefox knows `contextMenus` and `identity` only as permissions from the start, and shows neither to the user. A build without client ids has no `identity`. The item in the right-click menu is still off until somebody turns it on.
+- Before the first storage is connected, y3p asks for two kinds of data collection. Mozilla counts everything that leaves the browser, also an encrypted vault that goes to a server of one’s own. If the user takes that back in `about:addons`, sync is paused, as without the access to the address.
 
 ## Automated checks
 
 The manual full-check workflow runs Firefox 153 ESR and 162 headless on Linux x64. The tests install a temporary copy with loopback permissions, open the vault page from the extension and check the import worker after startup. They create a vault and kit, read a QR picture, save entries, reload, lock and unlock, fill a local HTTPS form through the popup, verify a download, let the background page stop before a lock alarm, restore in a fresh profile and connect to the real y3p server.
 
-## Before it is published
+## What Mozilla asks for
 
-The guide on the website says nothing about Firefox yet: how to install it, private windows, and that the reader of files is less isolated than in Chrome.
+Checked on 31 December 2026, in Mozilla’s [policies](https://extensionworkshop.com/documentation/publish/add-on-policies/) and its pages on [source code](https://extensionworkshop.com/documentation/publish/source-code-submission/), [data collection](https://extensionworkshop.com/documentation/develop/firefox-builtin-data-consent/) and [libraries](https://extensionworkshop.com/documentation/publish/third-party-library-usage/). They change: look again before a submission.
+
+| Mozilla wants | y3p has |
+|---|---|
+| Data collection in the manifest of every new extension, and consent before data leaves | `none` as required and two kinds as optional, asked for with the first storage |
+| At least Firefox 140, or an own page for the consent | Firefox 153 |
+| The source of bundled or minified code, with a README, a script and lock files, and exactly the same files from it. At most 200 MB | `pack:firefox` makes it, about 7 MB, with [`BUILD-FIREFOX.md`](../apps/extension/BUILD-FIREFOX.md) |
+| To know if the build needs something else than Ubuntu 24.04 on ARM64 with Node.js 24 | The instructions and the notes say x86-64 and Node.js 26. Nobody has compared a build on ARM64 yet |
+| No remote code, and nothing obfuscated. WebAssembly has no rules of its own: its source counts as source | Both modules are built from `crates` |
+| A listing that says what is sent, and notes on how to test | [`store-firefox.md`](../apps/extension/store-firefox.md) |
+
+Mozilla’s validator (`addons-linter`) finds no errors, and gives one warning, about `innerHTML` in Vue. The notes for reviewers explain it.
+
+## For the owner
+
+1. Try the build by hand, with a clean profile, as below.
+2. Take screenshots with invented entries, 1280×800 px.
+3. Make the repository public, and look that [y3p.app/privacy](https://y3p.app/privacy) is up to date: the listing says “open-source” and links there.
+4. For Google Drive: make a client id for Firefox at Google, a web application. In the console of a build that has `identity`, `chrome.identity.getRedirectURL()` gives the address for Microsoft. The one for Google is `http://127.0.0.1/mozoauth2/` and the first part of its host. Or build without these two services.
+5. Run `pnpm -F @local/extension run pack:firefox` on Linux x86-64, on the commit of the release.
+6. Make a [Mozilla account](https://addons.mozilla.org/developers/) and read the agreement. Choose which name and email address are public.
+7. Upload both files, and fill in the page from [`store-firefox.md`](../apps/extension/store-firefox.md). Never change the id `y3p@y3p.app` later: the vaults of the users belong to it.
+8. Answer the reviewers, who write by email.
+9. When the page is public, put its address into `FIREFOX_STORE` in [`config.ts`](../apps/website/.vitepress/config.ts) of the website. The guide then has the link in all languages, and no longer says that it is not there yet. Change the table in the [README](../README.md#get-y3p) and the [roadmap](../ROADMAP.md) too.
+10. For each new version, upload both files again.
 
 ## Still to check by hand
 
-Use a clean profile with the unmodified build. Check toolbar sizing and focus, the shortcut and right-click menu, granting and revoking host access, filling after navigation, clipboard clearing, camera permission, downloads and sleep or screen lock on a real computer. Check S3 with a real service. Signing and Mozilla store submission are pending. Firefox on Android comes later.
+Load the unmodified build as the [README](../apps/extension/README.md#firefox-153-and-newer) says. Check on a real computer:
+
+- the size and focus of the popup
+- the shortcut, and the right-click item after it was turned on in the settings
+- filling, also after the page has changed
+- clearing the clipboard, and locking after sleep and with the screen
+- the camera, and a backup from the downloads
+- sync with a server and with a real S3 service: the question of Firefox for the address and the data, **Deny**, and taking both back in `about:addons`
+- Google Drive and OneDrive, if the build has them
+
+Firefox on Android comes later.
 
 ## A key that scripts can't copy
 

@@ -47,6 +47,8 @@ pnpm -F @local/extension run test:firefox
 
 The last command needs Linux x64, OpenSSL and tar with xz. It downloads two pinned Firefox releases. To try the unsigned build, open `about:debugging#/runtime/this-firefox`, choose **Load Temporary Add-on** and select `apps/extension/dist-firefox/manifest.json`. Use a test profile and invented data. Temporary extensions disappear at restart.
 
+For Mozilla’s store, `pnpm -F @local/extension run pack:firefox` makes the extension and its source: see [store-firefox.md](./store-firefox.md) and [BUILD-FIREFOX.md](./BUILD-FIREFOX.md).
+
 Firefox offers a y3p server and S3. Use a server version that accepts Firefox extension origins. For backups, choose the downloaded file again so y3p can verify it. See [Firefox differences and checks](../../docs/firefox.md).
 
 ## For developers
