@@ -168,17 +168,20 @@ export function showVersions(shared: CborMap, id: Uint8Array, field: bigint, key
 }
 
 /** Section 4, "Earlier copies on this device": the new file, or `undefined` if the copy is left as it is. */
-export function sealCopy(file: Uint8Array, vaultId: Uint8Array, vaultKey: Uint8Array, id: Uint8Array, lockKey: Uint8Array, random: { nonce: () => Uint8Array, fileSalt: Uint8Array, fileNonce: Uint8Array }): Uint8Array | undefined {
+export function sealCopy(file: Uint8Array, vaultId: Uint8Array, vaultKey: Uint8Array, ids: Uint8Array[], lockKey: Uint8Array, random: { nonce: () => Uint8Array, fileSalt: Uint8Array, fileNonce: Uint8Array }): Uint8Array | undefined {
   const { deviceId } = readHeader(file)
   const place = { vaultId, deviceId }
   const copy = readVaultFile(file, vaultKey, place) // 1
-  const entry = lookUp(entriesOf(copy.shared), id)
-  if (entry === undefined)
+  const before = entriesOf(copy.shared)
+  let entries = before
+  for (const id of ids) { // 2
+    const entry = lookUp(entries, id)
+    if (entry !== undefined)
+      entries = withPair(entries, id, sealEntry(entry, entryLock(lockKey, vaultId, id), random.nonce, entry))
+  }
+  if (compareValues(entries, before) === 0)
     return undefined
-  const sealed = sealEntry(entry, entryLock(lockKey, vaultId, id), random.nonce, entry) // 2
-  if (compareValues(sealed, entry) === 0)
-    return undefined
-  const shared = new Map(copy.shared).set(3n, withPair(entriesOf(copy.shared), id, sealed)) // 3
+  const shared = new Map(copy.shared).set(3n, entries) // 3
   const written = writeFile({
     ...place,
     sequence: copy.sequence,

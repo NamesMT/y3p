@@ -483,17 +483,20 @@ fn a_later_secret_is_sealed_in_earlier_copies() {
     let env = &mut Machine::at(NOW);
     // The value, then the file salt and nonce.
     env.given = [vec![1; 24], vec![2; 32], vec![3; 24]].concat();
-    let copy = vault.seal_copy(env, &lock_of(E), &file).unwrap().unwrap();
+    let copy = vault
+        .seal_copy(env, &[&lock_of(E)], &file)
+        .unwrap()
+        .unwrap();
     assert!(env.given.is_empty());
     assert_eq!(copy[41..97], [vec![2; 32], vec![3; 24]].concat());
     assert_eq!(copy[23..41], file[23..41]);
     let opened = vault.open_copy(&copy).unwrap();
     let expected = version(at(B, 6), sealed(17, 1, &codes()));
     assert!(opened.shared.entries[&E] == entry_of(9, &[(17, expected)]));
-    assert_eq!(vault.seal_copy(env, &lock_of(E), &copy), Ok(None));
+    assert_eq!(vault.seal_copy(env, &[&lock_of(E)], &copy), Ok(None));
 
     let nothing = file_with(entry_of(2, &[(256, secret)]), 1);
-    assert_eq!(vault.seal_copy(env, &lock_of(E), &nothing), Ok(None));
+    assert_eq!(vault.seal_copy(env, &[&lock_of(E)], &nothing), Ok(None));
 }
 
 /// The entry can be in it, so the client says that the copy still has the secret.
@@ -506,14 +509,14 @@ fn a_copy_that_needs_a_newer_version_is_not_sealed() {
     for entry in [entry_of(2, &[(7, history(&[(at(A, 5), "a")]))]), empty] {
         let file = file_with(entry, 2);
         for id in [E, EntryId([7; 16])] {
-            let refused = vault.seal_copy(env, &lock_of(id), &file);
+            let refused = vault.seal_copy(env, &[&lock_of(id)], &file);
             assert_eq!(refused, Err(Error::NeedsNewerVersion));
         }
     }
     let mut other = Other::new(C, 7);
     other.shared.entries.clear();
     let foreign = other.file_for(2, VaultId([9; 16]), &key());
-    let refused = vault.seal_copy(env, &lock_of(E), &foreign);
+    let refused = vault.seal_copy(env, &[&lock_of(E)], &foreign);
     assert_eq!(refused, Err(Error::WrongPlace));
 }
 

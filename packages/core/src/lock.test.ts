@@ -161,7 +161,7 @@ describe('the key of the extra lock', () => {
       }),
       () => device.vault.revealLocked(key, 'password'),
       () => device.vault.codeLocked(key),
-      () => device.vault.sealCopy(key, file),
+      () => device.vault.sealCopy([key], file),
       () => copy.revealLocked(key, 'password'),
     ])
       expect(codeOf(run), String(run)).toBe('HandleUsed')
@@ -174,7 +174,7 @@ describe('the key of the extra lock', () => {
       () => lock.entry(hex(id) as never),
       () => key.sealDraft('text' as never),
       () => key.openDraft(null as never),
-      () => vault.sealCopy(key, null as never),
+      () => vault.sealCopy([key], null as never),
       () => vault.editLocked(key, []),
       () => vault.revealLocked(key, 'name' as never),
       () => vault.chooseVersionLocked(key, 'password', {
@@ -206,8 +206,8 @@ describe('the key of the extra lock', () => {
       ])
         expect(codeOf(run), String(run)).toBe(code)
     }
-    expect(codeOf(() => vault.sealCopy(foreign, file))).toBe('WrongPlace')
-    expect(vault.sealCopy(missing, file)).toBeNull()
+    expect(codeOf(() => vault.sealCopy([foreign], file))).toBe('WrongPlace')
+    expect(vault.sealCopy([missing], file)).toBeNull()
     expect(vault.needsSaving()).toBe(false)
   })
 })
@@ -409,7 +409,7 @@ describe('what a device keeps of a locked entry', () => {
   it('has the lock in earlier copies too', () => {
     const { vault, id, before, key } = withLocked()
     expect(vault.openCopy(before).reveal(id, 'password')).toHaveLength(2)
-    const sealed = vault.sealCopy(key, before)!
+    const sealed = vault.sealCopy([key], before)!
     expect(core.readIds(sealed)).toEqual(core.readIds(before))
     const copy = vault.openCopy(sealed)
     expect(isHidden(copy.reveal(id, 'password'))).toBe(true)
@@ -417,12 +417,28 @@ describe('what a device keeps of a locked entry', () => {
       'new-pineapple',
       'old-pineapple',
     ])
-    expect(vault.sealCopy(key, sealed)).toBeNull()
+    expect(vault.sealCopy([key], sealed)).toBeNull()
 
     const other = Device.create(core)
-    expect(codeOf(() => vault.sealCopy(key, other.saved!.file))).toBe('WrongPlace')
-    expect(codeOf(() => vault.sealCopy(key, before.slice(0, -1)))).toBe('Damaged')
-    expect(codeOf(() => vault.sealCopy(key, forge(before, vault.sessionKey(), 2)))).toBe('NeedsNewerVersion')
+    expect(codeOf(() => vault.sealCopy([key], other.saved!.file))).toBe('WrongPlace')
+    expect(codeOf(() => vault.sealCopy([key], before.slice(0, -1)))).toBe('Damaged')
+    expect(codeOf(() => vault.sealCopy([key], forge(before, vault.sessionKey(), 2)))).toBe('NeedsNewerVersion')
+  })
+
+  it('has it in a copy for several entries at once', () => {
+    const { device, vault, id, lock, key } = withLocked()
+    const other = vault.addEntry('password', [
+      passwordOf('third-pineapple'),
+    ])
+    const plain = device.save().saved!.file
+    const second = lock.entry(other)
+    const copy = vault.openCopy(vault.sealCopy([key, second], plain)!)
+    expect(isHidden(copy.reveal(other, 'password'))).toBe(true)
+    expect(copy.revealLocked(second, 'password').map(({ value }) => value)).toEqual(['third-pineapple'])
+    expect(isHidden(copy.reveal(id, 'password'))).toBe(true)
+    expect(vault.sealCopy([], plain)).toBeNull()
+    second.wipe()
+    expect(codeOf(() => vault.sealCopy([key, second], plain))).toBe('HandleUsed')
   })
 
   it('has it in drafts', () => {

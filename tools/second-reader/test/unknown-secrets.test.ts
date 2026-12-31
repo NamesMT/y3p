@@ -534,9 +534,9 @@ it('seals the entry in an earlier copy', () => {
     5: notes,
   }))
   let used = 0
-  const run = (file: Uint8Array, entry = id, vault = vaultId): Uint8Array | undefined => {
+  const run = (file: Uint8Array, entries = [id], vault = vaultId): Uint8Array | undefined => {
     used = 0
-    return sealCopy(file, vault, vaultKey, unhex(entry), lockKey, {
+    return sealCopy(file, vault, vaultKey, entries.map(unhex), lockKey, {
       nonce: () => nonceOf(++used),
       fileSalt: new Uint8Array(32).fill(5),
       fileNonce: nonceOf(5),
@@ -566,8 +566,25 @@ it('seals the entry in an earlier copy', () => {
   }))
   expect(file).toEqual({ ...before, shared: file.shared, fingerprint: file.fingerprint })
 
+  // Several entries, in the order in which they are named
+  const other = 'ee'.repeat(16)
+  const shared = sharedJson(record)
+  shared[3] = [
+    ...shared[3],
+    [
+      `h:${other}`,
+      entryJson({
+        7: history(version(1, 't:pass')),
+      }, 2),
+    ],
+  ]
+  expect(run(copy(encode(mapFromJson({ ...shared, 5: notes }))), [other, id])).toBeDefined()
+  expect(used).toBe(3)
+
   // Nothing to do is no failure.
-  expect(run(copy(contentsOf(record)), 'ff'.repeat(16))).toBeUndefined()
+  expect(run(copy(contentsOf(record)), [
+    'ff'.repeat(16),
+  ])).toBeUndefined()
   expect(run(copy(contentsOf({
     7: history(version(1, 't:')),
   })))).toBeUndefined()
@@ -576,5 +593,5 @@ it('seals the entry in an earlier copy', () => {
   expect(() => run(copy(contentsOf(record), 2))).toThrow('NeedsNewerVersion')
   expect(() => run(copy(Uint8Array.of(0xFF), 2))).toThrow('NeedsNewerVersion')
   expect(() => run(copy(Uint8Array.of(0xFF)))).toThrow('Damaged')
-  expect(() => run(copy(contentsOf(record)), id, new Uint8Array(16))).toThrow('WrongPlace')
+  expect(() => run(copy(contentsOf(record)), [id], new Uint8Array(16))).toThrow('WrongPlace')
 })

@@ -115,33 +115,39 @@ impl Vault {
         self.shared.code_with(key.entry, env.now_ms(), Some(key))
     }
 
-    /// Seals the secrets of an entry in an earlier copy of this vault that the client keeps on the
-    /// device, after they were sealed here. `None` if the copy has nothing to seal. Its slots stay.
+    /// Seals the secrets of these entries in an earlier copy of this vault that the client keeps on
+    /// the device, after they were sealed here. `None` if the copy has nothing to seal. Its slots
+    /// stay.
     ///
     /// **The result is only for [`Vault::open_copy`],** as that of [`Vault::rewrite_copy`]. If this
     /// fails, the client keeps the copy as it is, and says so: it can be the only file that the user
     /// can still open. `NeedsNewerVersion` for one that only a later version can write again: it can
-    /// still have the secrets of this entry.
+    /// still have the secrets of these entries.
     ///
-    /// Takes 24 random bytes for each value, then the file salt (32) and nonce (24).
+    /// Takes 24 random bytes for each value, one entry after the other as they are given, then the file salt (32) and nonce (24).
     pub fn seal_copy(
         &self,
         env: &mut dyn Env,
-        key: &EntryLock,
+        keys: &[&EntryLock],
         file: &[u8],
     ) -> Result<Option<Vec<u8>>, Error> {
-        self.check_entry_lock(key)?;
+        for key in keys {
+            self.check_entry_lock(key)?;
+        }
         let place = Some((self.id, read_header(file)?.device));
         let (header, body) = open_file(file, &self.key, place)?;
         if header.min_reader > crate::body::READER_VERSION {
             return Err(Error::NeedsNewerVersion);
         }
         let (mut shared, notes) = decode_body(&body, header.min_reader, header.device)?;
-        let Some(entry) = shared.entries.get_mut(&key.entry) else {
-            return Ok(None);
-        };
-        let before = entry.clone();
-        if !key.seal_all(env, entry, Some(&before))? {
+        let mut any = false;
+        for key in keys {
+            if let Some(entry) = shared.entries.get_mut(&key.entry) {
+                let before = entry.clone();
+                any |= key.seal_all(env, entry, Some(&before))?;
+            }
+        }
+        if !any {
             return Ok(None);
         }
         let new = NewHeader {
@@ -767,8 +773,8 @@ mod tests {
         let key = entry_lock(id);
         let env = &mut world.env;
         vault.lock_entry(env, &key).unwrap();
-        let copy = vault.seal_copy(env, &key, &saved.file).unwrap().unwrap();
-        assert_eq!(vault.seal_copy(env, &key, &copy), Ok(None));
+        let copy = vault.seal_copy(env, &[&key], &saved.file).unwrap().unwrap();
+        assert_eq!(vault.seal_copy(env, &[&key], &copy), Ok(None));
         let opened = vault.open_copy(&copy).unwrap();
         assert!(opened.reveal(id, SECRET).unwrap()[0].locked);
         let versions = opened.reveal_locked(&key, SECRET).unwrap();
@@ -785,11 +791,45 @@ mod tests {
         assert_eq!(old.slots, new.slots);
 
         let missing = entry_lock(EntryId([7; 16]));
-        assert_eq!(vault.seal_copy(env, &missing, &saved.file), Ok(None));
+        assert_eq!(vault.seal_copy(env, &[&missing], &saved.file), Ok(None));
         let mut damaged = saved.file.clone();
         *damaged.last_mut().unwrap() ^= 1;
-        let refused = vault.seal_copy(env, &key, &damaged);
+        let refused = vault.seal_copy(env, &[&key], &damaged);
         assert_eq!(refused, Err(Error::Damaged));
+    }
+
+    #[test]
+    fn several_entries_are_sealed_in_one_copy() {
+        let (mut world, mut vault, first, _) = with_password();
+        let env = &mut world.env;
+        let edits = vec![password("other")];
+        let second = vault.add_entry(env, EntryType::Password, edits).unwrap();
+        let saved = vault.save(env).unwrap();
+        let [one, two, missing] = [first, second, EntryId([7; 16])].map(entry_lock);
+        // Each value, one entry after the other, then the file salt and nonce.
+        env.given = [vec![1; 24], vec![2; 24], vec![3; 32], vec![4; 24]].concat();
+        let keys = [&two, &missing, &one];
+        let copy = vault.seal_copy(env, &keys, &saved.file).unwrap().unwrap();
+        assert!(env.given.is_empty());
+        assert_eq!(copy[41..97], [vec![3; 32], vec![4; 24]].concat());
+        let opened = vault.open_copy(&copy).unwrap();
+        for (key, nonce, value) in [(&one, 2, "start"), (&two, 1, "other")] {
+            assert_eq!(*opened.reveal_locked(key, SECRET).unwrap()[0].value, value);
+            let history = opened.shared.entries[&key.entry].history_at(7).unwrap();
+            let Value::Bytes(sealed) = &history.versions.values().next().unwrap().value else {
+                panic!("not sealed");
+            };
+            assert_eq!(sealed[..24], [nonce; 24]);
+        }
+        assert_eq!(vault.seal_copy(env, &keys, &copy), Ok(None));
+
+        // One key of another vault, and nothing is sealed.
+        let foreign = Lock {
+            vault: crate::lock::VaultHash::of(VaultId([9; 16]), &key()),
+            ..lock()
+        };
+        let refused = vault.seal_copy(env, &[&one, &foreign.entry(second)], &saved.file);
+        assert_eq!(refused, Err(Error::WrongPlace));
     }
 
     #[test]

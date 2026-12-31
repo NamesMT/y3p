@@ -1,5 +1,5 @@
 import type { Instance } from './instance'
-import type { Locks } from './lock'
+import type { EntryLock, Locks } from './lock'
 import type { ClockReport, Credential, Edit, EntryPick, NewEntry, Saved, Storage, StoredFile } from './types'
 import * as raw from '../pkg/core.js'
 import { Y3pError } from './error'
@@ -166,6 +166,13 @@ export function rawStorage(instance: Instance, storage: Storage): raw.Storage {
     default:
       throw new Y3pError('InvalidValue')
   }
+}
+
+export function rawEntryLocks(instance: Instance, keys: readonly EntryLock[]): raw.EntryLocks {
+  const entries = keys.map(use)
+  return filled(instance, () => new raw.EntryLocks(), (all) => {
+    entries.forEach(key => instance.call(() => all.add(key)))
+  })
 }
 
 /** Lets go of the keys afterwards, whatever happens. The client wipes them. */

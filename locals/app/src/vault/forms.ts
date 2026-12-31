@@ -261,8 +261,8 @@ function openDraft(vault: Vault, draft: Draft): Kept {
   }
 }
 
-/** `null` for one that is damaged. */
-function readable<T>(read: () => T): T | null {
+/** `null` for one that is damaged, or that only a newer version can read. */
+export function readable<T>(read: () => T): T | null {
   try {
     return read()
   }

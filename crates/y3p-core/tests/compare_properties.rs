@@ -498,7 +498,7 @@ proptest! {
         let mut copy = file;
         for id in &locked {
             let entry = key.entry(*id);
-            if let Some(sealed) = device.vault.seal_copy(&mut device.env, &entry, &copy).unwrap() {
+            if let Some(sealed) = device.vault.seal_copy(&mut device.env, &[&entry], &copy).unwrap() {
                 copy = sealed;
             }
         }

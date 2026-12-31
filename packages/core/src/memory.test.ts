@@ -471,7 +471,7 @@ describe('memory of the core', () => {
     const calls: ((lock: Lock, key: EntryLock) => unknown)[] = [
       (_, key) => vault.revealLocked(key, 'password'),
       (_, key) => key.openDraft(key.sealDraft(draft)),
-      (_, key) => vault.sealCopy(key, plain),
+      (_, key) => vault.sealCopy([key], plain),
       lock => vault.compare(vault.openCopy(file), { here: lock, there: lock }),
       (_, key) => vault.editLocked(key, newPassword),
       (lock) => {
@@ -534,7 +534,7 @@ describe('memory of the core', () => {
       ],
       [
         'Damaged',
-        (_, key) => vault.sealCopy(key, plain.slice(0, -1)),
+        (_, key) => vault.sealCopy([key], plain.slice(0, -1)),
       ],
       // One key is missing or wrong.
       [

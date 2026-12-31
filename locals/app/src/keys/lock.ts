@@ -2,9 +2,8 @@ import type { Bytes, EntrySummary, Vault } from '@y3p/core'
 import type { Draft } from '../store/database'
 import type { Saving } from '../vault/operations'
 import { copyId } from '../store/second'
-import { lockDraft, plainEntryOf } from '../vault/forms'
+import { lockDraft, plainEntryOf, readable } from '../vault/forms'
 import { isLocked, keyOf, neededKey } from '../vault/locks'
-import { codeOf } from '../vault/protocol'
 
 // See `edits` in `vault/operations.ts`, and `spec/lock.md`, section 4: putting the extra lock on an entry, also in what
 // this device keeps beside the vault.
@@ -28,23 +27,12 @@ async function sealKept(saving: Saving, ids: string[]): Promise<Unsealed> {
   const unsealed: string[] = []
   /** `null` if there was nothing to do, or if it failed: then the file stays as it is. */
   function seal(id: string, file: Bytes | null): Bytes | null {
-    let sealed: Bytes | null = null
-    let hasFailed = !file
-    for (const key of file
-      ? keys
-      : []) {
-      try {
-        sealed = vault.sealCopy(key, sealed ?? file!) ?? sealed
-      }
-      catch (error) {
-        if (['CoreStopped', 'OutOfMemory'].includes(codeOf(error)))
-          throw error
-        hasFailed = true
-      }
-    }
-    if (hasFailed)
+    const done = file && readable(() => ({
+      sealed: vault.sealCopy(keys, file),
+    }))
+    if (!done)
       unsealed.push(id)
-    return sealed
+    return done?.sealed ?? null
   }
   changes.copies = (await store.copies(found.number)).flatMap(({ id, file }) => {
     const sealed = seal(id, file)
@@ -95,7 +83,7 @@ export function unsealedAfter({ vault, found }: Pick<Saving, 'vault' | 'found'>,
 
 /**
  * The same for a vault that takes the place of another state of it: what stays here beside it can be from before the lock.
- * `files`: `null` for one that stays although nobody can look into it.
+ * `files`: `null` for one that stays although nobody can look into it. One that does not open counts as that.
  */
 export async function unsealedIn(vault: Vault, files: (Bytes | null)[], readDrafts: () => Promise<Draft[]>): Promise<string[] | undefined> {
   const whole = wholeIn(vault.list())
@@ -103,9 +91,9 @@ export async function unsealedIn(vault: Vault, files: (Bytes | null)[], readDraf
     return undefined
   const plain = new Set((await readDrafts()).map(draft => plainEntryOf(vault, draft)))
   for (const file of files) {
-    if (!file)
+    const copy = file && readable(() => vault.openCopy(file))
+    if (!copy)
       return whole
-    const copy = vault.openCopy(file)
     try {
       const entries = copy.list()
       const sealed = new Set(wholeIn(entries))

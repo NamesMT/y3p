@@ -56,7 +56,7 @@ describe('types', () => {
     expectTypeOf<Vault['sealForPasskey']>().returns.toEqualTypeOf<SealedForPasskey>()
     expectTypeOf<SealedForPasskey>().toEqualTypeOf<{ key: Uint8Array<ArrayBuffer>, lock: Uint8Array<ArrayBuffer> }>()
     expectTypeOf<Core['openLock']>().returns.toEqualTypeOf<Lock>()
-    expectTypeOf<Vault['sealCopy']>().toEqualTypeOf<(key: EntryLock, file: Uint8Array) => Uint8Array<ArrayBuffer> | null>()
+    expectTypeOf<Vault['sealCopy']>().toEqualTypeOf<(keys: readonly EntryLock[], file: Uint8Array) => Uint8Array<ArrayBuffer> | null>()
     expectTypeOf<OtherCopy['revealLocked']>().toEqualTypeOf<Vault['revealLocked']>()
     expectTypeOf<EntryLock['sealDraft' | 'openDraft']>().returns.toEqualTypeOf<Uint8Array<ArrayBuffer>>()
     expectTypeOf<EntrySummary['locked' | 'partlyLocked']>().toEqualTypeOf<boolean>()
