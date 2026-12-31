@@ -99,6 +99,35 @@ it('creates a passkey with the login name and its extra lock unless unchecked', 
   ])
 })
 
+it('changes the suggested name and extra lock with the chosen vault', async () => {
+  await open('companion')
+  await ready()
+  await page.click('[role=checkbox]')
+  await page.click('[role=combobox]')
+  await page.click('[role=option]:last-child')
+  const name = () => page.eval(() => document.querySelector('input')!.value)
+  await expect.poll(name).toBe('example.com')
+  expect(await text()).not.toContain('Extra lock, like')
+  await page.click('[role=combobox]')
+  await page.click('[role=option]:first-child')
+  await expect.poll(name).toBe('Example Bank')
+  expect(await page.eval(() => document.querySelector('[role=checkbox]')!.ariaChecked)).toBe('true')
+})
+
+it('offers to verify the user while creating a passkey', async () => {
+  await open('create')
+  await ready()
+  expect(await text()).toContain('Confirm it’s you')
+  await page.click('[role=checkbox]')
+  await button('Create passkey')
+  expect(await events()).toMatchObject([
+    [
+      'create',
+      { verify: true },
+    ],
+  ])
+})
+
 it('takes a new name and the chosen vault', async () => {
   await open('create')
   await ready()

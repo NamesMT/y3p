@@ -30,7 +30,7 @@ export function bridge(): void {
     }
   }
   globalThis.y3pPasskeys = isAlive
-  const ask = <T>(message: ToBackground): Promise<T> => chrome.runtime.sendMessage(message)
+  const ask = async <T>(message: ToBackground): Promise<T> => chrome.runtime.sendMessage(message)
   const tell = (message: ToBackground): void => void ask(message).catch(() => {})
 
   /** By id */
@@ -46,12 +46,21 @@ export function bridge(): void {
     reply(!!port)
   })
 
+  // A cached page can come back with its promises still pending.
+  addEventListener('pagehide', () => {
+    for (const [id, port] of waiting) {
+      port.postMessage({ type: 'refused', name: 'NotAllowedError' } satisfies ToPage)
+      tell({ sitePasskeys: 'abort', id })
+    }
+    waiting.clear()
+  })
+
   function isAllowed(type: 'get' | 'create'): boolean {
     const { featurePolicy } = document as { featurePolicy?: { allowsFeature: (name: string) => boolean } }
     return import.meta.env.FIREFOX || featurePolicy?.allowsFeature(FEATURES[type]) === true
   }
 
-  async function receive(port: MessagePort, asked: Exclude<FromPage, 'over'>, hasGesture: boolean, isOver: () => boolean): Promise<void> {
+  async function receive(port: MessagePort, asked: Exclude<FromPage, 'over'>, hasGesture: boolean): Promise<void> {
     const say = (what: ToPage) => port.postMessage(what)
     if (asked?.type === 'exists')
       return say(await ask<boolean>({ sitePasskeys: 'exists' }).catch(() => false) === true)
@@ -72,10 +81,10 @@ export function bridge(): void {
       isAllowed: true,
       isCrossOrigin: Array.from(location.ancestorOrigins ?? []).some(origin => origin !== globalThis.origin),
     }).catch(() => 'browser')
-    if (reply !== 'wait' || isOver()) {
+    if (!waiting.has(id))
+      return
+    if (reply !== 'wait') {
       waiting.delete(id)
-      if (reply === 'wait')
-        tell({ sitePasskeys: 'abort', id })
       return say('browser')
     }
     say('wait')
@@ -83,19 +92,19 @@ export function bridge(): void {
     // A longer time does not fit into a timer.
     if (limit < 2 ** 31) {
       setTimeout(() => {
-        if (waiting.delete(id))
+        if (waiting.delete(id)) {
           say({ type: 'refused', name: 'NotAllowedError' })
+          tell({ sitePasskeys: 'abort', id })
+        }
       }, limit)
     }
   }
 
   function open(port: MessagePort): void {
     const hasGesture = navigator.userActivation?.isActive === true
-    let isOver = false
     let isFirst = true
     port.onmessage = ({ data }: MessageEvent<FromPage>) => {
       if (data === 'over') {
-        isOver = true
         for (const [id, other] of waiting) {
           if (other === port) {
             waiting.delete(id)
@@ -105,7 +114,7 @@ export function bridge(): void {
       }
       else if (isFirst) {
         isFirst = false
-        receive(port, data, hasGesture, () => isOver).catch(() => port.postMessage('browser' satisfies ToPage))
+        receive(port, data, hasGesture).catch(() => port.postMessage('browser' satisfies ToPage))
       }
     }
   }

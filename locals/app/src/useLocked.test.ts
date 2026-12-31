@@ -302,6 +302,7 @@ it('offers the lock for the password and the passkey of the same account togethe
   const [bank] = vaults.entries().value
   const account = {
     ...bank!,
+    kind: 'password',
     locked: false,
     sealed: [],
     canEdit: true,
@@ -356,8 +357,14 @@ it('asks for the request of a website also while the key is there', async () => 
   const site = 'https://bank.example'
   held.add('1')
   const run = vi.fn(async () => 'signed')
-  const signed = locked.confirmed(1, site, run)
-  await vi.waitFor(() => expect(locked.question.value).toMatchObject({ website: site }))
+  const approval = {
+    website: site,
+    entry: 'a',
+    name: 'Bank',
+    account: 'alex',
+  }
+  const signed = locked.confirmed(1, approval, run)
+  await vi.waitFor(() => expect(locked.question.value).toMatchObject(approval))
   expect(run).not.toHaveBeenCalled()
   await locked.withPassword(RIGHT)
   expect(await signed).toBe('signed')

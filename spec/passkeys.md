@@ -88,8 +88,8 @@ Checks, first failure wins:
 2. The vault takes no edits: `ReadOnly` (merging.md, section 6, check 1).
 3. The request is not valid, or the user handle has another length: `InvalidValue`.
 4. There are prf inputs, and the user is not verified: `Locked`.
-5. The checks 3, 5 and 6 of merging.md, section 6 for a new entry of type 2, with the values that the client adds and the passkey. So a name over 1 KiB gives `TooLarge`.
-6. The random bytes: `RandomFailed`.
+5. The random bytes: `RandomFailed`.
+6. The checks 3, 5 and 6 of merging.md, section 6 for a new entry of type 2, with the values that the client adds and the passkey. So a name over 1 KiB gives `TooLarge`.
 7. The ticks: `ClockExhausted`.
 
 These are taken in this order from the random source:

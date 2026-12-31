@@ -4,8 +4,9 @@ import type { Saving } from './operations'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterEach, beforeAll, beforeEach, expect, it, vi } from 'vitest'
 import { eraseEntries } from '../keys/erase'
-import { rowOf } from '../store/testing'
+import { ownerOf, rowOf } from '../store/testing'
 import { drafts } from './forms'
+import { giveKeys, Keys } from './locks'
 import { edits, shows, viewOf } from './operations'
 import { CLOCK } from './unlock'
 
@@ -149,6 +150,47 @@ it('lists the settings of a setup key, and the notes', () => {
     ['notes', null],
   ])
   expect(texts(vault)).toEqual(['A4DQOBYHA4DQOBYHA4DQOBYHA4DQOBYH', 'some words'])
+})
+
+it('identifies each conflicting passkey by its website and account without exposing the key', async () => {
+  const { entry } = vault.createSitePasskey([
+    { type: 'name', value: 'Forum' },
+  ], {
+    rpId: 'forum.example',
+    origin: 'https://forum.example',
+    challenge: toUtf8('challenge'),
+    topOrigin: null,
+    prf: null,
+  }, {
+    userHandle: toUtf8('user 7'),
+    userName: 'alex',
+    displayName: 'Alex',
+  })
+  id = entry.toHex()
+  const keys = new Keys()
+  keys.holdEntry(id, vault.openLock(ownerOf(vault)))
+  const key = keys.entry(id)!
+  vault.lockEntry(key)
+  const phone = fork('Phone')
+  for (const device of [vault, phone]) {
+    device.unlockEntry(key)
+    device.lockEntry(key)
+  }
+  vault.finishRound(vault.prepareRound([
+    {
+      device: phone.device(),
+      bytes: phone.seal(null).file,
+    },
+  ], null), null)
+  expect(() => list(vault)).toThrow('Locked')
+  giveKeys(vault, keys)
+  const { versions } = list(vault).find(({ field }) => field === 'sitePasskey')!
+  const passkey = { rpId: 'forum.example', userName: 'alex', displayName: 'Alex' }
+  const choices = versions.filter(version => version.conflicting)
+  expect(choices.map(version => version.sitePasskey)).toEqual([passkey, passkey])
+  await edits.chooseVersion(savingOf(vault), id, 'sitePasskey', choices[1]!.id, [])
+  expect(list(vault)).toEqual([])
+  keys.wipe()
 })
 
 it('writes an earlier version again as the newest one', () => {

@@ -1,5 +1,6 @@
 import { websiteAddress } from '@y3p/core'
-import { askEverywhere, EVERYWHERE, forgetEverywhere, hasEverywhere, isEverywhere, leaveEverywhere } from '../permissions'
+import { askEverywhere, canWorkEverywhere, EVERYWHERE, forgetEverywhere, isEverywhere, leaveEverywhere } from '../permissions'
+import { allCalls, leaveFrame } from './waiting'
 
 // Puts the two scripts into pages: into the one on which the user opened y3p, or into all of them if they turned that on.
 
@@ -63,7 +64,7 @@ export async function armTab(tab: chrome.tabs.Tab): Promise<'armed' | 'needsClic
   const address = websiteAddress(url)
   const { protocol, hostname, origin } = new URL(url)
   // An IP address can have no passkeys.
-  if (!address || hostname === '127.0.0.1')
+  if (!address || /^[\d.]+$|:/.test(hostname))
     return 'notAllowed'
   try {
     // By origin, not by tab: two tabs of one website would get each script twice. Firefox has no access after a reload.
@@ -120,7 +121,7 @@ export async function setEverywhere(isOn: boolean): Promise<boolean> {
 /** The browser forgets them with an update of y3p, and the user can take the permission back in its settings. */
 export async function updateScripts(): Promise<void> {
   await alone(async () => {
-    if (await isEverywhere() && await hasEverywhere()) {
+    if (await canWorkEverywhere()) {
       // Otherwise a page would get both.
       await unregister(`${CLICK}-`)
       await register(EVERY, EVERYWHERE, true)
@@ -128,6 +129,10 @@ export async function updateScripts(): Promise<void> {
     else {
       // Turned off, or without the permission: then the switch must not look as if it was on.
       await forgetEverywhere()
+      for (const waiting of await allCalls()) {
+        if (waiting.asker.topOrigin)
+          await leaveFrame(waiting)
+      }
       await unregister(`${EVERY}-`)
     }
   })

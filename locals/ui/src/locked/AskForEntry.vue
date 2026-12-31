@@ -20,6 +20,7 @@ const { name = '', host, count, website } = defineProps<{
   host?: string
   /** Confirming a website passkey request, in its own window. */
   website?: PasskeyWebsite
+  account?: string
   /** In place of an entry: how many of the vault are needed for one action, such as an export */
   count?: number
   vaultName: string
@@ -72,6 +73,9 @@ const about = computed(() => website
   <Dialog open :title="title" :description="about" @update:open="$emit('cancel')">
     <h3 v-if="website" ref="heading" tabindex="-1" class="focus-visible:(shadow-none outline-none)">
       <SiteName :website="website" />
+      <span v-if="name || account" class="block wrap-anywhere text-small">
+        <bdi v-if="name">{{ name }}</bdi><template v-if="name && account && account !== name"> · </template><bdi v-if="account !== name">{{ account }}</bdi>
+      </span>
     </h3>
     <OwnerForm
       :vault-name="vaultName"

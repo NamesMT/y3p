@@ -2,7 +2,7 @@
 import type { FittingPasskey } from '../model'
 import type { PasskeyWebsite } from './website'
 import { t } from '@local/locales'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import EntryTile from '../entry/EntryTile.vue'
 import { entryName } from '../entry/texts'
 import Problem from '../lib/Problem.vue'
@@ -10,11 +10,10 @@ import { dateText, isolated } from '../lib/texts'
 import { Button, Checkbox, RadioCard, RadioCards } from '../parts'
 import SiteWindow from './SiteWindow.vue'
 
-const { passkeys, verification = 'preferred' } = defineProps<{
+const { passkeys } = defineProps<{
   website: PasskeyWebsite
   topWebsite?: PasskeyWebsite | null
   passkeys: readonly FittingPasskey[]
-  verification?: 'preferred' | 'required' | 'discouraged' | 'confirmed'
   working?: boolean
   problem?: string
 }>()
@@ -24,7 +23,14 @@ const id = ({ vault, entry }: FittingPasskey) => `${vault}-${entry.id}`
 const choice = ref(passkeys[0] && id(passkeys[0]))
 const selected = computed(() => passkeys.find(key => id(key) === choice.value))
 const verify = ref(false)
-const required = computed(() => verification !== 'confirmed' && (verification === 'required' || !!selected.value?.entry.locked))
+watch(selected, (key, before) => {
+  if (!key)
+    choice.value = passkeys[0] && id(passkeys[0])
+  if (!key || !before || id(key) !== id(before))
+    verify.value = false
+})
+const verification = computed(() => selected.value?.verification ?? 'preferred')
+const required = computed(() => verification.value !== 'confirmed' && (verification.value === 'required' || !!selected.value?.entry.locked || !!selected.value?.entry.sealed.includes('sitePasskey')))
 
 function account({ entry }: FittingPasskey) {
   return entry.sitePasskey?.userName || entry.account || entryName(entry)

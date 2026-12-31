@@ -31,6 +31,8 @@ export interface SiteCreate {
   /** `null`: not asked for */
   prf: { eval: PrfAsked | null } | null
   wantsCredProps: boolean
+  /** Optional storage of an opaque value. y3p reports that it cannot store one. */
+  wantsLargeBlob?: boolean
 }
 export type SiteCall = SiteGet | SiteCreate
 

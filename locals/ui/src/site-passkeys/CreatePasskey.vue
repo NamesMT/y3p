@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import type { EntryView, VaultView } from '../model'
+import type { PasskeyOffer } from '../model'
 import type { PasskeyWebsite } from './website'
 import { t } from '@local/locales'
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { entryName } from '../entry/texts'
 import Problem from '../lib/Problem.vue'
 import { isolated } from '../lib/texts'
@@ -11,27 +11,39 @@ import { optionOf } from '../vault/texts'
 import SiteWindow from './SiteWindow.vue'
 import { websiteParts } from './website'
 
-const { website, companion, vaults } = defineProps<{
+const { website, offers } = defineProps<{
   website: PasskeyWebsite
   topWebsite?: PasskeyWebsite | null
   userName: string
-  companion?: EntryView | null
   earlier?: boolean
   /** First choice first. */
-  vaults: readonly VaultView[]
+  offers: readonly PasskeyOffer[]
   working?: boolean
   problem?: string
 }>()
 defineEmits<{
-  create: [choice: { vault: number, name: string, locks: boolean }]
+  create: [choice: { vault: number, name: string, locks: boolean, verify?: boolean }]
   browser: []
   cancel: []
 }>()
 
-const choices = computed(() => vaults.filter(vault => !vault.removed).map(optionOf))
+const choices = computed(() => offers.map(({ vault }) => optionOf(vault)))
 const vault = ref(choices.value.find(option => !option.disabled)?.value)
-const name = ref(companion?.name || websiteParts(website).domain)
+const selected = computed(() => offers.find(offer => offer.vault.number === Number(vault.value)))
+const companion = computed(() => selected.value?.companion)
+const edited = ref<string>()
+const name = computed({
+  get: () => edited.value ?? (companion.value?.name || websiteParts(website).domain),
+  set: (value: string) => edited.value = value,
+})
 const lock = ref(true)
+const verify = ref(false)
+const locks = computed(() => !!companion.value?.locked && lock.value)
+const optional = computed(() => selected.value?.verification === 'preferred' && !locks.value)
+watch(vault, () => {
+  lock.value = true
+  verify.value = false
+})
 const canCreate = computed(() => name.value.trim() && choices.value.some(option => !option.disabled && option.value === vault.value))
 </script>
 
@@ -54,10 +66,14 @@ const canCreate = computed(() => name.value.trim() && choices.value.some(option 
         <Select v-model="vault" :options="choices" :disabled="working" />
       </Field>
       <Checkbox v-if="companion?.locked" v-model="lock" :disabled="working" :label="t('sitePasskeys.lockLike', { name: isolated(entryName(companion)) })" />
+      <Checkbox v-if="optional" v-model="verify" :disabled="working" :label="t('sitePasskeys.confirmYou')" :hint="t('sitePasskeys.confirmYouHint')" />
+      <p v-else-if="selected?.verification === 'required' || (locks && selected?.verification !== 'confirmed')">
+        {{ t('sitePasskeys.needsPassword') }}
+      </p>
     </div>
     <Problem :title="t('sitePasskeys.savingFailed')" :text="problem" />
     <template #action>
-      <Button :disabled="!canCreate" :loading="working" @click="$emit('create', { vault: Number(vault), name: name.trim(), locks: !!companion?.locked && lock })">
+      <Button :disabled="!canCreate" :loading="working" @click="$emit('create', { vault: Number(vault), name: name.trim(), locks, ...optional && verify && { verify: true } })">
         {{ t('sitePasskeys.create') }}
       </Button>
     </template>

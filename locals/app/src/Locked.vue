@@ -33,7 +33,7 @@ function toVersions() {
 
 <template>
   <template v-if="question && shared">
-    <AskForEntry v-if="question.type === 'ask'" :key="question.turn" v-bind="shared" :host="question.host" :website="question.website" :count="question.count" :only-kit="question.onlyKit" />
+    <AskForEntry v-if="question.type === 'ask'" :key="question.turn" v-bind="shared" :host="question.host" :website="question.website" :account="question.account" :count="question.count" :only-kit="question.onlyKit" />
     <LockEntry v-else-if="question.type === 'lock'" :key="`lock ${question.turn}`" v-bind="shared" v-model:lock-together="lockTogether" :companion="question.companion" :has-site-passkey="question.hasSitePasskey" :result="result" :problem="failed?.()" @delete-copies="locked.deleteCopies" @done="locked.done" />
     <RemoveLock v-else :key="`remove ${question.turn}`" v-bind="shared" :has-conflict="locked.hasConflict(question)" :problem="failed?.()" @versions="toVersions" />
   </template>

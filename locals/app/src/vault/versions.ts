@@ -62,6 +62,13 @@ export function versionsOf(vault: Source, id: string): VersionsView[] {
       at: Number(version.stamp.tick / TICKS) || null,
       device: devices.get(version.stamp.device.toHex()) || null,
       otp: version.otp,
+      ...version.sitePasskey && {
+        sitePasskey: {
+          rpId: version.sitePasskey.rpId,
+          userName: version.sitePasskey.userName,
+          displayName: version.sitePasskey.displayName,
+        },
+      },
       current: version.current,
       conflicting: version.conflicting,
       // The next version replaces those of a conflict, but clears none of them.

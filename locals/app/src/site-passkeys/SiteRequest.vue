@@ -22,7 +22,7 @@ const { vaults, locked, waiting, channel, signsAtOnce } = defineProps<{
 const emit = defineEmits<{ recover: [vault: number] }>()
 
 const request = useSiteCall(vaults, locked, waiting, channel)
-const { website, topWebsite, step, working, problem, passkeys, existing, offers, userName, hasEarlier, verification, locked: lockedVaults } = request
+const { website, topWebsite, step, working, problem, passkeys, existing, offers, userName, hasEarlier, locked: lockedVaults } = request
 
 const chosen = ref<number>()
 /** That one stays the current one until everything is done, also when it is open already. */
@@ -57,13 +57,13 @@ const stop = watch(step, (step) => {
 
 <template>
   <SignInWithPasskey
-    v-if="step === 'signIn'" :website="website" :top-website="topWebsite" :passkeys="passkeys" :verification="verification"
+    v-if="step === 'signIn'" :website="website" :top-website="topWebsite" :passkeys="passkeys"
     :working="working" :problem="problem?.()" @sign-in="request.signIn" @browser="request.toBrowser" @cancel="request.cancel"
   />
   <PasskeyExists v-else-if="step === 'exists'" :website="website" :top-website="topWebsite" :entry="existing!" @done="request.leaveExisting" @browser="request.toBrowser" />
   <CreatePasskey
-    v-else-if="step === 'create'" :website="website" :top-website="topWebsite" :user-name="userName" :companion="offers![0]!.companion" :earlier="hasEarlier"
-    :vaults="offers!.map(({ vault }) => vault)" :working="working" :problem="problem?.()" @create="request.create" @browser="request.toBrowser" @cancel="request.cancel"
+    v-else-if="step === 'create'" :website="website" :top-website="topWebsite" :user-name="userName" :offers="offers!" :earlier="hasEarlier"
+    :working="working" :problem="problem?.()" @create="request.create" @browser="request.toBrowser" @cancel="request.cancel"
   />
   <PasskeyLocked
     v-else-if="step === 'locked' && current" :key="unlocking.lastLock" v-model:lock-after="unlocking.lockAfter" :website="website" :top-website="topWebsite"

@@ -31,6 +31,7 @@ export interface Question {
   host?: string
   /** It wants a passkey, and the user confirms that it is them */
   website?: PasskeyWebsite
+  account?: string
   count?: number
   hasPasskey: boolean
   canUseKit: boolean
@@ -41,6 +42,8 @@ export interface Question {
   /** What else the account has that is not locked */
   companion?: 'passkey' | 'password'
 }
+
+type SiteApproval = Pick<Question, 'entry' | 'name'> & { website: PasskeyWebsite, account: string }
 
 type About = Pick<Question, 'type' | 'entry' | 'name' | 'host' | 'count' | 'number'> & Partial<Question>
 
@@ -341,13 +344,11 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
      * For the request of a website for a passkey. It always asks, so the answer is about this request, and `run` has the key of
      * all entries.
      */
-    confirmed: <T>(number: number, website: PasskeyWebsite, run: () => Promise<T>): Promise<T> => opened(run, [
+    confirmed: <T>(number: number, approval: SiteApproval, run: () => Promise<T>): Promise<T> => opened(run, [
       keyOfAll(number),
     ], () => ({
       type: 'ask',
-      entry: null,
-      name: '',
-      website,
+      ...approval,
       number,
     }), { asksFirst: 'always' }),
 
@@ -431,9 +432,9 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
         number,
         hasSitePasskey: !!found?.sitePasskey,
         ...others.length && {
-          companion: found!.sitePasskey
-            ? 'password' as const
-            : 'passkey' as const,
+          companion: others.some(other => other.sitePasskey && !other.hasPassword)
+            ? 'passkey' as const
+            : 'password' as const,
         },
       }, others.length
         ? keyOfAll(number)

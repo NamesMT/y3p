@@ -8,6 +8,7 @@ import { withSitePasskeys } from '@local/app/site-passkeys/known'
 import { markedNumbers } from '@local/app/vault/marks'
 import { viewOf } from '@local/app/vault/operations'
 import { websiteAddress } from '@y3p/core'
+import { canWorkEverywhere } from '../permissions'
 import { updateScripts } from '../site-passkeys/arming'
 import { checkedCall, limitOf } from '../site-passkeys/asked'
 import { answer, dropCall, forgetTab, keepCall, keepMissed, keepTaken, keepWindow, readCall, shownWindow } from '../site-passkeys/waiting'
@@ -43,8 +44,9 @@ export function startSitePasskeys(): void {
           void keepTaken(asker)
         return
       case 'abort':
-        if (asker)
-          void end(String(message.id), asker)
+        // A page going into the back/forward cache may no longer be active.
+        if (sender.documentId)
+          void end(String(message.id), sender.documentId)
         return
       case 'ask':
         void takes(message, asker).catch(() => 'browser' as const).then(reply)
@@ -99,7 +101,7 @@ async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasG
     return 'browser'
   // A frame of the same website can also stand in a frame of another one.
   const isForeign = isCrossOrigin !== false || (found.topOrigin !== null && found.topOrigin !== found.origin)
-  if (isForeign && (call.type === 'create' || found.topOrigin === null))
+  if (isForeign && (call.type === 'create' || found.topOrigin === null || !await canWorkEverywhere()))
     return 'browser'
   const asker = {
     ...found,
@@ -117,8 +119,9 @@ async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasG
     const count = await inTime(look(waiting, isForKey))
     if (count === null || aborted.has(id))
       return 'browser'
-    await keepCall(waiting, count)
-    return 'wait'
+    return await keepCall(waiting, count)
+      ? 'wait'
+      : 'browser'
   }
   return await inTurn(async () => {
     // Longer than that, the page waits for nobody.
@@ -127,7 +130,8 @@ async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasG
     const count = await inTime(look(waiting, isForKey))
     if (count === null || aborted.has(id) || !await mayOpen(asker, hasGesture === true))
       return 'browser'
-    await keepCall(waiting)
+    if (!await keepCall(waiting))
+      return 'browser'
     // The page hears first that it has to wait.
     const isOpen = openWindow(waiting)
     void inTurn(() => isOpen)
@@ -247,7 +251,7 @@ async function openWindow(waiting: WaitingCall): Promise<void> {
     await keepWindow({ id, number })
     if (!await isThere(number))
       return await closed(number)
-    if (aborted.has(id))
+    if (aborted.has(id) || (asker.topOrigin && !await readCall(id)))
       await chrome.windows.remove(number)
   }
   catch {
@@ -266,7 +270,7 @@ async function closed(number: number): Promise<void> {
 }
 
 /** The page does not want it any more. It can only end its own. */
-async function end(id: string, { documentId }: Asker): Promise<void> {
+async function end(id: string, documentId: string): Promise<void> {
   aborted.add(id)
   // It can still be on its way.
   setTimeout(() => aborted.delete(id), 10_000)

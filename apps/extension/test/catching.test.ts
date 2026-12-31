@@ -1,6 +1,5 @@
 import type { SiteAnswer, SiteCall, WaitingCall } from '@local/app/site-passkeys/types'
 import type { Browser, Page } from '@local/browser-tests'
-import type { SitePasskeyView } from '@local/ui'
 import { cpSync, mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
@@ -10,8 +9,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { withReader } from './site-passkeys'
 import { closePages, create, lock, openApp, stopBackground } from './vault-help'
 
-// How y3p gets the request of a website for a passkey, and what it leaves to the browser. A page of the tests stands in for the window, and
-// the passkeys are invented: the background worker finds them by the names of ordinary entries.
+// How y3p gets the request of a website for a passkey, and what it leaves to the browser. A page of the tests stands in for the window.
 
 declare global {
   // eslint-disable-next-line vars-on-top
@@ -82,7 +80,6 @@ afterAll(() => rmSync(folder, { recursive: true, force: true }))
 
 let browser: Browser
 let app: Page
-let background: Page
 const opened: Page[] = []
 
 async function begin(hosts: string[] = []): Promise<void> {
@@ -97,8 +94,6 @@ async function begin(hosts: string[] = []): Promise<void> {
 async function openVault(): Promise<number> {
   app = await openApp(browser)
   await app.eval(() => chrome.action.setPopup({ popup: 'test.html' }))
-  background = await browser.background()
-  await invent({})
   return await create(app, 'Home')
 }
 async function clean(): Promise<void> {
@@ -185,45 +180,28 @@ async function answers(page: Page, waiting: WaitingCall, answer: SiteAnswer, clo
 }
 const REFUSED: SiteAnswer = { type: 'refused', name: 'NotAllowedError' }
 
-/** The entries with these names have a passkey from now on. */
-async function invent(passkeys: Record<string, Partial<SitePasskeyView>>): Promise<void> {
-  await background.eval((passkeys) => {
-    // eslint-disable-next-line no-extend-native
-    Object.defineProperty(Object.prototype, 'sitePasskey', {
-      configurable: true,
-      get(this: { name?: string }) {
-        return Object.hasOwn(passkeys, this.name ?? '')
-          ? passkeys[this.name!]
-          : undefined
-      },
-    })
-  }, Object.fromEntries(Object.entries(passkeys).map(([name, passkey]) => [
-    name,
-    {
-      credentialId: ID,
-      userHandle: 'BwcHBwcHBwc',
-      rpId: 'shop.example',
-      userName: 'alex',
-      displayName: 'Alex',
-      createdAt: 1,
-      ...passkey,
-    },
-  ])))
-}
-async function addPasskey(number: number, passkey: Partial<SitePasskeyView> = {}): Promise<void> {
-  await app.eval(number => vaults.run(number, 'addEntries', [
+async function addPasskey(number: number, rpId = 'shop.example'): Promise<void> {
+  await app.eval((number, rpId, id) => vaults.run(number, 'addEntries', [
     {
       kind: 'password',
       edits: [
         { type: 'name', value: 'Shop' },
         {
-          type: 'password',
-          value: modules.toUtf8('invented password'),
+          type: 'sitePasskey',
+          credentialId: Uint8Array.fromBase64(id, { alphabet: 'base64url' }),
+          algorithm: 1,
+          privateKey: new Uint8Array(32).fill(1),
+          prfSecret: null,
+          countsByTime: false,
+          rpId,
+          userHandle: new Uint8Array(8).fill(7),
+          userName: 'alex',
+          displayName: 'Alex',
+          createdMs: 1n,
         },
       ],
     },
-  ]), number)
-  await invent({ Shop: passkey })
+  ]), number, rpId, ID)
 }
 
 describe('after one click', () => {
@@ -670,7 +648,7 @@ describe('after one click', () => {
   })
 
   it('takes a passkey of a parent, but not across a public suffix', async () => {
-    await addPasskey(await openVault(), { rpId: 'shop.com' })
+    await addPasskey(await openVault(), 'shop.com')
     const page = await armed('login.shop.com')
     await isNative(page, 'get')
     const number = await ask(page, 'get', { rpId: 'shop.com' })
@@ -811,7 +789,10 @@ describe('after one click', () => {
 
   it('opens no other window for a page that loads itself again, until somebody clicks there', async () => {
     await openVault()
-    const page = await armed()
+    const site = await browser.site({ '/': HTML })
+    const page = await visit(site.url('/', 'localhost'))
+    await withReader(page)
+    expect(await arm(page)).toBe('armed')
     async function reload(): Promise<void> {
       await page.eval(() => void setTimeout(() => location.reload()))
       await sleep(500)
@@ -820,7 +801,10 @@ describe('after one click', () => {
     await ask(page, 'create', {}, {}, true)
     await (await theWindow()).page.close()
     await reload()
-    await isNative(page, 'create', {}, {}, true)
+    await ends(page, await ask(page, 'create', {}, {}, true), {
+      value: expect.stringMatching(/^[\w-]{20,}$/),
+    })
+    expect(await windows()).toBe(0)
     await reload()
     const number = await ask(page, 'create')
     await (await theWindow()).page.close()
@@ -831,14 +815,35 @@ describe('after one click', () => {
     await (await theWindow()).page.close()
   })
 
-  it('gives nothing to the next page', async () => {
+  it.each(['closes', 'loads another page'])('forgets the autofill request when the tab %s', async (what) => {
+    await addPasskey(await openVault())
+    const page = await armed()
+    const tab = await app.eval(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]!.id!)
+    const badge = () => app.eval(tabId => chrome.action.getBadgeText({ tabId }), tab)
+    await ask(page, 'get', {}, { mediation: 'conditional' })
+    await expect.poll(badge).toBe('1')
+    if (what === 'closes') {
+      await page.close()
+    }
+    else {
+      await page.send('Page.navigate', { url: await page.eval(() => new URL('/second', location.href).href) })
+      await expect.poll(badge).toBe('')
+    }
+    await expect.poll(() => app.eval(async tab => (await modules.allCalls()).filter(({ asker }) => asker.tabId === tab), tab)).toEqual([])
+  })
+
+  it('ends the request even when the page comes back from the back/forward cache', async () => {
     await openVault()
     const page = await armed()
     await ask(page, 'create')
-    const { page: window, waiting } = await theWindow()
-    await page.eval(() => void setTimeout(() => location.reload()))
-    await sleep(1000)
-    expect(await answers(window, waiting, REFUSED)).toBe(false)
+    const { waiting } = await theWindow()
+    await page.send('Page.navigate', { url: await page.eval(() => new URL('/second', location.href).href) })
+    await expect.poll(() => page.eval(() => location.pathname).catch(() => '')).toBe('/second')
+    await expect.poll(() => app.eval(id => modules.readCall(id), waiting.id)).toBeNull()
+    expect(await answers(app, waiting, REFUSED, false)).toBe(false)
+    await page.eval(() => void setTimeout(() => history.back()))
+    await expect.poll(() => page.eval(() => location.pathname).catch(() => '')).toBe('/')
+    await ends(page, 0, { error: 'NotAllowedError' })
   })
 
   it('works in a page that has replaced everything, and believes nothing of it', async () => {
@@ -1026,7 +1031,7 @@ describe('on every website', () => {
 
   it('leaves an autofill request to the browser too, and ends it with the page or the answer', async () => {
     const site = await browser.site({ '/': HTML })
-    await addPasskey(vault, { rpId: 'localhost' })
+    await addPasskey(vault, 'localhost')
     const page = await visit(site.url('/', 'localhost'))
     const tab = await app.eval(async () => (await chrome.tabs.query({ active: true, lastFocusedWindow: true }))[0]!.id!)
     const held = () => app.eval(tab => modules.heldFor(tab), tab)
@@ -1067,8 +1072,8 @@ describe('on every website', () => {
   })
 
   /** The page in a frame, over the protocol. Another website has a process of its own. */
-  async function inFrame(allow: string, { sandbox = '', host = 'frame.example', path = '/' } = {}): Promise<{ top: Page, run: (code: string) => Promise<any> }> {
-    const inner = await siteOf(HTML, host, {
+  async function inFrame(allow: string, { sandbox = '', host = 'frame.example', path = '/', body = HTML } = {}): Promise<{ top: Page, run: (code: string) => Promise<any> }> {
+    const inner = await siteOf(body, host, {
       '/nested': `<iframe id=inner src="/" allow="publickey-credentials-get"></iframe>`,
     })
     const outer = await siteOf(`<title>Top</title><iframe id=frame allow="${allow}" ${sandbox} src="${inner.url(path)}"></iframe>`)
@@ -1096,7 +1101,7 @@ describe('on every website', () => {
     ['', '/'],
     ['in another frame, ', '/nested'],
   ])('takes a frame of another website only if %sthe page lets it, and names both', async (_where, path) => {
-    await addPasskey(vault, { rpId: 'frame.example' })
+    await addPasskey(vault, 'frame.example')
     const { run } = await inFrame('publickey-credentials-get; publickey-credentials-create', { path })
     expect(await run(`ask('get')`)).toBe(0)
     const { page: window, waiting } = await theWindow()
@@ -1117,13 +1122,54 @@ describe('on every website', () => {
     ['is not allowed to', '', ''],
     ['has no origin', 'publickey-credentials-get', 'sandbox="allow-scripts"'],
   ])('leaves a frame to the browser that %s', async (_what, allow, sandbox) => {
-    await addPasskey(vault, { rpId: 'frame.example' })
+    await addPasskey(vault, 'frame.example')
     const { run } = await inFrame(allow, { sandbox })
     await run(`ask('get')`)
     await expect.poll(() => run('results[0]')).toEqual({
       error: expect.any(String),
     })
     expect(await windows()).toBe(0)
+  })
+
+  it.each(['switch', 'permission'])('leaves a loaded frame to the browser when the %s goes away', async (what) => {
+    await addPasskey(vault, 'frame.example')
+    // Keep host access so we can observe the browser in the frame, even with the switch off.
+    async function stop(): Promise<void> {
+      await app.eval(async () => {
+        await modules.forgetEverywhere()
+        await modules.updateScripts()
+      })
+    }
+    await stop()
+    const { top, run } = await inFrame('publickey-credentials-get', { body: NATIVE + HTML })
+    expect(await arm(top)).toBe('armed')
+    expect(await turn(true)).toBe(true)
+    await run(`ask('get')`)
+    const { waiting } = await theWindow()
+    const badge = () => app.eval(tabId => chrome.action.getBadgeText({ tabId }), waiting.asker.tabId)
+    await run(`ask('get', {}, { mediation: 'conditional' })`)
+    await expect.poll(badge).toBe('1')
+    if (what === 'switch') {
+      await stop()
+    }
+    else {
+      await app.eval(() => chrome.permissions.remove({
+        origins: ['http://localhost/*'],
+      }))
+    }
+    await expect.poll(windows).toBe(0)
+    await expect.poll(() => run('results[0]'), { timeout: 8000 }).toEqual({ value: 'browser' })
+    expect(await badge()).toBe('')
+    expect(await app.eval(() => modules.allCalls())).toEqual([])
+
+    // The browser can revoke a permission before the background worker clears the switch.
+    if (what === 'permission')
+      await app.eval(() => chrome.storage.local.set({ passkeysEverywhere: true }))
+    await run(`ask('get', {}, { mediation: 'conditional' })`)
+    await expect.poll(() => run('natives.length')).toBe(3)
+    expect(await app.eval(() => modules.allCalls())).toEqual([])
+    if (what === 'permission')
+      await restart(HOSTS)
   })
 
   it('leaves the pages alone after it was turned off, and gives the access back', async () => {

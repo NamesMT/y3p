@@ -3,7 +3,7 @@ import type { HistoryField } from '@y3p/core'
 import type { EntryView, Problem, VersionsView, VersionView } from '../model'
 import { t } from '@local/locales'
 import { computed, ref, watch } from 'vue'
-import { dateText } from '../lib/texts'
+import { dateText, isolated } from '../lib/texts'
 import LockedValue from '../locked/LockedValue.vue'
 import { AlertAction, AlertDialog, Button, Notice } from '../parts'
 import EraseQuestion from '../trash/EraseQuestion.vue'
@@ -61,7 +61,20 @@ function whenOf({ at, device }: VersionView) {
     device,
   ].filter(Boolean).join(' · ')
 }
+function passkeyText({ rpId, userName, displayName }: NonNullable<VersionView['sitePasskey']>) {
+  return [
+    isolated(rpId),
+    isolated(userName || displayName || t('sync.unnamedAccount')),
+  ].join(' · ')
+}
 function nameOf(field: HistoryField, version: VersionView) {
+  if (field === 'sitePasskey') {
+    return [
+      secretName(field),
+      version.sitePasskey && passkeyText(version.sitePasskey),
+      whenOf(version),
+    ].filter(Boolean).join(' · ')
+  }
   return t('versions.which', {
     field,
     when: whenOf(version),
@@ -144,7 +157,7 @@ watch(cleared, (left) => {
           <div class="min-w-0 flex-1 basis-45">
             <b class="font-650">{{ whenOf(version) }}</b>
             <span v-if="version.current" class="text-small text-muted-foreground"> · {{ t('versions.inUse') }}</span>
-            <p v-if="isShown(field, version.id)" class="whitespace-pre-wrap wrap-anywhere">
+            <p v-if="field !== 'sitePasskey' && isShown(field, version.id)" class="whitespace-pre-wrap wrap-anywhere">
               {{ shown!.text || t('field.empty') }}
             </p>
             <p v-else-if="version.unreadable" class="text-small text-warning">
@@ -153,7 +166,10 @@ watch(cleared, (left) => {
             <p v-else-if="version.locked">
               <LockedValue />
             </p>
-            <p v-else-if="field !== 'sitePasskey'" aria-hidden="true">
+            <p v-else-if="version.sitePasskey" class="wrap-anywhere">
+              {{ passkeyText(version.sitePasskey) }}
+            </p>
+            <p v-else aria-hidden="true">
               ••••••••
             </p>
             <p v-if="version.otp" class="text-small text-muted-foreground">

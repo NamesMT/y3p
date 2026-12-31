@@ -1,11 +1,11 @@
 import type { Assertion, Attestation, Ceremony, Edit, PrfResults, Vault } from '@y3p/core'
 import type { Unsealed } from '../keys/lock'
 import type { Saving } from '../vault/operations'
-import type { PrfAsked, SiteCall, SiteCredentialJSON, WaitingCall } from './types'
+import type { SiteCall, SiteCredentialJSON, WaitingCall } from './types'
 import { lockEntry } from '../keys/lock'
 import { lockOf } from '../vault/locks'
 import { VaultError } from '../vault/protocol'
-import { rpIdOf } from './fitting'
+import { prfOf, rpIdOf } from './fitting'
 
 // The passkeys of websites in the vault worker: see `vault/operations.ts`. The private keys never leave the core.
 
@@ -27,15 +27,6 @@ const bytesOf = (text: string) => Uint8Array.fromBase64(text, { alphabet: 'base6
 export function shortened(text: string): string {
   const { read } = new TextEncoder().encodeInto(text.toWellFormed(), new Uint8Array(MAX_BYTES))
   return text.toWellFormed().slice(0, read)
-}
-
-/** What the website wants to have hashed with the passkey. One for a single passkey comes first. */
-function prfOf(call: SiteCall, credentialId?: string): PrfAsked | null {
-  return call.type === 'create'
-    ? call.prf?.eval ?? null
-    : (credentialId === undefined
-        ? undefined
-        : call.prfFor[credentialId]) ?? call.prf
 }
 
 async function ceremonyOf({ call, asker: { origin, topOrigin } }: WaitingCall, credentialId?: string): Promise<Ceremony> {
@@ -158,6 +149,9 @@ export async function createSitePasskey(saving: Saving, { name, icon, hue, locks
         transports: ['internal'],
       },
       clientExtensionResults: {
+        ...call.wantsLargeBlob && {
+          largeBlob: { supported: false },
+        },
         ...call.wantsCredProps && {
           credProps: { rk: true },
         },
@@ -196,7 +190,7 @@ export async function signIn(vault: Vault, id: string, waiting: WaitingCall, { i
     },
     clientExtensionResults: {
       ...call.wantsAppid && { appid: false },
-      ...(call.prf || call.prfFor[credentialId]) && {
+      ...ceremony.prf && {
         prf: resultsOf(assertion.prf) ?? {},
       },
     },

@@ -325,6 +325,47 @@ it.each(['cancel', 'dispose'] as const)('drops a proof even if unlocking finishe
   expect(vaults.holdsAll(1)).toBe(false)
 })
 
+it('asks for verification only for the passkey whose prf result the website wants', async () => {
+  const first = entryOf()
+  const other = entryOf({
+    id: 'bb',
+    sitePasskey: { ...first.sitePasskey!, credentialId: 'BA' },
+  })
+  const { request, confirmed } = setUp({
+    ...GET,
+    allow: ['Aw', 'BA'],
+    prfFor: {
+      BA: { first: 'Aw', second: null },
+    },
+  }, {
+    entries: [first, other],
+  })
+  await isAt(request, 'signIn')
+  const [plain, required] = request.passkeys.value
+  expect(required?.verification).toBe('required')
+  expect(plain?.verification).toBe('preferred')
+  await request.signIn(plain!)
+  expect(confirmed).not.toHaveBeenCalled()
+})
+
+it('asks for confirmation with the new name and account when the user chooses to verify', async () => {
+  const { request, confirmed, vaults } = setUp(CREATE)
+  await isAt(request, 'create')
+  await request.create({
+    vault: 1,
+    name: 'Saved login',
+    locks: false,
+    verify: true,
+  })
+  expect(confirmed).toHaveBeenCalledWith(1, {
+    website: 'https://shop.example',
+    name: 'Saved login',
+    account: 'alex',
+    entry: null,
+  }, expect.any(Function))
+  expect(vaults.run.mock.calls[0]!.at(-1)).toBe(true)
+})
+
 it('takes the password that opened the vault here for an answer', async () => {
   const { request, views, list, confirmed, vaults } = setUp({ ...GET, verification: 'required' }, { open: false })
   await isAt(request, 'locked')
@@ -358,7 +399,7 @@ it('forgets that when the vault locks', async () => {
   request.opened(1, {
     password: new Uint8Array(),
   })
-  await vi.waitFor(() => expect(request.verification.value).toBe('confirmed'))
+  await vi.waitFor(() => expect(request.passkeys.value[0]?.verification).toBe('confirmed'))
   views.value = [
     { number: 1, name: 'Home', open: false } as VaultView,
   ]

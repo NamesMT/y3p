@@ -97,7 +97,9 @@ async function readable(page: Page): Promise<void> {
 
 /** The question of the window who the user is */
 async function confirm(page: Page): Promise<void> {
-  await shows(page, 'Confirm it’s you', 'body')
+  await shows(page, 'Confirm it’s you', '[role=dialog]')
+  await shows(page, 'My shop', '[role=dialog]')
+  await shows(page, 'alex', '[role=dialog]')
   await calm()
   await give(page)
 }

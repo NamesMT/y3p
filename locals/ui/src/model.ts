@@ -286,8 +286,18 @@ export interface SitePasskeyView {
   isUnknown?: boolean
 }
 
+export type SiteVerification = 'preferred' | 'required' | 'discouraged' | 'confirmed'
+
+/** An open vault that can take a new website passkey. */
+export interface PasskeyOffer {
+  vault: VaultView
+  companion: EntryView | null
+  verification: SiteVerification
+}
+
 /** A passkey that a website can take now. */
 export interface FittingPasskey {
+  verification?: SiteVerification
   vault: number
   /** Only if several vaults are open */
   vaultName: string | null
@@ -560,13 +570,15 @@ export interface VersionView {
   device: string | null
   /** Only of a one-time code. */
   otp: OtpInfo | null
+  /** Only for a readable version of a website passkey. */
+  sitePasskey?: Pick<SitePasskeyView, 'rpId' | 'userName' | 'displayName'>
   /** Whether it is the newest one, which is in use. */
   current: boolean
   /** Whether it is one of those that were changed on two devices. */
   conflicting: boolean
   /** Whether it goes for good when another version is written. Only the last ones are kept. */
   goesNext: boolean
-  /** It has the extra lock and does not open, although the key is right. */
+  /** It does not open with the right key, or the passkey is unreadable. */
   unreadable: boolean
   /** It has the extra lock: showing it needs the key. Earlier ones keep it after the lock was taken off. */
   locked: boolean

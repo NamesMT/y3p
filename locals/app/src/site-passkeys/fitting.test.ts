@@ -144,3 +144,17 @@ it('finds the password of a passkey and the reverse', async () => {
   expect(ids(await companions(entries, login))).toEqual(['passkey', 'second passkey'])
   expect(await companions(entries, entry('nobody', {}, {}))).toEqual([])
 })
+
+it('links a login imported with a passkey to other passkeys of the same account', async () => {
+  const login = entry('both', {
+    account: 'alex',
+    hasPassword: true,
+    websites: [
+      { address: 'https://shop.com', subdomains: false },
+    ],
+  }, {})
+  const key = entry('key', { account: 'alex', hasPassword: false }, {})
+  const entries = [login, key]
+  expect(ids(await companions(entries, key))).toEqual(['both'])
+  expect(ids(await companions(entries, login))).toEqual(['key'])
+})

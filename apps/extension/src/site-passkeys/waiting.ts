@@ -1,4 +1,5 @@
 import type { FromBridge, SiteAnswer, ToBridge, WaitingCall } from '@local/app/site-passkeys/types'
+import { canWorkEverywhere } from '../permissions'
 
 // The requests of websites that wait for the user, in `chrome.storage.session`: the background worker can stop meanwhile. The window and the popup
 // read them here, and answer.
@@ -35,22 +36,36 @@ export async function allCalls(): Promise<WaitingCall[]> {
 }
 
 /** Whether the page waits for the answer. */
-export const isWaiting = ({ id, asker }: WaitingCall): Promise<boolean> => tell(asker, { sitePasskeys: 'still', id })
+export async function isWaiting(waiting: WaitingCall): Promise<boolean> {
+  const { id, asker } = waiting
+  if (asker.topOrigin && !await canWorkEverywhere()) {
+    await leaveFrame(waiting)
+    return false
+  }
+  if (await tell(asker, { sitePasskeys: 'still', id }))
+    return true
+  await dropCall(waiting)
+  return false
+}
 
 /** `fitting`: how many passkeys fit an autofill request, for the button of y3p. */
-export async function keepCall(waiting: WaitingCall, fitting = 0): Promise<void> {
+export async function keepCall(waiting: WaitingCall, fitting = 0): Promise<boolean> {
   await session.set({ [nameOf(waiting.id)]: waiting })
   await session.remove(MISSED + waiting.asker.tabId)
   if (isAutofill(waiting))
     await showNumber(waiting.asker.tabId, fitting)
+  // The tab may have gone away while the worker was looking for a passkey.
+  return await isWaiting(waiting)
 }
 
 /** For the window, whose address has the id. `null` if nobody waits for it any more, or its time is over. */
 export async function readCall(id: string): Promise<WaitingCall | null> {
   const { [nameOf(id)]: waiting } = await session.get<Record<string, WaitingCall>>(nameOf(id))
-  return waiting && waiting.until > Date.now()
-    ? waiting
-    : null
+  if (waiting && waiting.until <= Date.now()) {
+    await dropCall(waiting)
+    return null
+  }
+  return waiting ?? null
 }
 
 /** The autofill request of the page in a tab, for the popup. */
@@ -59,7 +74,6 @@ export async function heldFor(tabId: number): Promise<WaitingCall | null> {
   for (const waiting of held) {
     if (await isWaiting(waiting))
       return waiting
-    await dropCall(waiting)
   }
   return null
 }
@@ -67,14 +81,36 @@ export async function heldFor(tabId: number): Promise<WaitingCall | null> {
 /** Without an answer: the page wants none. */
 export async function dropCall(waiting: WaitingCall): Promise<void> {
   await session.remove(nameOf(waiting.id))
-  if (isAutofill(waiting))
+  if (isAutofill(waiting) && !(await allCalls()).some(other => isAutofill(other) && other.asker.tabId === waiting.asker.tabId))
     await showNumber(waiting.asker.tabId, 0)
 }
 
 /** Only the first answer reaches the page. `false`: the page is gone, or has stopped waiting. */
 export async function answer(waiting: WaitingCall, answer: SiteAnswer): Promise<boolean> {
   await dropCall(waiting)
+  // Access can change even while the user is answering.
+  if (waiting.asker.topOrigin && !await canWorkEverywhere()) {
+    await giveBack(waiting)
+    return false
+  }
   return await tell(waiting.asker, { sitePasskeys: 'answer', id: waiting.id, answer })
+}
+
+/** The user turned off access while a frame was waiting. Dismiss its question without reporting a refusal or a page change. */
+async function giveBack({ id, asker }: WaitingCall): Promise<void> {
+  await tell(asker, {
+    sitePasskeys: 'answer',
+    id,
+    answer: { type: 'browser' },
+  })
+  const found = await shownWindow()
+  if (found?.id === id)
+    await chrome.windows.remove(found.number).catch(() => {})
+}
+
+export async function leaveFrame(waiting: WaitingCall): Promise<void> {
+  await dropCall(waiting)
+  await giveBack(waiting)
 }
 
 /** Chrome takes it away itself when the tab goes to another page. */
@@ -113,7 +149,12 @@ export const keepMissed = (asker: WaitingCall['asker']): Promise<void> => keepFo
 export const isMissed = (tabId: number): Promise<boolean> => isFor(MISSED, tabId)
 
 export async function forgetTab(tabId: number): Promise<void> {
-  await session.remove([TAKEN + tabId, MISSED + tabId])
+  const calls = (await allCalls()).filter(({ asker }) => asker.tabId === tabId)
+  await session.remove([
+    TAKEN + tabId,
+    MISSED + tabId,
+    ...calls.map(({ id }) => nameOf(id)),
+  ])
 }
 
 /** The window. There is only one, for one request. */

@@ -70,6 +70,11 @@ export async function hasEverywhere(): Promise<boolean> {
   return chrome.permissions.contains({ origins: EVERYWHERE })
 }
 
+/** Already loaded frames keep their scripts when either of these goes away. */
+export async function canWorkEverywhere(): Promise<boolean> {
+  return await isEverywhere() && await hasEverywhere()
+}
+
 /** Only in the click: the browser asks. */
 export async function askEverywhere(): Promise<boolean> {
   const asked = chrome.permissions.request({ origins: EVERYWHERE }).catch(() => false)

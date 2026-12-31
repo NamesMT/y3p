@@ -1,12 +1,12 @@
-import type { EntryView, FittingPasskey, PasskeyWebsite, VaultView } from '@local/ui'
+import type { EntryView, FittingPasskey, PasskeyOffer, PasskeyWebsite, SiteVerification } from '@local/ui'
 import type { Locked } from '../useLocked'
 import type { Vaults } from '../vault/client'
 import type { NewPasskeyEntry } from './operations'
-import type { SiteAnswer, SiteCall, SiteCredentialJSON, WaitingCall } from './types'
+import type { SiteAnswer, SiteCredentialJSON, WaitingCall } from './types'
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch } from 'vue'
 import { codeOf, VaultError } from '../vault/protocol'
 import { errorText } from '../vault/texts'
-import { companions, excluded, fitting, rpIdOf } from './fitting'
+import { companions, excluded, fitting, prfOf, rpIdOf } from './fitting'
 import { withSitePasskeys } from './known'
 import { websiteOf } from './names'
 
@@ -33,24 +33,10 @@ export type SiteStep
     | 'pageGone'
     | 'savedOnly'
 
-/** An open vault that can take a new passkey */
-interface Offer {
-  vault: VaultView
-  /** The password of the same account */
-  companion: EntryView | null
-}
-
 /** In milliseconds: how often it looks whether the page still waits */
 const LOOK = 1000
 /** How long the window stays at most after a new passkey, until somebody else has the file for the storage */
 const UPLOAD_LIMIT = 3000
-
-function isRequired(call: SiteCall): boolean {
-  return call.verification === 'required'
-    || (call.type === 'create'
-      ? !!call.prf?.eval
-      : !!call.prf || Object.keys(call.prfFor).length > 0)
-}
 
 /** The request of a website, from the question to the answer. Its origin is that of `waiting`, which has it from the browser. */
 export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 'confirmed' | 'giveUp'>, waiting: WaitingCall, channel: SiteChannel) {
@@ -94,12 +80,22 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
   /** Those that can have something for this request */
   const locked = computed(() => usable.value.filter(({ number, open }) => !open && knownNumbers.value?.includes(number)))
 
+  const verified = shallowReactive(new Set<number>())
+  function verification(number: number, credentialId?: string): SiteVerification {
+    if (verified.has(number))
+      return 'confirmed'
+    return prfOf(call, credentialId)
+      ? 'required'
+      : call.verification
+  }
+
   const passkeys = computed((): FittingPasskey[] => {
     if (call.type !== 'get' || !rpId.value)
       return []
     return open.value
       .flatMap(({ vault, entries }) => fitting(entries, call, rpId.value!).map(entry => ({
         vault: vault.number,
+        verification: verification(vault.number, entry.sitePasskey!.credentialId),
         vaultName: open.value.length > 1
           ? vault.name
           : null,
@@ -119,8 +115,14 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     : call.type === 'create' && open.value.some(({ entries }) => entries.some(({ sitePasskey, inTrashSince }) => inTrashSince === null
       && sitePasskey?.rpId === rpId.value && sitePasskey?.userHandle === call.user.id)))
 
+  type Offer = Omit<PasskeyOffer, 'verification'>
   const found = shallowRef<Offer[]>()
-  const offers = computed(() => found.value?.filter(({ vault }) => open.value.some(({ vault: { number } }) => number === vault.number)))
+  const offers = computed(() => found.value
+    ?.filter(({ vault }) => open.value.some(({ vault: { number } }) => number === vault.number))
+    .map(offer => ({
+      ...offer,
+      verification: verification(offer.vault.number),
+    })))
   watch([open, rpId, working], async ([open, rpId], _, onCleanup) => {
     if (call.type !== 'create' || !rpId || working.value)
       return
@@ -215,7 +217,6 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
   // What opened a vault here for this request also says that it is the user.
 
   const confirmations = new Map<number, Promise<void>>()
-  const verified = shallowReactive(new Set<number>())
   let released = false
   function release(): void {
     released = true
@@ -242,11 +243,11 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
   }
 
   /** Asks the user who they are, if that is needed and nobody has said it for this request yet. */
-  async function withUser<T>(number: number, wants: boolean, run: (isVerified: boolean) => Promise<T>): Promise<T> {
+  async function withUser<T>(number: number, wants: boolean, about: { entry: string | null, name: string, account: string, credentialId?: string }, run: (isVerified: boolean) => Promise<T>): Promise<T> {
     await confirmations.get(number)
     if (verified.has(number) && vaults.holdsAll(number))
       return await run(true)
-    if (!wants && !isRequired(call)) {
+    if (!wants && call.verification !== 'required' && !prfOf(call, about.credentialId)) {
       try {
         return await run(false)
       }
@@ -256,7 +257,13 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
           throw error
       }
     }
-    return await confirmed(number, website.value, () => run(true))
+    const { entry, name, account } = about
+    return await confirmed(number, {
+      website: website.value,
+      entry,
+      name,
+      account,
+    }, () => run(true))
   }
 
   async function work(run: () => Promise<void>): Promise<void> {
@@ -312,13 +319,6 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     hasEarlier,
     opened,
     toBrowser,
-    /** Which verification `SignInWithPasskey` asks for */
-    verification: computed(() => passkeys.value.length && passkeys.value.every(({ vault }) => verified.has(vault))
-      ? 'confirmed'
-      : isRequired(call)
-        ? 'required'
-        : call.verification),
-
     async cancel(): Promise<void> {
       if (!saving.value)
         await end('closed', refuse('NotAllowedError'))
@@ -327,7 +327,12 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     leaveExisting: () => end('closed', refuse('InvalidStateError')),
 
     signIn: ({ vault, entry }: FittingPasskey, wants = false) => work(async () => {
-      const json = await withUser(vault, wants || entry.locked, async (isVerified) => {
+      const json = await withUser(vault, wants || entry.locked || entry.sealed.includes('sitePasskey'), {
+        entry: entry.id,
+        name: entry.name,
+        account: entry.sitePasskey?.userName || entry.account || '',
+        credentialId: entry.sitePasskey?.credentialId,
+      }, async (isVerified) => {
         if (!await isStillThere())
           throw new VaultError('GivenUp')
         const backup = vaults.views.value.find(view => view.number === vault)?.backup?.state
@@ -341,7 +346,7 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
         : 'pageGone')
     }),
 
-    create: ({ vault, name, locks }: { vault: number, name: string, locks: boolean }) => work(async () => {
+    create: ({ vault, name, locks, verify = false }: { vault: number, name: string, locks: boolean, verify?: boolean }) => work(async () => {
       if (call.type !== 'create')
         return
       const companion = offers.value?.find(offer => offer.vault.number === vault)?.companion
@@ -351,7 +356,7 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
         hue: companion?.hue ?? null,
         locks,
       }
-      await withUser(vault, locks, async (isVerified) => {
+      await withUser(vault, locks || verify, { entry: null, name, account: userName }, async (isVerified) => {
         if (!await isStillThere())
           return
         const isNew = isNewIn(vaults.entries(vault).value)

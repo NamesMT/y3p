@@ -1,5 +1,5 @@
 import type { EntryView } from '@local/ui'
-import type { SiteCall, SiteCreate, SiteGet } from './types'
+import type { PrfAsked, SiteCall, SiteCreate, SiteGet } from './types'
 import { coversRpId, coversWebsite } from '@y3p/core'
 import { publicSuffixes } from '../fill/match'
 
@@ -17,6 +17,15 @@ export async function rpIdOf(call: SiteCall, origin: string): Promise<string | n
     : await publicSuffixes())
     ? rpId
     : null
+}
+
+/** The input for the selected passkey takes precedence over one for all passkeys. */
+export function prfOf(call: SiteCall, credentialId?: string): PrfAsked | null {
+  if (call.type === 'create')
+    return call.prf?.eval ?? null
+  return credentialId && Object.hasOwn(call.prfFor, credentialId)
+    ? call.prfFor[credentialId]!
+    : call.prf
 }
 
 function usable({ inTrashSince, sitePasskey }: EntryView, rpId: string) {
@@ -42,20 +51,21 @@ export function excluded(entries: readonly EntryView[], { exclude }: SiteCreate,
 const comparable = (account: string | null) => (account ?? '').trim().normalize('NFKC').toLowerCase()
 
 /** The other entries of the same account: the passwords of a passkey, or the passkeys of a password. */
-export async function companions(
-  entries: readonly EntryView[],
-  entry: Pick<EntryView, 'account' | 'websites' | 'sitePasskey'> & { id?: string },
-): Promise<EntryView[]> {
+type Account = Pick<EntryView, 'account' | 'websites' | 'sitePasskey' | 'hasPassword'> & { id?: string, kind?: EntryView['kind'] }
+
+export async function companions(entries: readonly EntryView[], entry: Account): Promise<EntryView[]> {
   const account = comparable(entry.account)
-  const found = entries.filter(other => other.id !== entry.id && other.inTrashSince === null
-    && !!other.sitePasskey !== !!entry.sitePasskey && account && comparable(other.account) === account)
+  if (!account || (entry.kind && entry.kind !== 'password'))
+    return []
+  const found = entries.filter(other => other.id !== entry.id && other.kind === 'password' && other.inTrashSince === null && comparable(other.account) === account)
   if (!found.length)
     return []
   const isPublicSuffix = await publicSuffixes()
-  return found.filter((other) => {
-    const [passkey, login] = entry.sitePasskey
-      ? [entry.sitePasskey, other]
-      : [other.sitePasskey!, entry]
-    return login.websites.some(website => coversWebsite(website, `https://${passkey.rpId}`, isPublicSuffix))
-  })
+  // Imports can put both a password and a passkey on a login.
+  function matches(key: Account, login: Account): boolean {
+    const { sitePasskey } = key
+    return !!sitePasskey && (!login.sitePasskey || !!login.hasPassword)
+      && login.websites.some(website => coversWebsite(website, `https://${sitePasskey.rpId}`, isPublicSuffix))
+  }
+  return found.filter(other => matches(entry, other) || matches(other, entry))
 }

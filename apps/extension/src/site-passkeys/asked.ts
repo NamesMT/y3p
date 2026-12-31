@@ -123,6 +123,9 @@ export function checkedCall(value: unknown): SiteCall | null {
           : prfOf(prf.eval),
       },
       wantsCredProps: isBoolean(call.wantsCredProps),
+      ...call.wantsLargeBlob !== undefined && {
+        wantsLargeBlob: isBoolean(call.wantsLargeBlob),
+      },
     } satisfies SiteCreate
   }
   catch (error) {
@@ -210,7 +213,7 @@ export function callOf({ type, mediation, publicKey }: Asked): { call: SiteCall,
         || (algorithms.length && !algorithms.some(({ type, alg }) => type === 'public-key' && alg === -7))
         || (selection.authenticatorAttachment !== undefined && selection.authenticatorAttachment !== 'platform')
         || options.attestation === 'enterprise'
-        || support === 'required'
+        || (support !== undefined && support !== 'preferred')
         || !isMissing(prf?.evalByCredential)) {
         return null
       }
@@ -223,6 +226,7 @@ export function callOf({ type, mediation, publicKey }: Asked): { call: SiteCall,
         verification: selection.userVerification ?? 'preferred',
         prf: prf && { eval: prf.eval ?? null },
         wantsCredProps: !!extensions.credProps,
+        ...!isMissing(extensions.largeBlob) && { wantsLargeBlob: true },
       }
     }
     const checked = checkedCall(call)

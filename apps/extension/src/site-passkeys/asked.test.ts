@@ -139,3 +139,15 @@ it('waits between 2 and 10 minutes, and for an autofill request as long as the p
   expect([null, 0, 180_000, 1e12].map(minutes)).toEqual([5, 2, 3, 10])
   expect(limitOf(ask('get', { challenge: 'AQID', timeout: 1 }, 'conditional')!)).toBeGreaterThan(24 * 3_600_000)
 })
+
+it('reports unsupported optional largeBlob and leaves required or unknown modes to the browser', () => {
+  const create = (support: string) => ask('create', {
+    ...CREATE,
+    extensions: {
+      largeBlob: { support },
+    },
+  })
+  expect(create('preferred')).toMatchObject({ wantsLargeBlob: true })
+  expect(create('required')).toBeNull()
+  expect(create('other')).toBeNull()
+})
