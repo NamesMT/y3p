@@ -147,6 +147,30 @@ describe('readFile', () => {
     expect(importer.readFile(file('authenticator-8.0.2.txt'), null).entries).toHaveLength(2)
   })
 
+  it('reads the same ES256 key in our own export and both kinds of Bitwarden JSON', () => {
+    const own = importer.readFile(file('y3p-passkey.json'), null)
+    const plain = importer.readFile(file('bitwarden-passkey.json'), null)
+    expect(importer.readFile(file('bitwarden-passkey-password.json'), bytes('invented'))).toEqual(plain)
+    const key = own.entries[0]!.extra!.passkey
+    expect(key).toEqual({
+      credentialId: Uint8Array.of(0, 255, 254),
+      privateKey: Uint8Array.from({ length: 32 }, (_, at) => at + 1),
+      prfSecret: new Uint8Array(32).fill(7),
+      countsByTime: false,
+      rpId: bytes('forum.example'),
+      userHandle: Uint8Array.of(0, 255, 254),
+      userName: bytes('alex'),
+      displayName: bytes('Alex'),
+      createdMs: 1709251198123n,
+    })
+    expect(plain.entries[0]!.extra!.passkey).toEqual({
+      ...key,
+      credentialId: Uint8Array.fromHex('000102030405460788090a0b0c0d0e0f'),
+      prfSecret: null,
+      countsByTime: true,
+    })
+  })
+
   it('reads an export of Bitwarden', () => {
     const plain = importer.readFile(file('bitwarden.json'), null)
     expect(importer.readFile(file('bitwarden-password.json'), PASSWORD)).toEqual(plain)
@@ -155,6 +179,7 @@ describe('readFile', () => {
       bytes('folders'),
     ])
     expect(plain.entries[0]!.extra).toEqual({
+      passkey: null,
       subdomains: [
         false,
         true,

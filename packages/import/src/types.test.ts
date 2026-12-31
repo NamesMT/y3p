@@ -1,5 +1,5 @@
 import type { Edit, NewEntry } from '@y3p/core'
-import type { Algorithm, CodeItem, Earlier, Extra, Found, Importer, ImportError, ImportErrorCode, Item, Lack, loadImport, Look, MissingItem, Otp, Part, PasswordItem, PictureKind, Reason, Refused, TokenItem, toNewEntry } from './index'
+import type { Algorithm, CodeItem, Earlier, Extra, Found, Importer, ImportError, ImportErrorCode, Item, Lack, loadImport, Look, MissingItem, Otp, Part, Passkey, PasswordItem, PictureKind, Reason, Refused, TokenItem, toNewEntry } from './index'
 import { expectTypeOf, it } from 'vitest'
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -23,7 +23,19 @@ it('types are those that the clients use', () => {
     extra?: Extra
     password: Bytes
   }>()
+  expectTypeOf<Passkey>().toEqualTypeOf<{
+    credentialId: Bytes
+    privateKey: Bytes
+    prfSecret: Bytes | null
+    countsByTime: boolean
+    rpId: Bytes
+    userHandle: Bytes
+    userName: Bytes
+    displayName: Bytes
+    createdMs: bigint
+  }>()
   expectTypeOf<Extra>().toEqualTypeOf<{
+    passkey: Passkey | null
     subdomains: boolean[]
     look: Look | null
     expiresOn: number | null

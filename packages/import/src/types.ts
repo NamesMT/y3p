@@ -21,6 +21,8 @@ interface AnyItem {
 
 /** What only some files say about an entry. */
 export interface Extra {
+  /** A login can have one even without a password. */
+  passkey: Passkey | null
   /** For each of `websites`, whether its subdomains count too. */
   subdomains: boolean[]
   /** `null` if the file says nothing about it: then the client chooses. */
@@ -41,6 +43,19 @@ export interface Extra {
   lacks: Lack[]
 }
 
+/** ES256 on P-256. The private key is the 32-byte number, most significant byte first. Texts are UTF-8. */
+export interface Passkey {
+  credentialId: Bytes
+  privateKey: Bytes
+  prfSecret: Bytes | null
+  countsByTime: boolean
+  rpId: Bytes
+  userHandle: Bytes
+  userName: Bytes
+  displayName: Bytes
+  createdMs: bigint
+}
+
 /** The picture of an entry. */
 export interface Look {
   icon: Bytes | null
@@ -49,10 +64,10 @@ export interface Look {
 }
 
 /**
- * A part of an entry that no vault can hold.
+ * A part of an entry that could not be imported.
  *
  * - `fields`: fields that the user has made.
- * - `passkeys`
+ * - `passkeys`: one or more unreadable or unsupported passkeys.
  * - `websiteRules`: websites that are a regular expression, or on which nothing may be filled in.
  */
 export type Lack = 'fields' | 'passkeys' | 'websiteRules'
@@ -82,7 +97,7 @@ export interface TokenItem extends AnyItem {
   token: Bytes
 }
 
-/** An entry of our own export or of Bitwarden that has no secret in use. `missing` is its type. */
+/** An entry of our own export or of Bitwarden without its usual secret, possibly with a passkey. `missing` is its type. */
 export interface MissingItem extends AnyItem {
   missing: 'code' | 'password' | 'token'
 }
@@ -100,7 +115,7 @@ export type Item = CodeItem | PasswordItem | TokenItem | MissingItem
  * - `secret`: missing, or not readable.
  * - `unknownType`: a kind of code that is not known.
  * - `noPassword`: an entry of a list of passwords that has none.
- * - `passkey`: it has a passkey, and neither a password nor a code.
+ * - `passkey`: its only secret is an unreadable or unsupported passkey.
  * - `note`, `card`, `identity`, `sshKey`, and `document` for a bank account, a driver’s license or a passport:
  *   what other apps keep beside logins.
  * - `tooLong`: a text or the secret is over the limits of a vault.

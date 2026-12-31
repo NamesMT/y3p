@@ -4,7 +4,8 @@
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
 use y3p_import::{
-    Algorithm, Earlier, EntryKind, Extra, Found, Item, Lack, Look, Part, Reason, Refused, Secret,
+    Algorithm, Earlier, EntryKind, Extra, Found, Item, Lack, Look, Part, Passkey, Reason, Refused,
+    Secret,
 };
 use zeroize::Zeroizing;
 
@@ -87,6 +88,10 @@ fn secret(secret: &Secret) -> Vec<(&'static str, JsValue)> {
 
 fn extra(extra: &Extra) -> JsValue {
     object(&[
+        (
+            "passkey",
+            extra.passkey.as_ref().map_or(JsValue::NULL, passkey),
+        ),
         ("subdomains", array(&extra.subdomains, |is| (*is).into())),
         ("look", extra.look.as_ref().map_or(JsValue::NULL, look)),
         (
@@ -104,6 +109,25 @@ fn extra(extra: &Extra) -> JsValue {
             }),
         ),
         ("lacks", array(&extra.lacks, |lack| lack_name(*lack).into())),
+    ])
+}
+
+fn passkey(key: &Passkey) -> JsValue {
+    object(&[
+        ("credentialId", bytes(&*key.credential_id)),
+        ("privateKey", bytes(&*key.private_key)),
+        (
+            "prfSecret",
+            key.prf_secret
+                .as_ref()
+                .map_or(JsValue::NULL, |secret| bytes(&**secret)),
+        ),
+        ("countsByTime", key.counts_by_time.into()),
+        ("rpId", bytes(key.rp_id.as_str())),
+        ("userHandle", bytes(&*key.user_handle)),
+        ("userName", bytes(key.user_name.as_str())),
+        ("displayName", bytes(key.display_name.as_str())),
+        ("createdMs", key.created_ms.into()),
     ])
 }
 
