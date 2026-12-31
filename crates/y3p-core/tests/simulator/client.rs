@@ -397,7 +397,9 @@ impl World {
         if is_complete && !was_removed {
             let ids = (Some(was), merged.now);
             let before = Some(&raw_before.0);
-            let result = self.oracle.merged_locks(before, ids, view, &raw_after);
+            let dropped = self.oracle.dropped(view, before, &asked.merge_removed);
+            let files = (view, &dropped);
+            let result = self.oracle.merged_locks(before, ids, files, &raw_after);
             self.must(result);
             let list = self.vault(at).list();
             let result = self.oracle.shows_locks(&raw_after.0, &list);
@@ -699,7 +701,9 @@ impl World {
         let raw = test_snapshot(&new.vault);
         let after = self.oracle.keys.open_snapshot(&raw);
         let device = new.vault.device();
-        let result = self.oracle.merged_locks(None, (None, device), view, &raw);
+        let dropped = self.oracle.dropped(view, None, &BTreeSet::new());
+        let files = (view, &dropped);
+        let result = self.oracle.merged_locks(None, (None, device), files, &raw);
         self.must(result);
         let knows = self.oracle.starts(device, view, &after);
         let name = self.oracle.name(device);
