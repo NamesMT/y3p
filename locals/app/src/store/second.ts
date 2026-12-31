@@ -1,5 +1,6 @@
 import type { StorageType } from '@local/ui'
 import type { Bytes, Saved } from '@y3p/core'
+import type { Passkey } from '../passkey'
 
 // The second copy of a vault: two files in the private file storage of the extension, which survived every
 // damage to the database. They are written in turns, so that a write that is cut off never touches the
@@ -37,6 +38,8 @@ export interface Row extends Saved {
    * has shown that they know the new one, or has set another. Each can have its own: see `keys/access.ts`.
    */
   oldAccess?: { password?: string, kit?: string }
+  /** Its secret opens the vault, as long as the password is this one: see `keys/passkey.ts`. */
+  passkey?: Passkey & { sealed: Bytes, passwordId: string }
   /** Of a vault with new keys: what `keys/fresh.ts` still has to say about it. Only this device has that. */
   fresh?: Fresh
 }

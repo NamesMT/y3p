@@ -127,6 +127,16 @@ export class Vault extends Handle<raw.Vault> {
   }
 
   /**
+   * Encrypts the key of the vault with the 32 secret bytes that a passkey gives (the `prf` extension of
+   * WebAuthn), to save it beside the vault on this device only: `Core.openWithPasskey` is the reverse.
+   * The client deletes it when the master password changes. Hashes once if a password approves it.
+   */
+  sealForPasskey(approval: Approval, secret: Uint8Array): Bytes {
+    bytes(secret)
+    return this.#approved(approval, (vault, credential, old) => vault.sealForPasskey(credential, old, secret))
+  }
+
+  /**
    * The secret key, which the device keeps beside the vault: unlocking with the master password
    * needs it. It is calculated from the vault key, so it never changes.
    */

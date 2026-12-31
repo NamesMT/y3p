@@ -155,6 +155,15 @@ describe('memory of the core', () => {
     expect(vault.list()).toHaveLength(3)
     vault.openLocal(vault.device(), 'draft', vault.sealLocal(vault.device(), 'draft', secrets.local!))
 
+    keep('passkey', new Uint8Array(32).map((_, index) => 90 + index * 5))
+    core.openWithPasskey({
+      vaultId: vault.id(),
+      secret: secrets.passkey!,
+      sealed: vault.sealForPasskey({
+        credential: { type: 'password', password: secrets.master!, secretKey: secrets.secretKey! },
+      }, secrets.passkey!),
+    })
+
     // Everything that opens or takes a vault, also when it fails.
     const device = new Device(core, vault).save()
     const place = () => ({

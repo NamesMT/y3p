@@ -1,10 +1,12 @@
 import type { LockAfter, VaultView } from '@local/ui'
 import type { Ref } from 'vue'
+import type { Passkey } from './passkey'
 import type { UnlockResult, Vaults } from './vault/client'
-import type { Typed } from './vault/protocol'
+import type { FromPasskey, Typed } from './vault/protocol'
 import { toUtf8 } from '@y3p/core'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
-import { codeOf, wipe } from './vault/protocol'
+import { askPasskey, hasPasskeys } from './passkey'
+import { codeOf, VaultError, wipe } from './vault/protocol'
 import { unlockText } from './vault/texts'
 
 /** `null` for one that did not open it, or that the user gave up. */
@@ -31,6 +33,8 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
     /** The kit needs the password too. */
     strict: false,
     problem: computed(() => problem.value?.()),
+    /** `due`: this time, only the master password does it. */
+    passkey: 'unknown' as 'ready' | 'due' | 'unknown' | null,
     lockAfter: computed({
       get: () => picked.value ?? (number.value === null
         ? 30
@@ -41,6 +45,23 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
       },
     }),
   })
+
+  /** The question of the browser, as long as nobody has answered it */
+  let question: AbortController | null = null
+  let passkey: Passkey | null = null
+  let looks = 0
+  /** Each time that the lock screen opens: it can be another one, or none any more. */
+  async function findPasskey(number: number): Promise<void> {
+    const look = ++looks
+    state.passkey = 'unknown'
+    const found = hasPasskeys()
+      ? await vaults.passkey(number).catch(() => null)
+      : null
+    if (look !== looks)
+      return
+    passkey = found
+    state.passkey = found && (found.isDue ? 'due' : 'ready')
+  }
 
   let timer: ReturnType<typeof setTimeout> | undefined
   function countDown(ms: number): void {
@@ -111,7 +132,14 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
         picked.value = null
       reset()
     }
-    if (now === null || open || state.working)
+    if (now === null || open) {
+      looks++
+      // Another page was faster.
+      question?.abort()
+      return
+    }
+    void findPasskey(now)
+    if (state.working)
       return
     // The lock screen opens.
     const { signal } = attempt
@@ -121,28 +149,32 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
   }, { immediate: true })
 
   async function unlock(password: string | null, code?: Uint8Array): Promise<Unlocked> {
-    const kit = code !== undefined
+    const typed = code === undefined
+      ? {
+          password: toUtf8(password!),
+        }
+      : {
+          ...(password !== null && {
+            password: toUtf8(password),
+          }),
+          kit: code,
+        }
+    const how = code !== undefined
       ? password !== null
         ? 'strict'
         : 'normal'
       : null
+    return await open(how, (to, signal) => openCopy?.(to, typed, picked.value, signal, onlyNow) ?? vaults.unlock(to, typed, state.lockAfter, signal, onlyNow))
+  }
+
+  async function open(kit: 'normal' | 'strict' | 'passkey' | null, run: (to: number, signal: AbortSignal) => Promise<UnlockResult | null>): Promise<Unlocked> {
     const to = number.value!
     const signal = nextAttempt()
     problem.value = undefined
     Object.assign(state, { working: true, wrong: false })
     try {
-      const typed = code === undefined
-        ? {
-            password: toUtf8(password!),
-          }
-        : {
-            ...(password !== null && {
-              password: toUtf8(password),
-            }),
-            kit: code,
-          }
-      const result = await (openCopy?.(to, typed, picked.value, signal, onlyNow) ?? vaults.unlock(to, typed, state.lockAfter, signal, onlyNow))
-      if (signal.aborted)
+      const result = await run(to, signal)
+      if (signal.aborted || !result)
         return null
       switch (result.type) {
         case 'open':
@@ -178,7 +210,8 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
         state.working = false
         if (!state.strict)
           forgetKit()
-        if (signal.aborted)
+        // Who used a fingerprint sees that it is locked, and has nothing to type again.
+        if (signal.aborted && kit !== 'passkey')
           problem.value = () => unlockText('Locked', null)
       }
     }
@@ -195,6 +228,23 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
       onlyNow = true
     },
     withPassword: (password: string) => unlock(password),
+    /** Only in the handler of a click: browsers want that. */
+    withPasskey: () => open('passkey', async (to, signal): Promise<UnlockResult | null> => {
+      const asking = question = new AbortController()
+      const secret = await askPasskey(passkey!, AbortSignal.any([signal, asking.signal]))
+      if (question === asking)
+        question = null
+      if (secret === 'none')
+        return null
+      if (secret === 'cannot')
+        throw new VaultError('WrongCredential')
+      const given: FromPasskey = { passkey: secret }
+      if (signal.aborted || asking.signal.aborted) {
+        wipe(given)
+        return null
+      }
+      return await vaults.unlock(to, given, state.lockAfter, signal, onlyNow)
+    }),
     /** Without a code, it is the one that was scanned. */
     withKit(code: string, password: string | null) {
       if (code || !scanned) {

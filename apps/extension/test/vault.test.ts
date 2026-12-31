@@ -29,6 +29,7 @@ describe('one browser', () => {
       backup: NOTHING,
       trashDue: 0,
       newAccess: null,
+      hasPasskey: false,
       sync: null,
     }
     expect((await views(page)).at(-1)).toEqual(view)

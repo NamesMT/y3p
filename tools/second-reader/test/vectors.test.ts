@@ -19,6 +19,7 @@ import { localSecretKey, openLocalSecret, sealLocalSecret } from '../src/local-s
 import { joinSlots, mergeShared } from '../src/merge.ts'
 import { passwordBytes } from '../src/nfkc.ts'
 import { checkUnlockedVault, openCode, readCodeContents, writeCode } from '../src/pairing.ts'
+import { openWithPasskey, passkeyKey, sealForPasskey } from '../src/passkey.ts'
 import { emptyRecoverySlot, makeSlot, MAX_SLOTS_BYTES, openSlot, readSlot, readSlots, slotsFingerprint, writeSlots } from '../src/slots.ts'
 import { splitShared } from '../src/split.ts'
 import { codeOfEntry, oneTimeCode } from '../src/totp.ts'
@@ -279,6 +280,24 @@ const areas: Record<string, Run> = {
       info: hex(info),
       key: hex(key),
       local_secret: hex(secret),
+    }
+  },
+
+  'passkey': (input) => {
+    const vaultId = unhex(input.vault_id)
+    const secret = unhex(input.secret)
+    if ('sealed_key' in input) {
+      return {
+        vault_key: hex(openWithPasskey(vaultId, secret, unhex(input.sealed_key))),
+      }
+    }
+    const sealed = sealForPasskey(unhex(input.vault_key), vaultId, secret, unhex(input.nonce))
+    expect(hex(openWithPasskey(vaultId, secret, sealed))).toBe(input.vault_key)
+    const { info, key } = passkeyKey(vaultId, secret)
+    return {
+      info: hex(info),
+      key: hex(key),
+      sealed_key: hex(sealed),
     }
   },
 

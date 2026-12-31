@@ -41,6 +41,20 @@ A recovery kit is a code on paper. Without it, a backup opens only on this devic
 2. Press **Print kit**, or write the code down.
 3. Press **I saved it**, type the group that y3p asks for, and press **Confirm**.
 
+## Unlock with your fingerprint {#fingerprint}
+
+The web app and the Chrome extension can also unlock with your fingerprint, your face, the PIN of your device or a security key.
+
+1. Open **Settings**, then **Unlocking**, and turn on **Unlock with fingerprint, face or security key**.
+2. Type your master password, and press **Turn on**. Your browser asks for your fingerprint.
+
+- **Whoever can unlock your device may then open the vault.** Leave this off if others know its PIN or have a fingerprint on it.
+- y3p still asks for your master password every two weeks, so that you don’t forget it.
+- It counts for one vault on one device. A new master password turns it off.
+- If you turn it off, a passkey named “y3p” can stay in your password manager. It opens nothing any more, and you can delete it there.
+
+It needs a recent browser and system, and not every fingerprint reader or key can do it. If yours can’t, y3p says so, and nothing changes.
+
 ## Add your first entry {#first-entry}
 
 1. Press the plus button beside the search field.

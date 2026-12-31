@@ -5,13 +5,13 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } fro
 import Problem from '../lib/Problem.vue'
 import { speak } from '../lib/speak'
 import T from '../lib/T.vue'
-import { Button, Field, SecretInput } from '../parts'
+import { Button, Field, Notice, SecretInput } from '../parts'
 import AskAgain from './AskAgain.vue'
 import { vaultName } from './texts'
 import VaultSwitcher from './VaultSwitcher.vue'
 
 /** Asks for the master password of a vault. It fills its place, in the popup and in the full page. */
-const { vaults, current, unlocking = false, wrong = false, wait = 0 } = defineProps<{
+const { vaults, current, unlocking = false, wrong = false, wait = 0, passkey = null } = defineProps<{
   /** All that can be opened, in their order */
   vaults: readonly VaultView[]
   /** The number of the one to unlock */
@@ -23,9 +23,15 @@ const { vaults, current, unlocking = false, wrong = false, wait = 0 } = definePr
   wait?: number
   /** Why the last try could not check the password. Nothing before each new one. */
   problem?: string
+  /**
+   * A fingerprint or the like unlocks it here. `due`: this time, only the master password does. `unknown`: until the app
+   * has looked.
+   */
+  passkey?: 'ready' | 'due' | 'unknown' | null
 }>()
 const emit = defineEmits<{
   unlock: [password: string]
+  passkey: []
   switch: [number: number]
   /** "Use a recovery kit code" */
   recover: []
@@ -53,8 +59,16 @@ const error = computed(() => {
 })
 const waiting = computed(() => t('lock.wait', { number: wait }))
 
+/** Under a finger, the keyboard would cover what most people press then. */
+const staysAway = () => (passkey === 'ready' || passkey === 'unknown') && matchMedia('(pointer: coarse)').matches
+/** What had the focus when the field stayed without it */
+let focused: Element | null = null
 async function focus() {
   await nextTick()
+  if (staysAway()) {
+    focused = document.activeElement
+    return
+  }
   const field = document.getElementById(id) as HTMLInputElement | null
   field?.focus()
   // What is typed next replaces a wrong password.
@@ -77,6 +91,8 @@ watch(() => current, () => {
   // The menu gives the focus back to its button first.
   setTimeout(focus)
 })
+// Not while the user does something else, such as choosing another vault.
+watch(() => passkey, (_, before) => before === 'unknown' && focused && document.activeElement === focused && focus())
 watch(error, (error) => {
   if (!error)
     return
@@ -87,7 +103,12 @@ watch(error, (error) => {
 })
 
 function submit() {
-  if (!unlocking && !wait && password.value)
+  if (unlocking)
+    return
+  // Enter in the empty field
+  if (!password.value && passkey === 'ready')
+    emit('passkey')
+  else if (!wait && password.value)
     emit('unlock', password.value)
 }
 </script>
@@ -111,6 +132,17 @@ function submit() {
           {{ about }}
         </p>
       </div>
+      <template v-if="passkey === 'ready'">
+        <Button :disabled="unlocking" class="mt-1" @click="$emit('passkey')">
+          {{ t('lock.passkey') }}
+        </Button>
+        <p class="text-center text-small text-muted-foreground">
+          {{ t('lock.orPassword') }}
+        </p>
+      </template>
+      <Notice v-else-if="passkey === 'due'" :title="t('lock.passkeyDue')">
+        {{ t('lock.passkeyDueAbout') }}
+      </Notice>
       <Field :id="id" :label="t('common.masterPassword')" :error="error">
         <SecretInput v-model="password" v-model:shown="shown" />
       </Field>
@@ -118,7 +150,7 @@ function submit() {
       <Problem :title="t('lock.failed')" :text="problem" />
       <Button
         type="submit"
-        :kind="wait ? 'quiet' : 'main'"
+        :kind="wait || passkey === 'ready' ? 'quiet' : 'main'"
         :loading="unlocking"
         :aria-disabled="wait || unlocking ? true : undefined"
         class="mt-1"

@@ -4,6 +4,7 @@
 
 - **Máy tính có phần mềm độc hại.** Phần mềm đó đọc được những gì bạn gõ, sao chép và nhìn thấy, và cả kho khi kho đang mở.
 - **Có người ngồi vào máy tính của bạn khi kho đang mở.** Họ thấy được mọi thứ. y3p hỏi mật khẩu chính trước khi đổi mật khẩu, tạo bộ khôi phục mới, thêm thiết bị hoặc thay đổi việc đồng bộ. Điều đó chặn được người chỉ có ít thời gian, nhưng không chặn được người đọc khóa từ bộ nhớ trình duyệt. Hãy khóa kho hoặc khóa máy tính trước khi rời đi.
+- **Ai đó mở khóa được thiết bị của bạn,** nếu bạn [mở khóa bằng vân tay](./start.md#fingerprint). Bất kỳ ai biết mã PIN, hoặc có vân tay hay khuôn mặt được lưu trên thiết bị, cũng đều có thể mở kho.
 - **Bảng nhớ tạm.** Các chương trình khác đọc được bảng nhớ tạm. y3p không xóa được bảng nhớ tạm sau khi bạn đóng Chrome, hoặc đóng thẻ ứng dụng web nơi bạn đã sao chép. Ứng dụng web thường chỉ xóa bảng nhớ tạm khi bạn quay lại thẻ đó. Lịch sử bảng nhớ tạm của Windows cũng có thể giữ lại một bản sao.
 - **Trình duyệt xóa kho của bạn.** Trình duyệt có thể xóa mọi thứ mà [ứng dụng web](./web.md#keep-your-vault) lưu. Hãy giữ [bản sao lưu và bộ khôi phục của nó](./backup.md) tách khỏi thiết bị này.
 

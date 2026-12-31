@@ -54,7 +54,7 @@ Best on a slow laptop, and right after Windows has started.
 
 ## 6. The camera, with a real export
 
-Your real codes come into this test vault, so do check 15 at the end.
+Your real codes come into this test vault, so do check 16 at the end.
 
 1. In the full page, press **Import**, **Google Authenticator**, **Start camera**. Chrome asks for the camera. Refuse: y3p says **Chrome has no permission to use the camera**, and how to allow it.
 2. Allow it that way, and press **Try again**. The page says **Camera on**, and the light of the camera is on.
@@ -138,13 +138,23 @@ With the shipped build, two computers and one account at each. No test can open 
 6. Take back what you allowed, in the Google account. Both computers say that they need you, and **Sign in** repairs it, with everything still there.
 7. Stop syncing on one computer, then on the other with **delete the files**. In Google Drive, the files are in the trash, and the folder of the vault is empty.
 
-## 15. Update and clean up
+## 15. Fingerprint, face or security key
+
+On a Windows computer with Windows Hello, a Mac with Touch ID and an Android phone, each with an invented vault. Tests only pretend to have a reader.
+
+1. In **Settings**, **Unlocking**, turn on **Unlock with fingerprint, face or security key**. Cancel the question of the browser once: y3p says **Not turned on**. Then press **Turn on** again and answer it.
+2. Lock the vault, and press **Use fingerprint, face or key**. It opens. In the extension, do the same in the popup: it stays open while the system asks.
+3. On the phone, the keyboard does not open by itself on the lock screen.
+4. Change the master password. The lock screen asks for the new one, and the button is gone.
+5. Turn it on again, then off. The lock screen only asks for the password.
+
+## 16. Update and clean up
 
 1. Replace the files in the folder of y3p with the same ones from the zip, and press the round arrow at `chrome://extensions`. The vault is still there, and asks for the password.
 2. Turn **Developer mode** off: y3p is off. Turn it on again: y3p and the vault are back. If y3p stays off, turn it on with its own switch.
 3. At the end, delete both test profiles, the backups, the export files, and the printed kits. If your real codes were in them, empty the recycle bin too.
 
-## 16. The web app on an iPhone
+## 17. The web app on an iPhone
 
 Use invented entries, a test account at each provider and an iPhone with Safari 26 or later. Record the versions of iOS and Safari.
 

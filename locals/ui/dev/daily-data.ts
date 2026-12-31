@@ -130,6 +130,7 @@ export interface State {
   unlocking?: boolean
   /** Why unlocking failed */
   failure?: string
+  passkey?: 'ready' | 'due'
 }
 
 const github = {
@@ -304,6 +305,20 @@ export const states: Record<string, State> = {
     vaults: [
       vault(1, null),
     ],
+    entries,
+  },
+  'locked-passkey': {
+    vaults: [
+      vault(1, null),
+    ],
+    passkey: 'ready',
+    entries,
+  },
+  'locked-passkey-due': {
+    vaults: [
+      vault(1, null),
+    ],
+    passkey: 'due',
     entries,
   },
   'locked-two': {

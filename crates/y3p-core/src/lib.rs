@@ -47,5 +47,5 @@ pub use vault::{
     DifferentField, EntryRemoval, FieldName, FinishedUpload, Here, Join, KitInfo, KitKind,
     NewDevice, NewEntry, NewKit, NewVault, Notice, OldSlots, OtherCopy, Pick, ReadyUpload,
     RemovedEntries, Report, Restored, Round, RoundOutcome, Saved, SavedState, StartedUpload,
-    StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault,
+    StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed, UploadStart, Vault, open_with_passkey,
 };

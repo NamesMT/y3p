@@ -6,8 +6,15 @@ import { lockTimes } from '../lock/texts'
 import { Button, Field, Notice, Select, Switch } from '../parts'
 
 /** They belong to one vault, and only somebody who can open it can change them. */
-defineProps<{ vault: string, isOpen: boolean }>()
-defineEmits<{ unlock: [], lockAll: [] }>()
+defineProps<{
+  vault: string
+  isOpen: boolean
+  /** Whether a fingerprint or the like unlocks it here. Without it, this browser has nothing for that. */
+  passkey?: boolean
+  /** It can't be turned on. */
+  readOnly?: boolean
+}>()
+defineEmits<{ unlock: [], lockAll: [], passkey: [isOn: boolean] }>()
 /** Each change is saved at once: the app gives the settings back when it was. */
 const settings = defineModel<VaultSettings>('settings', { required: true })
 
@@ -48,6 +55,15 @@ function change(changes: Partial<VaultSettings>) {
   >
     <Select v-model="lockAfter" :options="lockTimes()" :disabled="!isOpen" />
   </Field>
+  <!-- Turning it on takes more steps, and until then it is off. -->
+  <Switch
+    v-if="passkey !== undefined"
+    :model-value="passkey"
+    :label="t('settings.passkey')"
+    :hint="isOpen ? t('settings.passkeyHint') : t('settings.passkeyLocked')"
+    :disabled="!isOpen || (readOnly && !passkey)"
+    @update:model-value="isOn => $emit('passkey', isOn)"
+  />
   <Switch
     v-if="isWebsite"
     :model-value="settings.lockWhenHidden!"

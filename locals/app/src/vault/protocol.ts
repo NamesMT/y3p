@@ -13,6 +13,9 @@ import type { Calls } from './serve'
 /** Made with `toUtf8` or by the reader of kits. Given away to the worker, which wipes it. */
 export type Typed = { password: Uint8Array } | { kit: Uint8Array, password?: Uint8Array }
 
+/** What a passkey gave: see `passkey.ts`. The worker wipes it too. */
+export interface FromPasskey { passkey: Uint8Array }
+
 /** A page asks its worker for one of `Calls`. */
 export interface Asked {
   id: number
@@ -130,6 +133,8 @@ export interface SeenOpen {
   entries: EntryView[]
   /** Also after sync was stopped. The password first: the kit can need it. */
   newAccess: 'password' | 'kit' | null
+  /** A passkey unlocks it on this device. */
+  hasPasskey: boolean
   /** New keys: what is still to do */
   fresh: Fresh | null
   /** Where else it is kept. */

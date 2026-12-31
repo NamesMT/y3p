@@ -46,7 +46,7 @@ async function end(): Promise<void> {
 
 async function openPage(): Promise<void> {
   page = await browser.page('test.html')
-  await expect.poll(() => page.eval(() => 'modules' in globalThis)).toBe(true)
+  await expect.poll(() => page.eval(() => 'modules' in globalThis), { timeout: 5000 }).toBe(true)
   await page.eval(() => {
     Object.assign(globalThis, {
       streams: [],

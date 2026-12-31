@@ -56,6 +56,7 @@ The core wipes keys, passwords and contents from its own memory: after a call wh
 - What people read has to be a string: `reveal`, `code`, `list`, recovery kits, codes for other devices, and the login of a `Storage`. Ask for it only when it is shown, and do not keep it. `core.drawKit` gives the QR code of a kit as bytes: wipe those too.
 - After a new password or kit, also one from another device, the earlier copies that you keep still open with the old one, until you write them again with `vault.rewriteCopy`.
 - Keys leave the core only as `vault.sessionKey()`, for `chrome.storage.session`, and as the secret key that the device saves beside the vault: `vault.secretKey()`, or `secretKey` when a device joins or restores. It is calculated from the vault key and is in no vault file.
+- `vault.sealForPasskey()` gives the key of the vault encrypted with the secret of a passkey, to save on this device, and `core.openWithPasskey()` opens that.
 
 ## Errors
 

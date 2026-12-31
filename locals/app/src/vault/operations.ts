@@ -14,6 +14,7 @@ import { answerFor, approved, confirmAccess, passwordShown } from '../keys/acces
 import { clearVersions, eraseEntries } from '../keys/erase'
 import { endFresh, noteOldStorage, tickFresh } from '../keys/fresh'
 import { confirmKit, newKit } from '../keys/kit'
+import { addPasskey, passkeyOf, removePasskey } from '../keys/passkey'
 import { isCloud } from '../sync/names'
 import { accountIn, placeOf } from '../sync/place'
 import { entriesOf } from './entries'
@@ -107,6 +108,8 @@ export const edits = {
   confirmKit,
   confirmAccess,
   passwordShown,
+  addPasskey,
+  removePasskey,
   tickFresh,
   noteOldStorage,
   endFresh,
@@ -156,6 +159,7 @@ export const edits = {
     changes.row = {
       passwordSet: found.passwordSet + 1,
       passwordId,
+      passkey: undefined,
     }
     return await answerFor(saving, ['password'])
   },
@@ -207,6 +211,7 @@ export function viewOf(vault: Vault, row: Row): SeenOpen {
       : row.oldAccess?.kit
         ? 'kit'
         : null,
+    hasPasskey: !!passkeyOf(row),
     fresh: row.fresh ?? null,
     sync: row.sync
       ? {

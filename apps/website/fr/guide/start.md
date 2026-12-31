@@ -41,6 +41,20 @@ Un kit de récupération est un code sur papier. Sans lui, une sauvegarde ne s�
 2. Cliquez sur **Imprimer le kit**, ou notez le code.
 3. Cliquez sur **Je l’ai enregistré**, saisissez le groupe que y3p demande, et cliquez sur **Confirmer**.
 
+## Déverrouiller avec votre empreinte {#fingerprint}
+
+L’application web et l’extension Chrome peuvent aussi se déverrouiller avec votre empreinte, votre visage, le code PIN de votre appareil ou une clé de sécurité.
+
+1. Ouvrez **Paramètres**, puis **Déverrouillage**, et activez **Déverrouiller avec empreinte, visage ou clé de sécurité**.
+2. Saisissez votre mot de passe maître, et cliquez sur **Activer**. Votre navigateur vous demande votre empreinte.
+
+- **Toute personne pouvant déverrouiller votre appareil peut alors ouvrir le coffre.** Laissez cette option désactivée si d’autres personnes connaissent son code PIN ou y ont enregistré leur empreinte.
+- y3p continue de vous demander votre mot de passe maître toutes les deux semaines pour que vous ne l’oubliiez pas.
+- Cela vaut pour un seul coffre sur un seul appareil. Un nouveau mot de passe maître désactive cette option.
+- Si vous la désactivez, une clé d’accès nommée « y3p » peut rester dans votre gestionnaire de mots de passe. Elle n’ouvre plus rien, et vous pouvez l’y supprimer.
+
+Il faut un navigateur et un système récents, et tous les lecteurs d’empreinte ou toutes les clés ne le permettent pas. Si les vôtres ne le peuvent pas, y3p vous le dit, et rien ne change.
+
 ## Ajouter votre première entrée {#first-entry}
 
 1. Cliquez sur le bouton plus à côté du champ de recherche.

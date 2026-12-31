@@ -33,9 +33,9 @@ use y3p_core::{
     Algorithm, Answers, ClockReport, Credential, DeviceId, EntryId, Env, Error, Field, Kit,
     LocalPurpose, NewHeader, Notes, OtpSettings, Pairing, Report, Saved, SavedState, Seen, Shared,
     Slots, Stamp, Storage, StoredFile, Vault, VaultId, content_digest, decode_body, encode_body,
-    fingerprint, open_file, open_local, random_symbols, read_header, read_kit, read_pairing,
-    read_storage_update, seal_file, seal_local, totp, unwrap_password, unwrap_recovery, write_kit,
-    write_pairing, write_storage_update,
+    fingerprint, open_file, open_local, open_with_passkey, random_symbols, read_header, read_kit,
+    read_pairing, read_storage_update, seal_file, seal_local, totp, unwrap_password,
+    unwrap_recovery, write_kit, write_pairing, write_storage_update,
 };
 
 use crate::notation::{bytes, unhex, value};
@@ -71,6 +71,7 @@ areas! {
     pairing: "pairing",
     storage_update: "storage-update",
     local_secret: "local-secret",
+    passkey: "passkey",
     body: "body",
     fields: "fields",
     merge: "merge",
@@ -968,6 +969,25 @@ mod check {
         );
         let info = case.expect_bytes("info");
         case.same("key", &derive(&[key.as_bytes()], &[], &[&info])[..]);
+    }
+
+    /// The unit test of the core writes the example: that needs an open vault.
+    pub fn passkey(case: &mut Case) {
+        let secret: [u8; 32] = case.input_bytes("secret").try_into().unwrap();
+        if case.has("sealed_key") {
+            let sealed = case.input_bytes("sealed_key");
+            let opened = open_with_passkey(case.vault(), &secret, &sealed);
+            assert!(case.result(opened).is_none());
+            return;
+        }
+        let nonce = case.input_bytes("nonce");
+        let key = case.vault_key().unwrap();
+        let sealed = case.expect_bytes("sealed_key");
+        assert_eq!(sealed[..24], nonce);
+        let opened = open_with_passkey(case.vault(), &secret, &sealed).unwrap();
+        assert_eq!(opened.as_bytes(), key.as_bytes());
+        let info = case.expect_bytes("info");
+        case.same("key", &derive(&[&secret], &[], &[&info])[..]);
     }
 
     pub fn body(case: &mut Case) {

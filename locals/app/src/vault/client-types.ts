@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import type { Comparison } from '../backup/copies'
 import type { Settled } from '../backup/restore'
 import type { CopiedEntries, CopyOptions } from '../keys/copy'
+import type { Passkey } from '../passkey'
 import type { Problem, Verdict } from '../store/compare'
 import type { Choice, Loss } from '../store/save'
 import type { Fresh } from '../store/second'
@@ -13,7 +14,7 @@ import type { NewLogin, UpdatePreview } from '../sync/move'
 import type { Note } from '../sync/notes'
 import type { SyncStatus } from '../sync/timing'
 import type { Operations } from './operations'
-import type { SyncView, Typed, VaultErrorCode } from './protocol'
+import type { FromPasskey, SyncView, Typed, VaultErrorCode } from './protocol'
 import type { Calls } from './serve'
 
 // What `openVaults` of `client.ts` gives to a page.
@@ -143,9 +144,13 @@ export interface Vaults {
    * key could not be kept, this throws `OnlyHere`, and the vault is open. Abort works until the session write
    * starts, or for a normal kit until `resetPassword` saves the password.
    */
-  unlock: (number: number, credential: Typed, lockAfter: LockAfter, signal?: AbortSignal, onlyNow?: boolean) => Promise<UnlockResult>
+  unlock: (number: number, credential: Typed | FromPasskey, lockAfter: LockAfter, signal?: AbortSignal, onlyNow?: boolean) => Promise<UnlockResult>
   /** `typed`: the old password. Without it, only after a normal kit, which stays page-local until the password is saved. */
   resetPassword: (number: number, password: Uint8Array, typed?: Typed) => Promise<{ deleted: number | null, onlyHere: boolean }>
+  /** The passkey that unlocks a vault, also a locked one. `isDue`: this time, the user has to type the master password. */
+  passkey: (number: number) => Promise<Passkey & { isDue: boolean } | null>
+  /** For `makePasskey` */
+  passkeyUser: (number: number) => Promise<string>
   /** For the lock screen when it opens: how long the next try has to wait, in milliseconds. */
   waitFor: (number: number) => Promise<number>
   /** Asks again for the password of an open vault. Wrong ones count as they do on the lock screen. */

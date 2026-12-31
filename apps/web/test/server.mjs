@@ -85,7 +85,7 @@ export async function startSite() {
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return Object.assign(site, {
-    origin: `http://127.0.0.1:${server.address().port}`,
+    origin: `http://localhost:${server.address().port}`,
     close: () => server.close(),
   })
 }

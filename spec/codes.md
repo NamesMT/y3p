@@ -282,3 +282,30 @@ At 29,999 ms there is 1 second left, and at 30,000 ms there are 30.
 6. Not 1 to 128 bytes: `InvalidValue`.
 
 **Example.** `jbsw y3dp-ehpk 3pxp` and `JBSWY3DPEHPK3PXP====` are both `48656c6c6f21deadbeef`. `JBSW1` and `A` give `TypingMistake`.
+
+## 7. Unlocking with a passkey
+
+A passkey of the device, such as a fingerprint reader, a phone or a security key, can give 32 secret bytes: the `prf` extension of WebAuthn. They are always the same for the same passkey and input, and only after the user has shown who they are. A client can keep the vault key encrypted with them, beside the vault and never inside it:
+
+```text
+info        = P"passkey" || vault id
+key         = HKDF(ikm: secret bytes, salt: empty, info: info)
+sealed key  = nonce (24, random) || seal(key, nonce, aad: info, vault key)
+```
+
+- Reading: not 72 bytes: `Damaged`. A failure to open: `WrongCredential`.
+- The core seals only for whoever has just given the master password or the kit, like the changes of merging.md, section 7. An open vault is not enough.
+- The client uses a new passkey and a new random input of 32 bytes for each vault on each device. It keeps the input and the id of the passkey beside the sealed key. It takes the bytes only if the answer says that the user was verified, not only present.
+- The sealed key stays on its device. It is in no backup, export or storage. The passkey can be copied to other devices by whoever keeps it, such as Google or Apple: alone it opens nothing.
+- When the master password changes, on this device or another, the client deletes the sealed key, and never uses it again. When the user turns this off, no copy of it stays on the device.
+- The sealed key takes the place of no other way to open the vault. The client asks for the master password again after 14 days at most, or the user forgets it.
+
+**Example.** Vault key and vault id from format.md, section 12, secret bytes `606162…7f`, nonce `010203…18`:
+
+```text
+info        7933702f312f706173736b6579000102030405060708090a0b0c0d0e0f
+key         d78ff56236f06504d01e90096899a804f5917223d4dedae9ef9050d0bf8fa6fb
+sealed key  0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852
+            d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493
+            fe0b398dc0f40381
+```

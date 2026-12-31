@@ -74,7 +74,7 @@ function whenOpen(run: () => void): void {
       @remove="number => keys.startRemoving(number)"
       @show-removed="keys.showRemoved"
     />
-    <Unlocking v-else-if="section === 'unlocking'" :key="vault.number" :vaults="vaults" :vault="vault" @unlock="$emit('unlock')" @lock-all="lockAll" />
+    <Unlocking v-else-if="section === 'unlocking'" :key="vault.number" :vaults="vaults" :vault="vault" @unlock="$emit('unlock')" @lock-all="lockAll" @add-passkey="keys.startPasskey(vault.number)" />
     <SyncSettings
       v-else-if="section === 'sync'"
       :vault="vaultName(vault)"

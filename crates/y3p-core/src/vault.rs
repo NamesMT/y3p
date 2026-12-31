@@ -19,6 +19,7 @@ mod found;
 mod import;
 mod large;
 mod open;
+mod passkey;
 mod rounds;
 #[cfg(test)]
 mod stories;
@@ -36,6 +37,7 @@ pub use edits::{KitInfo, KitKind, NewKit};
 pub use import::{Already, NewEntry};
 pub use large::{Answer, Answers, EntryRemoval, RemovedEntries};
 pub use open::{Approval, Credential, StoredFile};
+pub use passkey::open_with_passkey;
 use rounds::vault_length;
 pub use rounds::{Report, Round, RoundOutcome, ToSave};
 pub use uploads::{

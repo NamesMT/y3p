@@ -9,7 +9,7 @@ This folder is the authority on the format. If software and this text disagree, 
 | File | What it defines |
 |---|---|
 | [format.md](format.md) | Vault files: every byte, key derivation, encryption, contents, limits, checks and errors |
-| [codes.md](codes.md) | Master password text, recovery kit, pairing and storage update codes, local secrets, one-time codes |
+| [codes.md](codes.md) | Master password text, recovery kit, pairing and storage update codes, local secrets, one-time codes, unlocking with a passkey |
 | [merging.md](merging.md) | Time stamps, edits, merging, trash, erasing, copied devices, uploads, bringing values back from another copy, what a backup lacks, copying entries to another vault |
 | [sync.md](sync.md) | Names in storage, the requests of our server, S3-compatible storage, what a client keeps to |
 | [export.md](export.md) | The unencrypted export, for other programs. No vault depends on it |
@@ -36,7 +36,7 @@ These names are part of the specification. No error may contain a secret, a name
 | `Damaged` | Bytes are cut short, changed or malformed, or authentication failed |
 | `UnknownFormat` | Not a y3p file or code, or another format version |
 | `NeedsNewerVersion` | Made by a newer y3p, using something this version must not ignore |
-| `WrongCredential` | Wrong master password, secret key, recovery code or pairing password. Or a storage update code for another vault |
+| `WrongCredential` | Wrong master password, secret key, recovery code, pairing password or passkey. Or a storage update code for another vault |
 | `WrongPlace` | Genuine-looking, but for another vault or device than expected |
 | `InvalidContents` | Decrypted correctly, but the contents break a rule |
 | `PasswordTooShort` | Master password under 4 code points |
@@ -85,7 +85,7 @@ If a vector and this text disagree, report it. Do not adapt to the vector silent
 
 1. Trust anything in a file before its body has been authenticated, except as the reading steps in format.md allow. This includes the password-hashing setting.
 2. Run Argon2id for a file or code of y3p with any setting other than the two in format.md. Files of other apps, which a client may import, need the setting of that app. The client must know it, and never take it from the file.
-3. Put a secret, name, website, note or code in a log, error, address, notification, context menu or unencrypted storage. There are two exceptions: the secret key, which each device must keep, and the name of a vault, on a device where the user asks to see it while the vault is locked. Never save the master password, the recovery code or the unwrapped vault key. The vault key can be saved encrypted with a key that the hardware of the device keeps, never gives out, and uses only after the user has shown who they are, for example with a fingerprint. That key must not be synced to other devices, and a new fingerprint or face must make it useless.
+3. Put a secret, name, website, note or code in a log, error, address, notification, context menu or unencrypted storage. There are two exceptions: the secret key, which each device must keep, and the name of a vault, on a device where the user asks to see it while the vault is locked. Never save the master password, the recovery code or the unwrapped vault key. The vault key can be saved encrypted with a secret that is not on the device in a readable form, and that comes only after the user has shown who they are, for example with a fingerprint (codes.md, section 7). The user turns this on with the master password or the kit. The client says that whoever can unlock the passkey can then open the vault.
 4. Reuse a salt or nonce. Everything that is newly encrypted gets new random ones.
 5. Write, merge or upload a vault that it opened read-only.
 6. Drop contents it does not understand. Unknown slots, fields, entry types and collections are kept, merged and written again.

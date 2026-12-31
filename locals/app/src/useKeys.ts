@@ -3,6 +3,7 @@ import type { KitKind } from '@y3p/core'
 import type { ShallowRef } from 'vue'
 import type { Comparison } from './backup/copies'
 import type { CopiedEntries } from './keys/copy'
+import type { Passkey } from './passkey'
 import type { Backup, ReadOnlyPreview } from './useBackup'
 import type { Vaults } from './vault/client'
 import type { VaultErrorCode } from './vault/protocol'
@@ -14,8 +15,10 @@ import { attempts } from './attempts'
 import { asked } from './keys/ask'
 import { confirmText, copiedText, kitText, newVaultText, passwordText } from './keys/texts'
 import { deviceName } from './page/device'
+import { askPasskey, dropPasskey, makePasskey } from './passkey'
 import { onComputerLock } from './session/locking'
 import { toastNamed } from './toast'
+import { codeOf, VaultError, wipe } from './vault/protocol'
 import { vaultText } from './vaults/texts'
 
 /** A vault that must stay open for its page. Its name as it was then: after a lock, no text may say it. */
@@ -51,11 +54,13 @@ interface CopyStep extends OfVault {
 export type KeysStep
   = | { type: 'create', kind: 'first' | 'passwords' | 'other', device: string }
   /** For the master password, before `next` */
-    | OfVault & { type: 'ask', next: 'kit' | 'password' }
+    | OfVault & { type: 'ask', next: 'kit' | 'password' | 'passkey' }
     | KitStep
   /** `result` is there at the end. */
     | OfVault & { type: 'changeKit', kit: KitView, result: { deleted: number } | null, isSaved: boolean }
     | OfVault & { type: 'password', kit: KitView | null, result: { deleted: number | null } | null }
+  /** The next click makes a passkey. */
+    | OfVault & { type: 'passkey', user: string, /** One that has to be asked once more */ made?: Passkey, isSaving?: boolean }
     | CopyStep
   /** What is left to do for a vault with new keys. `list`: which secrets were changed on their websites. */
     | OfVault & { type: 'fresh', shows: 'guide' | 'list' }
@@ -72,6 +77,7 @@ const NEEDS_PASSWORD = new Set<KeysStep['type'] | undefined>([
   'skipKit',
   'changeKit',
   'password',
+  'passkey',
 ])
 
 const NOTHING = { entries: [], others: 0 }
@@ -128,6 +134,8 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
   const why = shallowRef<() => string>()
   const problem = computed(() => why.value?.())
   const { attempt, giveUp } = attempts(working, () => why.value = undefined)
+  /** Ends the question of the browser about a passkey. */
+  let asking = new AbortController()
   const owner = asked(vaults)
 
   const viewOf = (number: number) => vaults.views.value.find(view => view.number === number)
@@ -154,7 +162,11 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
       before.drawing.dark.fill(0)
   }
   function leave(): void {
+    asking.abort()
     giveUp()
+    const now = step.value
+    if (now?.type === 'passkey' && now.made && !now.isSaving)
+      dropPasskey(now.made.id)
     set(null)
   }
 
@@ -311,7 +323,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
   }
 
   /** Another page changed the password after it was typed here. */
-  function asksAgain(code: VaultErrorCode, next: 'kit' | 'password'): boolean {
+  function asksAgain(code: VaultErrorCode, next: 'kit' | 'password' | 'passkey'): boolean {
     if (code !== 'WrongCredential')
       return false
     const { number, name } = step.value as OfVault
@@ -323,7 +335,13 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
 
   async function checkOwner(password: string): Promise<void> {
     const { number, name, next } = step.value as Extract<KeysStep, { type: 'ask' }>
-    await attempt(() => owner.check(number, password), {
+    let user = ''
+    await attempt(async () => {
+      // Before the click that needs it: nothing may be waited for then.
+      if (next === 'passkey')
+        user = await vaults.passkeyUser(number)
+      return await owner.check(number, password)
+    }, {
       done(refused) {
         if (refused) {
           why.value = refused
@@ -332,6 +350,9 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
         owner.hold(number, password)
         if (next === 'kit') {
           chooseKit(number, false)
+        }
+        else if (next === 'passkey') {
+          set({ type: 'passkey', number, name, user })
         }
         else {
           set({
@@ -360,6 +381,91 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
       },
       late: () => toastNamed(vaults, now.number, name => t('keys.passwordChangedOf', { vault: name })),
       lost: code => toast(passwordText(code)),
+    })
+  }
+
+  // Unlocking with a fingerprint or the like
+
+  function startPasskey(number: number): void {
+    leave()
+    // An old password that still works is not enough.
+    if (viewOf(number)?.newAccess === 'password') {
+      toast(vaultText('ConfirmAccess'))
+      return
+    }
+    set({
+      type: 'ask',
+      number,
+      name: nameOf(number),
+      next: 'passkey',
+    })
+  }
+
+  /** The browser may show its question only in a click. */
+  async function turnOnPasskey(): Promise<void> {
+    const now = step.value as Extract<KeysStep, { type: 'passkey' }>
+    const { number, user, made } = now
+    asking.abort()
+    const { signal } = asking = new AbortController()
+    await attempt(async () => {
+      const answer = made
+        ? await askPasskey(made, signal)
+        : await makePasskey(user, `y3p – ${vaultName({ number, name: null })}`, signal)
+      if (typeof answer === 'string') {
+        // The next one can be another.
+        if (made && answer === 'cannot') {
+          dropPasskey(made.id)
+          step.value = { ...now, made: undefined }
+        }
+        return answer
+      }
+      const { secret, ...passkey } = answer instanceof Uint8Array
+        ? { ...made!, secret: answer }
+        : answer
+      if (signal.aborted) {
+        wipe(secret)
+        dropPasskey(passkey.id)
+        throw new VaultError('Locked')
+      }
+      if (!secret) {
+        step.value = { ...now, made: passkey }
+        return 'none'
+      }
+      // From here on, it is too late to cancel.
+      step.value = { ...now, isSaving: true }
+      try {
+        await vaults.run(number, 'addPasskey', owner.typed(number), passkey, secret)
+      }
+      catch (error) {
+        // After any other error, it may be saved.
+        if (['WrongCredential', 'Locked', 'DiskFull'].includes(codeOf(error)))
+          dropPasskey(passkey.id)
+        throw error
+      }
+      return null
+    }, {
+      done(refused) {
+        if (refused) {
+          why.value = () => refused === 'none'
+            ? t('keys.passkeyNone')
+            : t('keys.passkeyCannot')
+          return
+        }
+        set(null)
+        toast(t('keys.passkeyOn'))
+      },
+      failed(code) {
+        // Then the switch says whether it is on.
+        if (code === 'NotKnown') {
+          set(null)
+          toast(vaultText(code))
+        }
+        else if (!asksAgain(code, 'passkey')) {
+          step.value = { ...now, made: undefined }
+          why.value = () => vaultText(code)
+        }
+      },
+      late: refused => refused === null && toast(t('keys.passkeyOn')),
     })
   }
 
@@ -891,6 +997,8 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
 
     startPassword,
     changePassword,
+    startPasskey,
+    turnOnPasskey,
     oldCopyLeft,
     changeOldCopy,
     exportNow(): void {

@@ -275,6 +275,8 @@ export async function recover(core: Core, store: Store, taken: Row, other: Row |
       secretKey: restored.secretKey,
       exported: taken.exported && { ...taken.exported, mark: null },
       sync: taken.sync && forNewDevice(vault, taken.sync, taken.deviceId),
+      // The user may have turned it off since.
+      passkey: undefined,
     },
     drafts: {
       change: draft => reseal(vault, draft),

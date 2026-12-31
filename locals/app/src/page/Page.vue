@@ -69,7 +69,7 @@ const keysStep = shallowRef<KeysStep | null>(null)
 const syncStep = shallowRef<SyncStep | null>(null)
 const backup = useBackup(vaults, current, problems, computed(() => tries.value > 0 || needsPassword.value !== null || keysStep.value !== null || syncStep.value !== null), use)
 const { step: backupStep, waiting, taking, isHome } = backup
-const { state: unlocking, withPassword, withKit, withScanned, offerEveryTime, giveUp, hasPicked } = useUnlock(vaults, current, problems.isOnlyHere, backup.openCopy)
+const { state: unlocking, withPassword, withPasskey, withKit, withScanned, offerEveryTime, giveUp, hasPicked } = useUnlock(vaults, current, problems.isOnlyHere, backup.openCopy)
 /** The user types a kit code. */
 const isRecovering = ref(false)
 /** From the kit, instead */
@@ -694,7 +694,9 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         :wrong="unlocking.wrong"
         :wait="unlocking.wait"
         :problem="unlocking.problem"
+        :passkey="taking ? null : unlocking.passkey"
         @unlock="password => unlock(withPassword(password))"
+        @passkey="unlock(withPasskey())"
         @switch="goToVault"
         @recover="giveUp(), isRecovering = true"
       />

@@ -39,6 +39,15 @@ export const backups = {
     }
   },
 
+  /** Of each saved state: whether a passkey opens it */
+  async passkeys(): Promise<boolean[]> {
+    const rows = [
+      await current(),
+      ...(await readFiles(1)).map(({ row }) => row),
+    ]
+    return rows.map(row => !!row?.passkey)
+  },
+
   async remember() {
     old = await current()
     return old.deviceId.toHex()

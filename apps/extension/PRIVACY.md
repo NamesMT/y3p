@@ -7,7 +7,8 @@ y3p is a vault for passwords and two-factor codes. **We get none of your data.**
 ## What y3p stores on your computer
 
 - **Your vault:** passwords, setup keys of two-factor codes, tokens, account names, websites, notes, and the names of your vault and devices. It is always encrypted, with a key that your master password or recovery kit opens. We have neither, so nobody can get your vault back without them.
-- **What is not encrypted:** your settings, a secret key of each vault, which opens nothing without your master password, technical details such as random ids, counts and the times of the last save, export and sync, the address of your storage, and the name of a vault if you choose to show it while it is locked.
+- **What is not encrypted:** your settings, a secret key of each vault, which opens nothing without your master password, technical details such as random ids, counts and the times of the last save, export and sync and of when you last typed your master password, the address of your storage, and the name of a vault if you choose to show it while it is locked.
+- **If you unlock with a fingerprint, face or security key:** your browser makes a passkey for it. y3p keeps the key of the vault, encrypted with a secret that only this passkey gives. y3p never sees your fingerprint or face. Whoever keeps the passkey, such as Google, Apple or Microsoft, may copy it to your account there, under the name “y3p” and the number of the vault. It opens nothing without what is on this device.
 - **While a vault is open,** its key is in the memory of the browser, until the vault locks.
 
 ## What leaves your computer

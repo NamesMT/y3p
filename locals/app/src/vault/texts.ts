@@ -76,9 +76,11 @@ export function moveText(code: VaultErrorCode): string {
 }
 
 /** Why a vault did not open, with a kit of this kind or with the password. */
-export function unlockText(code: VaultErrorCode, kit: 'normal' | 'strict' | null): string {
+export function unlockText(code: VaultErrorCode, kit: 'normal' | 'strict' | 'passkey' | null): string {
   switch (code) {
     case 'WrongCredential':
+      if (kit === 'passkey')
+        return t('errors.wrongPasskey')
       return kit === 'strict'
         ? t('errors.wrongKitAndPassword')
         : t('errors.wrongKit')
@@ -87,7 +89,9 @@ export function unlockText(code: VaultErrorCode, kit: 'normal' | 'strict' | null
     case 'NeedsNewerVersion':
       return kit === 'normal'
         ? t('errors.newerVersion')
-        : t(kit ? 'errors.newerPasswordStrict' : 'errors.newerPassword')
+        : t(kit === 'strict'
+            ? 'errors.newerPasswordStrict'
+            : 'errors.newerPassword')
     case 'Locked':
       return t('errors.lockedMeanwhile')
     default:

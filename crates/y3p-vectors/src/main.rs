@@ -57,7 +57,7 @@ use crate::cases::Cases;
 /// The name of an area, and what makes its cases.
 type Area = (&'static str, fn() -> Cases);
 
-const AREAS: [Area; 26] = [
+const AREAS: [Area; 27] = [
     ("cbor", cbor::cbor),
     ("nfkc", codes::nfkc),
     ("kit", codes::kit),
@@ -69,6 +69,7 @@ const AREAS: [Area; 26] = [
     ("pairing", carry::pairing),
     ("storage-update", carry::storage_update),
     ("local-secret", carry::local_secret),
+    ("passkey", carry::passkey),
     ("body", body::body),
     ("fields", joining::fields),
     ("merge", joining::merge),

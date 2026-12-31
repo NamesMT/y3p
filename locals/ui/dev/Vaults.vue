@@ -2,6 +2,7 @@
 import type { CompareProblem, CopyKind, DeviceSettings, KeysChanged, LookChoice, PlainFormat, SecretPlace, Shown, VaultSettings } from '../src/index'
 import { computed, ref, watchEffect } from 'vue'
 import {
+  AddPasskey,
   applyTheme,
   AskPassword,
   BackupState,
@@ -343,6 +344,7 @@ function openTheme() {
       @new-vault="screen = 'CopyToNewVault'"
       @cancel="screen = 'Settings'"
     />
+    <AddPasskey v-else-if="screen === 'AddPasskey'" :vault="vault" :working="working" :problem="problem" @add="work(() => screen = 'Settings')" @cancel="screen = 'Settings'" />
     <ChangePassword
       v-else-if="screen === 'ChangePassword'"
       :vault="vault"
@@ -463,7 +465,7 @@ function openTheme() {
           @remove="screen = 'RemoveVault'"
           @show-removed="screen = 'RemovedVaults'"
         />
-        <UnlockingSettings v-else-if="section === 'unlocking'" v-model:settings="settings" :vault="vault" :is-open="isOpen" @unlock="did('unlock')" @lock-all="did('lock all')" />
+        <UnlockingSettings v-else-if="section === 'unlocking'" v-model:settings="settings" :vault="vault" :is-open="isOpen" :passkey="false" @unlock="did('unlock')" @passkey="screen = 'AddPasskey'" @lock-all="did('lock all')" />
         <BackupState
           v-else-if="section === 'backup'"
           :vault="vault"

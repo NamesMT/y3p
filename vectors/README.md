@@ -160,6 +160,10 @@ Section 4 of codes.md. The step in a name is that of the table under "Reading". 
 
 Section 5 of codes.md. `input` has `vault_key`, `vault_id`, `device_id`, `purpose` (as text), `nonce` and `plain`. `expect` has `info`, `key` and `local_secret`. For reading, `input.local_secret` takes the place of the last two inputs.
 
+### `passkey.json`
+
+Section 7 of codes.md. `input` has `vault_id`, `secret` (what the passkey gives), `vault_key` and `nonce`. `expect` has `info`, `key` and `sealed_key`. For reading, `input.sealed_key` takes the place of the last two inputs.
+
 ### `body.json`
 
 Sections 8 and 9 of format.md. The step in a name is that of the table under "Checks".

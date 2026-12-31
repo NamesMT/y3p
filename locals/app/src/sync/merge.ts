@@ -151,6 +151,9 @@ export function mergeFiles(saving: Saving, id: string, files: ReadFile[], listed
       change: draft => reseal(vault, draft),
     }
   }
+  // Its sealed key may not stay in the older second copy either.
+  if ('passkey' in row && found.passkey)
+    changes.bothCopies = true
   if (Object.keys(row).length)
     changes.row = row
   switch (outcome.type) {
@@ -271,6 +274,7 @@ function afterRound(found: Row, sync: SyncState, files: ReadFile[], listed: stri
   if (password) {
     row.passwordSet = found.passwordSet + 1
     row.passwordId = crypto.randomUUID()
+    row.passkey = undefined
   }
   return row
 }

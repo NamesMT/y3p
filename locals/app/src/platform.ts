@@ -54,6 +54,8 @@ export interface Platform {
      */
     visit: (address: string, interactive: boolean) => Promise<string | null>
   }
+  /** Whether passkeys can unlock a vault. Firefox has none for an extension, and closes its popup. */
+  canUsePasskeys: boolean
   /** The clipboard is emptied at this time, and then `clipboardCleared` is set: see `ClipboardPlan`. `null`: not at all. */
   clearClipboardAt: (time: number | null) => Promise<void>
   /** Shows `licenses.txt` of the build. */

@@ -34,7 +34,7 @@ const FIELDS: &[&str] = &[
     // Results, after the steps on the way.
     "counter", "mac", "offset", "number", "hashed", "checksum", "info", "header", "hash",
     "root", "wrap", "check", "aad", "wrapped_key", "key", "body_key", "code", "seconds_left",
-    "kit_id", "slot", "local_secret", "file", "fingerprint", "content_digest", "password_bytes",
+    "kit_id", "slot", "local_secret", "sealed_key", "file", "fingerprint", "content_digest", "password_bytes",
     "order", "covers", "joined", "current", "replaced", "conflict", "merged", "merged_slots",
     "outcome", "asked", "reports", "save", "repeats", "notes", "kit", "found", "upload",
     "next", "notice", "same", "same_name", "repeated", "differences", "here", "can_take",

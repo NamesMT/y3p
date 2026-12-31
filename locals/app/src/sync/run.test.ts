@@ -7,6 +7,7 @@ import { fail, FakeS3 } from '@local/sync-lab/fake-s3'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { copyThere } from '../backup/status'
+import { addPasskey, keyFrom } from '../keys/passkey'
 import { ownerOf } from '../store/testing'
 import { CLOCK } from '../vault/unlock'
 import { syncCalls } from './calls'
@@ -590,6 +591,31 @@ it('keeps the earlier copy that opens with the old password', async () => {
   await a.sync()
   await b.sync()
   expect(b.row.oldAccess!.password).toBe(copy)
+})
+
+it('ends a passkey with a new password from another device, and takes no old password for the next one', async () => {
+  const a = await first()
+  await a.sync()
+  const b = await joined(a)
+  await b.sync()
+  await a.sync()
+  const secret = new Uint8Array(32).fill(5)
+  const add = (password: string) => b.save(saving => addPasskey(saving, {
+    password: toUtf8(password),
+  }, { id: 'aa', salt: 'bb' }, secret))
+  await add('invented words')
+  expect(keyFrom(core, b.row, secret)).toEqual(b.key)
+
+  await a.edit(vault => vault.changePassword(ownerOf(vault), toUtf8('other words'), 'lowMemory'))
+  await a.sync()
+  await b.sync()
+  expect(b.row.passkey).toBeUndefined()
+  expect(() => keyFrom(core, b.row, secret)).toThrow('WrongCredential')
+  // It still unlocks the vault here.
+  expect(b.row.oldAccess?.password).toBeDefined()
+  await expect(add('invented words')).rejects.toThrow('WrongCredential')
+  await add('other words')
+  expect(keyFrom(core, b.row, secret)).toEqual(b.key)
 })
 
 it('names a file that it cannot read, and goes on without it', async () => {

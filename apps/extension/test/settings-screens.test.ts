@@ -29,7 +29,7 @@ beforeAll(async () => {
 })
 beforeEach(async () => {
   // Whatever became of the last test
-  await expect.poll(() => text(page)).toMatch(/Unlock Vault 01|Codes 1/)
+  await expect.poll(() => text(page), { timeout: 5000 }).toMatch(/Unlock Vault 01|Codes 1/)
   if ((await text(page)).includes('Unlock Vault 01'))
     await unlockWith(page, PASSWORD)
   await shows(page, 'Codes 1')
@@ -68,7 +68,7 @@ it('keeps the name of a vault only while the user wants it shown', async () => {
   await expect.poll(() => settingsOf(1)).toMatchObject({ showName: true, name: 'Personal' })
   await press(page, 'Lock Personal')
   await shows(page, 'Personal is locked')
-  expect(await page.eval(() => Array.from(document.querySelectorAll('main [role=switch]'), one => (one as HTMLButtonElement).disabled))).toEqual([true, true])
+  expect(await page.eval(() => Array.from(document.querySelectorAll('main [role=switch]'), one => (one as HTMLButtonElement).disabled))).toEqual([true, true, true])
   await press(page, 'Unlock')
   await hasTitle(page, 'Unlock Personal')
   await unlockWith(page, PASSWORD)

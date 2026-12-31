@@ -46,6 +46,11 @@ pub fn fixed<const N: usize>(array: &Uint8Array) -> Result<[u8; N]> {
     Ok(fixed)
 }
 
+/// Looks at a secret where it is: `fixed` would leave a copy on the stack.
+pub fn passkey_secret(bytes: &[u8]) -> Result<&[u8; 32]> {
+    Ok(bytes.try_into().map_err(|_| Error::InvalidValue)?)
+}
+
 /// Copies a file. Of one that is over the limit, the core only looks at the first bytes,
 /// or refuses it. So the rest is left out: the memory of an instance never shrinks.
 fn file(array: &Uint8Array, limit: usize) -> Result<Vec<u8>> {

@@ -52,6 +52,8 @@ export const platform: Platform = {
     },
   },
 
+  canUsePasskeys: !import.meta.env.FIREFOX,
+
   // `background/clipboard.ts` does it: this page can be closed by then.
   async clearClipboardAt(time) {
     if (time === null)

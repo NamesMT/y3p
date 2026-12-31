@@ -41,6 +41,20 @@ Ein Wiederherstellungs-Kit ist ein Code auf Papier. Ohne es öffnet sich ein Bac
 2. Klicke auf **Kit drucken** oder schreib den Code auf.
 3. Klicke auf **Ich habe es gesichert**, gib die Gruppe ein, nach der y3p fragt, und klicke auf **Bestätigen**.
 
+## Mit dem Fingerabdruck entsperren {#fingerprint}
+
+Die Web-App und die Chrome-Erweiterung lassen sich auch mit deinem Fingerabdruck, deinem Gesicht, der PIN deines Geräts oder einem Sicherheitsschlüssel entsperren.
+
+1. Öffne **Einstellungen**, dann **Entsperren**, und schalte **Mit Fingerabdruck, Gesicht oder Sicherheitsschlüssel entsperren** ein.
+2. Gib dein Master-Passwort ein und klicke auf **Einschalten**. Dein Browser fragt dann nach deinem Fingerabdruck.
+
+- **Wer dein Gerät entsperren kann, kann dann auch den Tresor öffnen.** Lass das ausgeschaltet, wenn andere die PIN kennen oder ihren Fingerabdruck darauf gespeichert haben.
+- y3p fragt weiterhin alle zwei Wochen nach deinem Master-Passwort, damit du es nicht vergisst.
+- Das gilt für einen Tresor auf einem Gerät. Ein neues Master-Passwort schaltet es wieder aus.
+- Wenn du es ausschaltest, kann ein Passkey namens „y3p“ in deinem Passwortmanager bleiben. Er öffnet nichts mehr, und du kannst ihn dort löschen.
+
+Dafür brauchst du einen aktuellen Browser und ein aktuelles System, und nicht jeder Fingerabdruckleser oder Sicherheitsschlüssel unterstützt es. Wenn deiner es nicht kann, sagt y3p dir Bescheid, und nichts ändert sich.
+
 ## Deinen ersten Eintrag hinzufügen {#first-entry}
 
 1. Klicke auf die Plus-Schaltfläche neben dem Suchfeld.

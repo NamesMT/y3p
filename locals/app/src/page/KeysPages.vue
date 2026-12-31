@@ -3,7 +3,7 @@ import type { KeysChanged } from '@local/ui'
 import type { Keys } from '../useKeys'
 import type { Sync } from '../useSync'
 import { t } from '@local/locales'
-import { AskPassword, ChangeKit, ChangePassword, CheckKit, ChooseKit, CopyToNewVault, CreateVault, FreshKeys, FreshList, OpenAsSeparate, RemovedVaults, RemoveVault, ShowKit, SkipKit } from '@local/ui'
+import { AddPasskey, AskPassword, ChangeKit, ChangePassword, CheckKit, ChooseKit, CopyToNewVault, CreateVault, FreshKeys, FreshList, OpenAsSeparate, RemovedVaults, RemoveVault, ShowKit, SkipKit } from '@local/ui'
 import { computed } from 'vue'
 import { platform } from '../platform'
 
@@ -51,7 +51,7 @@ const kitChange = computed((): KeysChanged | null => step.value?.type === 'chang
   <AskPassword
     v-else-if="step?.type === 'ask'"
     :vault="vault"
-    can-copy
+    :can-copy="step.next !== 'passkey'"
     :working="working"
     :problem="problem"
     @check="keys.checkOwner"
@@ -108,6 +108,8 @@ const kitChange = computed((): KeysChanged | null => step.value?.type === 'chang
     @done="keys.leave"
     @cancel="keys.leave"
   />
+
+  <AddPasskey v-else-if="step?.type === 'passkey'" :vault="vault" :working="working" :saving="step.isSaving" :problem="problem" @add="keys.turnOnPasskey" @cancel="keys.leave" />
 
   <OpenAsSeparate
     v-else-if="step?.type === 'copy' && step.backup"

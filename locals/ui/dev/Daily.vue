@@ -196,7 +196,9 @@ function act(problem: PopupProblem, how: string) {
         :wait="wait"
         :unlocking="unlocking"
         :problem="failure"
+        :passkey="state.passkey"
         @unlock="unlock"
+        @passkey="note('passkey')"
         @switch="switchTo"
         @recover="note('recover')"
       />

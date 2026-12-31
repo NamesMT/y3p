@@ -1,0 +1,100 @@
+{
+  "format": "0001",
+  "cases": [
+    {
+      "name": "codes.md 7",
+      "input": {
+        "vault_key": "202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f",
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "nonce": "0102030405060708090a0b0c0d0e0f101112131415161718",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f"
+      },
+      "expect": {
+        "info": "7933702f312f706173736b6579000102030405060708090a0b0c0d0e0f",
+        "key": "d78ff56236f06504d01e90096899a804f5917223d4dedae9ef9050d0bf8fa6fb",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f40381"
+      }
+    },
+    {
+      "name": "empty",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": ""
+      },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "71 bytes",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f403"
+      },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "73 bytes",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f4038100"
+      },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "a key of 31 bytes",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8b02d9735d6f25e5f4486770ac47aa695a"
+      },
+      "expect": { "error": "Damaged" }
+    },
+    {
+      "name": "other nonce",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0002030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f40381"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "other encrypted byte",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185586647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f40381"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "other tag",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f40380"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "of another passkey",
+      "input": {
+        "vault_id": "000102030405060708090a0b0c0d0e0f",
+        "secret": "6162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f80",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f40381"
+      },
+      "expect": { "error": "WrongCredential" }
+    },
+    {
+      "name": "of another vault",
+      "input": {
+        "vault_id": "0102030405060708090a0b0c0d0e0f10",
+        "secret": "606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "sealed_key": "0102030405060708090a0b0c0d0e0f1011121314151617185486647463456852d8b89c0a6a2dd5ce1f4e0bd6fddaef4934cd63709d7a8bce360068b2df224493fe0b398dc0f40381"
+      },
+      "expect": { "error": "WrongCredential" }
+    }
+  ]
+}

@@ -20,6 +20,7 @@ export const platform: Platform = {
     keep: async () => {},
   },
   signIn,
+  canUsePasskeys: true,
   clearClipboardAt: clearing(session),
   openLicenses,
   openWebsite,

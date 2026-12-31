@@ -23,6 +23,8 @@ export interface VaultView {
   trashDue: number
   /** This was changed, and the user has not shown yet that they have the new one. Also without sync. */
   newAccess?: 'password' | 'kit' | null
+  /** A fingerprint or the like unlocks it on this device. Only known while it is open. */
+  hasPasskey?: boolean
   /** `null` while it is locked, and without sync */
   sync?: SyncView | null
 }

@@ -524,6 +524,7 @@ describe('sync', () => {
     const file = storage.of(vault)!
     const all = [
       approval => vault.approve(approval),
+      approval => vault.sealForPasskey(approval, new Uint8Array(32)),
       approval => vault.changePassword(approval, text('new password'), 'lowMemory'),
       approval => vault.newKit(approval, 'normal'),
       approval => vault.pairing(approval, file, SERVER),
@@ -551,6 +552,25 @@ describe('sync', () => {
         code: text(code),
       },
     })
+  })
+
+  it('opens a vault with a passkey', () => {
+    const { vault } = Device.create(core)
+    const secret = new Uint8Array(32).fill(9)
+    const sealed = vault.sealForPasskey(ownerOf(vault), secret)
+    const vaultId = vault.id()
+    expect(core.openWithPasskey({ vaultId, secret, sealed })).toEqual(vault.sessionKey())
+    expect(codeOf(() => core.openWithPasskey({
+      vaultId,
+      secret: new Uint8Array(32),
+      sealed,
+    }))).toBe('WrongCredential')
+    expect(codeOf(() => core.openWithPasskey({
+      vaultId,
+      secret,
+      sealed: sealed.slice(1),
+    }))).toBe('Damaged')
+    expect(codeOf(() => vault.sealForPasskey(ownerOf(vault), secret.slice(1)))).toBe('InvalidValue')
   })
 
   it('pairs a new device', () => {

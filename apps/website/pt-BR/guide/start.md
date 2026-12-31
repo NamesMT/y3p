@@ -41,6 +41,20 @@ Um kit de recuperação é um código no papel. Sem ele, um backup só abre nest
 2. Clique em **Imprimir kit** ou anote o código.
 3. Clique em **Já salvei**, digite o grupo que o y3p pedir e clique em **Confirmar**.
 
+## Desbloquear com sua impressão digital {#fingerprint}
+
+O app web e a extensão do Chrome também podem desbloquear com sua impressão digital, seu rosto, o PIN do seu dispositivo ou uma chave de segurança.
+
+1. Abra **Configurações**, depois **Desbloqueio**, e ative **Desbloquear com impressão digital, rosto ou chave de segurança**.
+2. Digite sua senha mestra e clique em **Ativar**. Seu navegador pede sua impressão digital.
+
+- **Quem puder desbloquear seu dispositivo poderá então abrir o cofre.** Deixe isso desativado se outras pessoas souberem o PIN ou tiverem uma impressão digital salva nele.
+- O y3p continua pedindo sua senha mestra a cada duas semanas para que você não se esqueça dela.
+- Isso vale para um cofre em um dispositivo. Uma nova senha mestra desativa a opção.
+- Se você desativar, uma chave de acesso chamada “y3p” pode continuar no seu gerenciador de senhas. Ela não abre mais nada, e você pode excluí-la por lá.
+
+É preciso um navegador e um sistema recentes, e nem todo leitor de impressão digital ou chave consegue fazer isso. Se o seu não conseguir, o y3p avisa e nada muda.
+
 ## Adicione seu primeiro item {#first-entry}
 
 1. Clique no botão com o sinal de mais ao lado do campo de pesquisa.

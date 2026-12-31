@@ -4,6 +4,7 @@
 
 - **Un ordinateur avec un logiciel malveillant.** Celui-ci peut lire ce que vous saisissez, copiez et voyez, et le coffre tant qu’il est ouvert.
 - **Quelqu’un devant votre ordinateur pendant qu’un coffre est ouvert.** Cette personne peut tout voir. y3p demande le mot de passe maître avant un nouveau mot de passe ou kit, un autre appareil ou un changement de synchronisation. Cela arrête quelqu’un de pressé, mais pas une personne qui lit la clé dans la mémoire du navigateur. Verrouillez le coffre ou l’ordinateur avant de partir.
+- **Quelqu’un qui peut déverrouiller votre appareil,** si vous [déverrouillez avec votre empreinte](./start.md#fingerprint). Quiconque connaît son code PIN, ou y a enregistré une empreinte ou un visage, peut aussi ouvrir le coffre.
 - **Le presse-papiers.** D’autres programmes peuvent le lire. y3p ne peut plus l’effacer après que vous avez fermé Chrome, ou l’onglet de l’application web depuis lequel vous avez copié. L’application web ne l’efface souvent que lorsque vous revenez à son onglet. L’historique du presse-papiers de Windows peut aussi en garder une copie.
 - **Un navigateur qui supprime votre coffre.** Il peut supprimer tout ce que [l’application web](./web.md#keep-your-vault) enregistre. Gardez une [sauvegarde et son kit](./backup.md) loin de cet appareil.
 

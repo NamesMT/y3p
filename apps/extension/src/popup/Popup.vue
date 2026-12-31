@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { SavedCode } from '@local/app/useNewCode'
+import type { Unlocked } from '@local/app/useUnlock'
 import type { Vaults } from '@local/app/vault/client'
 import type { CopyHow } from '@local/ui'
 import type { EntryType } from '@y3p/core'
@@ -28,7 +29,7 @@ const Stopped = defineAsyncComponent(() => import('@local/app/Stopped.vue'))
 const { own, current, entries, hasNone, isSlow, use, lock } = useVaults(vaults)
 const problems = useProblems(vaults, current)
 const { ofDevice, isStopped, listed } = problems
-const { state: unlocking, withPassword } = useUnlock(vaults, current, problems.isOnlyHere)
+const { state: unlocking, withPassword, withPasskey } = useUnlock(vaults, current, problems.isOnlyHere)
 const kind = ref<EntryType>('code')
 const allCodes = useAllCodes(vaults, current, entries)
 const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, current)
@@ -100,9 +101,9 @@ function showSaved({ vault, id }: SavedCode, savedKind: EntryType = 'code') {
 // The question stands below the list that it is about.
 watch([kind, editing, scansFor], filler.refuse)
 
-async function unlock(password: string) {
+async function unlock(trying: Promise<Unlocked>) {
   const { number } = current.value!
-  if (await withPassword(password))
+  if (await trying)
     use(number)
 }
 
@@ -181,7 +182,9 @@ function settle() {
         :wrong="unlocking.wrong"
         :wait="unlocking.wait"
         :problem="unlocking.problem"
-        @unlock="unlock"
+        :passkey="unlocking.passkey"
+        @unlock="password => unlock(withPassword(password))"
+        @passkey="unlock(withPasskey())"
         @switch="use"
         @recover="leaveFor(openFullPage(`recover=${current.number}`))"
       />

@@ -1,4 +1,4 @@
-//! Sections 4 and 5 of codes.md.
+//! Sections 4, 5 and 7 of codes.md.
 
 use std::cell::RefCell;
 use std::collections::BTreeMap;
@@ -876,6 +876,70 @@ pub fn local_secret() -> Cases {
         ("wrong vault key", read(other_key, &good)),
     ] {
         cases.refused(name, input, Damaged);
+    }
+    cases
+}
+
+pub fn passkey() -> Cases {
+    let mut cases = Cases::default();
+    let secret = |first: u8| hex(&up::<32>(first));
+    let place = |vault: &[u8; 16]| json!({ "vault_id": hex(vault), "secret": secret(0x60) });
+    let sealed = |nonce: &[u8; 24], plain: &[u8]| {
+        let info = [PREFIX, b"passkey", &vault()].concat();
+        let key = derive(&[&up::<32>(0x60)], &[], &[&info]);
+        let sealed = [&nonce[..], &seal(&key, nonce, &info, plain).unwrap()].concat();
+        let expect =
+            json!({ "info": hex(&info), "key": hex(&key[..]), "sealed_key": hex(&sealed) });
+        (sealed, expect)
+    };
+    let (good, expect) = sealed(&up(1), &vault_key());
+    stated(
+        CODES,
+        "7f`, nonce `010203…18`:```text info",
+        expect["info"].as_str().unwrap(),
+    );
+    stated(CODES, "0e0f key", expect["key"].as_str().unwrap());
+    stated(CODES, "sealed key", expect["sealed_key"].as_str().unwrap());
+    let write = json!({ "vault_key": hex(&vault_key()), "nonce": hex(&up::<24>(1)) });
+    cases.gives("codes.md 7", with(place(&vault()), write), expect);
+
+    let read = |place: Json, sealed: &[u8]| with(place, json!({ "sealed_key": hex(sealed) }));
+    let here = || place(&vault());
+    let other_secret = with(here(), json!({ "secret": secret(0x61) }));
+    let long = [&good[..], &[0]].concat();
+    let (short_key, _) = sealed(&up(1), &vault_key()[..31]);
+    for (name, input, error) in [
+        ("empty", read(here(), b""), Damaged),
+        ("71 bytes", read(here(), &good[..71]), Damaged),
+        ("73 bytes", read(here(), &long), Damaged),
+        ("a key of 31 bytes", read(here(), &short_key), Damaged),
+        (
+            "other nonce",
+            read(here(), &flipped(&good, 0)),
+            WrongCredential,
+        ),
+        (
+            "other encrypted byte",
+            read(here(), &flipped(&good, 24)),
+            WrongCredential,
+        ),
+        (
+            "other tag",
+            read(here(), &flipped(&good, 71)),
+            WrongCredential,
+        ),
+        (
+            "of another passkey",
+            read(other_secret, &good),
+            WrongCredential,
+        ),
+        (
+            "of another vault",
+            read(place(&up(1)), &good),
+            WrongCredential,
+        ),
+    ] {
+        cases.refused(name, input, error);
     }
     cases
 }

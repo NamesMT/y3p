@@ -78,6 +78,13 @@ export interface RestoreBackup {
   clock: ClockReport
 }
 
+export interface OpenWithPasskey {
+  vaultId: Uint8Array
+  /** The 32 bytes that the passkey gave */
+  secret: Uint8Array
+  sealed: Uint8Array
+}
+
 /** The vault core, ready to use. Get it with `loadCore`. */
 export class Core {
   readonly #instance: Instance
@@ -228,6 +235,17 @@ export class Core {
   readSetupKey(text: Uint8Array): Bytes {
     bytes(text)
     return this.#instance.call(() => raw.setupKey(text))
+  }
+
+  /**
+   * The reverse of `Vault.sealForPasskey`. Gives the `sessionKey` that opens the vault. `WrongCredential`
+   * if it was sealed for another passkey or another vault.
+   */
+  openWithPasskey(options: OpenWithPasskey): Bytes {
+    const vaultId = bytes(options.vaultId)
+    const secret = bytes(options.secret)
+    const sealed = bytes(options.sealed)
+    return this.#instance.call(() => raw.openWithPasskey(vaultId, secret, sealed))
   }
 
   /**

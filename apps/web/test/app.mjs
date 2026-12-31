@@ -153,6 +153,49 @@ async function run() {
       await page.getByRole('article').getByRole('button', { name: /^Copy/ }).first().click()
       await page.getByText('Password copied.').first().waitFor()
 
+      // Only Chromium can pretend to have a fingerprint reader.
+      if (name === 'chromium') {
+        step = 'unlock with a fingerprint'
+        const devtools = await context.newCDPSession(page)
+        await devtools.send('WebAuthn.enable')
+        const { authenticatorId } = await devtools.send('WebAuthn.addVirtualAuthenticator', {
+          options: {
+            protocol: 'ctap2',
+            ctap2Version: 'ctap2_1',
+            transport: 'internal',
+            hasResidentKey: true,
+            hasUserVerification: true,
+            isUserVerified: true,
+            hasPrf: true,
+            automaticPresenceSimulation: true,
+          },
+        })
+        const passkeys = async () => (await devtools.send('WebAuthn.getCredentials', { authenticatorId })).credentials.length
+        const passkey = page.getByRole('switch', { name: /^Unlock with fingerprint/ })
+        await press('Settings')
+        await press('Unlocking')
+        await passkey.click()
+        await type('Master password', PASSWORD)
+        await press('Continue')
+        await press('Turn on')
+        await page.locator('[role=switch][aria-checked=true]').first().waitFor()
+        assert.equal(await passkeys(), 1)
+        await kind(/^Codes/)
+        await page.reload()
+        await press('Use fingerprint, face or key')
+        await page.getByRole('row').first().waitFor()
+        await press('Settings')
+        await press('Unlocking')
+        await passkey.click()
+        await page.waitForFunction(() => document.querySelector('main [role=switch]').ariaChecked === 'false')
+        // Its reader hears that it is of no use any more.
+        while (await passkeys())
+          await page.waitForTimeout(50)
+        await devtools.send('WebAuthn.disable')
+        await devtools.detach()
+        await kind(/^Codes/)
+      }
+
       step = 'another tab asks for itself, and locks both'
       const other = await context.newPage()
       await other.goto(site.origin)

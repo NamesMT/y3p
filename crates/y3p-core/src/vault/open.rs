@@ -52,7 +52,12 @@ impl Approval {
     /// For tests of something else.
     #[cfg(any(test, feature = "test-tools"))]
     pub fn for_tests(vault: &Vault) -> Self {
-        Self(vault.id())
+        Self::of(vault.id())
+    }
+
+    #[cfg(any(test, feature = "test-tools"))]
+    pub fn of(vault: VaultId) -> Self {
+        Self(vault)
     }
 }
 

@@ -41,6 +41,20 @@ Un kit de recuperación es un código en papel. Sin él, una copia de seguridad 
 2. Pulsa **Imprimir kit** o anota el código.
 3. Pulsa **Ya lo guardé**, escribe el grupo que te pide y3p y pulsa **Confirmar**.
 
+## Desbloquear con tu huella {#fingerprint}
+
+La app web y la extensión de Chrome también se pueden desbloquear con tu huella, tu rostro, el PIN de tu dispositivo o una llave de seguridad.
+
+1. Abre **Configuración**, luego **Desbloqueo**, y activa **Desbloquear con huella, rostro o llave de seguridad**.
+2. Escribe tu contraseña maestra y pulsa **Activar**. Tu navegador te pedirá tu huella.
+
+- **Quien pueda desbloquear tu dispositivo podrá entonces abrir la bóveda.** Déjalo desactivado si otras personas conocen su PIN o tienen su huella guardada en él.
+- y3p te sigue pidiendo la contraseña maestra cada dos semanas para que no la olvides.
+- Vale para una sola bóveda en un solo dispositivo. Una nueva contraseña maestra lo desactiva.
+- Si lo desactivas, puede que una llave de acceso llamada “y3p” se quede en tu gestor de contraseñas. Ya no abre nada y puedes eliminarla allí.
+
+Hace falta un navegador y un sistema recientes, y no todos los lectores de huella ni todas las llaves lo permiten. Si los tuyos no pueden, y3p te lo dice y no cambia nada.
+
 ## Añade tu primera entrada {#first-entry}
 
 1. Pulsa el botón con el signo más junto al campo de búsqueda.

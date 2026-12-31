@@ -23,10 +23,13 @@ use std::rc::Rc;
 
 use js_sys::Uint8Array;
 use wasm_bindgen::prelude::*;
-use y3p_core::{Error, Kit, draw_kit, read_header, read_kit, read_pairing, read_setup_key};
+use y3p_core::{
+    Error, Kit, VaultId, draw_kit, open_with_passkey, read_header, read_kit, read_pairing,
+    read_setup_key,
+};
 use zeroize::Zeroizing;
 
-use self::input::{KitKind, Saved, local_file, text};
+use self::input::{KitKind, Saved, bytes, fixed, local_file, passkey_secret, text};
 use self::output::{object, storage};
 
 /// The types that the attributes below name.
@@ -125,6 +128,14 @@ pub fn draw(code: &Uint8Array) -> Result<JsValue> {
 #[wasm_bindgen(js_name = setupKey, unchecked_return_type = "Bytes")]
 pub fn setup_key(typed: &Uint8Array) -> Result<JsValue> {
     Ok(output::bytes(&read_setup_key(&text(typed)?)?))
+}
+
+/// See [`open_with_passkey`].
+#[wasm_bindgen(js_name = openWithPasskey, unchecked_return_type = "Bytes")]
+pub fn passkey(vault: &Uint8Array, secret: &Uint8Array, sealed: &Uint8Array) -> Result<JsValue> {
+    let (secret, sealed) = (bytes(secret)?, bytes(sealed)?);
+    let key = open_with_passkey(VaultId(fixed(vault)?), passkey_secret(&secret)?, &sealed)?;
+    Ok(output::bytes(key.as_bytes()))
 }
 
 /// The ids in the header of a file, which can be forged.

@@ -10,14 +10,14 @@ import type { SyncState, SyncStatus } from '../sync/timing'
 import type { BackupResult, Name, TakeResult, UnlockResult, VaultProblem, Vaults } from './client-types'
 import type { FormState } from './forms'
 import type { Proof } from './operations'
-import type { Announced, Asked, Given, Need, NoStore, Said, Seen, SeenOpen, SyncView, Typed, VaultErrorCode } from './protocol'
+import type { Announced, Asked, FromPasskey, Given, Need, NoStore, Said, Seen, SeenOpen, SyncView, Typed, VaultErrorCode } from './protocol'
 import type { Calls } from './serve'
 import { computed, ref, shallowReactive } from 'vue'
 import { platform } from '../platform'
 import { isOfThisPage, MINUTE, openName, OWN_TIME, ownName, readKept, readTimes, removeKey, writeKey } from '../session/keys'
 import { hasSlept, lockEverywhere, locksOf, lockWithComputer, sayAsleep } from '../session/locking'
 import { readTries, waitAfter, writeTries } from '../session/tries'
-import { deviceSettings, readSettings, settingsNumber, VAULT_SETTINGS, writeSettings } from '../settings'
+import { deviceSettings, isPasswordDue, readSettings, settingsNumber, VAULT_SETTINGS, writeSettings } from '../settings'
 import { isSamePlace } from '../store/database'
 import { grouped } from '../sync/notes'
 import { SyncPages } from '../sync/pages'
@@ -827,6 +827,14 @@ export function openVaults(): Vaults {
     settings.set(number, await writeSettings(number, change).catch(fail))
   }
 
+  /** The user knows the master password now. */
+  async function noteTyped(number: number): Promise<void> {
+    await change(number, now => ({
+      ...now,
+      typedAt: Date.now(),
+    })).catch(() => {})
+  }
+
   /** The name that a locked vault shows, if the user wants that. */
   async function keepName(number: number, name: string): Promise<void> {
     const { showName, name: kept } = settings.get(number) ?? VAULT_SETTINGS
@@ -1033,6 +1041,7 @@ export function openVaults(): Vaults {
         : { state: 'none', kitSaved: false },
       trashDue: open?.trashDue ?? 0,
       newAccess: open?.newAccess ?? null,
+      hasPasskey: open?.hasPasskey ?? false,
       sync: open?.sync
         ? syncViewOf(open.sync, syncing.lineOf(number, open.sync.id))
         : null,
@@ -1243,6 +1252,22 @@ export function openVaults(): Vaults {
       return { deleted, onlyHere: false }
     },
 
+    async passkey(number) {
+      const passkey = await ask('passkey', number)
+      return passkey && {
+        ...passkey,
+        isDue: isPasswordDue(await readSettings(number)),
+      }
+    },
+
+    async passkeyUser(number) {
+      const { passkeyUser } = await writeSettings(number, now => ({
+        ...now,
+        passkeyUser: now.passkeyUser ?? crypto.getRandomValues(new Uint8Array(16)).toHex(),
+      })).catch(fail)
+      return passkeyUser!
+    },
+
     waitFor: async number => waitLeft(number, await readTries(number)),
 
     async checkPassword(number, password) {
@@ -1269,6 +1294,7 @@ export function openVaults(): Vaults {
           throw vaultError(error)
         }
         await writeTries(number, 0)
+        await noteTyped(number)
         return { type: 'right' }
       }
       finally {
@@ -1559,7 +1585,8 @@ export function openVaults(): Vaults {
     }
   }
 
-  async function unlock(number: number, credential: Typed, lockAfter: LockAfter | undefined, signal?: AbortSignal, recover?: Choice, onlyNow = false): Promise<TakeResult> {
+  async function unlock(number: number, credential: Typed | FromPasskey, lockAfter: LockAfter | undefined, signal?: AbortSignal, recover?: Choice, onlyNow = false): Promise<TakeResult> {
+    const hasPassword = 'password' in credential && !!credential.password
     // The worker gets the other one.
     const kit = 'kit' in credential
       ? credential.kit.slice()
@@ -1570,11 +1597,16 @@ export function openVaults(): Vaults {
       await lockIfSlept()
       const locksBefore = locks
       const tries = await readTries(number)
-      const wait = waitLeft(number, tries)
+      // Nobody can guess what a passkey gives.
+      const isTyped = !('passkey' in credential)
+      const wait = isTyped
+        ? waitLeft(number, tries)
+        : 0
       if (wait)
         return { type: 'wait', wait }
       // Before the check: closing the page does not help.
-      await writeTries(number, tries + 1)
+      if (isTyped)
+        await writeTries(number, tries + 1)
       // What to go back to if nobody can check it
       let triesBefore = tries
       /** What was saved, whatever happens after it */
@@ -1582,14 +1614,16 @@ export function openVaults(): Vaults {
       try {
         const { key, needsPassword, shown, ...settled } = recover
           ? {
-              ...await once('takeSecondCopy', recover, credential),
+              ...await once('takeSecondCopy', recover, credential as Typed),
               shown: null,
             }
           : await once('key', number, credential)
-        triesBefore = 0
         if (recover)
           taken = { ...settled as Settled, needsPassword }
-        await writeTries(number, triesBefore)
+        if (isTyped) {
+          triesBefore = 0
+          await writeTries(number, triesBefore)
+        }
         const computerLocked = lastComputerLock !== computerLockBefore && (settings.get(number) ?? VAULT_SETTINGS).lockWithComputer
         if (signal?.aborted || computerLocked || (lastLock.get(number) ?? 0) > locksBefore) {
           key.fill(0)
@@ -1622,6 +1656,9 @@ export function openVaults(): Vaults {
         if (!needsPassword)
           signal?.removeEventListener('abort', cancel)
         await keep(number, hold, interval)
+        // Nothing waits for it: if it is lost, the password is only asked for earlier.
+        if (hasPassword)
+          void noteTyped(number)
         // If this fails, the page asks for the new password as before.
         if (shown !== null)
           void ask('run', number, 'passwordShown', [shown]).catch(() => {})
@@ -1644,7 +1681,7 @@ export function openVaults(): Vaults {
               }
             : { ...settled, type: 'locked' }
         }
-        if (code === 'WrongCredential' || code === 'PasswordTooShort') { // Shorter than any can be
+        if (isTyped && (code === 'WrongCredential' || code === 'PasswordTooShort')) { // Shorter than any can be
           lastWrong.set(number, performance.now())
           return {
             type: 'wrong',
@@ -1652,7 +1689,8 @@ export function openVaults(): Vaults {
             wait: waitAfter(tries + 1),
           }
         }
-        await writeTries(number, triesBefore)
+        if (isTyped)
+          await writeTries(number, triesBefore)
         throw error
       }
     }

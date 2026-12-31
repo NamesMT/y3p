@@ -1,6 +1,7 @@
 import type { Bytes, HistoryField, Saved, Vault } from '@y3p/core'
 import type { RestoreTarget, Settled } from '../backup/restore'
 import type { CopiedEntries, CopyOptions, CopySource } from '../keys/copy'
+import type { Passkey } from '../passkey'
 import type { Mark, Problem } from '../store/compare'
 import type { Place as StorePlace } from '../store/database'
 import type { Choice, Keeper, Loss, SaveResult, Store } from '../store/save'
@@ -10,7 +11,7 @@ import type { Place } from '../sync/place'
 import type { Source } from './entries'
 import type { Drafting, Form, FormAnswer, FormState } from './forms'
 import type { Operations, Proof, Saving } from './operations'
-import type { Announced, Asked, Given, Need, NoStore, Said, Seen, SeenOpen, Typed } from './protocol'
+import type { Announced, Asked, FromPasskey, Given, Need, NoStore, Said, Seen, SeenOpen, Typed } from './protocol'
 import { loadCore } from '@y3p/core'
 import { fileBytes, rewriteCopies } from '../backup/copies'
 import { doubtExport } from '../backup/export'
@@ -18,6 +19,7 @@ import { locate, prepareRestore, problemOf, readableCopies, recover, reseal } fr
 import { isSame } from '../bytes'
 import { keyOf } from '../keys/access'
 import { copyVault } from '../keys/copy'
+import { keyFrom, passkeyOf } from '../keys/passkey'
 import { compareSaves } from '../store/compare'
 import { isSamePlace } from '../store/database'
 import { choiceOf, openStore, replaceDatabase } from '../store/save'
@@ -649,12 +651,19 @@ const calls = {
    * For a worker of its own, which ends after this: hashing takes 64 MiB, and WebAssembly never gives memory
    * back. Gives the key that opens the vault. `shown`: for `passwordShown`, if that has something to do.
    */
-  async key(number: number, typed: Typed): Promise<{ key: Bytes, needsPassword: boolean, shown: string | null }> {
+  async key(number: number, typed: Typed | FromPasskey): Promise<{ key: Bytes, needsPassword: boolean, shown: string | null }> {
     try {
       const [{ row }, core] = await Promise.all([
         find(number),
         loadCore(),
       ])
+      if ('passkey' in typed) {
+        return {
+          key: keyFrom(core, row, typed.passkey),
+          needsPassword: false,
+          shown: null,
+        }
+      }
       const isKit = 'kit' in typed
       const needsPassword = isKit && core.readKit(typed.kit) === 'normal'
       const { key, isOld } = await keyOf(core, row, typed, () => withStore(store => store.copies(number)))
@@ -669,6 +678,15 @@ const calls = {
     finally {
       wipe(typed)
     }
+  },
+
+  /** The passkey that unlocks this vault, also without its keys. */
+  async passkey(number: number): Promise<Passkey | null> {
+    const { row } = await find(number)
+    const { id, salt } = passkeyOf(row) ?? {}
+    return id && salt
+      ? { id, salt }
+      : null
   },
 
   /** For a worker of its own too. */
@@ -938,7 +956,10 @@ const calls = {
       earlier = other && !isSame(other.file, row.file)
         ? copyId(other)
         : null
-      return { row }
+      return {
+        // The user may have turned the passkey off since.
+        row: { ...row, passkey: undefined },
+      }
     }))
     announce(number, result)
     return {

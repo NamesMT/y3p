@@ -11,7 +11,7 @@ use crate::host::Host;
 use crate::input::{
     Answer, Clock, ClockCheck, Credential, Edits, EntryRemoval, EntryType, Files, HashSetting,
     HistoryField, KitKind, LocalPurpose, NewEntries, Notice, Saved, Storage, bytes, device_ids,
-    entry_ids, fixed, local_file, stored_file, text,
+    entry_ids, fixed, local_file, passkey_secret, stored_file, text,
 };
 use crate::output::{self, array, object, or_null};
 use crate::{Pairing, Result, tagged};
@@ -245,6 +245,20 @@ impl Vault {
     #[wasm_bindgen(js_name = approve)]
     pub fn check_approval(&self, credential: &Credential, old: Option<Uint8Array>) -> Result<()> {
         self.approve(credential, old.as_ref()).map(|_| ())
+    }
+
+    #[wasm_bindgen(js_name = sealForPasskey, unchecked_return_type = "Bytes")]
+    pub fn seal_for_passkey(
+        &self,
+        credential: &Credential,
+        old: Option<Uint8Array>,
+        secret: &Uint8Array,
+    ) -> Result<JsValue> {
+        let secret = bytes(secret)?;
+        let secret = passkey_secret(&secret)?;
+        let approval = self.approve(credential, old.as_ref())?;
+        let sealed = self.0.seal_for_passkey(&mut Host, approval, secret)?;
+        Ok(output::bytes(&sealed))
     }
 
     #[wasm_bindgen(js_name = changePassword)]

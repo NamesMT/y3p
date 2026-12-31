@@ -10,6 +10,10 @@ export interface KeptSettings extends VaultSettings {
   trashLaterAt?: number
   /** The user has read that the save of this time is from later. */
   savedLaterRead?: number
+  /** When the master password was typed last: see `isPasswordDue`. */
+  typedAt?: number
+  /** In hex, for `makePasskey` */
+  passkeyUser?: string
 }
 
 export const VAULT_SETTINGS: KeptSettings = {
@@ -26,6 +30,11 @@ export const deviceSettings = localValue<DeviceSettings>('settings', {
   fillFromMenu: false,
   clearAfter: 30,
 })
+
+const DAY = 24 * 3_600_000
+
+/** Whoever never types the master password forgets it. So a passkey does not take its place for ever. */
+export const isPasswordDue = ({ typedAt = 0 }: KeptSettings): boolean => Math.abs(Date.now() - typedAt) > 14 * DAY
 
 const keyOf = (number: number) => `settings-${number}`
 

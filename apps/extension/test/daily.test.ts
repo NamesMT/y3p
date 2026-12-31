@@ -467,6 +467,9 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
         dispatchEvent(new Event('release'))
         return await navigator.locks.request('settings-1', () => chrome.storage.local.get('settings-1'))
       })
+      // The vault was open for a moment, so the page loads again.
+      await expect.poll(() => tab.eval(() => performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload')).catch(() => false), { timeout: 5000 }).toBe(true)
+      await hasTitle(tab, 'Unlock Vault 02')
       await tab.eval(() => chrome.storage.local.remove('settings-1'))
       await tab.close()
       expect(saved['settings-1']).toMatchObject({ lockAfter: 'everyTime' })
