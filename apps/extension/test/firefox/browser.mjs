@@ -74,8 +74,25 @@ export async function firefox(number, folder, test) {
   fs.writeFileSync(path.join(extension, 'watch.html'), '<!doctype html><title>Alarm test</title>')
   const manifest = path.join(extension, 'manifest.json')
   const settings = JSON.parse(fs.readFileSync(manifest, 'utf8'))
-  settings.host_permissions = ['http://127.0.0.1/*', 'https://127.0.0.1/*']
+  settings.host_permissions = ['http://127.0.0.1/*', 'https://127.0.0.1/*', 'http://localhost/*']
   fs.writeFileSync(manifest, JSON.stringify(settings))
+  // In place of the window for passkeys.
+  if (!fs.existsSync(path.join(extension, 'passkey.html')))
+    fs.writeFileSync(path.join(extension, 'passkey.html'), '<!doctype html><title>Passkey test</title>')
+  // Nobody can press the shortcut here. This hears of the same listener.
+  const background = path.join(extension, 'background.js')
+  fs.writeFileSync(background, `{
+  const { onCommand } = chrome.commands
+  const add = onCommand.addListener.bind(onCommand)
+  onCommand.addListener = (listener) => {
+    add(listener)
+    chrome.runtime.onMessage.addListener(({ press }) => {
+      if (press)
+        chrome.tabs.get(press).then(tab => listener('fill', tab))
+    })
+  }
+}
+${fs.readFileSync(background, 'utf8')}`)
   // Run after the worker has installed its listener. A failed check stops it before it can read the QR code.
   fs.appendFileSync(path.join(extension, 'assets/import-worker.js'), `
 (${checkWorker})()`)
@@ -89,6 +106,9 @@ export async function firefox(number, folder, test) {
     'extensions.background.idle.timeout': 2000,
     // Says yes to what an extension asks for: nobody can press the button of Firefox here.
     'extensions.webextOptionalPermissionPrompts': false,
+    // Only a pretended reader, for the passkeys of Firefox itself
+    'security.webauth.webauthn_enable_softtoken': true,
+    'security.webauth.webauthn_enable_usbtoken': false,
   }
   fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([key, value]) => `user_pref("${key}", ${JSON.stringify(value)});`).join('\n'))
   const child = spawn(await program(number), [

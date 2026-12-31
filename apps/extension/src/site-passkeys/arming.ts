@@ -1,0 +1,134 @@
+import { websiteAddress } from '@y3p/core'
+import { askEverywhere, EVERYWHERE, forgetEverywhere, hasEverywhere, isEverywhere, leaveEverywhere } from '../permissions'
+
+// Puts the two scripts into pages: into the one on which the user opened y3p, or into all of them if they turned that on.
+
+const BRIDGE = 'passkey-bridge.js'
+const PAGE = 'passkey-page.js'
+const EVERY = 'every'
+const CLICK = 'click'
+
+type Script = chrome.scripting.RegisteredContentScript
+
+/** In this order: the script of the page asks whether the bridge is there. */
+function scripts(name: string, matches: string[], isPersistent: boolean): Script[] {
+  const both = {
+    matches,
+    allFrames: true,
+    runAt: 'document_start' as const,
+    persistAcrossSessions: isPersistent,
+  }
+  return [
+    {
+      ...both,
+      id: `${name}-bridge`,
+      js: [BRIDGE],
+    },
+    {
+      ...both,
+      id: `${name}-page`,
+      js: [PAGE],
+      world: 'MAIN',
+    },
+  ]
+}
+
+async function registered(prefix: string): Promise<string[]> {
+  return (await chrome.scripting.getRegisteredContentScripts()).map(({ id }) => id).filter(id => id.startsWith(prefix))
+}
+async function unregister(prefix: string): Promise<void> {
+  const ids = await registered(prefix)
+  if (ids.length)
+    await chrome.scripting.unregisterContentScripts({ ids })
+}
+
+/** The popup and the background worker can do it at the same time. */
+const alone = <T>(run: () => Promise<T>): Promise<T> => navigator.locks.request('passkey-scripts', run)
+
+async function register(name: string, matches: string[], isPersistent: boolean): Promise<void> {
+  if ((await registered(`${name}-`)).length !== 2) {
+    await unregister(`${name}-`)
+    await chrome.scripting.registerContentScripts(scripts(name, matches, isPersistent))
+  }
+}
+
+/**
+ * After the click on the button of y3p, its shortcut or its right-click item. In Chrome the scripts also run in the next pages of
+ * the same origin in this tab, for as long as Chrome leaves y3p the access. `needsClick`: there is none.
+ */
+export async function armTab(tab: chrome.tabs.Tab): Promise<'armed' | 'needsClick' | 'notAllowed'> {
+  const { url } = await chrome.tabs.get(tab.id!).catch(() => tab)
+  if (!url)
+    return 'needsClick'
+  const address = websiteAddress(url)
+  const { protocol, hostname, origin } = new URL(url)
+  // An IP address can have no passkeys.
+  if (!address || hostname === '127.0.0.1')
+    return 'notAllowed'
+  try {
+    // By origin, not by tab: two tabs of one website would get each script twice. Firefox has no access after a reload.
+    if (!import.meta.env.FIREFOX) {
+      await alone(async () => {
+        if (!await isEverywhere())
+          await register(`${CLICK}-${origin}`, [`${protocol}//${hostname}/*`], false)
+      })
+    }
+    for (const script of [BRIDGE, PAGE])
+      await run(tab.id!, script)
+    return 'armed'
+  }
+  catch {
+    return 'notAllowed'
+  }
+}
+
+/** Both do nothing where they are already. */
+async function run(tabId: number, file: string): Promise<void> {
+  for (let tries = 1; ; tries++) {
+    try {
+      await chrome.scripting.executeScript({
+        target: { tabId, allFrames: !import.meta.env.FIREFOX },
+        files: [file],
+        world: file === PAGE
+          ? 'MAIN'
+          : 'ISOLATED',
+        injectImmediately: true,
+      })
+      return
+    }
+    catch (error) {
+      // As in `line.ts`: the process of a new page may not know of the access yet.
+      if (tries === 5 || !/Cannot access contents of the page/.test(String(error)))
+        throw error
+      await new Promise(resolve => setTimeout(resolve, 100))
+    }
+  }
+}
+
+/** The switch "Work on every website". Only in the click on it: the browser asks. Gives whether it is on now. */
+export async function setEverywhere(isOn: boolean): Promise<boolean> {
+  if (isOn && !await askEverywhere())
+    return await isEverywhere()
+  if (!isOn)
+    await forgetEverywhere()
+  await updateScripts()
+  if (!isOn)
+    await leaveEverywhere()
+  return isOn
+}
+
+/** The browser forgets them with an update of y3p, and the user can take the permission back in its settings. */
+export async function updateScripts(): Promise<void> {
+  await alone(async () => {
+    if (await isEverywhere() && await hasEverywhere()) {
+      // Otherwise a page would get both.
+      await unregister(`${CLICK}-`)
+      await register(EVERY, EVERYWHERE, true)
+    }
+    else {
+      // Turned off, or without the permission: then the switch must not look as if it was on.
+      await forgetEverywhere()
+      await unregister(`${EVERY}-`)
+    }
+  })
+}

@@ -57,9 +57,58 @@ export async function askPermission(address: string): Promise<boolean> {
   return chrome.permissions.request(wanted(address))
 }
 
+// The switch "Work on every website" for passkeys. It is on only if the user turned it on: the permission alone does not say so.
+
+const SWITCH = 'passkeysEverywhere'
+export const EVERYWHERE = ['https://*/*', 'http://localhost/*']
+
+export async function isEverywhere(): Promise<boolean> {
+  const { [SWITCH]: isOn } = await chrome.storage.local.get<Record<string, boolean>>(SWITCH)
+  return isOn === true
+}
+export async function hasEverywhere(): Promise<boolean> {
+  return chrome.permissions.contains({ origins: EVERYWHERE })
+}
+
+/** Only in the click: the browser asks. */
+export async function askEverywhere(): Promise<boolean> {
+  const asked = chrome.permissions.request({ origins: EVERYWHERE }).catch(() => false)
+  // As in `withPermission`: until this is saved, nobody else gives it back.
+  return await navigator.locks.request('permissions', { mode: 'shared' }, async () => {
+    const isGiven = await asked && await hasEverywhere()
+    if (isGiven)
+      await chrome.storage.local.set({ [SWITCH]: true })
+    return isGiven
+  })
+}
+
+export async function forgetEverywhere(): Promise<void> {
+  await chrome.storage.local.remove(SWITCH)
+}
+
+/**
+ * Gives it back, after `forgetEverywhere`. Chrome then also takes every single host, such as that of the user's storage, and there is no way
+ * around that. So this asks for those again, in the same click. If the user refuses, sync says that it lacks the permission.
+ */
+export async function leaveEverywhere(): Promise<void> {
+  const { origins = [] } = await chrome.permissions.getAll()
+  // `localhost` can be the user's storage too. If not, `keepPermissions` gives it back.
+  await chrome.permissions.remove({
+    origins: EVERYWHERE.slice(0, 1),
+  })
+  const hosts = origins.filter(origin => !EVERYWHERE.includes(origin))
+  if (hosts.length && !await chrome.permissions.contains({ origins: hosts }))
+    await chrome.permissions.request({ origins: hosts }).catch(() => false)
+}
+
 /** Gives back everything but what is still used. */
 export async function keepPermissions(addresses: string[]): Promise<void> {
-  const used = new Set(addresses.filter(address => !isCloud(address)).map(permissionFor))
+  const used = new Set([
+    ...addresses.filter(address => !isCloud(address)).map(permissionFor),
+    ...(await isEverywhere()
+      ? EVERYWHERE
+      : []),
+  ])
   const { origins = [], data_collection: data = [] }: Wanted = await chrome.permissions.getAll()
   const unused = origins.filter(origin => !used.has(origin))
   if (unused.length)

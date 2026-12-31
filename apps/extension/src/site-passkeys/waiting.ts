@@ -1,0 +1,101 @@
+import type { FromBridge, SiteAnswer, ToBridge, WaitingCall } from '@local/app/site-passkeys/types'
+
+// The requests of websites that wait for the user, in `chrome.storage.session`: the background worker can stop meanwhile. The window and the popup
+// read them here, and answer.
+
+type Ask = Extract<FromBridge, { sitePasskeys: 'ask' }>
+/** `isForKey`: see `callOf`. `exists`: whether there is a vault, answered by a boolean. */
+export type ToBackground = Exclude<FromBridge, Ask> | (Ask & { isForKey: boolean }) | { sitePasskeys: 'exists' }
+/** Whether the page still waits for it. */
+export interface ToOpenBridge { sitePasskeys: 'still', id: string }
+
+const PREFIX = 'site-call-'
+const TAKEN = 'site-taken-'
+const nameOf = (id: string) => PREFIX + id
+const { session } = chrome.storage
+
+const isAutofill = ({ call }: WaitingCall): boolean => call.type === 'get' && call.isConditional
+
+/** `false` also if the page has changed: its document has another id then. */
+async function tell({ tabId, documentId }: Pick<WaitingCall['asker'], 'tabId' | 'documentId'>, message: ToBridge | ToOpenBridge): Promise<boolean> {
+  try {
+    return await chrome.tabs.sendMessage(tabId, message, { documentId }) === true
+  }
+  catch {
+    return false
+  }
+}
+
+export async function allCalls(): Promise<WaitingCall[]> {
+  const found = await session.get<Record<string, WaitingCall>>(null)
+  return Object.keys(found).filter(name => name.startsWith(PREFIX)).map(name => found[name]!)
+}
+
+/** `fitting`: how many passkeys fit an autofill request, for the button of y3p. */
+export async function keepCall(waiting: WaitingCall, fitting = 0): Promise<void> {
+  await session.set({ [nameOf(waiting.id)]: waiting })
+  if (isAutofill(waiting))
+    await showNumber(waiting.asker.tabId, fitting)
+}
+
+/** For the window, whose address has the id. `null` if nobody waits for it any more, or its time is over. */
+export async function readCall(id: string): Promise<WaitingCall | null> {
+  const { [nameOf(id)]: waiting } = await session.get<Record<string, WaitingCall>>(nameOf(id))
+  return waiting && waiting.until > Date.now()
+    ? waiting
+    : null
+}
+
+/** The autofill request of the page in a tab, for the popup. */
+export async function heldFor(tabId: number): Promise<WaitingCall | null> {
+  const held = (await allCalls()).filter(waiting => isAutofill(waiting) && waiting.asker.tabId === tabId)
+  for (const waiting of held) {
+    if (await tell(waiting.asker, { sitePasskeys: 'still', id: waiting.id }))
+      return waiting
+    await dropCall(waiting)
+  }
+  return null
+}
+
+/** Without an answer: the page wants none. */
+export async function dropCall(waiting: WaitingCall): Promise<void> {
+  await session.remove(nameOf(waiting.id))
+  if (isAutofill(waiting))
+    await showNumber(waiting.asker.tabId, 0)
+}
+
+/** Only the first answer reaches the page. `false`: the page is gone, or has stopped waiting. */
+export async function answer(waiting: WaitingCall, answer: SiteAnswer): Promise<boolean> {
+  await dropCall(waiting)
+  return await tell(waiting.asker, { sitePasskeys: 'answer', id: waiting.id, answer })
+}
+
+/** Chrome takes it away itself when the tab goes to another page. */
+async function showNumber(tabId: number, count: number): Promise<void> {
+  await chrome.action.setBadgeText({
+    tabId,
+    text: count
+      ? String(count)
+      : '',
+  // The tab is closed.
+  }).catch(() => {})
+}
+
+/** Another extension has fixed its own function in this page. */
+export async function keepTaken({ tabId, documentId }: WaitingCall['asker']): Promise<void> {
+  await session.set({ [TAKEN + tabId]: documentId })
+}
+
+/** For the popup. */
+export async function isTaken(tabId: number): Promise<boolean> {
+  const { [TAKEN + tabId]: documentId } = await session.get<Record<string, string>>(TAKEN + tabId)
+  if (!documentId)
+    return false
+  // Any answer is from that document.
+  return await chrome.tabs.sendMessage(tabId, { sitePasskeys: 'still', id: '' } satisfies ToOpenBridge, { documentId })
+    .then(() => true, () => false)
+}
+
+export async function forgetTab(tabId: number): Promise<void> {
+  await session.remove(TAKEN + tabId)
+}

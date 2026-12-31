@@ -45,11 +45,38 @@ const notices = [
   [/1q2w3e4r5t.{1,2}qwertyuiop/s, 'Frequent passwords of SecLists, ', 'Daniel Miessler'],
 ]
 
+/** Web pages get these, by names that `src/site-passkeys/arming.ts` has. In bytes: every page loads them once the user wants that. */
+const IN_PAGES = { 'passkey-page.js': 8000, 'passkey-bridge.js': 8000 }
+
+const LEFT_BY_WXT = 'globalThis.browser?.runtime?.id?globalThis.browser:globalThis.chrome;'
+
+function ofPages(out) {
+  return Object.entries(IN_PAGES).flatMap(([file, limit]) => {
+    const place = path.join(out, file)
+    if (!fs.existsSync(place))
+      return [`${file} is not there, so no website reaches the passkeys`]
+    const text = fs.readFileSync(place, 'utf8')
+    return [
+      ...(text.length > limit
+        ? [`${file}: larger than ${limit} bytes`]
+        : []),
+      ...(/\bimport\b|\bexport\b/.test(text)
+        ? [`${file}: loads something else`]
+        : []),
+      // This one runs beside the scripts of the page. WXT leaves a line without effect in every script.
+      ...(file === 'passkey-page.js' && /\b(?:chrome|browser)(?:\.|\?\.|\[)/.test(text.replace(LEFT_BY_WXT, ''))
+        ? [`${file}: something of the extension`]
+        : []),
+    ]
+  })
+}
+
 /** What is wrong with the build in the folder `out` of the extension in `app`. */
 export function mistakes(app, out) {
   const stops = stopsIn(app)
   const found = [
     ...ofManifest(app, out),
+    ...ofPages(out),
     ...stops.left,
   ]
   const places = [

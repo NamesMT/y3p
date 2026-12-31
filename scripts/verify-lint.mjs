@@ -180,6 +180,16 @@ for (const file of ['apps/web/src/sw.js', 'apps/web/src/workers.ts']) {
   await refuses(file, 'window.open(address)', 'no-restricted-syntax', /src\/open\.ts/)
   await refuses(file, 'place.innerHTML = text', 'no-restricted-syntax', /HTML/)
 }
+await allows('apps/extension/src/background/passkeys.ts', 'chrome.windows.create({ url })')
+
+// What runs in web pages has nothing but itself.
+const inPages = 'apps/extension/src/site-passkeys/page.ts'
+await refuses(inPages, 'chrome.runtime.sendMessage(1)', 'no-restricted-syntax', /runs in web pages/)
+await refuses(inPages, 'export const it = import(\'./asked\')', 'no-restricted-syntax', /runs in web pages/)
+await refuses(inPages, 'import { it } from \'./asked\'\nit()', 'ts/no-restricted-imports', /runs in web pages/)
+await refuses(inPages, 'fetch(address)', 'no-restricted-syntax', /sync\/http\.ts/)
+await allows(inPages, 'import type { It } from \'./asked\'\nexport type Its = It[]')
+
 await allows('apps/extension/src/open.ts', 'chrome.tabs.create({ url })\nwindow.open(url)\nopen(url)')
 await refuses('apps/extension/src/open.ts', 'new RTCPeerConnection()', 'no-restricted-syntax', /WebRTC/)
 for (const file of [app, web, shared]) {

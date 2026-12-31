@@ -6,8 +6,10 @@ const app = '{apps/extension,apps/web,locals/app}/src/**/*.{js,ts,vue}'
 /** What every app shares. */
 const shared = 'locals/app/src/**/*.{ts,vue}'
 const ui = 'locals/ui/{src,dev}/**/*.{ts,vue}'
-/** The only places in which web addresses are opened. `sign-in.ts` has the window of Google or Microsoft. */
-const openers = ['apps/{extension,web}/src/open.ts', 'apps/web/src/sign-in.ts']
+/** The only places in which web addresses are opened. `sign-in.ts` has the window of Google or Microsoft, `passkeys.ts` one of our own. */
+const openers = ['apps/{extension,web}/src/open.ts', 'apps/web/src/sign-in.ts', 'apps/extension/src/background/passkeys.ts']
+/** Runs in the world of web pages. */
+const inPages = 'apps/extension/src/site-passkeys/page.ts'
 /** The only places that send anything. Those of the web app load only its own files. */
 const sender = 'locals/app/src/sync/http.ts'
 const loaders = ['apps/web/src/sw.js', 'apps/web/src/workers.ts']
@@ -16,6 +18,7 @@ const messages = {
   platform: 'locals/app is for every app: what only Chrome or an extension has comes from its platform.ts.',
   border: 'locals/ui only draws: props in, events out. It gets nothing of Chrome, storage, WXT or the core, except for types.',
   reka: 'Only locals/ui/src/parts uses Reka UI.',
+  inPages: 'This runs in web pages, beside their own scripts: it imports only types, and has nothing of the extension.',
   html: 'The policy of the pages refuses HTML from text.',
   webRtc: 'WebRTC gets past the policy of the pages, which keeps everything on this computer.',
   icon: 'Icon classes are `data:` addresses, which the policy refuses. Use a component.',
@@ -130,6 +133,19 @@ export default antfu(
     rules: {
       ...importsNot(notReka),
       ...syntaxNot(...everywhere, ...opening, ...sending, notRekaLater),
+    },
+  },
+  {
+    files: [inPages],
+    rules: {
+      ...importsNot({ regex: '', message: messages.inPages, allowTypeImports: true }),
+      ...syntaxNot(...everywhere, ...opening, ...sending, {
+        selector: 'Identifier[name=/^(?:chrome|browser)$/]:not(MemberExpression > .property)',
+        message: messages.inPages,
+      }, {
+        selector: 'ImportExpression',
+        message: messages.inPages,
+      }),
     },
   },
   {

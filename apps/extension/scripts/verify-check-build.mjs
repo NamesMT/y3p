@@ -120,6 +120,14 @@ console.log(wholeUi)
   refuses('test.html', () => '', /^test\.html: the page of the tests/)
   refuses(worker, line('e?.(`between both files`)'), /^assets\/worker-.*\.js: a stop for tests, "between both files"/)
 
+  for (const file of ['passkey-page.js', 'passkey-bridge.js']) {
+    refuses(file, line('import"./other.js"'), /: loads something else/)
+    refuses(file, line(`a="${'x'.repeat(8000)}"`), /: larger than 8000 bytes/)
+    fs.rmSync(path.join(planted, file))
+    assert(mistakes(app, planted).some(mistake => mistake.startsWith(`${file} is not there`)))
+  }
+  refuses('passkey-page.js', line('chrome.runtime.id'), /^passkey-page\.js: something of the extension/)
+
   for (const part of [
     'y3p ',
     'argon2 ',
