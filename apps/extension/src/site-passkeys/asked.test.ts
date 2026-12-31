@@ -15,6 +15,18 @@ const CREATE = {
 }
 const ask = (type: Asked['type'], publicKey: object, mediation?: string) => callOf({ type, mediation, publicKey })?.call ?? null
 
+it('leaves large blob reads and writes to the browser', () => {
+  for (const largeBlob of [
+    { read: true },
+    { write: '' },
+  ]) {
+    expect(ask('get', {
+      challenge: 'AQID',
+      extensions: { largeBlob },
+    })).toBeNull()
+  }
+})
+
 it('fills in what a website leaves out', () => {
   expect(ask('get', { challenge: 'AQID' })).toEqual({
     type: 'get',

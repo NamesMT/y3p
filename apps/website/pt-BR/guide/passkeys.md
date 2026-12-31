@@ -11,7 +11,7 @@ Um site pode pedir uma chave de acesso a qualquer momento. O y3p percebe isso de
 | | O que você faz | Onde funciona |
 |---|---|---|
 | **Um clique** | Abra o y3p na página antes de clicar no botão de chave de acesso do site | Chrome: nesta aba, enquanto você ficar no mesmo site. Firefox: só até a página ser carregada de novo |
-| **Todos os sites** | Ative uma vez **Configurações → Preenchimento → Funcionar em todos os sites** | Em todos os sites. Recarregue as páginas que já estão abertas |
+| **Todos os sites** | Ative **Funcionar em todos os sites** durante a configuração ou depois em **Configurações → Preenchimento** | Em todos os sites. Recarregue as páginas que já estão abertas |
 
 **Funcionar em todos os sites** vem desativado. Quando você ativa, seu navegador pede acesso a todos os sites. O y3p usa isso só para perceber pedidos de chaves de acesso. [O que ele lê](../privacy.md#websites-screen-and-camera) está na política de privacidade (em inglês).
 
@@ -37,7 +37,7 @@ A chave de acesso é um item próprio, em **Senhas**. Se você também tem uma s
 - **O y3p está bloqueado?** A janela pede que você o desbloqueie, se um dos seus cofres tiver chaves de acesso. Caso contrário, o navegador assume.
 - **Quer usar outra chave de acesso,** como uma do seu celular ou de uma chave de segurança? Clique em **Usar navegador ou chave de segurança**.
 - **O site recusa a chave de acesso?** Tente de novo e marque **Confirme sua identidade**. Alguns sites precisam disso. O y3p então pede sua senha mestra, seu kit ou biometria/chave de acesso.
-- **Alguns sites pedem enquanto a página carrega,** para oferecer chaves de acesso no campo de login. Se o y3p estiver desbloqueado e tiver uma, aparece um número no botão dele: abra o y3p e clique em **Fazer login com uma chave de acesso**. Sem **Funcionar em todos os sites**, clique antes em **Recarregar página** no y3p. No Firefox, é preciso ativar essa opção.
+- **Alguns sites pedem enquanto a página carrega,** para oferecer chaves de acesso no campo de login. Se o y3p estiver desbloqueado e tiver uma, aparece um número no botão dele: abra o y3p e clique em **Fazer login com uma chave de acesso**. Sem **Funcionar em todos os sites**, abra o y3p uma vez nesta página, depois abra de novo e clique em **Recarregar página**. No Firefox, é preciso ativar essa opção.
 
 ::: warning O y3p nunca pede sua senha mestra dentro de uma página da web
 Ele só pede na própria janela, no próprio pop-up e na própria página completa. Se um site mostrar uma caixa parecida com o y3p, não digite nada nela.

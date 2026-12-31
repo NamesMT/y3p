@@ -699,7 +699,8 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
       editEntry(vault, id.toHex(), edits)
     if (isNew && hasLock)
       vault.lockEntry(neededKey(vault, id.toHex()))
-    if (!isNew && isNewSecret(core, kind, wanted, now)) {
+    // A password change cannot replace a passkey registered on the website.
+    if (!isNew && !old?.sitePasskey && isNewSecret(core, kind, wanted, now)) {
       tickFresh({ found, changes: saved }, [
         id.toHex(),
       ], true)

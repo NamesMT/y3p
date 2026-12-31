@@ -11,7 +11,7 @@ Un sitio web puede pedir una llave de acceso en cualquier momento. y3p se da cue
 | | Qué haces | Dónde funciona |
 |---|---|---|
 | **Un clic** | Abre y3p en la página antes de pulsar el botón de llave de acceso del sitio web | Chrome: en esta pestaña, mientras sigas en el mismo sitio web. Firefox: solo hasta que la página se vuelva a cargar |
-| **Todos los sitios** | Activa una vez **Configuración → Rellenar → Funcionar en todos los sitios** | En todos los sitios web. Vuelve a cargar las páginas que ya estaban abiertas |
+| **Todos los sitios** | Activa **Funcionar en todos los sitios** durante la configuración o más tarde en **Configuración → Rellenar** | En todos los sitios web. Vuelve a cargar las páginas que ya estaban abiertas |
 
 **Funcionar en todos los sitios** está desactivado al principio. Cuando lo activas, tu navegador pide acceso a todos los sitios web. y3p lo usa solo para detectar solicitudes de llaves de acceso. [Qué lee](../privacy.md#websites-screen-and-camera) está en la política de privacidad (en inglés).
 
@@ -37,7 +37,7 @@ La llave de acceso es una entrada propia, en **Contraseñas**. Si también tiene
 - **¿y3p está bloqueado?** La ventana te pide que lo desbloquees, si alguna de tus bóvedas tiene llaves de acceso. Si no, se encarga el navegador.
 - **¿Quieres usar otra llave de acceso,** por ejemplo una de tu teléfono o de una llave de seguridad? Pulsa **Usar el navegador o una llave de seguridad**.
 - **¿El sitio web rechaza la llave de acceso?** Inténtalo de nuevo y marca **Confirma tu identidad**. Algunos sitios web lo necesitan. y3p te pide entonces tu contraseña maestra, tu kit o biometría/llave de acceso.
-- **Algunos sitios web preguntan mientras se carga la página,** para ofrecer llaves de acceso en el campo de inicio de sesión. Si y3p está desbloqueado y tiene una, aparece un número en su botón: abre y3p y pulsa **Iniciar sesión con una llave de acceso**. Sin **Funcionar en todos los sitios**, pulsa antes **Volver a cargar la página** en y3p. En Firefox hace falta esa opción.
+- **Algunos sitios web preguntan mientras se carga la página,** para ofrecer llaves de acceso en el campo de inicio de sesión. Si y3p está desbloqueado y tiene una, aparece un número en su botón: abre y3p y pulsa **Iniciar sesión con una llave de acceso**. Sin **Funcionar en todos los sitios**, abre y3p una vez en esta página, después vuelve a abrirlo y pulsa **Volver a cargar la página**. En Firefox hace falta esa opción.
 
 ::: warning y3p nunca pide tu contraseña maestra dentro de una página web
 Solo la pide en su propia ventana, en su ventana emergente y en su página completa. Si un sitio web muestra un recuadro que se parece a y3p, no escribas nada en él.

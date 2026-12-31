@@ -13,6 +13,18 @@ import { kindName } from '../vault/texts'
 const { entries } = defineProps<FreshListProps>()
 defineEmits<{ tick: [id: string, isDone: boolean], open: [id: string], visit: [address: string], back: [] }>()
 
+function hint(entry: FreshListProps['entries'][number]) {
+  const kind = entry.kind
+    ? kindName(entry.kind)
+    : t('entry.newer')
+  if (!entry.sitePasskey)
+    return kind
+  const passkey = t('sitePasskeys.inEntry')
+  return entry.hasPassword
+    ? `${passkey} · ${kind}`
+    : passkey
+}
+
 const done = computed(() => new Set(entries.filter(entry => entry.isDone).map(entry => entry.id)))
 // A tick changes the count straight away, but the order only on the next visit.
 const atStart = done.value
@@ -63,7 +75,7 @@ async function more() {
         <Checkbox
           class="min-w-0 flex-1 basis-50"
           :label="nameOf(entry)"
-          :hint="entry.kind ? kindName(entry.kind) : t('entry.newer')"
+          :hint="hint(entry)"
           :model-value="done.has(entry.id)"
           @update:model-value="isDone => $emit('tick', entry.id, isDone)"
         />

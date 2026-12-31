@@ -11,7 +11,7 @@ Un site web peut demander une clé d’accès à tout moment. y3p le remarque de
 | | Ce que vous faites | Où cela fonctionne |
 |---|---|---|
 | **Un clic** | Ouvrez y3p sur la page, avant de cliquer sur le bouton de clé d’accès du site web | Chrome : dans cet onglet, tant que vous restez sur le même site web. Firefox : seulement jusqu’au prochain chargement de la page |
-| **Tous les sites** | Activez une fois **Paramètres → Remplissage → Fonctionner sur tous les sites** | Sur tous les sites web. Rechargez les pages déjà ouvertes |
+| **Tous les sites** | Activez **Fonctionner sur tous les sites** lors de la configuration ou plus tard dans **Paramètres → Remplissage** | Sur tous les sites web. Rechargez les pages déjà ouvertes |
 
 **Fonctionner sur tous les sites** est désactivé au départ. Quand vous l’activez, votre navigateur demande l’accès à tous les sites web. y3p ne s’en sert que pour remarquer les demandes de clés d’accès. [Ce qu’il lit](../privacy.md#websites-screen-and-camera) est dans la politique de confidentialité (en anglais).
 
@@ -37,7 +37,7 @@ La clé d’accès est une entrée à part, sous **Mots de passe**. Si vous avez
 - **y3p est verrouillé ?** La fenêtre vous demande de le déverrouiller, si l’un de vos coffres a des clés d’accès. Sinon, le navigateur prend le relais.
 - **Vous voulez une autre clé d’accès,** par exemple sur votre téléphone ou sur une clé de sécurité ? Cliquez sur **Utiliser le navigateur ou une clé de sécurité**.
 - **Le site web refuse la clé d’accès ?** Réessayez en cochant **Confirmez votre identité**. Certains sites web en ont besoin. y3p demande alors votre mot de passe maître, votre kit ou la biométrie/clé d’accès.
-- **Certains sites web demandent pendant le chargement de la page,** pour proposer des clés d’accès dans le champ de connexion. Si y3p est déverrouillé et en a une, un nombre apparaît sur son bouton : ouvrez y3p et cliquez sur **Se connecter avec une clé d’accès**. Sans **Fonctionner sur tous les sites**, cliquez d’abord sur **Recharger la page** dans y3p. Dans Firefox, il faut ce réglage.
+- **Certains sites web demandent pendant le chargement de la page,** pour proposer des clés d’accès dans le champ de connexion. Si y3p est déverrouillé et en a une, un nombre apparaît sur son bouton : ouvrez y3p et cliquez sur **Se connecter avec une clé d’accès**. Sans **Fonctionner sur tous les sites**, ouvrez y3p une fois sur cette page, puis rouvrez-le et cliquez sur **Recharger la page**. Dans Firefox, il faut ce réglage.
 
 ::: warning y3p ne demande jamais votre mot de passe maître dans une page web
 Il ne le demande que dans sa propre fenêtre, dans son pop-up et dans sa page complète. Si un site web affiche un cadre qui ressemble à y3p, n’y saisissez rien.

@@ -11,7 +11,7 @@ A website can ask for a passkey at any moment. y3p notices that in one of two wa
 | | What you do | Where it works |
 |---|---|---|
 | **One click** | Open y3p on the page, before you press the website’s passkey button | Chrome: in this tab, as long as you stay on the same website. Firefox: only until the page loads again |
-| **Every website** | Turn on **Settings → Filling → Work on every website**, once | On all websites. Reload pages that are already open |
+| **Every website** | Turn on **Work on every website** during setup or later in **Settings → Filling** | On all websites. Reload pages that are already open |
 
 **Work on every website** is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that only to notice requests for passkeys. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
 
@@ -37,7 +37,7 @@ The passkey is an entry of its own, under **Passwords**. If you also have a pass
 - **Is y3p locked?** The window asks you to unlock it, if one of your vaults has passkeys. Otherwise the browser takes over.
 - **Do you want another passkey,** such as one on your phone or on a security key? Press **Use browser or security key**.
 - **Does the website refuse the passkey?** Try again, and tick **Confirm it’s you**. Some websites need that. y3p then asks for your master password, your kit or biometrics/passkey.
-- **Some websites ask while the page loads,** to offer passkeys in the login field. If y3p is unlocked and has one, a number appears on its button: open y3p and press **Sign in with a passkey**. Without **Work on every website**, press **Reload page** in y3p first. In Firefox, this needs that setting.
+- **Some websites ask while the page loads,** to offer passkeys in the login field. If y3p is unlocked and has one, a number appears on its button: open y3p and press **Sign in with a passkey**. Without **Work on every website**, open y3p once on this page, then reopen it and press **Reload page**. In Firefox, this needs that setting.
 
 ::: warning y3p never asks for your master password inside a web page
 It asks only in its own window, its popup and its full page. If a website shows a box that looks like y3p, type nothing into it.

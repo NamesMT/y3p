@@ -40,6 +40,8 @@ function demoTexts(code: string): Record<`demo.${string}`, string> {
       account: 'field.account',
       password: 'field.password',
       signIn: 'sync.signIn',
+      unlock: 'lock.passkey',
+      withPasskey: 'sitePasskeys.signInTitle',
       save: 'common.save',
       synced: 'sync.synced',
       imported: 'import.complete',

@@ -19,7 +19,7 @@ defineEmits<{ open: [entry: EntryView] }>()
     <p v-if="passkey.userName">
       <bdi>{{ passkey.userName }}</bdi>
     </p>
-    <p class="text-small text-muted-foreground">
+    <p v-if="passkey.createdAt" class="text-small text-muted-foreground">
       {{ t('sitePasskeys.createdOn', { date: dateText(passkey.createdAt) }) }}
     </p>
     <p v-if="passkey.isUnknown" class="mt-1 text-warning">

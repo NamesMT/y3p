@@ -181,6 +181,11 @@ export function callOf({ type, mediation, publicKey }: Asked): { call: SiteCall,
 
     let call
     if (type === 'get') {
+      if (!isMissing(extensions.largeBlob)) {
+        const { read, write } = valuesOf(extensions.largeBlob)
+        if (read || !isMissing(write))
+          return null
+      }
       const allow = idsOf(options.allowCredentials)
       const byId = isMissing(prf?.evalByCredential)
         ? {}

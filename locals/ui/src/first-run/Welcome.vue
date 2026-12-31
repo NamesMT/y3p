@@ -67,6 +67,7 @@ function install() {
         <LookCard v-for="name in looks" :key="name" :look="name" :mode="mode" />
       </RadioCards>
     </div>
+    <slot />
     <Notice v-if="installation" :title="t('web.wasHere')">
       {{ t('web.wasHereAbout') }}
     </Notice>

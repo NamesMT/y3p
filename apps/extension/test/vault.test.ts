@@ -65,6 +65,7 @@ describe('one browser', () => {
         partlyLocked: false,
         sealed: [],
         sitePasskey: null,
+        hasPassword: false,
         period: 30,
         codeBeside: false,
         changed: {

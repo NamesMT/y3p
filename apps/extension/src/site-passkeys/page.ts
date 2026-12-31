@@ -21,7 +21,7 @@ export type FromPage = Asked | { type: 'exists' } | { type: 'taken' } | 'over'
 export type ToPage = 'browser' | 'wait' | SiteAnswer | boolean
 
 /** What is read of the options. `true`: as it is, `bytes`: a buffer or a view, a list: each of its elements, `any`: by any name. */
-type Shape = true | 'bytes' | [Shape] | { [name: string]: Shape }
+type Shape = true | 'present' | 'bytes' | [Shape] | { [name: string]: Shape }
 
 const PRF: Shape = { first: 'bytes', second: 'bytes' }
 const IDS: Shape = [
@@ -47,7 +47,7 @@ const OPTIONS: Shape = {
     appid: true,
     remoteDesktopClientOverride: true,
     enforceCredentialProtectionPolicy: true,
-    largeBlob: { support: true },
+    largeBlob: { support: true, read: true, write: 'present' },
     credProps: true,
     prf: {
       eval: PRF,
@@ -127,6 +127,8 @@ export function page(): void {
   function copyOf(value: any, shape: Shape): unknown {
     if (value === undefined || value === null || shape === true)
       return value
+    if (shape === 'present')
+      return true
     if (shape === 'bytes')
       return textOf(value)
     if (isArray(shape)) {

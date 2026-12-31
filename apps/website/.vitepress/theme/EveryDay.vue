@@ -13,6 +13,21 @@ const t = (key: string): string => frontmatter.value.texts[key]
 const scenes = {
   copy: [700, 800, 1100, 900, 1300, 2000],
   fill: [900, 350, 350, 700, 2600],
+  // Unlock y3p with the device, then approve a sign-in to a website in y3p.
+  passwordless: [
+    750,
+    850,
+    350,
+    1450,
+    1700,
+    950,
+    850,
+    400,
+    900,
+    950,
+    450,
+    2300,
+  ],
   keyboard: [
     900,
     300,
@@ -235,6 +250,9 @@ const way = computed(() => {
 const listed = computed(() => ({
   copy: entries.slice(0, 4),
   fill: [],
+  passwordless: step.value >= 4
+    ? entries.slice(0, 3)
+    : [],
   // Those with a “g”, once it is typed
   keyboard: entries.filter(({ name }) => step.value >= 5
     ? /g/i.test(name)
@@ -266,6 +284,20 @@ const mouse = computed(() => ({
     [54, 34],
   ],
   fill: null,
+  passwordless: [
+    [50, 36],
+    [35, 29],
+    [35, 29],
+    [50, 36],
+    [50, 36],
+    [54, 36],
+    [48, 26],
+    [48, 26],
+    [48, 26],
+    [19, 32],
+    [19, 32],
+    [54, 36],
+  ],
   keyboard: null,
   scan: [
     [44, 37],
@@ -288,7 +320,10 @@ const mouse = computed(() => ({
   ],
   restored: null,
 }[chosen.value]?.[step.value]))
-const isPressed = computed(() => (chosen.value === 'copy' && step.value === 2) || (chosen.value === 'scan' && [2, 4].includes(step.value)) || (chosen.value === 'strong' && step.value === 4))
+const isPressed = computed(() => (chosen.value === 'copy' && step.value === 2)
+  || (chosen.value === 'passwordless' && [2, 7, 10].includes(step.value))
+  || (chosen.value === 'scan' && [2, 4].includes(step.value))
+  || (chosen.value === 'strong' && step.value === 4))
 
 /** The keys below a scene, and the steps in which each is down */
 const keys = computed(() => ({
@@ -315,6 +350,8 @@ const keys = computed(() => ({
 /** The row that Enter takes, or that was clicked */
 const current = computed(() => {
   if (chosen.value === 'copy' && step.value >= 1 && step.value < 5)
+    return 'GitHub'
+  if (chosen.value === 'passwordless' && step.value >= 8)
     return 'GitHub'
   if (chosen.value === 'keyboard' && step.value >= 5) {
     return step.value === 5
@@ -373,9 +410,10 @@ const corners = [
         </div>
 
         <!-- y3p -->
-        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= 4, swapped: chosen === 'restored' && way.isStrict }">
+        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= 4, swapped: chosen === 'restored' && way.isStrict, beside: chosen === 'passwordless' && step >= 5 }">
           <p class="head">
-            <b>{{ t(chosen === 'strong' ? 'demo.passwords' : 'demo.vault') }}</b>
+            <b v-if="chosen === 'passwordless'">y3p · {{ t('demo.vault') }}</b>
+            <b v-else>{{ t(chosen === 'strong' ? 'demo.passwords' : 'demo.vault') }}</b>
             <svg v-if="chosen === 'scan'" class="icon" :class="{ hit: step === 2 }" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
             <span v-else-if="chosen === 'devices'" class="state" :class="{ on: step !== 1 }">{{ t('demo.synced') }}</span>
             <span v-else-if="chosen === 'offline' && (step === 0 || step >= 5)" class="state on">{{ t('demo.synced') }}</span>
@@ -393,11 +431,18 @@ const corners = [
           <p v-if="chosen === 'restored' && !way.isBack" class="shut">
             <svg class="icon" viewBox="0 0 24 24"><path :d="way.isOpen ? 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2' : 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'" /></svg>
           </p>
+          <div v-if="chosen === 'passwordless' && step < 4" class="unlock">
+            <svg class="icon print" :class="{ reading: step === 3 }" viewBox="0 0 32 32">
+              <path d="M4 11a13 13 0 0 1 25 5M3 16q0 4-1 5M6 24q1-3 1-8a9 9 0 0 1 18 0q0 6 3 9M10 27q2-5 1-11a5 5 0 0 1 10 0q0 8 3 12M16 16q0 8-2 13M18 25l1 4" />
+            </svg>
+            <strong :class="{ hit: step === 2 }">{{ t('demo.unlock') }}</strong>
+          </div>
           <TransitionGroup name="row" tag="div" class="list">
             <p v-for="(entry, index) in listed" v-show="chosen !== 'devices' || index > 0 || step >= 1" :key="entry.name" class="row" :class="{ chosen: entry.name === current }">
               <em class="tile" :style="{ background: entry.colour }">{{ entry.tile }}</em>
               <span><b>{{ entry.name }}</b><small>{{ entry.account }}</small></span>
               <strong v-if="entry.name === current && isCopied">{{ t('demo.copied') }}</strong>
+              <svg v-else-if="chosen === 'passwordless' && index === 0" class="icon" viewBox="0 0 24 24"><path d="M11 10a5.5 5.5 0 1 1 3 3L11 16H8v3H5v2H2v-3zM17 7h.1" /></svg>
               <i v-else-if="chosen === 'offline'" class="code">{{ codes[step >= 2 ? 1 : 0]![entries.findIndex(({ name }) => name === entry.name)] }}</i>
               <i v-else class="code">••• •••</i>
             </p>
@@ -417,10 +462,34 @@ const corners = [
               <strong :class="{ hit: step === 4 }">{{ t('demo.save') }}</strong>
             </div>
           </Transition>
+          <Transition name="card">
+            <div v-if="chosen === 'passwordless' && step >= 8 && step < 11" class="card">
+              <b>github.com</b>
+              <span>alex@example.com</span>
+              <strong :class="{ hit: step === 10 }">{{ t('demo.signIn') }}</strong>
+            </div>
+          </Transition>
           <p v-if="chosen === 'moveIn'" class="done" :class="{ on: step >= 5 }">
             {{ t('demo.imported') }}
           </p>
         </div>
+
+        <Transition name="card">
+          <div v-if="chosen === 'passwordless' && step >= 5" class="window site">
+            <p class="bar">
+              <i /><i /><i /><span>github.com</span>
+            </p>
+            <div class="account">
+              <em class="tile" :style="{ background: entries[0]!.colour }">G</em>
+              <b>GitHub</b>
+              <strong v-if="step < 11" :class="{ hit: step === 7 }">{{ t('demo.withPasskey') }}</strong>
+              <p v-else class="signed">
+                <svg class="icon" viewBox="0 0 24 24"><path d="M4 12l5 5L20 6" /></svg>
+                alex@example.com
+              </p>
+            </div>
+          </div>
+        </Transition>
 
         <!-- The box for a code, on a website -->
         <div v-if="chosen === 'copy'" class="window code-box">
@@ -499,7 +568,7 @@ const corners = [
 .days { display: grid; gap: 20px; }
 h2 { font-size: 1.875rem; line-height: 1.2; font-weight: 700; letter-spacing: -0.01em; }
 /* As high as with the longest hint, so that nothing below moves */
-[role='tablist'] { display: grid; gap: 4px; min-height: 492px; align-content: start; margin-inline: -14px; }
+[role='tablist'] { display: grid; gap: 4px; min-height: 540px; align-content: start; margin-inline: -14px; }
 [role='tab'] {
   padding: 10px 14px;
   border-radius: 14px;
@@ -574,11 +643,26 @@ button:focus-visible { outline: 3px solid var(--vp-c-text-1); outline-offset: 2p
 .form label { display: grid; gap: 0.35em; font-size: 1.35em; color: var(--vp-c-text-2); }
 .form label span { height: 2.4em; padding: 0.5em 0.8em; border: 1px solid var(--vp-c-border); border-radius: 0.6em; color: var(--vp-c-text-1); transition: background 0.3s, border-color 0.3s; }
 .form .full { border-color: var(--rust); background: var(--vp-c-brand-soft); }
-.form strong, .card strong { padding: 0.55em; border-radius: 0.7em; background: var(--rust); font-size: 1.4em; text-align: center; color: var(--vp-button-brand-text); }
+.form strong, .card strong, .passwordless strong { padding: 0.55em; border-radius: 0.7em; background: var(--rust); font-size: 1.4em; text-align: center; color: var(--vp-button-brand-text); }
 .keys { position: absolute; inset: auto 0 2.4em; display: flex; justify-content: center; gap: 1em; }
 kbd { padding: 0.35em 0.9em; border: 1px solid var(--vp-c-border); border-bottom-width: 0.25em; border-radius: 0.5em; background: var(--vp-c-bg-elv); font: 650 1.6em var(--vp-font-family-base); transition: transform 0.12s, background 0.12s, color 0.12s; }
 kbd.down { transform: translateY(0.15em); border-bottom-width: 1px; background: var(--rust); color: var(--vp-button-brand-text); }
 kbd.next { margin-inline-start: 1.2em; }
+
+.passwordless .vault { inset: 5em auto auto 17em; width: 30em; height: 32em; transition: translate 0.6s ease-in-out; }
+.passwordless .beside { translate: -14em; }
+.passwordless .site { inset: 7em 3em auto auto; width: 26em; height: 28em; }
+.passwordless .card { text-align: center; }
+.passwordless .card b, .account b { font-size: 1.7em; }
+.passwordless .card span { font-size: 1.35em; }
+.unlock, .account { display: grid; justify-items: center; align-content: center; gap: 1.2em; height: calc(100% - 4.8em); padding: 0 1.4em; }
+.unlock strong, .account strong { display: grid; align-items: center; width: 100%; min-height: 3.7em; }
+.print { width: 10em; height: 10em; stroke-width: 1.4; color: var(--vp-c-text-3); }
+.reading { color: var(--vp-c-brand-1); stroke-dasharray: 100; animation: read 1.2s ease-out; }
+@keyframes read { from { stroke-dashoffset: 100; } }
+.account .tile { font-size: 2.6em; }
+.signed { display: flex; align-items: center; gap: 0.5em; min-height: 3.7em; font-size: 1.4em; color: var(--vp-c-brand-1); animation: come 0.5s; }
+.signed .icon { border-radius: 50%; padding: 0.4em; background: var(--vp-c-brand-soft); stroke-width: 3; }
 
 .keyboard .site { inset: 2.4em 3em auto; height: 32em; }
 .keyboard .digits { justify-content: start; margin: 9em 0 0 2.6em; }
@@ -601,8 +685,8 @@ kbd.next { margin-inline-start: 1.2em; }
 @keyframes scan { 50% { top: calc(100% - 0.4em); } }
 .icon.hit { color: var(--vp-c-brand-1); }
 .card { position: absolute; inset: auto 1.4em 1.8em; display: grid; gap: 1em; padding: 1em; border: 1px solid var(--vp-c-border); border-radius: 1.5em; background: var(--vp-c-bg-elv); box-shadow: 0 0.8em 2em #0000001f; }
-.card strong { transition: transform 0.15s; }
-.card .hit { transform: scale(0.96); }
+.card strong, .passwordless strong { transition: transform 0.15s; }
+.card .hit, .passwordless .hit { transform: scale(0.96); }
 .card-enter-active, .card-leave-active { transition: opacity 0.35s, transform 0.35s; }
 .card-enter-from, .card-leave-to { opacity: 0; transform: translateY(2em); }
 

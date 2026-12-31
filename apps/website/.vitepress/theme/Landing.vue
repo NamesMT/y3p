@@ -137,10 +137,6 @@ const questions = ['stops', 'together', 'leave']
         </li>
       </ul>
       <p class="more">
-        <a :href="to('guide/passkeys')">{{ t('passkeys') }}</a><br>
-        {{ t('passkeysAbout') }}
-      </p>
-      <p class="more">
         <a :href="to('guide/import')">{{ t('bring') }}</a>
       </p>
     </section>

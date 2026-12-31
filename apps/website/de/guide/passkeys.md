@@ -11,7 +11,7 @@ Eine Website kann jederzeit nach einem Passkey fragen. y3p bemerkt das auf einem
 | | Was du tust | Wo es funktioniert |
 |---|---|---|
 | **Ein Klick** | Öffne y3p auf der Seite, bevor du auf die Passkey-Schaltfläche der Website klickst | Chrome: in diesem Tab, solange du auf derselben Website bleibst. Firefox: nur, bis die Seite neu lädt |
-| **Jede Website** | Schalte einmal **Einstellungen → Ausfüllen → Auf jeder Website aktiv** ein | Auf allen Websites. Lade bereits geöffnete Seiten neu |
+| **Jede Website** | Schalte **Auf jeder Website aktiv** während der Einrichtung oder später unter **Einstellungen → Ausfüllen** ein | Auf allen Websites. Lade bereits geöffnete Seiten neu |
 
 **Auf jeder Website aktiv** ist zunächst ausgeschaltet. Wenn du es einschaltest, fragt dein Browser nach Zugriff auf alle Websites. y3p nutzt ihn nur, um Passkey-Anfragen zu bemerken. [Was es dabei liest](../privacy.md#websites-screen-and-camera), steht in der Datenschutzerklärung (auf Englisch).
 
@@ -37,7 +37,7 @@ Der Passkey ist ein eigener Eintrag unter **Passwörter**. Wenn du für dieses K
 - **Ist y3p gesperrt?** Das Fenster bittet dich, es zu entsperren, wenn einer deiner Tresore Passkeys hat. Sonst übernimmt der Browser.
 - **Willst du einen anderen Passkey verwenden,** etwa einen auf deinem Smartphone oder einem Sicherheitsschlüssel? Klicke auf **Browser oder Sicherheitsschlüssel verwenden**.
 - **Lehnt die Website den Passkey ab?** Versuche es noch einmal und setze ein Häkchen bei **Identität bestätigen**. Manche Websites brauchen das. y3p fragt dann nach deinem Master-Passwort, deinem Kit oder Biometrie/Passkey.
-- **Manche Websites fragen schon beim Laden der Seite,** um Passkeys im Anmeldefeld anzubieten. Wenn y3p entsperrt ist und einen hat, erscheint eine Zahl auf seiner Schaltfläche: Öffne y3p und klicke auf **Mit Passkey anmelden**. Ohne **Auf jeder Website aktiv** klicke vorher in y3p auf **Seite neu laden**. In Firefox geht es nur mit dieser Einstellung.
+- **Manche Websites fragen schon beim Laden der Seite,** um Passkeys im Anmeldefeld anzubieten. Wenn y3p entsperrt ist und einen hat, erscheint eine Zahl auf seiner Schaltfläche: Öffne y3p und klicke auf **Mit Passkey anmelden**. Ohne **Auf jeder Website aktiv** öffne y3p einmal auf dieser Seite, öffne es dann erneut und klicke auf **Seite neu laden**. In Firefox geht es nur mit dieser Einstellung.
 
 ::: warning y3p fragt nie in einer Webseite nach deinem Master-Passwort
 Es fragt nur in seinem eigenen Fenster, in seinem Popup und in seiner Vollansicht. Wenn eine Website ein Feld zeigt, das wie y3p aussieht, gib dort nichts ein.

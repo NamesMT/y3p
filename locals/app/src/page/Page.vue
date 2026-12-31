@@ -51,6 +51,8 @@ const { vaults, receivePictures, web } = defineProps<{
   vaults: Vaults
   /** Only of an app that fills: its page of the settings, which gets `vaults` */
   filling?: Component
+  /** Optional site passkey switch on the welcome page. */
+  everywhere?: Component
   /** The same with a popup that scans web pages */
   receivePictures?: ReceivePictures
   /** Only of the web app: its notices */
@@ -556,7 +558,9 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
     <BackupPages v-else-if="backupStep && !tries && needsPassword === null" :backup="backup" :vaults="vaults" :keys="keys" :locked="locked" />
     <KeysPages v-else-if="keysStep" :keys="keys" :sync="sync" @entry="openEntry" />
     <SyncPages v-else-if="syncStep" :sync="sync" :vaults="vaults" />
-    <FirstRun v-else-if="hasNone" :removed="removed" :installation="web?.installation.value" @create="keys.startCreating('first')" @restore="backup.open()" @join="sync.startJoin" @show-removed="keys.showRemoved" @install="web?.install()" @home="web?.openHome()" />
+    <FirstRun v-else-if="hasNone" :removed="removed" :installation="web?.installation.value" @create="keys.startCreating('first')" @restore="backup.open()" @join="sync.startJoin" @show-removed="keys.showRemoved" @install="web?.install()" @home="web?.openHome()">
+      <component :is="everywhere" v-if="everywhere" :vaults="vaults" />
+    </FirstRun>
     <main v-else-if="!current || (isRecovering && isOpen && unlocking.working)">
       <p v-if="isSlow" role="status" class="p-5 text-muted-foreground">
         {{ t('common.opening') }}

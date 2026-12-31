@@ -76,15 +76,16 @@ export async function canWorkEverywhere(): Promise<boolean> {
 }
 
 /** Only in the click: the browser asks. */
-export async function askEverywhere(): Promise<boolean> {
+export async function askEverywhere(enable: () => Promise<boolean>): Promise<boolean> {
   const asked = chrome.permissions.request({ origins: EVERYWHERE }).catch(() => false)
   // As in `withPermission`: until this is saved, nobody else gives it back.
-  return await navigator.locks.request('permissions', { mode: 'shared' }, async () => {
-    const isGiven = await asked && await hasEverywhere()
-    if (isGiven)
-      await chrome.storage.local.set({ [SWITCH]: true })
-    return isGiven
-  })
+  return await navigator.locks.request('permissions', { mode: 'shared' }, async () => await asked && await hasEverywhere()
+    ? enable()
+    : canWorkEverywhere())
+}
+
+export async function rememberEverywhere(): Promise<void> {
+  await chrome.storage.local.set({ [SWITCH]: true })
 }
 
 export async function forgetEverywhere(): Promise<void> {

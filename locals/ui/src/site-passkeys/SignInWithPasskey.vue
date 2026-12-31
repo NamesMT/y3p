@@ -23,9 +23,16 @@ const id = ({ vault, entry }: FittingPasskey) => `${vault}-${entry.id}`
 const choice = ref(passkeys[0] && id(passkeys[0]))
 const selected = computed(() => passkeys.find(key => id(key) === choice.value))
 const verify = ref(false)
+const choosing = ref(passkeys.length > 1)
+watch(() => passkeys.length, (count) => {
+  if (count > 1)
+    choosing.value = true
+})
 watch(selected, (key, before) => {
-  if (!key)
-    choice.value = passkeys[0] && id(passkeys[0])
+  if (!key) {
+    choice.value = undefined
+    choosing.value = true
+  }
   if (!key || !before || id(key) !== id(before))
     verify.value = false
 })
@@ -38,7 +45,7 @@ function account({ entry }: FittingPasskey) {
 function about({ entry, vaultName }: FittingPasskey) {
   return [
     vaultName && isolated(vaultName),
-    entry.sitePasskey && t('sitePasskeys.createdOn', {
+    entry.sitePasskey?.createdAt && t('sitePasskeys.createdOn', {
       date: dateText(entry.sitePasskey.createdAt),
     }),
     entry.locked && t('locked.name'),
@@ -48,7 +55,7 @@ function about({ entry, vaultName }: FittingPasskey) {
 
 <template>
   <SiteWindow :website="website" :top-website="topWebsite" :title="t('sitePasskeys.signInTitle')" :working="working" @back="$emit('cancel')" @browser="$emit('browser')">
-    <div v-if="passkeys.length === 1 && selected" class="flex items-center gap-3">
+    <div v-if="!choosing && selected" class="flex items-center gap-3">
       <EntryTile :entry="selected.entry" />
       <div class="min-w-0">
         <bdi class="font-650">{{ account(selected) }}</bdi>

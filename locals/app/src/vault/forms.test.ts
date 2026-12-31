@@ -121,6 +121,43 @@ const versions = (id: string, field: HistoryField = 'password') => vault.reveal(
 const entry = (id: string) => vault.list().find(entry => entry.id.toHex() === id)!
 const trash = (id: string) => vault.trash(Uint8Array.fromHex(id))
 
+it('keeps a passkey on the recovery checklist after a password change', async () => {
+  const { entry } = vault.createSitePasskey([
+    { type: 'name', value: 'Forum' },
+  ], {
+    rpId: 'forum.example',
+    origin: 'https://forum.example',
+    challenge: toUtf8('challenge'),
+    topOrigin: null,
+    prf: null,
+  }, {
+    userHandle: toUtf8('user 7'),
+    userName: 'alex',
+    displayName: 'Alex',
+  })
+  const id = entry.toHex()
+  const form = {
+    ...await start(id),
+    changes: { secret: 'replacement' },
+  }
+  await drafts.putDraft(drafting(), form)
+  const found = rowOf({
+    fresh: {
+      from: 2,
+      storage: null,
+      mark: new Uint8Array(),
+      ids: [id],
+      done: [],
+      refused: 0,
+      hasUnknown: false,
+    },
+  })
+  const changes: Saving['changes'] = {}
+  const result = await saveForm({ core, vault, found, store, changes }, form)
+  expect(result.type).toBe('saved')
+  expect(changes.row?.fresh?.done ?? found.fresh?.done).toEqual([])
+})
+
 describe('saving', () => {
   it('adds an entry with everything in the form', async () => {
     const code = await add({

@@ -71,6 +71,19 @@ it('chooses by vault as well as id and requires verification for an extra lock',
   ])
 })
 
+it('does not switch accounts when the selected vault locks', async () => {
+  await open('choose')
+  await ready()
+  await page.eval(() => (globalThis as any).lockPersonal())
+  await expect.poll(() => page.eval(() => document.querySelectorAll('[role=radio]').length)).toBe(1)
+  expect(await page.eval(() => document.querySelector('[role=radio]')?.ariaChecked)).toBe('false')
+  await page.click('[role=radio]')
+  await button('Sign in')
+  expect(await events()).toEqual([
+    ['signIn', 2, '11', true],
+  ])
+})
+
 it('can request verification for a website that prefers it', async () => {
   await open('signIn')
   await ready()
@@ -124,6 +137,23 @@ it('offers to verify the user while creating a passkey', async () => {
     [
       'create',
       { verify: true },
+    ],
+  ])
+})
+
+it('requires a fresh choice if the selected vault locks', async () => {
+  await open('create')
+  await ready()
+  await page.eval(() => (globalThis as any).lockPersonal())
+  await expect.poll(() => page.eval(() => document.querySelector('[role=combobox]')?.textContent.trim())).toBe('')
+  await page.click('[role=combobox]')
+  await page.click('[role=option]')
+  await expect.poll(() => page.eval(() => document.activeElement?.getAttribute('role'))).toBe('combobox')
+  await button('Create passkey')
+  expect(await events()).toMatchObject([
+    [
+      'create',
+      { vault: 2 },
     ],
   ])
 })

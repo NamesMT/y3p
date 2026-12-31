@@ -1,5 +1,5 @@
 import { websiteAddress } from '@y3p/core'
-import { askEverywhere, canWorkEverywhere, EVERYWHERE, forgetEverywhere, isEverywhere, leaveEverywhere } from '../permissions'
+import { askEverywhere, canWorkEverywhere, EVERYWHERE, forgetEverywhere, isEverywhere, leaveEverywhere, rememberEverywhere } from '../permissions'
 import { allCalls, leaveFrame } from './waiting'
 
 // Puts the two scripts into pages: into the one on which the user opened y3p, or into all of them if they turned that on.
@@ -108,32 +108,46 @@ async function run(tabId: number, file: string): Promise<void> {
 
 /** The switch "Work on every website". Only in the click on it: the browser asks. Gives whether it is on now. */
 export async function setEverywhere(isOn: boolean): Promise<boolean> {
-  if (isOn && !await askEverywhere())
-    return await isEverywhere()
-  if (!isOn)
+  // The permission event can arrive before the click finishes. Serialize both writes with the event's read.
+  if (isOn) {
+    return askEverywhere(() => alone(async () => {
+      await rememberEverywhere()
+      try {
+        await reconcile()
+      }
+      catch (error) {
+        await forgetEverywhere()
+        throw error
+      }
+      return canWorkEverywhere()
+    }))
+  }
+  return alone(async () => {
     await forgetEverywhere()
-  await updateScripts()
-  if (!isOn)
+    await reconcile()
     await leaveEverywhere()
-  return isOn
+    return false
+  })
 }
 
 /** The browser forgets them with an update of y3p, and the user can take the permission back in its settings. */
 export async function updateScripts(): Promise<void> {
-  await alone(async () => {
-    if (await canWorkEverywhere()) {
-      // Otherwise a page would get both.
-      await unregister(`${CLICK}-`)
-      await register(EVERY, EVERYWHERE, true)
+  await alone(reconcile)
+}
+
+async function reconcile(): Promise<void> {
+  if (await canWorkEverywhere()) {
+    // Otherwise a page would get both.
+    await unregister(`${CLICK}-`)
+    await register(EVERY, EVERYWHERE, true)
+  }
+  else {
+    // Turned off, or without the permission: then the switch must not look as if it was on.
+    await forgetEverywhere()
+    for (const waiting of await allCalls()) {
+      if (waiting.asker.topOrigin)
+        await leaveFrame(waiting)
     }
-    else {
-      // Turned off, or without the permission: then the switch must not look as if it was on.
-      await forgetEverywhere()
-      for (const waiting of await allCalls()) {
-        if (waiting.asker.topOrigin)
-          await leaveFrame(waiting)
-      }
-      await unregister(`${EVERY}-`)
-    }
-  })
+    await unregister(`${EVERY}-`)
+  }
 }

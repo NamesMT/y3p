@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { DeviceSettings, EntryView, FittingPasskey, LockAfter } from '../src/index'
-import { ref } from 'vue'
+import { reactive, ref } from 'vue'
 import {
   AskForEntry,
   Button,
@@ -17,6 +17,7 @@ import {
   PasskeyHere,
   PasskeyLocked,
   SignInWithPasskey,
+  SitePasskeysSwitch,
   Trash,
 } from '../src/index'
 import { bank } from './locked-data'
@@ -66,11 +67,11 @@ const entry: EntryView = {
   locked: state === 'lockedForm',
 }
 const personal = vaults[0]!
-const open = [
+const open = ref([
   personal,
   { ...personal, number: 2, name: 'Work' },
-]
-const passkeys: FittingPasskey[] = [
+])
+const passkeys = reactive<FittingPasskey[]>([
   {
     vault: 1,
     vaultName: null,
@@ -81,7 +82,7 @@ const passkeys: FittingPasskey[] = [
         ? 'discouraged'
         : 'preferred',
   },
-]
+])
 if (state === 'choose') {
   passkeys[0]!.vaultName = personal.name
   passkeys.push({
@@ -110,7 +111,13 @@ const companions = showingLogin
   ? [entry]
   : [login]
 const events: unknown[] = []
-Object.assign(globalThis, { events })
+Object.assign(globalThis, {
+  events,
+  lockPersonal() {
+    open.value.shift()
+    passkeys.shift()
+  },
+})
 function go(state: string) {
   const query = new URLSearchParams(location.search)
   query.set('state', state)
@@ -168,7 +175,9 @@ function note(...event: unknown[]) {
       />
       <Trash v-else-if="state === 'trash'" :entries="[{ ...entry, inTrashSince: Date.UTC(2026, 10, 1) }]" :due="[]" @restore="note('restore', $event)" />
       <div v-else-if="['settings', 'enabled', 'refused'].includes(state)" class="grid gap-5 px-edge py-5">
-        <FillingSettings v-model:settings="device" v-model:everywhere="everywhere" :permission-refused="state === 'refused'" has-open-vault />
+        <FillingSettings v-model:settings="device" has-open-vault>
+          <SitePasskeysSwitch v-model:everywhere="everywhere" :permission-refused="state === 'refused'" />
+        </FillingSettings>
       </div>
       <EntryDetail v-else :entry="shown" :companions="state === 'both' ? [] : companions" movable @open="note('open', $event.id)" @edit="note('edit')" />
     </main>

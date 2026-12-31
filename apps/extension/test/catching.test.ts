@@ -512,6 +512,26 @@ describe('after one click', () => {
       },
     ],
     [
+      'a large blob read',
+      'get',
+      {
+        extensions: {
+          largeBlob: { read: true },
+        },
+      },
+    ],
+    [
+      'a large blob write',
+      'get',
+      {
+        extensions: {
+          largeBlob: {
+            write: { bytes: 'AQ' },
+          },
+        },
+      },
+    ],
+    [
       'a large blob',
       'create',
       {

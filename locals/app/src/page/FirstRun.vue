@@ -16,5 +16,7 @@ const look = computed({
 </script>
 
 <template>
-  <Welcome v-model:look="look" :mode="choice.mode" :removed="removed" :installation="installation" @create="$emit('create')" @restore="$emit('restore')" @join="$emit('join')" @show-removed="$emit('showRemoved')" @install="$emit('install')" @home="$emit('home')" />
+  <Welcome v-model:look="look" :mode="choice.mode" :removed="removed" :installation="installation" @create="$emit('create')" @restore="$emit('restore')" @join="$emit('join')" @show-removed="$emit('showRemoved')" @install="$emit('install')" @home="$emit('home')">
+    <slot />
+  </Welcome>
 </template>

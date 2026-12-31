@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { launch } from '@local/browser-tests'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { hasTitle } from './daily-help'
+import { hasTitle, press, shows } from './daily-help'
 
 // The built extension in headless Chrome. Needs `build` and `build:test`: `pnpm run test:browser` makes both.
 
@@ -51,6 +51,21 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
       expect(await page.eval(() => getComputedStyle(document.body).backgroundColor)).toBe('rgb(251, 241, 234)')
       expect(await page.eval(() => document.fonts.ready.then(() =>
         Array.from(document.fonts, ({ status }) => status).filter(status => status === 'loaded').length))).toBe(3)
+    })
+
+    it('offers automatic passkey detection before the first vault and leaves it off on refusal', async () => {
+      const page = await browser.page('vault.html')
+      await shows(page, 'Work on every website')
+      const enabled = () => page.eval(() => document.querySelector('[role=switch]')?.ariaChecked)
+      expect(await enabled()).toBe('false')
+      await page.eval(() => {
+        chrome.permissions.request = (async () => false) as typeof chrome.permissions.request
+      })
+      await press(page, 'Work on every website')
+      await shows(page, 'didn’t grant access')
+      expect(await enabled()).toBe('false')
+      expect(await page.eval(() => chrome.scripting.getRegisteredContentScripts())).toEqual([])
+      await page.close()
     })
 
     it('runs the background worker', async () => {

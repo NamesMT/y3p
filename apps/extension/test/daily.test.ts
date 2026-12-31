@@ -447,32 +447,40 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
     })
 
     it('does not weaken Every time when cancelled in the settings queue', async () => {
+      // Keep the settings queue and the read in a page that will not reload on lock.
+      const observer = await browser.page('vault.html#2')
       const tab = await browser.page('vault.html#1')
-      await tab.eval(() => chrome.storage.local.set({
-        'settings-1': { lockAfter: 'everyTime' },
-      }))
-      await shows(tab, 'Every time')
-      await press(tab, 'Use a recovery kit code')
-      await tab.click('[role=combobox]')
-      await press(tab, '30 minutes')
-      await fill(tab, 'Kit code', kits[0]!.code)
-      await tab.eval(() => {
-        void navigator.locks.request('settings-1', () => new Promise(resolve => addEventListener('release', resolve, { once: true })))
-      })
-      await tab.key('Enter')
-      await expect.poll(() => tab.eval(async () => (await navigator.locks.query()).pending?.some(lock => lock.name === 'settings-1'))).toBe(true)
-      await tab.eval(() => void (location.hash = '#2'))
-      await hasTitle(tab, 'Unlock Vault 02')
-      const saved = await tab.eval(async () => {
-        dispatchEvent(new Event('release'))
-        return await navigator.locks.request('settings-1', () => chrome.storage.local.get('settings-1'))
-      })
-      // The vault was open for a moment, so the page loads again.
-      await expect.poll(() => tab.eval(() => performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload')).catch(() => false), { timeout: 5000 }).toBe(true)
-      await hasTitle(tab, 'Unlock Vault 02')
-      await tab.eval(() => chrome.storage.local.remove('settings-1'))
-      await tab.close()
-      expect(saved['settings-1']).toMatchObject({ lockAfter: 'everyTime' })
+      try {
+        // Opening this vault must not queue a separate write for the site passkey flag.
+        await observer.eval(() => chrome.storage.local.set({
+          'settings-1': { lockAfter: 'everyTime', hasSitePasskeys: false },
+        }))
+        await shows(tab, 'Every time')
+        await press(tab, 'Use a recovery kit code')
+        await tab.click('[role=combobox]')
+        await press(tab, '30 minutes')
+        await fill(tab, 'Kit code', kits[0]!.code)
+        await observer.eval(() => {
+          void navigator.locks.request('settings-1', () => new Promise(resolve => addEventListener('release', resolve, { once: true })))
+        })
+        await tab.key('Enter')
+        await expect.poll(() => tab.eval(async () => (await navigator.locks.query()).pending?.some(lock => lock.name === 'settings-1'))).toBe(true)
+        await tab.eval(() => void (location.hash = '#2'))
+        await hasTitle(tab, 'Unlock Vault 02')
+        const saved = await observer.eval(async () => {
+          dispatchEvent(new Event('release'))
+          return await navigator.locks.request('settings-1', () => chrome.storage.local.get('settings-1'))
+        })
+        // The vault was open for a moment, so the page loads again.
+        await expect.poll(() => tab.eval(() => performance.getEntriesByType('navigation').some(entry => (entry as PerformanceNavigationTiming).type === 'reload')).catch(() => false), { timeout: 5000 }).toBe(true)
+        await hasTitle(tab, 'Unlock Vault 02')
+        expect(saved['settings-1']).toMatchObject({ lockAfter: 'everyTime' })
+      }
+      finally {
+        await tab.close()
+        await observer.eval(() => chrome.storage.local.remove('settings-1'))
+        await observer.close()
+      }
     })
 
     it.each(['navigation', 'Not now', 'close'])('drops a timed normal kit on leaving the password prompt by %s', async (how) => {
@@ -633,7 +641,8 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
       await other.key('Enter')
       await hasTitle(other, 'Master password changed')
       await other.eval(() => new BroadcastChannel('y3p').postMessage({ lock: 2 }))
-      await expect.poll(() => text(tab)).toMatch(/interrupted|lost the reply/)
+      // The new worker must reopen the other vault and check whether this page saved.
+      await expect.poll(() => text(tab), { timeout: 15_000 }).toMatch(/interrupted|lost the reply/)
       expect(await tab.eval(async () => 'open-1' in await chrome.storage.session.get('open-1'))).toBe(false)
       await shows(tab, 'check which password opens the vault')
       await press(tab, 'Not now')

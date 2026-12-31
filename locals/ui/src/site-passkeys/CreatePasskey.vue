@@ -30,6 +30,14 @@ defineEmits<{
 const choices = computed(() => offers.map(({ vault }) => optionOf(vault)))
 const vault = ref(choices.value.find(option => !option.disabled)?.value)
 const selected = computed(() => offers.find(offer => offer.vault.number === Number(vault.value)))
+// Never move a pending creation to another vault without a fresh choice.
+const choosing = ref(choices.value.length > 1)
+watch(choices, (options) => {
+  if (options.length > 1 || !selected.value)
+    choosing.value = true
+  if (!options.some(option => option.value === vault.value && !option.disabled))
+    vault.value = undefined
+})
 const companion = computed(() => selected.value?.companion)
 const edited = ref<string>()
 const name = computed({
@@ -59,7 +67,7 @@ const canCreate = computed(() => name.value.trim() && choices.value.some(option 
       <Field :label="t('field.name')" required>
         <Input v-model="name" :disabled="working" />
       </Field>
-      <p v-if="choices.length === 1">
+      <p v-if="!choosing && selected">
         <span class="mr-2 text-small text-muted-foreground">{{ t('vault.label') }}</span><bdi>{{ choices[0]!.label }}</bdi>
       </p>
       <Field v-else :label="t('vault.label')">

@@ -6,17 +6,12 @@ import T from '../lib/T.vue'
 import { Field, Select, Switch } from '../parts'
 
 /** Each change is saved at once: the app gives the settings back when it was. */
-const { hasOpenVault, shortcut = null, everywhere = null } = defineProps<{
+const { hasOpenVault, shortcut = null } = defineProps<{
   /** Without one, nobody can change how long copied secrets stay. */
   hasOpenVault: boolean
   /** The keys for filling, as Chrome writes them. Empty if there are none, and `null` before Chrome has said it. */
   shortcut?: string | null
-  /** Omitted where the browser does not offer site passkeys. */
-  everywhere?: boolean | null
-  permissionRefused?: boolean
-  requesting?: boolean
 }>()
-defineEmits<{ 'update:everywhere': [enabled: boolean] }>()
 const settings = defineModel<DeviceSettings>('settings', { required: true })
 
 const values = ['15', '30', '60', 'never'] as const
@@ -62,21 +57,7 @@ function change(changes: Partial<DeviceSettings>) {
     :hint="t('settings.fillFromMenuHint')"
     @update:model-value="fillFromMenu => change({ fillFromMenu })"
   />
-  <div v-if="everywhere !== null">
-    <Switch
-      :model-value="everywhere"
-      :disabled="requesting"
-      :label="t('sitePasskeys.everywhere')"
-      :hint="t('sitePasskeys.everywhereText')"
-      @update:model-value="$emit('update:everywhere', $event)"
-    />
-    <p role="status" class="pl-12 text-small wrap-anywhere">
-      <span v-if="permissionRefused" class="text-warning">{{ t('sitePasskeys.everywhereRefused') }}</span>
-      <template v-else-if="everywhere">
-        {{ t('sitePasskeys.everywhereReload') }}
-      </template>
-    </p>
-  </div>
+  <slot />
   <div v-if="shortcut !== null">
     <p class="font-650">
       {{ t('settings.shortcut') }}

@@ -69,7 +69,7 @@ Em **Configurações → Backup e recuperação**, clique em **Criar um novo kit
 1. Em **Configurações → Backup e recuperação**, clique em **Criar um novo kit** ou **Mudar senha**. Escolha **Alguém pode ter o kit** ou **Alguém pode saber a senha** e clique em **Continuar**.
 2. Clique em **Copiar tudo para um novo cofre**. O novo precisa de outra senha mestra. O cofre antigo continua como estava.
 3. Salve o kit do novo cofre e exporte o backup dele.
-4. O y3p então mostra **O que falta fazer**: a sincronização do novo cofre, seus outros dispositivos e uma lista das senhas e códigos para mudar nos sites. Mude primeiro os importantes. Para os códigos de dois fatores, configure-os de novo lá: as chaves de configuração antigas ainda geram os mesmos códigos. Um item é marcado quando você salva a nova senha ou o novo código dele neste dispositivo, ou você mesmo pode marcá-lo.
+4. O y3p então mostra **O que falta fazer**: a sincronização do novo cofre, seus outros dispositivos e uma lista das senhas, chaves de acesso e códigos para mudar nos sites. Mude primeiro os importantes. Para cada chave de acesso de site, cadastre uma nova e remova a chave de acesso antiga no site. Depois marque-a como concluída no y3p. Para os códigos de dois fatores, configure-os de novo lá: as chaves de configuração antigas ainda geram os mesmos códigos. Um item é marcado quando você salva a nova senha ou o novo código dele neste dispositivo, ou você mesmo pode marcá-lo.
 
 Você não precisa fazer tudo de uma vez: um aviso acima dos seus itens leva de volta à página. No final, ela oferece parar de sincronizar o cofre antigo, excluir os arquivos dele do armazenamento e removê-lo deste dispositivo.
 

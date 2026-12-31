@@ -183,6 +183,7 @@ describe('one passkey', () => {
     expect(await answered('get', {}, page => choose(page, 'Cancel'))).toEqual({ error: 'NotAllowedError' })
     expect(await answered('get', {}, page => choose(page, 'Use browser or security key'))).toEqual({ error: 'browser' })
     expect(await answered('get', {}, async (page) => {
+      await shows(page, 'Sign in with a passkey')
       await calm()
       await page.key('Escape')
     })).toEqual({ error: 'NotAllowedError' })

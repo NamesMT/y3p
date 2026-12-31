@@ -1,7 +1,7 @@
 import type { Browser, Page } from '@local/browser-tests'
 import { setTimeout as sleep } from 'node:timers/promises'
 import { expect } from 'vitest'
-import { press } from './daily-help'
+import { press, shows } from './daily-help'
 
 // A small website with passkeys. It checks every answer as a real one has to, with the WebCrypto of the browser.
 
@@ -142,6 +142,8 @@ export const passkeyWindow = (browser: Browser): Promise<Page> => browser.opened
 export const calm = () => sleep(600)
 /** A button of the window, by somebody who has read it */
 export async function choose(page: Page, name: string): Promise<void> {
+  // The guard starts when the controls mount, which can be well after the window opens.
+  await shows(page, name, 'body')
   await calm()
   await press(page, name)
 }
