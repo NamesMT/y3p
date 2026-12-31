@@ -12,11 +12,11 @@ The desktop extension builds for Firefox 153 and newer. See the [build and test 
 - An upload that the popup leaves to the background has 25 seconds, and Firefox ends the background page after 30. The next sync does what was not finished.
 - No passkey unlocks a vault: Firefox refuses an extension’s own address for a passkey, and closes the popup when it asks for one.
 - Firefox knows `contextMenus` and `identity` only as permissions from the start, and shows neither to the user. A build without client ids has no `identity`. The item in the right-click menu is still off until somebody turns it on.
-- Before the first storage is connected, y3p asks for two kinds of data collection. Mozilla counts everything that leaves the browser, also an encrypted vault that goes to a server of one’s own. If the user takes that back in `about:addons`, sync is paused, as without the access to the address.
+- Before the first storage is connected, y3p asks for two kinds of data collection. Mozilla counts everything that leaves the browser, also an encrypted vault that goes to a server of one’s own. Firefox goes on sending when the user takes that back in `about:addons`, also one kind alone. So `send` in `locals/app/src/sync/http.ts` asks before every request, and sync is paused, as without the access to the address.
 
 ## Automated checks
 
-The manual full-check workflow runs Firefox 153 ESR and 162 headless on Linux x64. The tests install a temporary copy with loopback permissions, open the vault page from the extension and check the import worker after startup. They create a vault and kit, read a QR picture, save entries, reload, lock and unlock, fill a local HTTPS form through the popup, verify a download, let the background page stop before a lock alarm, restore in a fresh profile and connect to the real y3p server.
+The manual full-check workflow runs Firefox 153 ESR and 162 headless on Linux x64. The tests install a temporary copy with loopback permissions, open the vault page from the extension and check the import worker after startup. They create a vault and kit, read a QR picture, save entries, reload, lock and unlock, fill a local HTTPS form through the popup, verify a download, let the background page stop before a lock alarm, restore in a fresh profile and connect to the real y3p server. Then they take back one kind of data collection: no request may follow until it is allowed again.
 
 ## What Mozilla asks for
 

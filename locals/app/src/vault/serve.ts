@@ -25,6 +25,7 @@ import { isSamePlace } from '../store/database'
 import { choiceOf, openStore, replaceDatabase } from '../store/save'
 import { copyId, readSecondCopy, secondCopyNumbers } from '../store/second'
 import { outcomeOf, syncCalls } from '../sync/calls'
+import { checkFirst } from '../sync/http'
 import { Joining, UnreadFile } from '../sync/join'
 import { askForLogins } from '../sync/login'
 import { syncOf } from '../sync/place'
@@ -59,6 +60,7 @@ function ask<T>(need: Need): Promise<T> {
 }
 
 askForLogins((account, ended) => ask({ need: 'login', account, ended }))
+checkFirst(() => ask({ need: 'maySend' }))
 
 const markOf = (number: number) => () => ask<Mark | null>({ need: 'mark', number })
 

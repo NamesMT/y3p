@@ -338,6 +338,16 @@ it('says that Chrome has no permission for the storage', async () => {
   expect(status.state).toEqual({ type: 'paused', why: 'permission' })
 })
 
+it('is paused while no data may leave the browser, and goes on by itself', async () => {
+  answer = () => ({ type: 'failed', why: 'permission', waitMs: 0 })
+  begin()
+  await seconds(1)
+  expect(status.state).toEqual({ type: 'paused', why: 'permission' })
+  answer = () => synced()
+  await seconds(5)
+  expect(status.state).toEqual({ type: 'synced' })
+})
+
 it('ends', async () => {
   const stop = vi.fn()
   answer = never

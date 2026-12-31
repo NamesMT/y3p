@@ -3,15 +3,18 @@ import type { UploadJob } from '@local/app/sync/handover'
 import type { FromBackground } from '../handover'
 import { openDatabase, readRow } from '@local/app/store/database'
 import { LIMIT, uploadLock } from '@local/app/sync/handover'
-import { sendPut } from '@local/app/sync/http'
+import { checkFirst, sendPut } from '@local/app/sync/http'
 import { isOwnFile } from '@local/app/sync/names'
 import { PORT } from '../handover'
+import { maySend } from '../permissions'
 import { readPlace } from './read'
 
 // Sends a file for a popup that may be closed already: see `handover.ts`. It saves nothing and repeats nothing:
 // the next sync reads from the storage what came of it.
 
 export function startUploads(): void {
+  if (import.meta.env.FIREFOX)
+    checkFirst(maySend)
   chrome.runtime.onConnect.addListener((port) => {
     // Not a script in a web page.
     if (port.name !== PORT || port.sender?.id !== chrome.runtime.id || port.sender.origin !== location.origin)

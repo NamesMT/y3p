@@ -2,7 +2,7 @@ import type { Server, ServerResponse } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createServer } from 'node:http'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
-import { IDLE, LONGEST, send, waitOf } from './http'
+import { checkFirst, IDLE, LONGEST, send, waitOf } from './http'
 
 let server: Server
 let url: string
@@ -86,6 +86,22 @@ it('sends nothing that Chrome knows of the user, and follows nobody', async () =
     referrerPolicy: 'no-referrer',
     cache: 'no-store',
   })
+})
+
+it('sends nothing once the user took back that data may leave the browser', async () => {
+  const asked = vi.spyOn(globalThis, 'fetch')
+  answer = response => response.end('four')
+  let isAllowed = false
+  checkFirst(async () => isAllowed)
+  try {
+    expect(await ask()).toBe('permission')
+    expect(asked).not.toHaveBeenCalled()
+    isAllowed = true
+    expect(await ask()).toBe(4)
+  }
+  finally {
+    checkFirst(async () => true)
+  }
 })
 
 it('waits as long as it is asked to, but at most an hour', () => {

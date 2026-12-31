@@ -8,6 +8,8 @@ export const MAX_FILE = 4 * 1024 * 1024
 export type StorageProblem
   /** Nobody could be reached. Chrome does not say why. */
   = | 'offline'
+  /** The browser does not let data out any more: see `checkFirst`. */
+    | 'permission'
   /** The answer did not come in time, or stopped. */
     | 'slow'
   /** The login is not valid (any more). */

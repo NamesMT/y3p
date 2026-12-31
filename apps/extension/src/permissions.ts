@@ -48,6 +48,11 @@ export async function hasPermission(address: string): Promise<boolean> {
   return chrome.permissions.contains(wanted(address))
 }
 
+/** Only for Firefox: the user can take it back in `about:addons`, also one kind alone. */
+export async function maySend(): Promise<boolean> {
+  return chrome.permissions.contains(SENDING)
+}
+
 export async function askPermission(address: string): Promise<boolean> {
   return chrome.permissions.request(wanted(address))
 }

@@ -2,10 +2,12 @@ import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
 import { once } from 'node:events'
 import fs from 'node:fs'
+import { createServer as createProxy, request } from 'node:http'
 import { createServer } from 'node:https'
 import os from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { setTimeout as delay } from 'node:timers/promises'
 import { startServer } from '@local/sync-lab/services'
 import { LINK, pngOf } from '../codes.ts'
 import { firefox, until } from './browser.mjs'
@@ -106,7 +108,85 @@ async function lockAfterStop({ evaluate }) {
   await until(() => evaluate('document.body.innerText.includes(\'Master password\')'))
 }
 
-async function check(number, host, server) {
+/** Firefox requires a real click to request a permission, even one it has granted. */
+async function click(browser, name) {
+  const { send, context } = browser
+  const [x, y] = JSON.parse(await until(() => page(browser).run((name) => {
+    const button = Array.from(document.querySelectorAll('button')).find(b => b.checkVisibility() && !b.disabled && b.textContent.trim() === name)
+    if (!button)
+      return null
+    button.scrollIntoView({ block: 'center' })
+    const rect = button.getBoundingClientRect()
+    return JSON.stringify([
+      Math.round(rect.x + rect.width / 2),
+      Math.round(rect.y + rect.height / 2),
+    ])
+  }, name)))
+  await send('input.performActions', {
+    context,
+    actions: [
+      {
+        type: 'pointer',
+        id: 'mouse',
+        actions: [
+          { type: 'pointerMove', x, y },
+          { type: 'pointerDown', button: 0 },
+          { type: 'pointerUp', button: 0 },
+        ],
+      },
+    ],
+  })
+}
+
+// As in `about:addons`, where each kind of data has its own switch. Firefox itself would let y3p go on.
+async function stopSending(browser, server) {
+  const { evaluate } = browser
+  const { run, shows } = page(browser)
+  const state = () => evaluate(`chrome.storage.session.get('sync-1').then(data => JSON.stringify(data['sync-1']?.state))`)
+  await until(async () => await state() === '{"type":"synced"}')
+  await evaluate(`chrome.permissions.remove({data_collection:['authenticationInfo']})`)
+  assert.equal(await evaluate('chrome.permissions.getAll().then(all => all.data_collection.join())'), 'personallyIdentifyingInfo')
+  // What was on its way when the user took it back
+  await delay(500)
+  const before = server.requests()
+  await until(async () => {
+    // A sync that was due anyway can be faster, and then the button is gone.
+    await run(() => Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Sync now')?.click())
+    return await state() === '{"type":"paused","why":"permission"}'
+  })
+  await shows('Firefox does not let y3p reach your storage')
+  assert.equal(server.requests(), before)
+  await click(browser, 'Allow access')
+  await until(async () => await state() === '{"type":"synced"}')
+  assert.ok(server.requests() > before)
+}
+
+/** Our server, and in front of it what counts the requests of one browser. */
+async function counted({ address, invite }) {
+  let requests = 0
+  const between = createProxy((asked, answer) => {
+    requests++
+    const passed = request(address + asked.url, { method: asked.method, headers: asked.headers }, given =>
+      given.pipe(answer.writeHead(given.statusCode, given.headers)))
+    passed.on('error', () => answer.destroy())
+    answer.on('close', () => passed.destroy())
+    asked.pipe(passed)
+  })
+  between.listen(0, '127.0.0.1')
+  await once(between, 'listening')
+  return {
+    address: `http://127.0.0.1:${between.address().port}`,
+    invite,
+    requests: () => requests,
+    close() {
+      between.close()
+      between.closeAllConnections()
+    },
+  }
+}
+
+async function check(number, host, ownServer) {
+  const server = await counted(ownServer)
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'y3p-firefox-'))
   let code, backup
   try {
@@ -164,7 +244,7 @@ async function check(number, host, server) {
       await lockAfterStop(browser)
     })
     await firefox(number, folder, async (browser) => {
-      const { press, fill, shows, choose, run } = page(browser)
+      const { press, fill, shows, choose } = page(browser)
       const { evaluate } = browser
       await press('Restore a backup')
       await shows('Choose a file')
@@ -189,37 +269,18 @@ async function check(number, host, server) {
       await fill('Invite', await server.invite())
       const maySend = () => evaluate(`chrome.permissions.contains({data_collection:['authenticationInfo','personallyIdentifyingInfo']})`)
       assert.equal(await maySend(), false)
-      const { send, context } = browser
-      // Firefox requires a real click to request a permission, even one it has granted.
-      const [x, y] = JSON.parse(await run(() => {
-        const button = Array.from(document.querySelectorAll('button')).find(b => b.textContent.trim() === 'Connect')
-        button.scrollIntoView({ block: 'center' })
-        const rect = button.getBoundingClientRect()
-        return JSON.stringify([
-          Math.round(rect.x + rect.width / 2),
-          Math.round(rect.y + rect.height / 2),
-        ])
-      }))
-      await send('input.performActions', {
-        context,
-        actions: [
-          {
-            type: 'pointer',
-            id: 'mouse',
-            actions: [
-              { type: 'pointerMove', x, y },
-              { type: 'pointerDown', button: 0 },
-              { type: 'pointerUp', button: 0 },
-            ],
-          },
-        ],
-      })
+      await click(browser, 'Connect')
       await shows('Connected')
       assert.equal(await maySend(), true)
+      await press('Done')
+      await stopSending(browser, server)
       process.stdout.write(`Firefox ${number} passed\n`)
     })
   }
-  finally { fs.rmSync(folder, { recursive: true }) }
+  finally {
+    server.close()
+    fs.rmSync(folder, { recursive: true })
+  }
 }
 void main()
 async function main() {

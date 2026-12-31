@@ -8,6 +8,21 @@ export const IDLE = 30_000
 /** For the whole request, so that nobody can hold the lock of the uploads for ever. Nobody says how far a file that is sent is. */
 export const LONGEST = 300_000
 
+let mayReach = async (): Promise<boolean> => true
+
+/**
+ * Asked before every request. In Firefox, the user can take back at any moment that data may leave the browser, and
+ * Firefox itself then still lets it out. Only a page or the background knows it: a worker asks its page.
+ */
+export function checkFirst(how: () => Promise<boolean>): void {
+  mayReach = how
+}
+
+export async function checkReach(): Promise<void> {
+  if (!await mayReach())
+    throw new StorageError('permission')
+}
+
 export interface Request {
   method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE'
   url: string
@@ -29,6 +44,7 @@ export interface Answer {
 export async function send({ method, url, headers, body, most, waitMs = body instanceof Uint8Array
   ? LONGEST
   : IDLE, signal }: Request): Promise<Answer> {
+  await checkReach()
   const stop = new AbortController()
   let timer = setTimeout(() => stop.abort(), waitMs)
   const end = setTimeout(() => stop.abort(), LONGEST)

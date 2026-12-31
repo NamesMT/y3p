@@ -29,6 +29,7 @@ function answer(more: Record<string, string> = {}) {
 const asked = () => new URL(flow.mock.calls.at(-1)![0]).searchParams
 
 let fire: Record<string, () => void>
+const maySend = vi.fn<() => Promise<boolean>>()
 let page: typeof import('./sign-in')
 beforeEach(async () => {
   fire = {}
@@ -41,6 +42,7 @@ beforeEach(async () => {
   })
   flow.mockReset().mockImplementation(answer())
   driveAccount.mockReset().mockResolvedValue(ACCOUNT)
+  maySend.mockReset().mockResolvedValue(true)
   vi.resetModules()
   const { usePlatform } = await import('../platform')
   const memory = valuesInMemory()
@@ -57,6 +59,7 @@ beforeEach(async () => {
       has: async () => true,
       ask: async () => true,
       keep,
+      maySend,
     },
   }
   usePlatform(platform)
@@ -65,6 +68,12 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers()
   vi.unstubAllGlobals()
+})
+
+it('asks nobody for a login while no data may leave the browser', async () => {
+  maySend.mockResolvedValue(false)
+  expect(await page.loginFor(ACCOUNT, null)).toEqual({ why: 'permission' })
+  expect(flow).not.toHaveBeenCalled()
 })
 
 it('signs in with a window, and then needs none', async () => {

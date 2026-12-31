@@ -285,6 +285,12 @@ export function failureText(why: SyncFailure, type: StorageType): { title: strin
         title: t('sync.noAnswerTitle'),
         text: t('sync.noAnswer'),
       }
+    // Only Firefox says it here, about data for any storage.
+    case 'permission':
+      return {
+        title: t('sync.permissionCloudTitle'),
+        text: t('sync.permissionCloud'),
+      }
     case 'slow':
       return {
         title: t('sync.lateTitle'),

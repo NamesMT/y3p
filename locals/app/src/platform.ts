@@ -38,6 +38,8 @@ export interface Platform {
     ask: (address: string) => Promise<boolean>
     /** Gives back all others. */
     keep: (addresses: string[]) => Promise<void>
+    /** Where the browser has a question of its own for that: whether data may still go to any storage. */
+    maySend?: () => Promise<boolean>
   }
   signIn: {
     /** The ids of y3p at Google and Microsoft. Without one, nothing of that service is offered. */

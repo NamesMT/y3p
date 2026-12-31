@@ -3,7 +3,7 @@ import type { Account, GivenLogin } from './login'
 import type { StorageProblem } from './storage'
 import { platform } from '../platform'
 import { driveAccount, SCOPE } from './drive'
-import { jsonOf, send } from './http'
+import { checkFirst, checkReach, jsonOf, send } from './http'
 import { LOGINS } from './names'
 import { ONEDRIVE_SCOPE } from './onedrive'
 import { StorageError } from './storage'
@@ -39,6 +39,8 @@ addEventListener('pagehide', () => isClosing = true)
 // The browser kept the page for its back button.
 addEventListener('pageshow', () => isClosing = false)
 
+checkFirst(async () => await platform.permissions.maySend?.() ?? true)
+
 const keyOf = ({ type, id }: Account): string => `${type} ${id}`
 
 async function readLogins(): Promise<Record<string, Login>> {
@@ -68,6 +70,7 @@ function hasScope(scopes: string | null | undefined, scope: string): boolean {
 
 /** What came back in the address, or `null`: the user closed the window, or without one, somebody has to be asked. */
 async function visit(type: CloudType, page: string, query: Record<string, string>, interactive: boolean, name: string | null): Promise<URLSearchParams | null> {
+  await checkReach()
   const state = crypto.getRandomValues(new Uint8Array(16)).toHex()
   const address = `${page}?${new URLSearchParams({
     ...query,

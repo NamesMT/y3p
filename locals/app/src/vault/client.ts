@@ -216,6 +216,8 @@ async function answer(need: Need, uploaded: (number: number) => void): Promise<u
     case 'login':
       // Loaded only then: few vaults need it, and the popup opens faster without it.
       return await (await import('../sync/sign-in')).loginFor(need.account, need.ended)
+    case 'maySend':
+      return await platform.permissions.maySend?.() ?? true
   }
 }
 

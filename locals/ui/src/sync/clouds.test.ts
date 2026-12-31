@@ -1,5 +1,6 @@
 import type { SyncFailure } from '../model'
-import { expect, it } from 'vitest'
+import { useBrowser } from '@local/locales'
+import { afterEach, expect, it } from 'vitest'
 import { failureText, pauseText, whereText } from './texts'
 
 const drive = { type: 'googleDrive', address: 'https://www.googleapis.com' } as const
@@ -13,6 +14,7 @@ it('names the account, never the address of the interface of Google', () => {
 it('says nothing of keys, buckets and addresses, which nobody has there', () => {
   const problems: SyncFailure[] = [
     'offline',
+    'permission',
     'slow',
     'refused',
     'gone',
@@ -46,4 +48,14 @@ it('lets the user sign in where that helps', () => {
   for (const why of ['signIn', 'account', 'refused'] as const)
     expect(pauseText(why, drive).action, why).toBe('signIn')
   expect(pauseText('permission', drive)).toMatchObject({ action: 'allow', title: 'Chrome does not let y3p sign in' })
+})
+
+afterEach(() => useBrowser('Chrome'))
+
+it('says in Firefox that no data may be sent, for every storage', () => {
+  useBrowser('Firefox')
+  const title = 'Firefox does not let y3p send data'
+  expect(pauseText('permission', drive)).toMatchObject({ action: 'allow', title })
+  expect(failureText('permission', 'googleDrive')).toMatchObject({ title })
+  expect(failureText('permission', 'server')).toMatchObject({ title })
 })

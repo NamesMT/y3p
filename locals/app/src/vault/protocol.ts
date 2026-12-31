@@ -65,6 +65,8 @@ export type Need
     | { need: 'upload', job: UploadJob }
   /** See `sync/sign-in.ts`. */
     | { need: 'login', account: Account, ended: string | null }
+  /** Before each request: see `checkFirst` in `sync/http.ts`. */
+    | { need: 'maySend' }
 
 /** `null` if the page could not find out, or not write it. */
 export type Given = { value: unknown } | null

@@ -2,7 +2,7 @@ import type { Platform } from '@local/app/platform'
 import { useBrowser } from '@local/locales'
 import { handOver } from './handover'
 import { openLicenses, openWebsite } from './open'
-import { askPermission, hasPermission, keepPermissions } from './permissions'
+import { askPermission, hasPermission, keepPermissions, maySend } from './permissions'
 import { values } from './values'
 import { startWorker } from './workers'
 
@@ -16,7 +16,12 @@ export const platform: Platform = {
   ...values,
   isWebsite: false,
   startWorker,
-  permissions: { has: hasPermission, ask: askPermission, keep: keepPermissions },
+  permissions: {
+    has: hasPermission,
+    ask: askPermission,
+    keep: keepPermissions,
+    ...(import.meta.env.FIREFOX && { maySend }),
+  },
 
   signIn: {
     // Of the build, never in the repository.

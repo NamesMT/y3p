@@ -119,8 +119,6 @@ export type SyncStateView
 export type SyncPause
   /** Many entries would go. */
   = | 'ask'
-  /** Chrome does not let y3p reach the address any more. */
-    | 'permission'
   /** Another device removed this one. */
     | 'removed'
     | 'tooLarge'
@@ -135,6 +133,8 @@ export type SyncPause
 /** What an address answered. */
 export type SyncFailure
   = | 'offline'
+  /** The browser does not let y3p reach the address, or send data, any more. */
+    | 'permission'
     | 'slow'
     | 'refused'
     | 'gone'
