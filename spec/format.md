@@ -402,7 +402,7 @@ One-time code: the secret is 1 to 128 bytes. Algorithm 1 is SHA-1, 2 SHA-256, 3 
 
 ### Passkeys of websites
 
-A **passkey of a website** signs the user in there without a password. In this format, "passkey" alone is the one that unlocks a vault (codes.md, section 7).
+A **passkey of a website** signs the user in there without a password. In this format, "passkey" alone is the one that unlocks a vault (codes.md, section 7). passkeys.md says how one is made and what it signs.
 
 **Each one is an entry of its own,** or belongs to a password that was added in the same step, for example from another app. It is written when the entry is made, and never changed. So every version in the history of field 17 is the same passkey, and no merge, no choice between versions and no cleared history can lose one. A second passkey for the same account is a second entry.
 

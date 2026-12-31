@@ -220,7 +220,7 @@ Entry E has included list `{A:5}`.
 | 3 token | 1 to 5, 8, 9 |
 | Unknown | None: `NotAllowedForType` |
 
-**A new entry** of type 2 can also have fields 17 and 257, the passkey of a website (format.md, section 8). A client writes both or none, for the same passkey, so that they fit each other. In an entry that exists already, both give `NotAllowedForType`.
+**A new entry** of type 2 can also have fields 17 and 257, the passkey of a website (format.md, section 8). A client writes both or none, for the same passkey, so that they fit each other. An ES256 key that is no private key of the curve gives `InvalidValue` in check 5 (passkeys.md, section 7). In an entry that exists already, both give `NotAllowedForType`.
 
 Picking a version of a field and clearing its history are possible for the same fields, and also for field 6 of type 2 (format.md, section 8) and for field 17 of types 1 to 3: nothing new is entered there. A later version does the same with every field from 17 to 255 that it knows. `null` can be written to fields 2, 3, 4 and 9. For the name and all others it gives `InvalidValue`.
 
