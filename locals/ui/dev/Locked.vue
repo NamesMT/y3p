@@ -1,8 +1,9 @@
 <script setup lang="ts">
+import type { HistoryField } from '@y3p/core'
 import type { State } from './locked-data'
 import { computed, ref } from 'vue'
 import { AskForEntry, Button, EarlierVersions, EntryDetail, EntryForm, LockEntry, newValues, PageParts, RemoveLock } from '../src/index'
-import { bank, lockedStates, versions } from './locked-data'
+import { bank, lockedStates, versions, versionsAfter } from './locked-data'
 
 // Everything about the extra lock of entries, in the state that the address names: `?state=ask`. The password is
 // `right`, or `right but much longer`.
@@ -62,6 +63,7 @@ function ask(then: () => void) {
 /** In what stands behind a dialog */
 const isEntry = computed(() => ['entry', 'versions', 'form'].includes(state.value.shows))
 const shown = ref<{ text: string } | null>(null)
+const shownVersion = ref<{ field: HistoryField, id: string, text: string } | null>(null)
 const values = {
   ...newValues(),
   name: bank.name,
@@ -100,7 +102,14 @@ const values = {
         @lock-rest="ask(() => note('locked the rest'))"
         @remove-lock="note('remove')"
       />
-      <EarlierVersions v-else-if="state.shows === 'versions'" :entry="entry" :fields="versions" />
+      <EarlierVersions
+        v-else-if="state.shows === 'versions'"
+        :entry="entry"
+        :fields="entry.locked ? versions : versionsAfter"
+        :shown="shownVersion"
+        @show="(field, id) => ask(() => shownVersion = { field, id, text: 'mock-Password-17' })"
+        @hide="shownVersion = null"
+      />
       <EntryForm
         v-else
         kind="password"

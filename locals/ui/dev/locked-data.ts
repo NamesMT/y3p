@@ -32,7 +32,7 @@ const code: EntryView = {
   period: 30,
 }
 
-function version(id: string, daysAgo: number, unreadable = false) {
+function version(id: string, daysAgo: number, { unreadable = false, locked = false } = {}) {
   return {
     id,
     at: now - daysAgo * DAY,
@@ -42,7 +42,7 @@ function version(id: string, daysAgo: number, unreadable = false) {
     conflicting: false,
     goesNext: false,
     unreadable,
-    locked: false,
+    locked,
   }
 }
 export const versions: VersionsView[] = [
@@ -50,8 +50,18 @@ export const versions: VersionsView[] = [
     field: 'password',
     versions: [
       version('a', 45),
-      version('b', 80, true),
+      version('b', 80, { unreadable: true }),
       version('c', 200),
+    ],
+  },
+]
+
+export const versionsAfter: VersionsView[] = [
+  {
+    field: 'password',
+    versions: [
+      version('a', 45),
+      version('b', 80, { locked: true }),
     ],
   },
 ]
@@ -131,5 +141,10 @@ export const lockedStates: Record<string, State> = {
     unreadable: ['password'],
   },
   versions: { shows: 'versions' },
+  // The lock was taken off.
+  versionsAfter: {
+    shows: 'versions',
+    entry: { ...bank, locked: false, sealed: [] },
+  },
   form: { shows: 'form' },
 }

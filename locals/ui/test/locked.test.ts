@@ -164,6 +164,24 @@ it('names the versions that do not open, and offers nothing for them', async () 
   ].map(row => row.querySelectorAll('button').length))).toEqual([2, 0, 3])
 })
 
+it('shows an earlier version only after the question, also once the lock was taken off', async () => {
+  await open('versionsAfter')
+  await expect.poll(() => text('li:nth-child(1)')).toContain('••••••••')
+  expect(await text('li:nth-child(2)')).toContain('Locked')
+  await page.click('li:nth-child(2) button')
+  await hasFocus('[role=dialog] input')
+  await page.type('right')
+  await page.key('Enter')
+  await expect.poll(() => text('li:nth-child(2)')).toContain('mock-Password-17')
+})
+
+it('says that this device still has the secrets without the lock', async () => {
+  await open('unsealedHere')
+  await expect.poll(() => text('article')).toContain('Earlier copies and unsaved changes on this device')
+  await click('Lock this part too')
+  await hasFocus('[role=dialog] input')
+})
+
 it('shows neither code nor dots in a row, and asks before copying', async () => {
   await open('extra-lock', 'daily.html')
   await expect.poll(() => page.eval(() => document.querySelector('[role=row] button')?.ariaLabel)).toBe('Copy code for GitHub, alex@example.com. Extra lock')
