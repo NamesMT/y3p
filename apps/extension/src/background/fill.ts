@@ -15,6 +15,7 @@ import { fillable, valuesOf } from '../fill/entry'
 import { keepProblem, problemOf, takeProblem } from '../fill/problem'
 import { fill } from '../fill/start'
 import { openFullPage } from '../open'
+import { armTab } from '../site-passkeys/arming'
 import { readKeys, readPlace } from './read'
 
 // The shortcut and the right-click item. The shortcut fills by itself if it is clear what to fill, and otherwise opens
@@ -90,6 +91,8 @@ async function start(tab?: chrome.tabs.Tab, picks = false): Promise<void> {
   if (isRunning || tab?.id === undefined)
     return
   isRunning = true
+  // The same click lets the page use a passkey: see `site-passkeys/arming.ts`.
+  void armTab(tab).catch(() => {})
   let kind: ForPopup['kind'] = null
   try {
     const result = await fill(tab.id, (origin, fields) => {
@@ -135,7 +138,7 @@ async function openPopup(windowId: number, given: ForPopup): Promise<void> {
 }
 
 /** An open vault. */
-interface Opened {
+export interface Opened {
   vault: Vault
   row: Row
 }
@@ -192,7 +195,7 @@ async function isStillOpen(number: number): Promise<boolean> {
  * Opens the vaults whose keys are there for every part of the extension. `false` if one of them is not as it
  * was saved last: the user has to look at that first. Or if they should be locked by now.
  */
-async function openAll(opened: Opened[]): Promise<boolean> {
+export async function openAll(opened: Opened[]): Promise<boolean> {
   // The popup then locks them.
   if (await hasSlept())
     return false
@@ -225,6 +228,21 @@ async function openAll(opened: Opened[]): Promise<boolean> {
     wipe([
       ...keys.values(),
     ])
+  }
+}
+
+/** Whether a locked vault can be unlocked, as far as anybody knows. */
+export async function canUnlock(number: number): Promise<boolean> {
+  const place = await readPlace()
+  if (!place)
+    return false
+  const db = await openDatabase(place)
+  try {
+    const row = await readLast(db, number)
+    return !!row && row.removedAt === null
+  }
+  finally {
+    db.close()
   }
 }
 

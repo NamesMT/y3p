@@ -5,6 +5,7 @@ import { values } from '../values'
 import { clearClipboard } from './clipboard'
 import { startFilling } from './fill'
 import { watchLocks } from './locking'
+import { startSitePasskeys } from './passkeys'
 import { startUploads } from './upload'
 
 /**
@@ -24,6 +25,7 @@ export function startBackground(): void {
   })
   clearClipboard()
   startUploads()
+  startSitePasskeys()
   chrome.runtime.onInstalled.addListener(({ reason }) => {
     if (reason === 'update')
       void forgetFailure().catch(() => {})

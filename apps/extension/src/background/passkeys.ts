@@ -1,0 +1,273 @@
+import type { Asker, AskReply, WaitingCall } from '@local/app/site-passkeys/types'
+import type { EntryView } from '@local/ui'
+import type { ToBackground } from '../site-passkeys/waiting'
+import type { Opened } from './fill'
+import { hasSlept } from '@local/app/session/locking'
+import { fitting, rpIdOf } from '@local/app/site-passkeys/fitting'
+import { withSitePasskeys } from '@local/app/site-passkeys/known'
+import { markedNumbers } from '@local/app/vault/marks'
+import { viewOf } from '@local/app/vault/operations'
+import { websiteAddress } from '@y3p/core'
+import { updateScripts } from '../site-passkeys/arming'
+import { checkedCall, limitOf } from '../site-passkeys/asked'
+import { answer, dropCall, forgetTab, keepCall, keepTaken, readCall } from '../site-passkeys/waiting'
+import { canUnlock, openAll } from './fill'
+
+// Decides who takes the request of a website for a passkey: the browser, or y3p, with its window or the popup. In doubt it is the browser.
+// Nothing here signs or changes anything: that needs a click of the user in y3p.
+
+type Ask = Extract<ToBackground, { sitePasskeys: 'ask' }>
+
+/** In milliseconds, and less than the page waits: from then on the browser has the request. */
+const LIMIT = 1200
+const SIZE = { width: 400, height: 560 }
+
+async function hasVault(): Promise<boolean> {
+  return (await markedNumbers()).length > 0
+}
+
+export function startSitePasskeys(): void {
+  chrome.runtime.onMessage.addListener((message: ToBackground, sender, reply: (answer: AskReply | boolean) => void) => {
+    // Only our own scripts, in a page of the web
+    if (sender.id !== chrome.runtime.id || !message?.sitePasskeys)
+      return
+    const asker = askerOf(sender)
+    switch (message.sitePasskeys) {
+      case 'exists':
+        void (asker
+          ? hasVault()
+          : Promise.resolve(false)).catch(() => false).then(reply)
+        return true
+      case 'taken':
+        if (asker)
+          void keepTaken(asker)
+        return
+      case 'abort':
+        if (asker)
+          void end(String(message.id), asker)
+        return
+      case 'ask':
+        void takes(message, asker).catch(() => 'browser' as const).then(reply)
+        return true
+    }
+  })
+  // However the window is closed, the website gets an answer.
+  chrome.windows.onRemoved.addListener(number => void closed(number))
+  chrome.tabs.onRemoved.addListener(tab => void forgetTab(tab))
+
+  const update = () => void updateScripts().catch(() => {})
+  chrome.runtime.onInstalled.addListener(update)
+  chrome.runtime.onStartup.addListener(update)
+  chrome.permissions.onAdded.addListener(update)
+  chrome.permissions.onRemoved.addListener(update)
+}
+
+/** Everything about the page comes from the browser here. `null`: y3p leaves this page alone. */
+function askerOf({ tab, frameId, documentId, origin, documentLifecycle }: chrome.runtime.MessageSender): Asker | null {
+  if (tab?.id === undefined || frameId === undefined || !documentId || !origin || websiteAddress(origin) !== origin)
+    return null
+  if (import.meta.env.FIREFOX
+    ? frameId !== 0
+    : documentLifecycle !== 'active') {
+    return null
+  }
+  let topOrigin: string | null = null
+  if (frameId !== 0) {
+    // Without access to the page around it, nobody could tell the user its name.
+    topOrigin = tab.url
+      ? new URL(tab.url).origin
+      : ''
+    if (websiteAddress(topOrigin) !== topOrigin)
+      return null
+  }
+  return {
+    tabId: tab.id,
+    windowId: tab.windowId,
+    frameId,
+    documentId,
+    origin,
+    topOrigin,
+  }
+}
+
+/** The page was faster. */
+const aborted = new Set<string>()
+
+async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasGesture }: Ask, found: Asker | null): Promise<AskReply> {
+  const call = checkedCall(given)
+  if (!found || !call || isAllowed !== true || !/^[0-9a-f-]{36}$/.test(id))
+    return 'browser'
+  // A frame of the same website can also stand in a frame of another one.
+  const isForeign = isCrossOrigin !== false || (found.topOrigin !== null && found.topOrigin !== found.origin)
+  if (isForeign && (call.type === 'create' || found.topOrigin === null))
+    return 'browser'
+  const asker = {
+    ...found,
+    topOrigin: isForeign
+      ? found.topOrigin
+      : null,
+  }
+  const waiting: WaitingCall = {
+    id,
+    call,
+    asker,
+    until: Date.now() + limitOf(call),
+  }
+  if (call.type === 'get' && call.isConditional) {
+    const count = await inTime(look(waiting, isForKey))
+    if (count === null || aborted.has(id))
+      return 'browser'
+    await keepCall(waiting, count)
+    return 'wait'
+  }
+  return await inTurn(async () => {
+    // Longer than that, the page waits for nobody.
+    if (Date.now() - (waiting.until - limitOf(call)) > LIMIT || await hasWindow())
+      return 'browser'
+    const count = await inTime(look(waiting, isForKey))
+    if (count === null || aborted.has(id) || !(hasGesture === true || await isFirst(asker)))
+      return 'browser'
+    await keepCall(waiting)
+    // The page hears first that it has to wait.
+    const isOpen = openWindow(waiting)
+    void inTurn(() => isOpen)
+    return 'wait'
+  })
+}
+
+function inTime<T>(run: Promise<T | null>): Promise<T | null> {
+  return Promise.race([
+    run,
+    new Promise<null>(resolve => setTimeout(resolve, LIMIT, null)),
+  ])
+}
+
+let last: Promise<unknown> = Promise.resolve()
+/** One after the other, or two requests could open two windows. */
+function inTurn<T>(run: () => Promise<T>): Promise<T> {
+  const next = last.then(run)
+  last = next.catch(() => {})
+  return next
+}
+
+/**
+ * How many passkeys fit, or `null` if there is nothing for y3p to do. 0: a vault first has to be unlocked, or a new passkey can
+ * be saved.
+ */
+async function look({ call, asker }: WaitingCall, isForKey: boolean): Promise<number | null> {
+  const rpId = await rpIdOf(call, asker.origin)
+  if (!rpId)
+    return null
+  const opened: Opened[] = []
+  try {
+    // After a sleep, whoever shows a vault next locks all of them.
+    if (!await hasSlept() && !await openAll(opened))
+      return null
+    if (call.type === 'create') {
+      if (opened.some(({ vault }) => !vault.isReadOnly() && !vault.isRemoved()))
+        return 0
+    }
+    else {
+      const entries: EntryView[] = opened.flatMap(({ vault, row }) => viewOf(vault, row).entries)
+      const count = fitting(entries, call, rpId).length
+      if (count)
+        return count
+      // Nobody knows whether it is one of those that the website names.
+      if (isForKey)
+        return null
+    }
+    const locked = (await withSitePasskeys()).filter(number => !opened.some(({ row }) => row.number === number))
+    return (await Promise.all(locked.map(canUnlock))).includes(true)
+      ? 0
+      : null
+  }
+  finally {
+    opened.forEach(({ vault }) => vault.lock())
+  }
+}
+
+// A page that nobody has clicked can open one window, and no more.
+
+const QUIET = 'site-quiet'
+
+async function isFirst({ documentId }: Asker): Promise<boolean> {
+  const { [QUIET]: seen = [] } = await chrome.storage.session.get<Record<string, string[]>>(QUIET)
+  if (seen.includes(documentId))
+    return false
+  await chrome.storage.session.set({
+    [QUIET]: [...seen, documentId].slice(-1000),
+  })
+  return true
+}
+
+// The window. There is only one, for one request.
+
+const WINDOW = 'site-window'
+interface Shown { id: string, number: number }
+
+async function shown(): Promise<Shown | null> {
+  const { [WINDOW]: found } = await chrome.storage.session.get<Record<string, Shown>>(WINDOW)
+  return found ?? null
+}
+const isThere = (number: number): Promise<boolean> => chrome.windows.get(number).then(() => true, () => false)
+
+async function hasWindow(): Promise<boolean> {
+  const found = await shown()
+  return !!found && await isThere(found.number)
+}
+
+async function openWindow(waiting: WaitingCall): Promise<void> {
+  const { id, asker } = waiting
+  const options = {
+    ...SIZE,
+    type: 'popup' as const,
+    url: `passkey.html#${id}`,
+  }
+  try {
+    const { left = 0, top = 0, width = 0 } = await chrome.windows.get(asker.windowId)
+    const place = {
+      left: Math.max(left, left + width - SIZE.width - 20),
+      top: top + 60,
+    }
+    // The browser refuses a place that is not on the screen.
+    const made = await chrome.windows.create({
+      ...options,
+      ...place,
+    }).catch(() => chrome.windows.create(options))
+    const number = made!.id!
+    await chrome.storage.session.set({
+      [WINDOW]: { id, number } satisfies Shown,
+    })
+    if (!await isThere(number))
+      return await closed(number)
+    if (aborted.has(id))
+      await chrome.windows.remove(number)
+  }
+  catch {
+    await answer(waiting, { type: 'browser' })
+  }
+}
+
+async function closed(number: number): Promise<void> {
+  const found = await shown()
+  if (found?.number !== number)
+    return
+  await chrome.storage.session.remove(WINDOW)
+  const waiting = await readCall(found.id)
+  if (waiting)
+    await answer(waiting, { type: 'refused', name: 'NotAllowedError' })
+}
+
+/** The page does not want it any more. It can only end its own. */
+async function end(id: string, { documentId }: Asker): Promise<void> {
+  aborted.add(id)
+  // It can still be on its way.
+  setTimeout(() => aborted.delete(id), 10_000)
+  const waiting = await readCall(id)
+  if (!waiting || waiting.asker.documentId !== documentId)
+    return
+  await dropCall(waiting)
+  const found = await shown()
+  if (found?.id === id)
+    await chrome.windows.remove(found.number).catch(() => {})
+}
