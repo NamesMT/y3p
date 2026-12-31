@@ -9,6 +9,7 @@
 //! - `copies` keeps earlier copies and checks what a backup lacks.
 //! - `copy` copies entries to another vault.
 //! - `import` adds entries from other apps.
+//! - `site_passkeys` makes passkeys of websites and signs in with them.
 
 mod compare;
 mod copies;
@@ -24,6 +25,7 @@ mod locked;
 mod open;
 mod passkey;
 mod rounds;
+mod site_passkeys;
 #[cfg(test)]
 mod stories;
 #[cfg(test)]
@@ -45,6 +47,7 @@ pub(crate) use passkey::open_lock_key;
 pub use passkey::{SealedForPasskey, open_with_passkey};
 use rounds::vault_length;
 pub use rounds::{Report, Round, RoundOutcome, ToSave};
+pub use site_passkeys::SitePasskeyExport;
 pub use uploads::{
     FinishedUpload, ReadyUpload, Saved, SavedState, StartedUpload, UploadCheck, UploadMark,
     UploadNeed, UploadStart,

@@ -236,7 +236,7 @@ impl Vault {
     }
 
     /// Changes the entries, and keeps the ticks only if that works.
-    fn change(
+    pub(super) fn change(
         &mut self,
         now_ms: u64,
         change: impl FnOnce(&mut Shared, &mut NextStamp<'_>) -> Result<(), Error>,

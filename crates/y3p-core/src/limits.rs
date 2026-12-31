@@ -38,6 +38,9 @@ pub const MAX_USER_HANDLE_BYTES: usize = 64;
 /// For every algorithm except ES256, whose key has 32 bytes.
 pub const MAX_OTHER_PRIVATE_KEY_BYTES: usize = 4096;
 
+/// What a website sends to be signed. At least 1 byte.
+pub const MAX_CHALLENGE_BYTES: usize = 1024;
+
 // The limits from here on are checked when editing, not when reading.
 pub const MAX_NAME_BYTES: usize = 1024;
 pub const MAX_ACCOUNT_BYTES: usize = 1024;

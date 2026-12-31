@@ -32,9 +32,13 @@ chacha20poly1305.workspace = true
 
 ctutils.workspace = true
 
+ecdsa.workspace = true
+
 hkdf.workspace = true
 
 hmac.workspace = true
+
+p256.workspace = true
 
 poly1305.workspace = true
 
