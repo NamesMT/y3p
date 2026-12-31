@@ -57,17 +57,17 @@ impl Vault {
     ///
     /// Takes random bytes in this order: credential id (16), private key (32, and again if that is
     /// none), prf secret (32), entry id (16).
-    pub fn create_site_passkey(
+    pub fn create_site_passkey<'a>(
         &mut self,
         env: &mut dyn Env,
         mut edits: Vec<Edit>,
-        ceremony: &Ceremony<'_>,
+        ceremony: impl Into<crate::SiteRequest<'a>>,
         new: &NewSitePasskey<'_>,
         lock: Option<&Lock>,
     ) -> Result<(EntryId, Attestation), Error> {
         self.check_lock(lock)?;
         self.check_writable()?;
-        ceremony.check()?;
+        let ceremony = ceremony.into().checked()?;
         if !(1..=MAX_USER_HANDLE_BYTES).contains(&new.user_handle.len()) {
             return Err(Error::InvalidValue);
         }
@@ -115,19 +115,19 @@ impl Vault {
     /// what is readable of it.
     ///
     /// Takes 32 random bytes.
-    pub fn sign_in(
+    pub fn sign_in<'a>(
         &self,
         env: &mut dyn Env,
         id: EntryId,
-        ceremony: &Ceremony<'_>,
+        ceremony: impl Into<crate::SiteRequest<'a>>,
         lock: Option<&Lock>,
     ) -> Result<Assertion, Error> {
         self.check_lock(lock)?;
-        ceremony.check()?;
+        let ceremony = ceremony.into().checked()?;
         let entry = self.shared.entries.get(&id);
         let entry = entry.filter(|entry| !entry.in_trash());
         let entry = entry.ok_or(Error::NotFound)?;
-        let Usable { info, secret } = usable(id, entry, Some(ceremony), lock)?;
+        let Usable { info, secret } = usable(id, entry, Some(&ceremony), lock)?;
         let private = private(&secret).ok_or(Error::InvalidContents)?;
 
         let mut random = Zeroizing::new([0; 32]);

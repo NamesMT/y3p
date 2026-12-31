@@ -55,4 +55,6 @@ pub use vault::{
     SitePasskeyExport, StartedUpload, StoredFile, ToSave, UploadCheck, UploadMark, UploadNeed,
     UploadStart, Vault, open_with_passkey,
 };
-pub use webauthn::{Assertion, Attestation, Ceremony, NewSitePasskey, PrfInputs, PrfResults};
+pub use webauthn::{
+    Assertion, Attestation, Ceremony, NewSitePasskey, PrfInputs, PrfResults, SiteRequest,
+};

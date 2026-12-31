@@ -23,6 +23,7 @@ pub struct Ceremony {
     origin: Zeroizing<String>,
     top_origin: Option<Zeroizing<String>>,
     backed_up: bool,
+    related_origin: bool,
     prf: Option<(Input, Option<Input>)>,
 }
 
@@ -35,6 +36,7 @@ impl Ceremony {
         origin: &Uint8Array,
         top_origin: Option<Uint8Array>,
         backed_up: bool,
+        related_origin: bool,
     ) -> Result<Ceremony> {
         Ok(Self {
             rp_id: text(rp_id)?,
@@ -42,6 +44,7 @@ impl Ceremony {
             origin: text(origin)?,
             top_origin: top_origin.as_ref().map(text).transpose()?,
             backed_up,
+            related_origin,
             prf: None,
         })
     }
@@ -54,18 +57,23 @@ impl Ceremony {
 }
 
 impl Ceremony {
-    fn get(&self) -> y3p_core::Ceremony<'_> {
+    fn get(&self) -> y3p_core::SiteRequest<'_> {
         let prf = self.prf.as_ref().map(|(first, second)| PrfInputs {
             first,
             second: second.as_ref().map(|second| &second[..]),
         });
-        y3p_core::Ceremony {
+        let ceremony = y3p_core::Ceremony {
             rp_id: &self.rp_id,
             challenge: &self.challenge,
             origin: &self.origin,
             top_origin: self.top_origin.as_ref().map(|origin| origin.as_str()),
             backed_up: self.backed_up,
             prf,
+        };
+        if self.related_origin {
+            y3p_core::SiteRequest::related(ceremony)
+        } else {
+            (&ceremony).into()
         }
     }
 }
@@ -126,7 +134,7 @@ impl Vault {
         let (edits, lock) = (edits.all(), locks.get().here);
         let made = self
             .0
-            .create_site_passkey(&mut Host, edits, &ceremony.get(), &new, lock)?;
+            .create_site_passkey(&mut Host, edits, ceremony.get(), &new, lock)?;
         let (entry, attestation) = made;
         let attestation = object([
             ("credentialId", output::bytes(&attestation.credential_id)),
@@ -157,7 +165,7 @@ impl Vault {
     ) -> Result<JsValue> {
         let entry = y3p_core::EntryId(fixed(entry)?);
         let lock = locks.get().here;
-        let assertion = self.0.sign_in(&mut Host, entry, &ceremony.get(), lock)?;
+        let assertion = self.0.sign_in(&mut Host, entry, ceremony.get(), lock)?;
         Ok(object([
             ("credentialId", output::bytes(&assertion.credential_id)),
             ("clientData", output::bytes(&assertion.client_data)),

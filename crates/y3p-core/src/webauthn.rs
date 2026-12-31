@@ -42,8 +42,7 @@ const PKCS8_POINT: &[u8] = b"\xa1\x44\x03\x42\x00";
 /// What a website asks for. The client has a click of the user for this very request.
 #[derive(Clone, Copy)]
 pub struct Ceremony<'a> {
-    /// The client has checked that no public suffix is between it and the origin: this core does
-    /// not know them.
+    /// The client checks the public suffix rules and any related origin authorization.
     pub rp_id: &'a str,
     /// 1 to 1,024 bytes.
     pub challenge: &'a [u8],
@@ -55,6 +54,37 @@ pub struct Ceremony<'a> {
     /// For a sign-in, the client has verified a recoverable copy with this passkey.
     pub backed_up: bool,
     pub prf: Option<PrfInputs<'a>>,
+}
+
+/// A ceremony with its origin authorization. Ordinary callers pass a borrowed ceremony.
+pub struct SiteRequest<'a> {
+    ceremony: Ceremony<'a>,
+    related: bool,
+}
+
+impl<'a> From<&Ceremony<'a>> for SiteRequest<'a> {
+    fn from(ceremony: &Ceremony<'a>) -> Self {
+        Self {
+            ceremony: *ceremony,
+            related: false,
+        }
+    }
+}
+
+impl<'a> SiteRequest<'a> {
+    /// Only after the client verified this exact origin in the RP's WebAuthn document.
+    /// The core has no network access and cannot check that authorization itself.
+    pub fn related(ceremony: Ceremony<'a>) -> Self {
+        Self {
+            ceremony,
+            related: true,
+        }
+    }
+
+    pub(crate) fn checked(self) -> Result<Ceremony<'a>, Error> {
+        self.ceremony.check(self.related)?;
+        Ok(self.ceremony)
+    }
 }
 
 /// What a website wants to have secret bytes for, as the page gave it. Any length.
@@ -126,10 +156,20 @@ impl fmt::Debug for Assertion {
 
 impl Ceremony<'_> {
     /// `InvalidValue` for a request that is not valid (section 1).
-    pub(crate) fn check(&self) -> Result<(), Error> {
+    fn check(&self, related: bool) -> Result<(), Error> {
         let has_length = (1..=MAX_CHALLENGE_BYTES).contains(&self.challenge.len());
         let is_inside = self.top_origin.is_none_or(|top| host_of(top).is_some());
-        let is_for = |host| can_have_passkeys(self.rp_id, host);
+        let is_for = |host| {
+            if !related {
+                return can_have_passkeys(self.rp_id, host);
+            }
+            self.origin.starts_with("https://")
+                && self.top_origin.is_none()
+                && self.rp_id.contains('.')
+                && host_of(&format!("https://{}", self.rp_id)) == Some(self.rp_id)
+                && can_have_passkeys(self.rp_id, self.rp_id)
+                && can_have_passkeys(host, host)
+        };
         if has_length && is_inside && host_of(self.origin).is_some_and(is_for) {
             Ok(())
         } else {
@@ -390,7 +430,7 @@ mod tests {
             origin,
             ..request(b"x", top_origin)
         };
-        request.check()
+        request.check(false)
     }
 
     /// Without random bytes it is the signature of the RFC.
@@ -656,7 +696,7 @@ mod tests {
             (1024, Ok(())),
             (1025, Err(Error::InvalidValue)),
         ] {
-            assert_eq!(request(&vec![7; length], None).check(), expected);
+            assert_eq!(request(&vec![7; length], None).check(false), expected);
         }
     }
 

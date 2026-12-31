@@ -33,6 +33,12 @@ An origin that a browser reports in another form, such as one with an IPv6 addre
 
 **A public suffix is not checked here**, because that needs the Public Suffix List. The client does that before, by the rule for value 1 in format.md, section 8 ("Website addresses"): if the RP ID is not the host itself, `https://` and the RP ID must cover `https://` and the host. Otherwise `someone.github.io` could ask for a passkey of `github.io`.
 
+### Related origins
+
+For a top-level HTTPS request outside the ordinary RP scope, the client may explicitly authorize this one origin and RP ID together. Before doing so it must validate the exact origin, including its port, against the RP’s [WebAuthn related origins list](https://www.w3.org/TR/webauthn-3/#sctn-validating-related-origins). Both hosts must have a registrable domain. The client takes the origin from the browser, shows both domains for approval and never accepts the authorization from the page.
+
+Only in this case does the core omit the suffix relationship in rule 3. It still checks the RP ID and origin syntax and rejects a top origin. The RP ID identifies the passkey as usual. The client data contains the actual requesting origin. No authorization is saved in the vault.
+
 ### Who is there
 
 - **User present:** the client asks for nothing here without a click or key of the user for this very request, in a window that no page can reach. The core cannot check that.

@@ -333,7 +333,7 @@ export interface SitePasskey {
  * every single one.
  */
 export interface Ceremony {
-  /** The client checks it with `coversRpId`: the core knows no public suffixes. */
+  /** The client checks it with `coversRpId` or verifies a related origin. The core knows no public suffixes. */
   rpId: string
   /** 1 to 1,024 bytes. */
   challenge: Uint8Array
@@ -344,6 +344,8 @@ export interface Ceremony {
    * Also from the browser. `null` if not.
    */
   topOrigin: string | null
+  /** Only when the client verified this exact HTTPS origin in the RP’s WebAuthn document. */
+  relatedOrigin?: boolean
   /** Only on sign-in, from a verified backup that includes this passkey. Defaults to false. */
   backedUp?: boolean
   /** The inputs of the `prf` extension, as the page gave them. They need a `Lock`. */

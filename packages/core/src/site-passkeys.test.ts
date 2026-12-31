@@ -76,6 +76,29 @@ function imported(changes: Partial<SitePasskey> = {}): Edit {
 }
 
 describe('passkeys of websites', () => {
+  it('binds a verified related origin to the original RP for this request only', () => {
+    const { vault } = Device.create(core)
+    const foreign = { ...REQUEST, origin: 'https://shop.example.net' }
+    expect(codeOf(() => vault.createSitePasskey(EDITS, foreign, USER))).toBe('InvalidValue')
+    const verified = { ...foreign, relatedOrigin: true }
+    const { entry, attestation } = vault.createSitePasskey(EDITS, verified, USER)
+    expect(read(attestation.clientData)).toMatchObject({ origin: foreign.origin, crossOrigin: false })
+    expect(codeOf(() => vault.signIn(entry, foreign))).toBe('InvalidValue')
+    expect(codeOf(() => vault.signIn(entry, { ...verified, topOrigin: 'https://example.org' }))).toBe('InvalidValue')
+    expect(codeOf(() => vault.signIn(entry, { ...verified, origin: 'http://localhost' }))).toBe('InvalidValue')
+    const assertion = vault.signIn(entry, verified)
+    expect(read(assertion.clientData)).toMatchObject({ origin: foreign.origin })
+    expect(isValid(attestation.publicKey, assertion)).toBe(true)
+    expect(isValid(attestation.publicKey, vault.signIn(entry, REQUEST))).toBe(true)
+    for (const rpId of [
+      'localhost',
+      'example.com:443',
+      '127.0.0.1',
+      'example.com/',
+    ])
+      expect(codeOf(() => vault.createSitePasskey(EDITS, { ...verified, rpId }, USER))).toBe('InvalidValue')
+  })
+
   it('are created, saved, and sign in', () => {
     const device = Device.create(core)
     const { vault } = device

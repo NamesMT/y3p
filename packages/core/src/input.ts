@@ -205,7 +205,8 @@ export function withCeremony<T>(instance: Instance, ceremony: Ceremony, run: (ce
     second: nullable(second, bytes),
   }))
   const backedUp = boolean(ceremony.backedUp ?? false)
-  const made = instance.call(() => new raw.Ceremony(rpId, challenge, origin, topOrigin, backedUp))
+  const relatedOrigin = boolean(ceremony.relatedOrigin ?? false)
+  const made = instance.call(() => new raw.Ceremony(rpId, challenge, origin, topOrigin, backedUp, relatedOrigin))
   try {
     if (prf)
       instance.call(() => made.prf(prf.first, prf.second))
