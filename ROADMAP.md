@@ -1,57 +1,66 @@
 # Roadmap
 
-Where y3p is going: **the open-source authenticator that we would recommend to anybody who wants to own their codes,** and then a full replacement for a password manager, with passkeys. It stays free of accounts, ads and lock-in.
+Our first goal is an open-source authenticator you can rely on even if you lose your phone. Your codes work offline. You choose where to sync, if anywhere. No y3p account, no ads, no analytics by default.
 
-Nothing here has a date, and the order can change. Do you miss something? [Tell us](https://github.com/NamesMT/y3p/issues/new/choose), or [take an item](./CONTRIBUTING.md): open an issue first, so that nobody does the same work twice. Security problems don't belong here: please [report them privately](./SECURITY.md).
+We also want y3p to replace your password manager, including for passkeys. These are priorities, with no fixed dates.
 
-## 1. Next
+## 1. Before the first release
 
-- **Firefox:** it builds and passes its tests. What is left is trying it by hand, and Mozilla’s store. [More](./docs/firefox.md)
-- **Unlock with biometrics or a passkey** (fingerprint, face, PIN or security key) works in the web app and in Chrome, and is off at first. In the Firefox extension it waits [for](https://bugzilla.mozilla.org/show_bug.cgi?id=1693562) [Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=2026687).
-- **Ente Auth and Aegis:** a guide and tests for their text exports, which already work. Then the encrypted files of these two, and those of Proton Authenticator.
+- **Settle the [vault format](./spec/format.md#10-room-for-later-versions).** Use sample files with new kinds of secrets, such as a website’s recovery codes or a passkey. Check what an older app does when you lock an entry, sync, restore a backup, export or move entries between vaults. It should tell you what it can’t do and leave those secrets intact.
+- **Make upgrades safe.** Keep sample vaults, backups and kits from the first release. Test each update with them, including when one device stays on the old version.
+- **Help people choose a strong master password.** Offer five random words and raise the minimum length for new passwords.
+- **Practise recovering a lost vault.** Ask people new to y3p to import test accounts and check their codes. Can they sign in again on another device with only what they saved? Try both kinds of [recovery kit](https://y3p.app/guide/backup), including the strict kit that also needs the master password from the time of the backup.
+- **Check the release on real devices.** [Try it by hand](./docs/hand-checks.md), including offline use, sync, locking, updates and a screen reader. Publish checksums and signed build records for the extension, web app and server. Show how to verify them.
 
-## 2. Safe to recommend
+## 2. Make it easy to switch
 
-- **Better master passwords:** offer five random words, and take no new password under 8 characters. Vaults with a shorter one still open.
-- **Releases that anybody can check:** the same bytes on every computer, with proof on GitHub of which code they come from.
-- **More browsers:** find out whether older versions of Chrome work, and publish for Edge.
-- **Repairs:**
-  - The page jumps when it opens with several vaults, because the others appear a moment after the first one.
-  - A device that the server refuses is offered “Join as a new device”, which can use up the pairing code.
+- **Publish the first release,** and the extension in the Chrome Web Store, where it is waiting for its review. Test the switch from a manually installed release and show when to back up and restore.
+- **Finish [Firefox](./docs/firefox.md) for computers.** It is ready to submit to Mozilla, after a check by hand. Unlocking the vault with a passkey is already an option in Chrome and the web app. The Firefox extension still needs [support from Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1693562) for that.
+- **Bring your codes.** Test and document the plain text exports from Ente Auth and Aegis. Show which accounts came over and which to keep in the old app. Add encrypted imports from these apps and Proton Authenticator in order of demand.
+- **Keep a working backup.** Offer a practice restore that leaves your vault alone. Check that your kit opens a backup you choose. Warn before a vault grows too large to sync.
+- **Make self-hosting easier.** Walk through setup and recovery with a [y3p server](./crates/y3p-server/README.md) or a common S3 service.
 
-## 3. Good every day
+## 3. On your phone
 
-- **Work on every website, if you want that:** a switch, off at first. Then y3p offers to save a new login or a changed password by itself. Without it, one click on the page does the same.
-- **Small things that help every day:** the next code before the current one ends, the code copied after a password was filled if you want that, and a shortcut that doesn't change the keyboard language on Windows.
-- **Look after passwords:** find reused and weak ones, and warn before a token ends. All of it on your device.
-- **Pins** for the entries that you need most.
-- **Clearer backups and storage:** try out a restore during the setup, help with the settings of common S3 services, and a warning long before a vault is too large to sync.
+The [web app](https://y3p.app/guide/web) works on phones today. Install it before making a vault on an iPhone or iPad.
 
-## 4. Phones and passkeys
+- **Android first.** Start with codes and passwords offline, QR scanning, fingerprint unlock and restoring an encrypted backup. Use the same core as the extension. Test sync with the extension before adding more storage services.
+- **Next on Android,** fill in codes and passwords in apps and on websites.
+- **Then iPhone.** Start with the same essentials. On both platforms, test moving to a new phone when the old one is gone.
 
-- **An Android app** on the same core: fingerprint, filling in other apps and websites, and a login to your storage that lasts.
-- **Passkeys.** First their place in the [vault format](./spec/format.md#10-room-for-later-versions), which has room for them: older versions of y3p will keep them. Then making and using them on Android, and in the browser: by themselves with the switch above, or with one click on the page without it. They belong in the passwords vault, because a passkey signs in alone. The import from Bitwarden then brings its passkeys too.
-- **An iPhone app** with the same.
+## 4. Everyday use
 
-## 5. All of your passwords
+Smaller improvements can ship while we work on the phone apps.
 
-- **Move passkeys and passwords between apps** by the open standard for it (FIDO CXF).
-- **More to import,** by what people miss most: 1Password, KeePass.
-- **More kinds of content:** fields of your own and separate notes.
-- **Desktop apps,** and then **a command line** for scripts and AI agents: off at first, only while you have unlocked the vault, and each tool sees only what you gave it. [The plan for it](./docs/command-line.md).
+- **Get to a code faster.** Pin frequent accounts, see the next code just before the current one expires and use a default shortcut that avoids switching keyboard languages on Windows.
+- **Save a website’s recovery codes** with its entry. Mark each one as used and keep those marks when two devices sync.
+- **Save or update a login** from the extension. If you want automatic offers, turn on access to all websites. This is off by default.
+- **Find weak or reused passwords and duplicate entries** on your device. Warn before a token expires.
 
-## All the time
+## 5. Longer term
 
-- **An audit by independent security experts:** first the format and the core, then the extension, then sync and the server. We look for funding. [You can help](./CONTRIBUTING.md#try-to-break-it).
-- **The core on npm,** [`@y3p/core`](./packages/core/README.md) and `@y3p/import`, for whoever wants to build on it.
+- **Sign in to websites and apps with passkeys.** Start on Android. Explore browser support and moving passkeys and passwords between compatible apps with FIDO Credential Exchange.
+- **Import from 1Password and KeePass.** Add custom fields and separate notes.
+- **Save encrypted backups automatically** to a folder you choose, where the browser allows it. Keep earlier backups and tell you if a save fails.
+- **Explore an offline backup reader** you can keep with your backups, so you can get your entries out without installing y3p. The same kit and password rules would apply.
+- **Consider Edge and older Chrome versions** where there’s demand and we can test them regularly.
+- **Desktop apps** could later support an optional [command line](./docs/command-line.md) for one-time codes.
 
-## What we don't plan
+## Throughout
 
-| | Why |
+- Seek funding for an **independent security audit**, starting with the format and core. Ask for a public report covering what was checked and what was fixed. Then cover the extension, web app, sync and server.
+- Find more testers, reviewers for each language and a second maintainer. [Here’s how to help](./CONTRIBUTING.md#try-to-break-it).
+- Publish [`@y3p/core`](./packages/core/README.md) and [`@y3p/import`](./packages/import/README.md) on npm for other apps to use.
+
+## What we don’t plan
+
+| Feature | Why |
 |---|---|
-| A short PIN for the extension or the web app | Whoever copies the disk could try all of them |
-| Changing risky-looking values in the CSV export | A password would be wrong afterwards, and nobody would notice |
-| Compressing the vault | Vaults are small, and the size would say more about what is in them |
-| Members with their own rights in a vault, for families and teams | Without a central server, nobody could enforce who may only read, and Google Drive and OneDrive keep each person's files apart. A vault for all of you works today, with one master password, on our server or S3 |
-| Payment cards | Too much for now, and others do it well |
-| Codes that count up (HOTP) | Rare, and two devices can't agree on the count without a server |
+| A short PIN of y3p’s own in the browser | Someone with a copy of the disk could try every PIN. |
+| Changing passwords to make CSV files safe for spreadsheets | Other apps need the exact password. Open the file in a password manager. |
+| Compressing vaults | Most vaults are small, and compression can reveal more about their contents through file size. |
+| Separate access rights for family or team members | Everyone who shares a vault can keep a full copy. |
+| Payment cards | We’re concentrating on sign-in. |
+| Counter-based codes (HOTP) | Two offline devices can use the same counter. |
+
+[Suggest something](https://github.com/NamesMT/y3p/issues/new/choose) or [contribute](./CONTRIBUTING.md). Please [report security problems privately](./SECURITY.md).
