@@ -47,7 +47,7 @@ Solo la pide en su propia ventana, en su ventana emergente y en su página compl
 
 Una llave de acceso también puede tener el [bloqueo adicional](./extra-lock.md). Entonces y3p pregunta cada vez que inicias sesión con ella.
 
-**Una contraseña y su llave de acceso se bloquean por separado.** Cuando bloqueas una, y3p ofrece bloquear también la otra. Deja la casilla marcada; si no, quien encuentre tu bóveda abierta aún puede iniciar sesión con la otra.
+**Revisa tanto la contraseña como la llave de acceso.** Si comparten una entrada importada, un solo bloqueo protege ambas. Si son entradas separadas, bloquea cada una. y3p sugiere entradas coincidentes cuando la cuenta y el sitio web coinciden, pero puede pasar por alto una si el inicio de sesión usa otra dirección.
 
 ## En tus otros dispositivos {#devices}
 

@@ -93,7 +93,9 @@ y3p đọc được các tệp của Chrome, Edge, Firefox, Safari, 1Password, L
 
 Tệp JSON từ [**Xuất không mã hóa**](#move-out) có thể đưa trở lại. Mở [phần nhập](#apps), chọn **y3p (JSON)**, rồi nhấn **Mở tệp**. Tệp không được mã hóa: hãy xóa khi bạn không còn cần nữa.
 
-Các mục của bạn vẫn như cũ. Các phiên bản trước cũng trở lại, nhưng mang ngày nhập. Những gì từng ở trong thùng rác có trong danh sách, và ban đầu không được chọn.
+**JSON không giữ lại lớp khóa bổ sung.** Sau khi nhập, hãy [thêm lại lớp khóa bổ sung](./extra-lock.md) cho từng mục cần bảo vệ. Để giữ nguyên các lớp khóa, hãy khôi phục bản sao lưu được mã hóa thay vào đó.
+
+Các phiên bản trước cũng trở lại, nhưng mang ngày nhập. Những gì từng ở trong thùng rác có trong danh sách, và ban đầu không được chọn.
 
 Tệp không có bộ khôi phục và không có các thiết bị. Để lấy lại cả kho, hãy [khôi phục bản sao lưu được mã hóa](./backup.md#restore).
 

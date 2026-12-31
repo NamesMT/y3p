@@ -53,7 +53,7 @@ Esta llave de acceso solo abre y3p. Las [llaves de acceso para sitios web](./pas
 2. Escribe tu contraseña maestra y pulsa **Activar**. Tu navegador te preguntará dónde guardar la llave de acceso, y te pedirá tu huella, tu rostro o tu PIN.
 
 - **Quien pueda desbloquear tu dispositivo podrá entonces abrir la bóveda,** también las entradas con el [bloqueo adicional](./extra-lock.md). Déjalo desactivado si otras personas conocen su PIN o el de la llave de acceso, o tienen su huella guardada en él.
-- y3p te sigue pidiendo la contraseña maestra cada dos semanas para que no la olvides.
+- y3p te sigue pidiendo la contraseña maestra cada 7 días para que no la olvides.
 - Vale para una sola bóveda en un solo dispositivo. Una nueva contraseña maestra lo desactiva.
 - Si lo desactivas, puede que una llave de acceso llamada “y3p” se quede en tu gestor de contraseñas. Ya no abre nada y puedes eliminarla allí.
 

@@ -47,7 +47,7 @@ Il ne le demande que dans sa propre fenêtre, dans son pop-up et dans sa page co
 
 Une clé d’accès peut aussi avoir le [verrou supplémentaire](./extra-lock.md). y3p vous interroge alors chaque fois que vous vous connectez avec elle.
 
-**Un mot de passe et sa clé d’accès se verrouillent séparément.** Quand vous verrouillez l’un, y3p propose de verrouiller l’autre aussi. Laissez la case cochée, sinon une personne qui trouve votre coffre ouvert peut encore se connecter avec l’autre.
+**Vérifiez à la fois le mot de passe et la clé d’accès.** S’ils partagent une entrée importée, un seul verrou protège les deux. S’il s’agit d’entrées séparées, verrouillez chacune d’elles. y3p suggère les entrées correspondantes lorsque le compte et le site web correspondent, mais peut en manquer une si la connexion utilise une autre adresse.
 
 ## Sur vos autres appareils {#devices}
 

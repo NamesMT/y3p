@@ -156,8 +156,8 @@ export interface Vaults {
   unlock: (number: number, credential: Typed | FromPasskey, lockAfter: LockAfter, signal?: AbortSignal, onlyNow?: boolean) => Promise<UnlockResult>
   /** `typed`: the old password. Without it, only after a normal kit, which stays page-local until the password is saved. */
   resetPassword: (number: number, password: Uint8Array, typed?: Typed) => Promise<{ deleted: number | null, onlyHere: boolean }>
-  /** The passkey that unlocks a vault, also a locked one. `isDue`: this time, the user has to type the master password. */
-  passkey: (number: number) => Promise<Passkey & { isDue: boolean } | null>
+  /** The passkey that unlocks a vault, also a locked one. `typedAt`: when the master password was last typed. */
+  passkey: (number: number) => Promise<Passkey & { typedAt: number } | null>
   /** For `makePasskey` */
   passkeyUser: (number: number) => Promise<string>
   /** For the lock screen when it opens: how long the next try has to wait, in milliseconds. */

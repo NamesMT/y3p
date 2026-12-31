@@ -15,7 +15,7 @@ After that:
 - **[Export a new backup](./backup.md#export),** and let your other devices [sync](./sync.md). Older files still have the secrets without this lock.
 - **Did somebody else have your vault open before?** Then also change the password on the website, and set up its codes there again.
 - **If y3p couldn’t lock an earlier copy on this device,** it says so. It offers to delete the copy, unless the vault still opens with the old password or kit.
-- **Does the account have a password and a passkey?** They are two entries, and each needs the lock. y3p offers to lock [the other one](./passkeys.md#extra-lock) too.
+- **Does the account have a password and a passkey?** One lock protects both if they share an entry. For separate entries, lock each one. y3p offers to [lock both](./passkeys.md#extra-lock) when the account and website match. Check each entry even if there was no suggestion.
 - **If you see “A part of this entry is not locked”,** another device saved the entry before it knew of the lock. Press **Lock this part too**.
 
 To end it, press **Remove extra lock** in the same place. y3p asks for that too. Earlier versions of the secrets stay locked.

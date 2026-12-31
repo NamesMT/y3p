@@ -53,7 +53,7 @@ Esta chave de acesso abre apenas o y3p. As [chaves de acesso para sites](./passk
 2. Digite sua senha mestra e clique em **Ativar**. O navegador pergunta onde salvar a chave de acesso e pede sua impressão digital, seu rosto ou seu PIN.
 
 - **Quem puder desbloquear seu dispositivo poderá abrir o cofre,** inclusive os itens com o [bloqueio extra](./extra-lock.md). Deixe isso desativado se outras pessoas souberem o PIN do dispositivo ou da chave de acesso, ou tiverem uma impressão digital salva nele.
-- O y3p continua pedindo sua senha mestra a cada duas semanas para que você não se esqueça dela.
+- O y3p continua pedindo sua senha mestra a cada 7 dias para que você não se esqueça dela.
 - Isso vale para um cofre em um dispositivo. Uma nova senha mestra desativa a opção.
 - Se você desativar, uma chave de acesso chamada “y3p” pode continuar no seu gerenciador de senhas. Ela não abre mais nada, e você pode excluí-la por lá.
 

@@ -47,7 +47,7 @@ Es fragt nur in seinem eigenen Fenster, in seinem Popup und in seiner Vollansich
 
 Auch ein Passkey kann die [Zusatzsperre](./extra-lock.md) haben. y3p fragt dann jedes Mal, wenn du dich damit anmeldest.
 
-**Ein Passwort und sein Passkey werden einzeln gesperrt.** Wenn du eines davon sperrst, bietet y3p an, auch das andere zu sperren. Lass das Häkchen gesetzt, sonst kann sich jemand, der deinen Tresor offen vorfindet, weiterhin mit dem anderen anmelden.
+**Prüfe sowohl das Passwort als auch den Passkey.** Wenn sie sich einen importierten Eintrag teilen, schützt eine Sperre beide. Wenn es getrennte Einträge sind, sperre jeden einzeln. y3p schlägt passende Einträge vor, wenn Konto und Website übereinstimmen, kann aber einen übersehen, wenn die Anmeldung eine andere Adresse nutzt.
 
 ## Auf deinen anderen Geräten {#devices}
 

@@ -15,7 +15,7 @@ Después:
 - **[Exporta una nueva copia de seguridad](./backup.md#export)** y deja que tus otros dispositivos [se sincronicen](./sync.md). Los archivos anteriores siguen teniendo los secretos sin este bloqueo.
 - **¿Alguien más tuvo antes tu bóveda abierta?** Entonces cambia también la contraseña en el sitio web y configura allí los códigos de nuevo.
 - **Si y3p no pudo bloquear una copia anterior en este dispositivo,** te lo dice. Te ofrece eliminarla, salvo que la bóveda todavía se abra con la contraseña o el kit antiguos.
-- **¿La cuenta tiene una contraseña y una llave de acceso?** Son dos entradas, y cada una necesita el bloqueo. y3p ofrece bloquear también [la otra](./passkeys.md#extra-lock).
+- **¿La cuenta tiene una contraseña y una llave de acceso?** Un solo bloqueo protege ambas si comparten una entrada. Si son entradas separadas, bloquea cada una. y3p ofrece [bloquear ambas](./passkeys.md#extra-lock) cuando la cuenta y el sitio web coinciden. Revisa cada entrada aunque no haya habido ninguna sugerencia.
 - **Si ves “Una parte de esta entrada no está bloqueada”,** otro dispositivo guardó la entrada antes de saber del bloqueo. Pulsa **Bloquear también esta parte**.
 
 Para terminarlo, pulsa **Quitar bloqueo adicional** en el mismo lugar. y3p también pregunta para eso. Las versiones anteriores de los secretos siguen bloqueadas.

@@ -93,7 +93,9 @@ y3p lee los archivos de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitw
 
 El archivo JSON de [**Exportar sin cifrar**](#move-out) puede volver. Abre [la importación](#apps), elige **y3p (JSON)** y después **Abrir el archivo**. El archivo no está cifrado: elimínalo cuando ya no lo necesites.
 
-Tus entradas vuelven como estaban. Las versiones anteriores también vuelven, pero con la fecha de la importación. Lo que estaba en la papelera aparece en la lista y no está seleccionado al principio.
+**JSON no conserva los bloqueos adicionales.** Después de importar, [añade el bloqueo adicional](./extra-lock.md) de nuevo a cada entrada que lo necesite. Para conservar los bloqueos, restaura una copia de seguridad cifrada en su lugar.
+
+Las versiones anteriores también vuelven, pero con la fecha de la importación. Lo que estaba en la papelera aparece en la lista y no está seleccionado al principio.
 
 El archivo no tiene kit ni dispositivos. Para recuperar una bóveda completa, [restaura una copia de seguridad cifrada](./backup.md#restore).
 

@@ -1,11 +1,11 @@
 import type { LockAfter, VaultView } from '@local/ui'
 import type { Ref } from 'vue'
-import type { Passkey } from './passkey'
 import type { UnlockResult, Vaults } from './vault/client'
 import type { FromPasskey, Typed } from './vault/protocol'
 import { toUtf8 } from '@y3p/core'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { askForBoth, askPasskey, hasPasskeys } from './passkey'
+import { isPasswordDue } from './settings'
 import { codeOf, VaultError, wipe } from './vault/protocol'
 import { unlockText } from './vault/texts'
 
@@ -58,7 +58,7 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
 
   /** The question of the browser, as long as nobody has answered it */
   let question: AbortController | null = null
-  let passkey: Passkey | null = null
+  let passkey: Awaited<ReturnType<Vaults['passkey']>> = null
   let looks = 0
   /** Each time that the lock screen opens: it can be another one, or none any more. */
   async function findPasskey(number: number): Promise<void> {
@@ -70,7 +70,9 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
     if (look !== looks)
       return
     passkey = found
-    state.passkey = found && (found.isDue ? 'due' : 'ready')
+    state.passkey = found && (isPasswordDue(found.typedAt)
+      ? 'due'
+      : 'ready')
   }
 
   let timer: ReturnType<typeof setTimeout> | undefined
@@ -257,13 +259,27 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
     withPasskey: () => {
       let again: FromPasskey | undefined
       return open('passkey', async (to, signal): Promise<UnlockResult | null> => {
+        const key = passkey
+        if (!key || state.passkey !== 'ready')
+          return null
+        // A page can stay on this screen for days. The browser needs the click without an intervening await.
+        if (isPasswordDue(key.typedAt)) {
+          state.passkey = 'due'
+          return null
+        }
         const asking = question = new AbortController()
         const both = AbortSignal.any([signal, asking.signal])
         const secret = await (opened
-          ? askForBoth(passkey!, both)
-          : askPasskey(passkey!, both))
+          ? askForBoth(key, both)
+          : askPasskey(key, both))
         if (question === asking)
           question = null
+        if (both.aborted || key !== passkey || isPasswordDue(key.typedAt)) {
+          wipe(secret)
+          if (!both.aborted && key === passkey)
+            state.passkey = 'due'
+          return null
+        }
         if (secret === 'none')
           return null
         if (secret === 'cannot')
@@ -275,10 +291,6 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
         }
         if (!(secret instanceof Uint8Array))
           again = { passkey: secret.lock }
-        if (signal.aborted || asking.signal.aborted) {
-          wipe(given)
-          return null
-        }
         return await vaults.unlock(to, given, state.lockAfter, signal, onlyNow)
       }, () => again)
     },

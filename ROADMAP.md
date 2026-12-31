@@ -22,7 +22,7 @@ We also want y3p to replace your password manager. The extension already [signs 
 
 ## 3. On your phone
 
-The [web app](https://y3p.app/guide/web) works on phones today. Install it before making a vault on an iPhone or iPad.
+The [web app](https://y3p.app/guide/web) works on phones today. Install it before making a vault on an iPhone or iPad. Installing the web app lets you open it from an icon. To offer passkeys to other apps, y3p needs an [Android credential provider](https://developer.android.com/identity/sign-in/credential-provider) or an [Apple credential provider extension](https://developer.apple.com/documentation/authenticationservices/ascredentialproviderviewcontroller/).
 
 - **Android first.** Start with codes and passwords offline, QR scanning, fingerprint unlock and restoring an encrypted backup. Use the same core as the extension. Test sync with the extension before adding more storage services.
 - **Next on Android,** fill in codes and passwords in apps and on websites, and sign in there with passkeys.
@@ -39,9 +39,9 @@ Smaller improvements can ship while we work on the phone apps.
 
 ## 5. Longer term
 
-- **Move passkeys and passwords between apps** with the FIDO standard for it, Credential Exchange. Today, y3p takes passkeys from Bitwarden and from its own JSON file.
-- **Passkeys that count on several domains.** Some companies use one passkey on all of their domains (“related origins”). y3p finds it only on the one where it was made.
-- **Listen when a website says that a passkey is gone or renamed** (“signals”). y3p would mark it and ask you, and never delete it by itself.
+- **Move passkeys and passwords between apps** with FIDO Credential Exchange. First test the [exchange format](https://fidoalliance.org/specs/cx/cxf-v1.0-ps-errata-20260309.html) against the Bitwarden and y3p imports. Report anything that would be lost before saving. Test [direct transfers](https://fidoalliance.org/specs/cx/cxp-v1.0-wd-20241003.html) separately with another provider.
+- **Passkeys that count on several domains.** Some companies use one passkey on all of their domains (“related origins”). Before offering a passkey across domains, check the [list published by the original domain](https://web.dev/articles/webauthn-related-origin-requests). Show both domains for approval. Today, y3p leaves these requests to the browser.
+- **Listen when a website says that a passkey is gone or renamed** (“signals”). Use [WebAuthn signals](https://www.w3.org/TR/webauthn-3/#sctn-signal-methods) to flag credentials the site no longer accepts and suggest account name changes. Ask before changing anything. Never delete a passkey automatically.
 - **Import from 1Password and KeePass.** Add custom fields and separate notes.
 - **Save encrypted backups automatically** to a folder you choose, where the browser allows it. Keep earlier backups and tell you if a save fails.
 - **Explore an offline backup reader** you can keep with your backups, so you can get your entries out without installing y3p. The same kit and password rules would apply.

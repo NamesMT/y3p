@@ -53,7 +53,7 @@ Cette clé d’accès ouvre uniquement y3p. Les [clés d’accès pour les sites
 2. Saisissez votre mot de passe maître, et cliquez sur **Activer**. Votre navigateur vous demande où enregistrer la clé d’accès, ainsi que votre empreinte, votre visage ou votre code PIN.
 
 - **Toute personne pouvant déverrouiller votre appareil peut alors ouvrir le coffre,** y compris les entrées qui ont le [verrou supplémentaire](./extra-lock.md). Laissez cette option désactivée si d’autres personnes connaissent son code PIN ou celui de la clé d’accès, ou y ont enregistré leur empreinte.
-- y3p continue de vous demander votre mot de passe maître toutes les deux semaines pour que vous ne l’oubliiez pas.
+- y3p continue de vous demander votre mot de passe maître tous les 7 jours pour que vous ne l’oubliiez pas.
 - Cela vaut pour un seul coffre sur un seul appareil. Un nouveau mot de passe maître désactive cette option.
 - Si vous la désactivez, une clé d’accès nommée « y3p » peut rester dans votre gestionnaire de mots de passe. Elle n’ouvre plus rien, et vous pouvez l’y supprimer.
 

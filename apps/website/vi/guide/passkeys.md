@@ -47,7 +47,7 @@ y3p chỉ hỏi trong cửa sổ riêng, cửa sổ bật lên và trang đầy 
 
 Khóa truy cập cũng có thể có [lớp khóa bổ sung](./extra-lock.md). Khi đó y3p sẽ hỏi mỗi lần bạn đăng nhập bằng khóa đó.
 
-**Mật khẩu và khóa truy cập của cùng tài khoản được khóa riêng.** Khi bạn khóa một mục, y3p đề nghị khóa luôn mục kia. Hãy giữ nguyên dấu chọn, nếu không, người thấy kho của bạn đang mở vẫn có thể đăng nhập bằng mục kia.
+**Hãy kiểm tra cả mật khẩu lẫn khóa truy cập.** Nếu nằm chung trong một mục đã nhập, một lớp khóa sẽ bảo vệ cả hai. Nếu là hai mục riêng, hãy khóa từng mục. y3p gợi ý các mục tương ứng khi tài khoản và trang web trùng khớp, nhưng có thể bỏ sót nếu phần đăng nhập dùng một địa chỉ khác.
 
 ## Trên các thiết bị khác {#devices}
 

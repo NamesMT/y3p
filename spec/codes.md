@@ -299,7 +299,7 @@ sealed key  = nonce (24, random) || seal(key, nonce, aad: info, vault key)
 - The sealed key stays on its device. It is in no backup, export or storage. The passkey can be copied to other devices by whoever keeps it, such as Google or Apple: alone it opens nothing.
 - When the master password changes, on this device or another, the client deletes the sealed key, and never uses it again. When the user turns this off, no copy of it stays on the device.
 - For locked entries, the client keeps the lock key too, under secret bytes for a second input (lock.md, section 2).
-- The sealed key takes the place of no other way to open the vault. The client asks for the master password again after 14 days at most, or the user forgets it.
+- The sealed key takes the place of no other way to open the vault. The client asks for the master password again after 7 days at most, or the user forgets it.
 
 **Example.** Vault key and vault id from format.md, section 12, secret bytes `606162…7f`, nonce `010203…18`:
 

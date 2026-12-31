@@ -15,7 +15,7 @@ Depois disso:
 - **[Exporte um novo backup](./backup.md#export)** e deixe seus outros dispositivos [sincronizarem](./sync.md). Os arquivos mais antigos continuam com os segredos sem este bloqueio.
 - **Outra pessoa já teve seu cofre aberto?** Então mude também a senha no site e configure os códigos de novo por lá.
 - **Se o y3p não conseguiu bloquear uma cópia anterior neste dispositivo,** ele avisa. Ele oferece excluí-la, a não ser que o cofre ainda abra com a senha ou o kit antigos.
-- **A conta tem uma senha e uma chave de acesso?** São dois itens, e cada um precisa do bloqueio. O y3p oferece bloquear [o outro](./passkeys.md#extra-lock) também.
+- **A conta tem uma senha e uma chave de acesso?** Um único bloqueio protege ambas se estiverem no mesmo item. Em itens separados, bloqueie cada um. O y3p oferece [bloquear ambos](./passkeys.md#extra-lock) quando a conta e o site coincidem. Confira cada item mesmo que não tenha havido sugestão.
 - **Se aparecer “Uma parte deste item não está bloqueada”,** outro dispositivo salvou o item antes de saber do bloqueio. Clique em **Bloquear também esta parte**.
 
 Para tirar o bloqueio, clique em **Remover bloqueio extra** no mesmo lugar. O y3p também pergunta nesse caso. As versões anteriores dos segredos continuam bloqueadas.

@@ -53,7 +53,7 @@ This passkey only opens y3p. [Passkeys for websites](./passkeys.md) are others: 
 2. Type your master password, and press **Turn on**. Your browser asks where to keep the passkey, and for your fingerprint, face or PIN.
 
 - **Whoever can unlock your device may then open the vault,** also entries with the [extra lock](./extra-lock.md). Leave this off if others know its PIN or that of the passkey, or have a fingerprint on it.
-- y3p still asks for your master password every two weeks, so that you don’t forget it.
+- y3p still asks for your master password every 7 days, so that you don’t forget it.
 - It counts for one vault on one device. A new master password turns it off.
 - If you turn it off, a passkey named “y3p” can stay in your password manager. It opens nothing any more, and you can delete it there.
 

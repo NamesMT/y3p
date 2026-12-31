@@ -44,7 +44,8 @@ y3p keeps your sign-in codes, passwords and passkeys on your own devices, and sy
 
 | | |
 |---|---|
-| **Chrome extension** | The best choice on a computer: only it can fill in websites and sign in with passkeys. [Install it](https://y3p.app/guide/start) |
+| **Chrome extension** | Fill in websites and sign in with passkeys. [Install it](https://y3p.app/guide/start) |
+| **Firefox extension** | Fill in websites and sign in with passkeys on desktop Firefox 153 or later. [Build and availability](./docs/firefox.md) |
 | **Web app** | For phones, Firefox and Safari. Open [web.y3p.app](https://web.y3p.app) and install it: it works offline |
 | **Sync server** | Optional. One small program with one SQLite database, for you and the people you trust. [Run it](./crates/y3p-server/README.md#install) with home-hosted, Docker or by itself |
 | **Desktop and mobile apps** | [Planned](./ROADMAP.md), on the same core |
@@ -138,7 +139,7 @@ pnpm -F @local/extension run pack   # the extension, in apps/extension/packed
 | [`spec/`](./spec/README.md), [`vectors/`](./vectors/README.md) | The format, merging and sync, with test vectors |
 | [`crates/`](./crates) | The Rust core, the readers for other apps' files, and the sync server |
 | [`packages/`](./packages/README.md) | The core for JavaScript, as WebAssembly |
-| [`apps/`](./apps) | The Chrome extension, the web app and the website |
+| [`apps/`](./apps) | The Chrome and Firefox extensions, the web app and the website |
 | [`locals/`](./locals) | What the apps share: the interface, its words, storage and sync |
 
 ## Licence

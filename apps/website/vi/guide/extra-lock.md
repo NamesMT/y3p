@@ -15,7 +15,7 @@ Sau đó:
 - **[Xuất một bản sao lưu mới](./backup.md#export),** và để các thiết bị khác của bạn [đồng bộ](./sync.md). Các tệp cũ hơn vẫn có các giá trị bí mật không có lớp khóa này.
 - **Trước đây có ai khác từng mở kho của bạn không?** Nếu có, hãy đổi cả mật khẩu trên trang web, và thiết lập lại mã ở đó.
 - **Nếu y3p không khóa được một bản sao trước trên thiết bị này,** y3p sẽ báo cho bạn. y3p đề nghị xóa bản sao đó, trừ khi kho vẫn còn mở bằng mật khẩu hoặc bộ khôi phục cũ.
-- **Tài khoản có cả mật khẩu và khóa truy cập?** Đó là hai mục riêng, và mỗi mục đều cần lớp khóa. y3p đề nghị khóa luôn [mục kia](./passkeys.md#extra-lock).
+- **Tài khoản có cả mật khẩu và khóa truy cập?** Nếu nằm chung trong một mục, một lớp khóa sẽ bảo vệ cả hai. Nếu là hai mục riêng, hãy khóa từng mục. y3p đề nghị [khóa cả hai](./passkeys.md#extra-lock) khi tài khoản và trang web trùng khớp. Hãy kiểm tra từng mục ngay cả khi không có gợi ý.
 - **Nếu bạn thấy “Một phần của mục này chưa được khóa”,** một thiết bị khác đã lưu mục này trước khi biết về lớp khóa. Hãy nhấn **Khóa cả phần này**.
 
 Để thôi dùng, hãy nhấn **Gỡ lớp khóa bổ sung** ở cùng chỗ đó. y3p cũng hỏi khi bạn làm việc này. Các phiên bản trước của giá trị bí mật vẫn bị khóa.

@@ -36,7 +36,7 @@ export const deviceSettings = localValue<DeviceSettings>('settings', {
 const DAY = 24 * 3_600_000
 
 /** Whoever never types the master password forgets it. So a passkey does not take its place for ever. */
-export const isPasswordDue = ({ typedAt = 0 }: KeptSettings): boolean => Math.abs(Date.now() - typedAt) > 14 * DAY
+export const isPasswordDue = (typedAt: number): boolean => !typedAt || Math.abs(Date.now() - typedAt) >= 7 * DAY
 
 const keyOf = (number: number) => `settings-${number}`
 

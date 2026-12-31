@@ -17,7 +17,7 @@ import { platform } from '../platform'
 import { isOfThisPage, MINUTE, openName, OWN_TIME, ownName, readKept, readTimes, removeKey, writeKey } from '../session/keys'
 import { hasSlept, lockEverywhere, locksOf, lockWithComputer, sayAsleep } from '../session/locking'
 import { readTries, waitAfter, writeTries } from '../session/tries'
-import { deviceSettings, isPasswordDue, readSettings, settingsNumber, VAULT_SETTINGS, writeSettings } from '../settings'
+import { deviceSettings, readSettings, settingsNumber, VAULT_SETTINGS, writeSettings } from '../settings'
 import { keepHasSitePasskeys } from '../site-passkeys/known'
 import { isSamePlace } from '../store/database'
 import { grouped } from '../sync/notes'
@@ -1382,7 +1382,7 @@ export function openVaults(): Vaults {
       const passkey = await ask('passkey', number)
       return passkey && {
         ...passkey,
-        isDue: isPasswordDue(await readSettings(number)),
+        typedAt: (await readSettings(number)).typedAt ?? 0,
       }
     },
 

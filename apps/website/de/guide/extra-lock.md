@@ -15,7 +15,7 @@ Danach:
 - **[Exportiere ein neues Backup](./backup.md#export)** und lass deine anderen Geräte [synchronisieren](./sync.md). Ältere Dateien enthalten die Geheimnisse weiterhin ohne diese Sperre.
 - **Hatte vorher jemand anderes deinen Tresor offen?** Dann ändere auch das Passwort auf der Website und richte die Codes dort neu ein.
 - **Wenn y3p eine frühere Kopie auf diesem Gerät nicht sperren konnte,** sagt es das. Es bietet an, sie zu löschen, außer wenn der Tresor sich noch mit dem alten Passwort oder Kit öffnet.
-- **Hat das Konto ein Passwort und einen Passkey?** Es sind zwei Einträge, und jeder braucht die Sperre. y3p bietet an, auch [den anderen](./passkeys.md#extra-lock) zu sperren.
+- **Hat das Konto ein Passwort und einen Passkey?** Eine Sperre schützt beide, wenn sie sich einen Eintrag teilen. Bei getrennten Einträgen sperrst du jeden einzeln. y3p bietet an, [beide zu sperren](./passkeys.md#extra-lock), wenn Konto und Website übereinstimmen. Prüfe jeden Eintrag auch dann, wenn es keinen Vorschlag gab.
 - **Wenn du „Ein Teil dieses Eintrags ist nicht gesperrt“ siehst,** hat ein anderes Gerät den Eintrag gespeichert, bevor es von der Sperre wusste. Klicke auf **Auch diesen Teil sperren**.
 
 Um sie zu beenden, klicke an derselben Stelle auf **Zusatzsperre entfernen**. Auch dafür fragt y3p. Frühere Versionen der Geheimnisse bleiben gesperrt.

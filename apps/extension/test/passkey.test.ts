@@ -134,7 +134,7 @@ it('unlocks in the popup', async () => {
   await shows(page, 'GitHub')
 })
 
-it('asks for the master password after two weeks', async () => {
+it('asks for the master password after one week', async () => {
   await lockIt()
   const age = (days: number) => page.eval(async (days) => {
     const { 'settings-1': settings } = await chrome.storage.local.get<Record<string, object>>('settings-1')
@@ -146,7 +146,7 @@ it('asks for the master password after two weeks', async () => {
     })
     location.reload()
   }, days)
-  await age(15)
+  await age(7)
   await shows(page, 'Type your master password this time')
   expect(await text(page)).not.toContain(BUTTON)
   await unlockWith(page, PASSWORD)

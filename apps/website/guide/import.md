@@ -93,7 +93,9 @@ y3p reads the files of Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitwa
 
 The JSON file of [**Export without encryption**](#move-out) can come back. Open [the import](#apps), choose **y3p (JSON)**, then **Open the file**. The file is not encrypted: delete it when you no longer need it.
 
-Your entries are as they were. Earlier versions come too, but with the date of the import. What was in the trash is in the list, and not chosen at first.
+**JSON does not preserve extra locks.** After importing, [add the extra lock](./extra-lock.md) again to each entry that needs it. To keep the locks, restore an encrypted backup instead.
+
+Earlier versions come too, but with the date of the import. What was in the trash is in the list, and not chosen at first.
 
 The file has no kit and no devices. To get a whole vault back, [restore an encrypted backup](./backup.md#restore).
 

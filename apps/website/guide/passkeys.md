@@ -47,7 +47,7 @@ It asks only in its own window, its popup and its full page. If a website shows 
 
 A passkey can have the [extra lock](./extra-lock.md) too. y3p then asks each time you sign in with it.
 
-**A password and its passkey are locked separately.** When you lock one, y3p offers to lock the other too. Leave that ticked, or whoever finds your vault open can still sign in with the other one.
+**Check both the password and the passkey.** If they share an imported entry, one lock protects both. If they are separate entries, lock each one. y3p suggests matching entries when the account and website match, but can miss one if the login uses a different address.
 
 ## On your other devices {#devices}
 

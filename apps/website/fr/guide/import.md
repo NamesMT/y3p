@@ -93,7 +93,9 @@ y3p lit les fichiers de Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bitw
 
 Le fichier JSON de [**Exporter sans chiffrement**](#move-out) peut être réimporté. Ouvrez [l’importation](#apps), choisissez **y3p (JSON)**, puis **Ouvrir le fichier**. Le fichier n’est pas chiffré : supprimez-le quand vous n’en avez plus besoin.
 
-Vos entrées sont telles qu’elles étaient. Les versions antérieures reviennent aussi, mais avec la date de l’importation. Ce qui était dans la corbeille figure dans la liste et n’est pas sélectionné au départ.
+**JSON ne conserve pas les verrous supplémentaires.** Après l’importation, [ajoutez de nouveau le verrou supplémentaire](./extra-lock.md) à chaque entrée qui en a besoin. Pour conserver les verrous, restaurez plutôt une sauvegarde chiffrée.
+
+Les versions antérieures reviennent aussi, mais avec la date de l’importation. Ce qui était dans la corbeille figure dans la liste et n’est pas sélectionné au départ.
 
 Le fichier n’a ni kit ni appareils. Pour récupérer un coffre entier, [restaurez une sauvegarde chiffrée](./backup.md#restore).
 

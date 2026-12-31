@@ -93,7 +93,9 @@ y3p liest die Dateien von Chrome, Edge, Firefox, Safari, 1Password, LastPass, Bi
 
 Die JSON-Datei aus [**Ohne Verschlüsselung exportieren**](#move-out) kann wieder zurückkommen. Öffne [den Import](#apps), wähle **y3p (JSON)**, dann **Datei öffnen**. Die Datei ist nicht verschlüsselt: Lösche sie, wenn du sie nicht mehr brauchst.
 
-Deine Einträge sind so, wie sie waren. Frühere Versionen kommen auch mit, allerdings mit dem Datum des Imports. Was im Papierkorb war, steht in der Liste und ist zunächst nicht ausgewählt.
+**JSON bewahrt keine Zusatzsperren auf.** Füge die [Zusatzsperre](./extra-lock.md) nach dem Import jedem Eintrag erneut hinzu, der sie braucht. Um die Sperren zu behalten, stelle stattdessen ein verschlüsseltes Backup wieder her.
+
+Frühere Versionen kommen auch mit, allerdings mit dem Datum des Imports. Was im Papierkorb war, steht in der Liste und ist zunächst nicht ausgewählt.
 
 Die Datei enthält kein Kit und keine Geräte. Um einen ganzen Tresor zurückzubekommen, [stelle ein verschlüsseltes Backup wieder her](./backup.md#restore).
 

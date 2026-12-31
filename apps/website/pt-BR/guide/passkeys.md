@@ -47,7 +47,7 @@ Ele só pede na própria janela, no próprio pop-up e na própria página comple
 
 Uma chave de acesso também pode ter o [bloqueio extra](./extra-lock.md). O y3p então pergunta toda vez que você faz login com ela.
 
-**Uma senha e sua chave de acesso são bloqueadas separadamente.** Quando você bloqueia uma, o y3p oferece bloquear a outra também. Deixe a opção marcada; senão, quem encontrar seu cofre aberto ainda poderá entrar com a outra.
+**Confira tanto a senha quanto a chave de acesso.** Se estiverem no mesmo item importado, um único bloqueio protege ambas. Se forem itens separados, bloqueie cada um. O y3p sugere itens correspondentes quando a conta e o site coincidem, mas pode deixar passar um se o login usar outro endereço.
 
 ## Nos seus outros dispositivos {#devices}
 

@@ -15,7 +15,7 @@ Ensuite :
 - **[Exportez une nouvelle sauvegarde](./backup.md#export),** et laissez vos autres appareils [se synchroniser](./sync.md). Les anciens fichiers contiennent encore les secrets sans ce verrou.
 - **Quelqu’un d’autre a-t-il eu votre coffre ouvert avant ?** Changez alors aussi le mot de passe sur le site web, et configurez-y de nouveau les codes.
 - **Si y3p n’a pas pu verrouiller une copie antérieure sur cet appareil,** il vous le dit. Il propose de la supprimer, sauf si le coffre s’ouvre encore avec l’ancien mot de passe ou kit.
-- **Le compte a un mot de passe et une clé d’accès ?** Ce sont deux entrées, et chacune a besoin du verrou. y3p propose de verrouiller [l’autre](./passkeys.md#extra-lock) aussi.
+- **Le compte a un mot de passe et une clé d’accès ?** Un seul verrou protège les deux s’ils partagent la même entrée. Pour des entrées séparées, verrouillez chacune d’elles. y3p propose de [verrouiller les deux](./passkeys.md#extra-lock) lorsque le compte et le site web correspondent. Vérifiez chaque entrée même s’il n’y a pas eu de suggestion.
 - **Si vous voyez « Une partie de cette entrée n’est pas verrouillée »,** un autre appareil a enregistré l’entrée avant de connaître le verrou. Cliquez sur **Verrouiller aussi cette partie**.
 
 Pour y mettre fin, cliquez au même endroit sur **Retirer le verrou supplémentaire**. y3p vous interroge aussi pour cela. Les versions antérieures des secrets restent verrouillées.
