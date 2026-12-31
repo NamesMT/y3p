@@ -1,14 +1,14 @@
 //! The extra lock of single entries (`spec/lock.md`, sections 4 to 7): edits that need its key, and
 //! what an open vault shows with one.
 
-use std::mem::replace;
+use std::collections::BTreeMap;
 
-use super::compare::OtherCopy;
-use super::{Approval, Difference, Pick, Vault};
-use crate::edit::{OpenVersions, Write};
+use super::compare::{OtherCopy, Plan, Sides, empty_entry};
+use super::{Approval, Difference, Here, Pick, Vault};
+use crate::edit::{OpenVersions, Write, holds};
 use crate::field::Field;
 use crate::limits::MAX_LOCAL_FILE_BYTES;
-use crate::lock::{EntryLock, LOCKED, Lock, Locks, is_sealed};
+use crate::lock::{EntryLock, LOCKED, Lock, Locks, is_sealed_now};
 use crate::{
     Code, Credential, Edit, Entry, EntryId, Env, Error, HistoryField, NewHeader, NextStamp,
     RevealedVersion, Shared, Stamp, decode_body, encode_body, open_file, read_header, seal_file,
@@ -43,23 +43,24 @@ impl Vault {
     /// earlier ones stay sealed.
     ///
     /// `NotAllowedForType` if there is nothing to unlock, or while the entry was changed on two
-    /// devices: the user picks a version first.
+    /// devices: the user picks a version first. `NeedsNewerVersion` if that is so in a secret that
+    /// only a later version understands: this one can't show or end it, so the entry stays locked.
     pub fn unlock_entry(&mut self, env: &mut dyn Env, key: &EntryLock) -> Result<(), Error> {
         self.change_with(env, key, false, |shared, next| {
             let entry = shared.known_entry(key.entry)?;
             if !entry.is_locked() || !entry.conflicts().is_empty() {
                 return Err(Error::NotAllowedForType);
             }
-            let fields = entry.sealed_now().into_iter();
-            let fields = fields.filter(|field| entry.has(*field));
+            if entry.own_secrets().any(|(_, history)| history.conflict()) {
+                return Err(Error::NeedsNewerVersion);
+            }
             let mut writes = vec![];
-            for field in fields {
-                let current = entry.history(field).and_then(crate::History::current);
-                let Some((_, version)) = current else {
+            for (field, history) in entry.own_secrets().filter(|(_, held)| is_sealed_now(held)) {
+                let Some((_, version)) = history.current() else {
                     continue;
                 };
                 writes.push(Write {
-                    field: field.number(),
+                    field,
                     address: None,
                     value: key.open(field, &version.value)?,
                     copied: None,
@@ -119,7 +120,8 @@ impl Vault {
     ///
     /// **The result is only for [`Vault::open_copy`],** as that of [`Vault::rewrite_copy`]. If this
     /// fails, the client keeps the copy as it is, and says so: it can be the only file that the user
-    /// can still open.
+    /// can still open. `NeedsNewerVersion` for one that only a later version can write again: it can
+    /// still have the secrets of this entry.
     ///
     /// Takes 24 random bytes for each value, then the file salt (32) and nonce (24).
     pub fn seal_copy(
@@ -132,7 +134,7 @@ impl Vault {
         let place = Some((self.id, read_header(file)?.device));
         let (header, body) = open_file(file, &self.key, place)?;
         if header.min_reader > crate::body::READER_VERSION {
-            return Ok(None);
+            return Err(Error::NeedsNewerVersion);
         }
         let (mut shared, notes) = decode_body(&body, header.min_reader, header.device)?;
         let Some(entry) = shared.entries.get_mut(&key.entry) else {
@@ -168,9 +170,13 @@ impl Vault {
     /// same one if they are the same vault. A value that does not open cannot be taken.
     pub fn compare(&self, copy: &OtherCopy, locks: Locks<'_>) -> Result<Vec<Difference>, Error> {
         let here = self.shared.opened(self.hash(), locks.here)?;
-        let there = copy.opened(locks.there)?;
-        let here = here.as_ref().unwrap_or(&self.shared);
-        Ok(self.differences(here, there.as_ref().unwrap_or(copy)))
+        let there = copy.shared.opened(copy.vault, locks.there)?;
+        let sides = Sides {
+            ours: here.as_ref().unwrap_or(&self.shared),
+            theirs: there.as_ref().unwrap_or(&copy.shared),
+            copy,
+        };
+        Ok(sides.differences())
     }
 
     /// Writes the picked values as new edits, all of them or none. Takes nothing else from the copy.
@@ -197,60 +203,72 @@ impl Vault {
         locks: Locks<'_>,
     ) -> Result<(), Error> {
         self.check_writable()?;
-        let opened = self.shared.opened(self.hash(), locks.here)?;
-        let there = copy.opened(locks.there)?;
-        let there = there.as_ref().unwrap_or(copy);
-        let (notes, changes) = (self.notes.clone(), self.changes);
-        let sealed = match opened {
-            Some(opened) => replace(&mut self.shared, opened),
-            None => self.shared.clone(),
+        let ours = self.shared.opened(self.hash(), locks.here)?;
+        let theirs = copy.shared.opened(copy.vault, locks.there)?;
+        let sides = Sides {
+            ours: ours.as_ref().unwrap_or(&self.shared),
+            theirs: theirs.as_ref().unwrap_or(&copy.shared),
+            copy,
         };
-        let result = self.bring_back_opened(env, there, picks);
-        let mut brought = replace(&mut self.shared, sealed);
-        let result = result.and_then(|()| {
-            let mut entries = std::collections::BTreeMap::new();
-            for pick in picks {
-                let Some(mut entry) = brought.entries.remove(&pick.id) else {
-                    continue;
-                };
-                let before = self.shared.entries.get(&pick.id).cloned();
-                if let Some(before) = &before {
-                    entry.take_sealed(before);
-                }
-                let there = copy.shared.entries.get(&pick.id);
-                let is_locked_there = there.is_some_and(Entry::is_copied_locked);
-                if entry.is_locked()
-                    || before.as_ref().is_some_and(Entry::is_locked)
-                    || is_locked_there
-                {
-                    let lock = locks.here.ok_or(Error::Locked)?;
-                    self.check_lock(lock)?;
-                    if is_locked_there && !entry.has_lock_on() {
-                        let mut ticks = self.ticks(env.now_ms());
-                        let stamp = entry.next_stamp(&mut || ticks.next_stamp())?;
-                        entry.put(locked(true), stamp, &OpenVersions::new())?;
-                        self.changed(&ticks);
-                    }
-                    lock.entry(pick.id)
-                        .seal_all(env, &mut entry, before.as_ref())?;
-                }
-                entries.insert(pick.id, entry);
-            }
-            self.replace_entries(entries, MAX_LOCAL_FILE_BYTES)
-        });
-        if result.is_err() {
-            self.notes = notes;
-            self.changes = changes;
+        let plans = sides.plans(picks)?;
+        // What is sealed in the copy stays so, whether or not that counts as locked.
+        let is_locked_there = |plan: &Plan<'_>| {
+            let there = copy.shared.entries.get(&plan.id);
+            there.is_some_and(Entry::is_copied_locked)
+        };
+        let is_sealed = |plan: &Plan<'_>| {
+            let before = self.shared.entries.get(&plan.id);
+            is_locked_there(plan) || before.is_some_and(Entry::is_locked)
+        };
+        if locks.here.is_none() && plans.iter().any(is_sealed) {
+            return Err(Error::Locked);
         }
-        result
-    }
 
-    pub(super) fn check_lock(&self, lock: &Lock) -> Result<(), Error> {
-        if lock.vault == self.hash() {
-            Ok(())
-        } else {
-            Err(Error::WrongPlace)
+        let mut ticks = self.ticks(env.now_ms());
+        // The stamps of another vault mean nothing here, and its ticks can be used up.
+        let is_same_vault = copy.vault == self.hash();
+        if is_same_vault {
+            // Otherwise the edits of the device that made the copy could win over later ones here.
+            ticks.last = ticks.last.max(copy.shared.greatest_tick());
         }
+        let next: &mut NextStamp<'_> = &mut || ticks.next_stamp();
+        let mut changed = BTreeMap::new();
+        for plan in plans {
+            let is_locked_there = is_locked_there(&plan);
+            let lock = locks.here.filter(|_| is_sealed(&plan));
+            let Plan {
+                id,
+                here,
+                there,
+                mut writes,
+            } = plan;
+            // As it is saved: writing looks at no value, so what is sealed stays as it is.
+            let before = self.shared.entries.get(&id);
+            let mut entry = before.map_or_else(|| empty_entry(there.kind), Entry::clone);
+            // Without any edit, its erased list would cover it.
+            let stays_erased = here == Here::Erased && writes.is_empty();
+            if entry.in_trash() || stays_erased {
+                entry.next_stamp(next)?;
+            }
+            if !is_same_vault {
+                writes.iter_mut().for_each(|write| write.copied = None);
+            }
+            if is_locked_there {
+                writes.retain(|write| write.field != LOCKED);
+            }
+            let open = before.map(|entry| entry.open_versions(&writes));
+            entry.put_all(writes, next, &open.unwrap_or_default())?;
+            if is_locked_there && !entry.has_lock_on() {
+                entry.put_all(vec![locked(true)], next, &OpenVersions::new())?;
+            }
+            if let Some(lock) = lock {
+                lock.entry(id).seal_all(env, &mut entry, before)?;
+            }
+            changed.insert(id, entry);
+        }
+        self.replace_entries(changed, MAX_LOCAL_FILE_BYTES)?;
+        self.changed(&ticks);
+        Ok(())
     }
 
     fn check_entry_lock(&self, key: &EntryLock) -> Result<(), Error> {
@@ -319,21 +337,6 @@ impl OtherCopy {
         }
         self.shared.reveal_with(key.entry, field, Some(key))
     }
-
-    /// The copy with every sealed value open, or `None` if nothing is sealed.
-    fn opened(&self, lock: Option<&Lock>) -> Result<Option<Self>, Error> {
-        let Some(mut shared) = self.shared.opened(self.vault, lock)? else {
-            return Ok(None);
-        };
-        // An entry that is not here is written with this field, and all of it sealed.
-        for (id, entry) in &mut shared.entries {
-            let sealed = self.shared.entries.get(id);
-            if sealed.is_some_and(Entry::has_sealed) {
-                entry.set_lock_on();
-            }
-        }
-        Ok(Some(self.with(shared)))
-    }
 }
 
 /// What the lock writes.
@@ -349,7 +352,7 @@ fn locked(is_locked: bool) -> Write {
 impl Shared {
     fn known_entry(&mut self, id: EntryId) -> Result<&mut Entry, Error> {
         let entry = self.entries.get_mut(&id).ok_or(Error::NotFound)?;
-        if entry.has(HistoryField::Notes) {
+        if holds(entry.kind, LOCKED) {
             Ok(entry)
         } else {
             Err(Error::NotAllowedForType)
@@ -367,11 +370,6 @@ impl Entry {
         self.fields.insert(LOCKED, Field::Single(stamp, on));
     }
 
-    /// Whether its type has this secret.
-    fn has(&self, field: HistoryField) -> bool {
-        crate::edit::holds(self.kind, field.number())
-    }
-
     fn all_versions(&self) -> OpenVersions {
         let fields = self.fields.iter();
         let histories = fields.filter_map(|(number, field)| match field {
@@ -379,23 +377,6 @@ impl Entry {
             _ => None,
         });
         histories.collect()
-    }
-
-    /// Puts the sealed values back that were opened for a comparison.
-    fn take_sealed(&mut self, before: &Self) {
-        for (number, field) in &mut self.fields {
-            let (Field::History(history), Some(Field::History(before))) =
-                (field, before.fields.get(number))
-            else {
-                continue;
-            };
-            for (stamp, version) in &mut history.versions {
-                let before = before.versions.get(stamp);
-                if let Some(before) = before.filter(|before| is_sealed(&before.value)) {
-                    version.value = before.value.clone();
-                }
-            }
-        }
     }
 }
 

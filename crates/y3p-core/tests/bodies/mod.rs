@@ -224,6 +224,23 @@ fn device_record() -> BoxedStrategy<Value> {
     .boxed()
 }
 
+/// Fields with a number that is reserved for secrets of a later version. A history there has no byte
+/// strings but sealed ones, which nobody can open here.
+fn later_secrets() -> impl Strategy<Value = BTreeMap<u64, Field>> {
+    let plain = anything().prop_map(|value| match value {
+        Value::Bytes(_) => Value::Null,
+        value => value,
+    });
+    let sealed = prop::sample::select(vec![104, 168]).prop_flat_map(some_bytes);
+    let field = prop_oneof![
+        4 => history(prop_oneof![plain, sealed].boxed()),
+        1 => single(anything()),
+        1 => mark(anything()),
+        1 => items(anything(), anything()),
+    ];
+    btree_map(prop::sample::select(vec![17, 18, 255]), field, 0..3)
+}
+
 /// Its included list too.
 fn entry() -> impl Strategy<Value = (List, Value)> {
     let name = || single(or_null(text()));
@@ -245,6 +262,12 @@ fn entry() -> impl Strategy<Value = (List, Value)> {
         (9, single(or_null(number(any::<u64>())))),
         (10, items(text(), number(0..2_u64))),
     ]);
+    let lock = option::of(single(number(0..2_u64)));
+    let fields = (fields, lock, later_secrets()).prop_map(|(mut fields, lock, later)| {
+        fields.extend(lock.map(|lock| (16, lock)));
+        fields.extend(later);
+        fields
+    });
     // Often with everything in the entry: only then it is in the trash.
     let trash = option::of((date(), list(), any::<bool>()));
     (0..5_u64, list(), fields, trash).prop_map(|(kind, mut included, fields, trash)| {

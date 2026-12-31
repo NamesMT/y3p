@@ -11,10 +11,11 @@ use zeroize::Zeroizing;
 use crate::cbor::{Value, bytes, compare, decode, encode, encode_parts, items};
 use crate::codes::is_kit_id;
 use crate::crypto::{LABEL_PREFIX, clear_stack_after};
+use crate::edit::is_secret;
 use crate::limits::{MAX_KNOWN_UPLOADS, MAX_OTP_SECRET_BYTES, MAX_OWN_UPLOADS, MAX_TICK};
-use crate::lock::{LOCKED, can_be_sealed};
+use crate::lock::{LOCKED, can_be_sealed, is_sealed};
 use crate::shared::is_erased;
-use crate::{DeviceId, Entry, EntryId, Error, Field, Record, Seen, Shared, Slots, Stamp};
+use crate::{DeviceId, Entry, EntryId, Error, Field, Record, Seen, Shared, Slots, Stamp, Version};
 
 /// A file with a greater minimum reader version has parts that this version does
 /// not understand.
@@ -485,10 +486,11 @@ impl Table {
             (Self::Device, 4, Field::Mark(removed)) => is_removal(removed),
 
             (Self::Entry, 1..=4 | 9, Field::Single(_, value)) => is_entry_value(number, value),
-            (Self::Entry, 5..=8, Field::History(history)) => {
+            (Self::Entry, _, Field::History(history)) if is_secret(number) => {
                 let mut versions = history.versions.values();
-                versions.all(|version| {
-                    can_be_sealed(&version.value) || is_entry_value(number, &version.value)
+                versions.all(|Version { value, .. }| match is_sealed(value) {
+                    true => can_be_sealed(value),
+                    false => !self.knows(number) || is_entry_value(number, value),
                 })
             }
             (Self::Entry, 10, Field::Items(websites)) => websites

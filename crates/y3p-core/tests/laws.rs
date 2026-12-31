@@ -313,7 +313,18 @@ fn entry_id() -> impl Strategy<Value = EntryId> {
 
 /// A known field of each kind, and one that is only sometimes the same kind.
 fn record() -> impl Strategy<Value = PlainRecord> {
-    let number = prop::sample::select(vec![(1, 0), (7, 1), (10, 3), (90, 2), (99, 0), (99, 1)]);
+    let numbers = vec![
+        (1, 0),
+        (7, 1),
+        (10, 3),
+        (17, 1),
+        (90, 2),
+        (99, 0),
+        (99, 1),
+        (255, 1),
+        (256, 1),
+    ];
+    let number = prop::sample::select(numbers);
     let field = number.prop_flat_map(|(number, kind)| (Just(number), field(kind)));
     vec(field, 0..4).prop_map(|fields| fields.into_iter().collect())
 }
@@ -463,11 +474,16 @@ fn join_maps<K: Ord + Clone, V: Clone>(
     joined
 }
 
+/// The histories with these numbers in an entry, by section 8 of the format.
+fn is_secret(number: u64) -> bool {
+    (5..=8).contains(&number) || (17..=255).contains(&number)
+}
+
 fn join_entry_fields(a: &PlainRecord, b: &PlainRecord) -> PlainRecord {
     let mut joined = join_records(a, b);
     for (number, field) in &mut joined {
         if let (Some(a), Some(b)) = (a.get(number), b.get(number)) {
-            *field = join_as(a, b, (5..=8).contains(number));
+            *field = join_as(a, b, is_secret(*number));
         }
     }
     joined
@@ -716,7 +732,9 @@ proptest! {
         for merged in ORDERS.map(|order| merge_all(&read, order)) {
             let entries = vaults.iter().flat_map(|vault| &vault.entries);
             for (id, entry) in entries.filter(|(id, entry)| !is_erased(&all.erased, **id, entry)) {
-                let secrets = entry.fields.iter().filter(|(number, _)| (5..=8).contains(*number));
+                let is_history = |field: &Value| parts(field)[0] == Value::Uint(1);
+                let secrets = entry.fields.iter();
+                let secrets = secrets.filter(|(number, field)| is_secret(**number) && is_history(field));
                 for (number, history) in secrets {
                     let field = merged.entries[id].fields[number].to_value();
                     let is_bytes = |version: &&Value| matches!(parts(version)[1], Value::Bytes(_));

@@ -2,16 +2,21 @@
 //! a key that an open vault does not have.
 
 use std::collections::BTreeMap;
+use std::mem::take;
 
 use zeroize::Zeroizing;
 
 use crate::body::is_entry_value;
-use crate::cbor::{Value, compare, decode, encode};
+use crate::cbor::{Value, compare, decode_inside, encode};
 use crate::crypto::{
-    Derived, LABEL_PREFIX, LockKey, TAG_BYTES, VaultKey, clear_stack_after, derive, open, seal,
+    Derived, LABEL_PREFIX, LockKey, TAG_BYTES, VaultKey, clear_stack_after, derive, open,
+    seal_in_place,
 };
-use crate::edit::holds;
-use crate::{Entry, EntryId, Env, Error, Field, HistoryField, Shared, VaultId, fingerprint};
+use crate::edit::{is_known, is_secret};
+use crate::limits::MAX_CBOR_DEPTH;
+use crate::{
+    Entry, EntryId, Env, Error, Field, History, HistoryField, Shared, VaultId, fingerprint,
+};
 
 /// The field of an entry that says whether it is locked.
 pub(crate) const LOCKED: u64 = 16;
@@ -26,6 +31,10 @@ const LENGTH_BYTES: usize = 4;
 
 /// The plain bytes are one or more of these, so that their number says little about a password.
 const BLOCK_BYTES: usize = 64;
+
+/// How many arrays and maps can be nested in a sealed value. A plain one has no more room at its
+/// place in a file.
+const MAX_DEPTH: usize = 8;
 
 /// The key that opens every locked entry of one vault. Only the master password, the recovery kit
 /// or a passkey gives it. The client drops it as soon as the action of the user is done.
@@ -89,7 +98,7 @@ impl EntryLock {
     pub(crate) fn seal(
         &self,
         env: &mut dyn Env,
-        field: HistoryField,
+        field: u64,
         value: &Value,
     ) -> Result<Value, Error> {
         let sealed = self.seal_padded(env, &aad(field), &encode(value)?)?;
@@ -104,49 +113,57 @@ impl EntryLock {
     ) -> Result<Vec<u8>, Error> {
         let length = u32::try_from(contents.len()).map_err(|_| Error::TooLarge)?;
         let padded = padded_length(contents.len()).ok_or(Error::TooLarge)?;
-        let mut plain = Zeroizing::new(Vec::new());
-        plain
-            .try_reserve_exact(padded)
+        let all = padded.checked_add(NONCE_BYTES + TAG_BYTES);
+        // Encrypted where it is. Until then it is wiped if anything fails.
+        let mut sealed = Zeroizing::new(Vec::new());
+        sealed
+            .try_reserve_exact(all.ok_or(Error::TooLarge)?)
             .map_err(|_| Error::OutOfMemory)?;
-        plain.extend_from_slice(&length.to_be_bytes());
-        plain.extend_from_slice(contents);
-        plain.resize(padded, 0);
-
         let mut nonce = [0; NONCE_BYTES];
         env.fill_random(&mut nonce)?;
-        let sealed = seal(&self.key, &nonce, aad, &plain)?;
-        Ok([&nonce[..], &sealed].concat())
+        sealed.extend_from_slice(&nonce);
+        sealed.extend_from_slice(&length.to_be_bytes());
+        sealed.extend_from_slice(contents);
+        sealed.resize(NONCE_BYTES.saturating_add(padded), 0);
+        let (_, plain) = sealed.split_at_mut(NONCE_BYTES);
+        let tag = seal_in_place(&self.key, &nonce, aad, plain)?;
+        sealed.extend_from_slice(&tag);
+        Ok(take(&mut *sealed))
     }
 
     fn open_padded(&self, aad: &[u8], sealed: &[u8]) -> Result<Zeroizing<Vec<u8>>, Error> {
         let (nonce, sealed) = sealed.split_first_chunk().ok_or(Error::Damaged)?;
-        let plain = open(&self.key, nonce, aad, sealed)?;
+        let mut plain = open(&self.key, nonce, aad, sealed)?;
         let (length, rest) = plain.split_first_chunk().ok_or(Error::InvalidContents)?;
         let length =
             usize::try_from(u32::from_be_bytes(*length)).map_err(|_| Error::InvalidContents)?;
-        let (contents, padding) = rest
+        let (_, padding) = rest
             .split_at_checked(length)
             .ok_or(Error::InvalidContents)?;
         if padded_length(length) != Some(plain.len()) || padding.iter().any(|byte| *byte != 0) {
             return Err(Error::InvalidContents);
         }
-        Ok(Zeroizing::new(contents.to_vec()))
+        // In the same memory: dropping it wipes also what is behind the contents.
+        plain.copy_within(LENGTH_BYTES.., 0);
+        plain.truncate(length);
+        Ok(plain)
     }
 
     /// The plain value in a sealed one. One that is plain already is given back.
     ///
     /// `Damaged` if it does not open, and `InvalidContents` if something else is in it than a
     /// value of this field.
-    pub(crate) fn open(&self, field: HistoryField, value: &Value) -> Result<Value, Error> {
+    pub(crate) fn open(&self, field: u64, value: &Value) -> Result<Value, Error> {
         let Value::Bytes(sealed) = value else {
             return Ok(value.clone());
         };
         let encoded = self.open_padded(&aad(field), sealed)?;
-        let value = decode(&encoded).map_err(|error| match error {
+        let value = decode_inside(&encoded, MAX_CBOR_DEPTH - MAX_DEPTH);
+        let value = value.map_err(|error| match error {
             Error::OutOfMemory => error,
             _ => Error::InvalidContents,
         })?;
-        if is_entry_value(field.number(), &value) && !is_empty(&value) {
+        if needs_seal(&value) && (!is_known(field) || is_entry_value(field, &value)) {
             Ok(value)
         } else {
             Err(Error::InvalidContents)
@@ -168,11 +185,8 @@ impl EntryLock {
         before: Option<&Entry>,
     ) -> Result<bool, Error> {
         let mut any = false;
-        for field in HistoryField::ALL {
-            let before = before.and_then(|before| before.history(field));
-            let Some(Field::History(history)) = entry.fields.get_mut(&field.number()) else {
-                continue;
-            };
+        for (field, history) in secrets_mut(entry) {
+            let before = before.and_then(|before| before.history_at(field));
             // A forged file can have so many versions that comparing each with all others takes
             // minutes.
             let mut known = BTreeMap::<InOrder, Value>::new();
@@ -182,7 +196,7 @@ impl EntryLock {
                 }
                 any = true;
                 let was_plain = before.is_some_and(|before| before.versions.contains_key(stamp));
-                let plain = InOrder(std::mem::take(&mut version.value));
+                let plain = InOrder(take(&mut version.value));
                 let equal = known.get(&plain).filter(|_| was_plain);
                 let sealed = if let Some(sealed) = equal {
                     sealed.clone()
@@ -206,10 +220,7 @@ impl EntryLock {
     /// Opens every value of the entry, only to compare or to copy it. One that does not open stays
     /// as it is.
     pub(crate) fn open_all(&self, entry: &mut Entry) -> Result<(), Error> {
-        for field in HistoryField::ALL {
-            let Some(Field::History(history)) = entry.fields.get_mut(&field.number()) else {
-                continue;
-            };
+        for (field, history) in secrets_mut(entry) {
             for version in history.versions.values_mut() {
                 match self.open(field, &version.value) {
                     Ok(value) => version.value = value,
@@ -220,6 +231,15 @@ impl EntryLock {
         }
         Ok(())
     }
+}
+
+/// As [`Entry::secrets`], to change their values.
+fn secrets_mut(entry: &mut Entry) -> impl Iterator<Item = (u64, &mut History)> {
+    let fields = entry.fields.iter_mut();
+    fields.filter_map(|(number, field)| match field {
+        Field::History(history) if is_secret(*number) => Some((*number, history)),
+        _ => None,
+    })
 }
 
 /// A value as a key of a map.
@@ -247,13 +267,9 @@ fn padded_length(value: usize) -> Option<usize> {
 }
 
 /// What a sealed value belongs to, beside the entry in its key.
-fn aad(field: HistoryField) -> [u8; 1] {
-    field
-        .number()
-        .to_be_bytes()
-        .last_chunk()
-        .copied()
-        .unwrap_or_default()
+fn aad(field: u64) -> [u8; 1] {
+    let [.., number] = field.to_be_bytes();
+    [number]
 }
 
 /// That a value is missing is no secret.
@@ -285,8 +301,8 @@ impl Entry {
     /// Whether it has the extra lock: the user has put it on, or a value in use is sealed. So
     /// changing the field alone does not take the lock off.
     pub(crate) fn is_locked(&self) -> bool {
-        let mut sealed = self.sealed_now().into_iter();
-        self.has_lock_on() || sealed.any(|field| holds(self.kind, field.number()))
+        let mut secrets = self.own_secrets();
+        self.has_lock_on() || secrets.any(|(_, history)| is_sealed_now(history))
     }
 
     /// What the field says.
@@ -296,12 +312,8 @@ impl Entry {
 
     /// Whether a version of a secret has a value like this.
     fn has_secret(&self, is: impl Fn(&Value) -> bool) -> bool {
-        let histories = HistoryField::ALL.map(|field| self.history(field));
-        let mut versions = histories
-            .iter()
-            .flatten()
-            .flat_map(|history| history.versions.values());
-        versions.any(|version| is(&version.value))
+        let versions = self.secrets().map(|(_, history)| history.versions.values());
+        versions.flatten().any(|version| is(&version.value))
     }
 
     pub(crate) fn has_sealed(&self) -> bool {
@@ -319,14 +331,17 @@ impl Entry {
         self.is_locked() && self.has_secret(needs_seal)
     }
 
-    /// The secrets whose value in use is sealed.
+    /// The secrets that this version knows and whose value in use is sealed.
     pub(crate) fn sealed_now(&self) -> Vec<HistoryField> {
-        let is_sealed = |field: &HistoryField| {
-            let current = self.history(*field).and_then(crate::History::current);
-            current.is_some_and(|(_, version)| is_sealed(&version.value))
-        };
+        let is_sealed = |field: &HistoryField| self.history(*field).is_some_and(is_sealed_now);
         HistoryField::ALL.into_iter().filter(is_sealed).collect()
     }
+}
+
+/// Whether the value in use is sealed.
+pub(crate) fn is_sealed_now(history: &History) -> bool {
+    let current = history.current();
+    current.is_some_and(|(_, version)| is_sealed(&version.value))
 }
 
 /// The keys for a call that looks into two vaults, or two copies of one. Only what has sealed
@@ -375,9 +390,11 @@ mod tests {
     use crate::cbor::{Value, encode};
     use crate::crypto::{VaultKey, seal};
     use crate::testing::{Bytes, hex, up};
-    use crate::{EntryId, Error, HistoryField, VaultId};
+    use crate::{EntryId, Error, VaultId};
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
+
+    const PASSWORD: u64 = 7;
 
     // The example in section 10 of the lock.
     const ENTRY_LOCK: &str = "f4930d601cd125aeecf6345410f150880113dc06a7a784679387aaff7391aa86";
@@ -421,13 +438,13 @@ mod tests {
         let key = key();
         assert_eq!(key.key[..], hex(ENTRY_LOCK));
         let env = &mut Bytes(up(0x10, 24));
-        let value = key.seal(env, HistoryField::Password, &text("hunter22"));
+        let value = key.seal(env, PASSWORD, &text("hunter22"));
         assert_eq!(value, Ok(Value::Bytes(hex(SEALED))));
         assert!(env.0.is_empty());
-        let opened = key.open(HistoryField::Password, &value.unwrap());
+        let opened = key.open(PASSWORD, &value.unwrap());
         assert_eq!(opened, Ok(text("hunter22")));
         // A plain one stays.
-        let opened = key.open(HistoryField::Password, &text("a"));
+        let opened = key.open(PASSWORD, &text("a"));
         assert_eq!(opened, Ok(text("a")));
     }
 
@@ -446,7 +463,7 @@ mod tests {
             assert_eq!(key.open_draft(&sealed[..end]).err(), Some(Error::Damaged));
         }
         // It is no value of a field.
-        let opened = key.open(HistoryField::Password, &Value::Bytes(sealed));
+        let opened = key.open(PASSWORD, &Value::Bytes(sealed));
         assert_eq!(opened, Err(Error::Damaged));
     }
 
@@ -455,16 +472,16 @@ mod tests {
         let value = Value::Bytes(hex(SEALED));
         let damaged = Err(Error::Damaged);
         let other_vault = lock(VaultId([7; 16])).entry(entry());
-        assert_eq!(other_vault.open(HistoryField::Password, &value), damaged);
+        assert_eq!(other_vault.open(PASSWORD, &value), damaged);
         let other_entry = lock(vault()).entry(EntryId([7; 16]));
-        assert_eq!(other_entry.open(HistoryField::Password, &value), damaged);
-        for field in [HistoryField::Notes, HistoryField::Otp, HistoryField::Token] {
+        assert_eq!(other_entry.open(PASSWORD, &value), damaged);
+        for field in [5, 6, 8, 17] {
             assert_eq!(key().open(field, &value), damaged);
         }
         for at in 0..hex(SEALED).len() {
             let mut changed = hex(SEALED);
             changed[at] ^= 1;
-            let opened = key().open(HistoryField::Password, &Value::Bytes(changed));
+            let opened = key().open(PASSWORD, &Value::Bytes(changed));
             assert_eq!(opened, damaged, "byte {at}");
         }
     }
@@ -480,7 +497,7 @@ mod tests {
             *plain.last_mut().unwrap() |= last;
             sealed(&plain)
         };
-        let open = |value| key().open(HistoryField::Password, &value);
+        let open = |value| key().open(PASSWORD, &value);
         assert_eq!(open(with(&text("a"), 64, 0)), Ok(text("a")));
         for (what, value) in [
             ("padding", with(&text("a"), 64, 1)),
@@ -509,13 +526,13 @@ mod tests {
         ] {
             let env = &mut Bytes(up(1, 24));
             let value = text(&"x".repeat(length));
-            let sealed = key().seal(env, HistoryField::Password, &value).unwrap();
+            let sealed = key().seal(env, PASSWORD, &value).unwrap();
             assert!(can_be_sealed(&sealed));
             let Value::Bytes(bytes) = &sealed else {
                 panic!("plain");
             };
             assert_eq!(bytes.len(), 40 + plain, "{length}");
-            assert_eq!(key().open(HistoryField::Password, &sealed), Ok(value));
+            assert_eq!(key().open(PASSWORD, &sealed), Ok(value));
         }
         for length in [0, 39, 40, 103, 105, 167] {
             assert!(!can_be_sealed(&Value::Bytes(vec![0; length])), "{length}");

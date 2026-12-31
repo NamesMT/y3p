@@ -18,6 +18,8 @@ mod edits;
 mod found;
 mod import;
 mod large;
+#[cfg(test)]
+mod later_secrets;
 mod locked;
 mod open;
 mod passkey;

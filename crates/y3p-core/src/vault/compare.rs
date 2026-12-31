@@ -12,12 +12,13 @@ use super::rounds::vault_length;
 use super::{Credential, VAULT_NAME, Vault, name_in};
 use crate::body::{READER_VERSION, has_unknown_outside_entries};
 use crate::cbor::{Value, compare};
-use crate::edit::{ACCOUNT, ICON, ICON_HUE, NAME, TOKEN_EXPIRY, WEBSITES, Write, fits, is_known};
+use crate::edit::{
+    ACCOUNT, ICON, ICON_HUE, NAME, TOKEN_EXPIRY, WEBSITES, Write, fits, is_known, is_secret,
+};
 use crate::field::REPLACED_VERSIONS;
-use crate::limits::MAX_LOCAL_FILE_BYTES;
 use crate::{
-    Entry, EntryId, EntrySummary, Env, Error, Field, History, HistoryField, ItemKey, NextStamp,
-    RevealedVersion, Seen, Shared, Stamp, Version, read_header,
+    Entry, EntryId, EntrySummary, Error, Field, History, HistoryField, ItemKey, RevealedVersion,
+    Seen, Shared, Stamp, Version, read_header,
 };
 
 /// How many versions of a history come with an entry that is not here.
@@ -43,7 +44,8 @@ pub struct Difference {
     pub here: Here,
     /// Only for an entry that is here, live or in the trash. Empty if it is only in the trash
     /// here, or if only something differs that this version does not understand. If it is in the
-    /// trash of the copy, only the secrets with a value that is in no version here.
+    /// trash of the copy, only the secrets with a value that is in no version here: none if that is
+    /// a secret that this version does not know.
     pub fields: Vec<DifferentField>,
     /// `false` for an unknown type or unknown fields: it can only be shown.
     pub can_take: bool,
@@ -141,11 +143,6 @@ impl OtherCopy {
         }
     }
 
-    /// The same copy with other contents: its sealed values, open.
-    pub(super) fn with(&self, shared: Shared) -> Self {
-        Self { shared, ..*self }
-    }
-
     /// The name of its vault. Empty if there is none.
     pub fn name(&self) -> Zeroizing<String> {
         name_in(&self.shared.settings, VAULT_NAME)
@@ -205,81 +202,6 @@ impl Vault {
         }
     }
 
-    /// `ours` is what this vault holds, perhaps with every sealed value open.
-    pub(super) fn differences(&self, ours: &Shared, copy: &OtherCopy) -> Vec<Difference> {
-        let entries = copy.shared.entries.keys();
-        entries
-            .filter_map(|id| difference(ours, copy, *id))
-            .collect()
-    }
-
-    /// The rest of [`Vault::bring_back`], once every sealed value is open. It writes plain values.
-    pub(super) fn bring_back_opened(
-        &mut self,
-        env: &dyn Env,
-        copy: &OtherCopy,
-        picks: &[Pick],
-    ) -> Result<(), Error> {
-        self.check_writable()?;
-        let found = picks.iter().map(|pick| {
-            let found =
-                difference(&self.shared, copy, pick.id).zip(copy.shared.entries.get(&pick.id));
-            found.ok_or(Error::NotFound)
-        });
-        let found: Vec<_> = found.collect::<Result<_, _>>()?;
-        if found.iter().any(|(difference, _)| !difference.can_take) {
-            return Err(Error::NotAllowedForType);
-        }
-        let plans = picks.iter().zip(&found).map(|(pick, (difference, there))| {
-            let here = self.shared.entries.get(&difference.id);
-            plan(pick, difference, there, here)
-        });
-        let plans: Vec<_> = plans.collect::<Result<_, _>>()?;
-        let mut ids = BTreeSet::new();
-        let is_new = picks.iter().all(|pick| ids.insert(pick.id));
-        let is_wrong = |(pick, (difference, _)): (&Pick, &(Difference, &Entry))| {
-            // Without a field, an entry only leaves the trash.
-            let can_be_empty = difference.here == Here::InTrash;
-            pick.fields.as_ref().is_some_and(|fields| {
-                places(fields).len() < fields.len() || fields.is_empty() && !can_be_empty
-            })
-        };
-        if picks.is_empty() || !is_new || picks.iter().zip(&found).any(is_wrong) {
-            return Err(Error::InvalidValue);
-        }
-        if clears_current(&found, &plans) {
-            return Err(Error::TooLarge);
-        }
-
-        let mut ticks = self.ticks(env.now_ms());
-        // The stamps of another vault mean nothing here, and its ticks can be used up.
-        let is_same_vault = copy.vault == self.hash();
-        if is_same_vault {
-            // Otherwise the edits of the device that made the copy could win over later ones here.
-            ticks.last = ticks.last.max(copy.shared.greatest_tick());
-        }
-        let next: &mut NextStamp<'_> = &mut || ticks.next_stamp();
-        let mut changed = BTreeMap::new();
-        for ((difference, there), mut writes) in found.iter().zip(plans) {
-            if !is_same_vault {
-                writes.iter_mut().for_each(|write| write.copied = None);
-            }
-            let before = self.shared.entries.get(&difference.id);
-            let mut entry = before.map_or_else(|| empty_entry(there.kind), Entry::clone);
-            // Without any edit, its erased list would cover it.
-            let stays_erased = difference.here == Here::Erased && writes.is_empty();
-            if entry.in_trash() || stays_erased {
-                entry.next_stamp(next)?;
-            }
-            let open = before.map(|entry| entry.open_versions(&writes));
-            entry.put_all(writes, next, &open.unwrap_or_default())?;
-            changed.insert(difference.id, entry);
-        }
-        self.replace_entries(changed, MAX_LOCAL_FILE_BYTES)?;
-        self.changed(&ticks);
-        Ok(())
-    }
-
     /// Puts these entries in place of what is there. `TooLarge` if the file of the vault would
     /// then have more than `max_bytes`.
     pub(super) fn replace_entries(
@@ -307,43 +229,110 @@ impl Vault {
     }
 }
 
-fn difference(ours: &Shared, copy: &OtherCopy, id: EntryId) -> Option<Difference> {
-    let there = copy.shared.entries.get(&id)?;
-    let here = ours.entries.get(&id);
-    let can_take = !copy.needs_newer_version
-        && there.is_understood()
-        // Opened before, so this is one that does not open.
-        && !there.has_sealed()
-        && here.is_none_or(|here| here.kind == there.kind && !here.has_unknown_fields() && !here.has_sealed());
+/// The open vault and a copy of it, both with every sealed value open that could be opened.
+pub(super) struct Sides<'a> {
+    pub ours: &'a Shared,
+    pub theirs: &'a Shared,
+    /// As it is, for what a list says about an entry.
+    pub copy: &'a OtherCopy,
+}
 
-    let mut fields = vec![];
-    let here = match here {
-        Some(here) => {
-            fields = different_fields(there, here);
-            if there.in_trash() {
-                keep_lost_secrets(&mut fields);
+/// One pick, after all checks.
+pub(super) struct Plan<'a> {
+    pub id: EntryId,
+    pub here: Here,
+    /// The entry of the copy.
+    pub there: &'a Entry,
+    /// In this order.
+    pub writes: Vec<Write>,
+}
+
+impl<'a> Sides<'a> {
+    pub(super) fn differences(&self) -> Vec<Difference> {
+        let entries = self.theirs.entries.keys();
+        entries.filter_map(|id| self.difference(*id)).collect()
+    }
+
+    fn difference(&self, id: EntryId) -> Option<Difference> {
+        let there = self.theirs.entries.get(&id)?;
+        let here = self.ours.entries.get(&id);
+        let can_take = !self.copy.needs_newer_version
+            && there.is_understood()
+            // Opened before, so this is one that does not open.
+            && !there.has_sealed()
+            && here.is_none_or(|here| {
+                here.kind == there.kind && !here.has_unknown_fields() && !here.has_sealed()
+            });
+
+        let mut fields = vec![];
+        let here = match here {
+            Some(here) => {
+                fields = different_fields(there, here);
+                let differs = if there.in_trash() {
+                    keep_lost_secrets(&mut fields);
+                    loses_unknown_secret(there, here)
+                } else {
+                    here.in_trash() || differs_in_unknown(there, here)
+                };
+                if fields.is_empty() && !differs {
+                    return None;
+                }
+                if here.in_trash() {
+                    Here::InTrash
+                } else {
+                    Here::Live
+                }
             }
-            let is_listed = !fields.is_empty()
-                || !there.in_trash() && (here.in_trash() || differs_in_unknown(there, here));
-            if !is_listed {
-                return None;
-            }
-            if here.in_trash() {
-                Here::InTrash
-            } else {
-                Here::Live
-            }
+            None if self.ours.erased.contains_key(&id) => Here::Erased,
+            None => Here::Missing,
+        };
+        Some(Difference {
+            id,
+            there: self.copy.shared.entries.get(&id)?.summary(id),
+            here,
+            fields,
+            can_take,
+        })
+    }
+
+    /// Checks 2 to 6 of bringing back (section 12 of merging), and what is written.
+    pub(super) fn plans(&self, picks: &[Pick]) -> Result<Vec<Plan<'a>>, Error> {
+        let found = picks.iter().map(|pick| {
+            let found = self.difference(pick.id);
+            let found = found.zip(self.theirs.entries.get(&pick.id));
+            found.ok_or(Error::NotFound)
+        });
+        let found: Vec<_> = found.collect::<Result<_, _>>()?;
+        if found.iter().any(|(difference, _)| !difference.can_take) {
+            return Err(Error::NotAllowedForType);
         }
-        None if ours.erased.contains_key(&id) => Here::Erased,
-        None => Here::Missing,
-    };
-    Some(Difference {
-        id,
-        there: there.summary(id),
-        here,
-        fields,
-        can_take,
-    })
+        let plans = picks.iter().zip(&found).map(|(pick, (difference, there))| {
+            let here = self.ours.entries.get(&pick.id);
+            Ok(Plan {
+                id: pick.id,
+                here: difference.here,
+                there,
+                writes: writes_of(pick, difference, there, here)?,
+            })
+        });
+        let plans: Vec<_> = plans.collect::<Result<_, _>>()?;
+        let mut ids = BTreeSet::new();
+        let is_new = picks.iter().all(|pick| ids.insert(pick.id));
+        let is_wrong = |(pick, plan): (&Pick, &Plan<'_>)| {
+            // Without a field, an entry only leaves the trash.
+            let can_be_empty = plan.here == Here::InTrash;
+            pick.fields.as_ref().is_some_and(|fields| {
+                places(fields).len() < fields.len() || fields.is_empty() && !can_be_empty
+            })
+        };
+        if picks.is_empty() || !is_new || picks.iter().zip(&plans).any(is_wrong) {
+            return Err(Error::InvalidValue);
+        }
+        if plans.iter().any(Plan::clears_current) {
+            return Err(Error::TooLarge);
+        }
+        Ok(plans)
+    }
 }
 
 pub(super) fn empty_entry(kind: u64) -> Entry {
@@ -375,9 +364,15 @@ fn is_same(a: Option<&Value>, b: Option<&Value>) -> bool {
     }
 }
 
-fn current(history: Option<&History>) -> Option<(&Stamp, &Version)> {
+/// Whether a value in the history `field` means that there is none. In a secret, `null` can mean
+/// something to a later version.
+fn is_no_value(field: u64, value: &Value) -> bool {
+    is_empty(value) && !(is_secret(field) && *value == Value::Null)
+}
+
+fn current(field: u64, history: Option<&History>) -> Option<(&Stamp, &Version)> {
     let current = history.and_then(History::current);
-    current.filter(|(_, version)| !is_empty(&version.value))
+    current.filter(|(_, version)| !is_no_value(field, &version.value))
 }
 
 /// Versions in the order of their values, of equal ones only the newest. A forged copy can have
@@ -403,23 +398,27 @@ fn find(sorted: &[(&Value, Stamp)], value: &Value) -> Option<Stamp> {
 /// The versions of `there` whose values are missing here, oldest first: the current one if it is
 /// not the current one here, and those that nothing replaced and that are in no version here.
 /// Each with the newest version here that has its value.
-fn different_versions(there: &History, here: Option<&History>) -> Vec<(Stamp, Option<Stamp>)> {
+fn different_versions(
+    field: u64,
+    there: &History,
+    here: Option<&History>,
+) -> Vec<(Stamp, Option<Stamp>)> {
     let held = by_value(here.into_iter().flat_map(|here| &here.versions));
-    let now = current(Some(there));
-    let value = now.map(|(_, version)| &version.value);
+    let now = current(field, Some(there));
+    let is_now = |value| now.is_some_and(|(_, now)| compare(&now.value, value).is_eq());
     let open = there.unreplaced();
     // Of equal values, the newest one counts.
     let newest = by_value(open.iter().copied());
     let mut found = vec![];
     for (stamp, Version { value: other, .. }) in open {
         let is_newest = find(&newest, other) == Some(*stamp);
-        let is_known = is_empty(other) || is_same(Some(other), value);
+        let is_known = is_no_value(field, other) || is_now(other);
         if is_newest && !is_known && find(&held, other).is_none() {
             found.push((*stamp, None));
         }
     }
-    let here = current(here).map(|(_, version)| &version.value);
-    let now = now.filter(|_| !is_same(value, here));
+    let is_here = current(field, here).is_some_and(|(_, here)| is_now(&here.value));
+    let now = now.filter(|_| !is_here);
     found.extend(now.map(|(stamp, version)| (*stamp, find(&held, &version.value))));
     found
 }
@@ -455,7 +454,8 @@ fn different_fields(there: &Entry, here: &Entry) -> Vec<DifferentField> {
         let Some(history) = there.history(field) else {
             continue;
         };
-        for (stamp, in_history) in different_versions(history, here.history(field)) {
+        for (stamp, in_history) in different_versions(field.number(), history, here.history(field))
+        {
             add(FieldName::Secret(field), in_history, Some(stamp));
         }
     }
@@ -500,18 +500,28 @@ fn website<'a>(entry: &'a Entry, address: &ItemKey) -> Option<&'a Value> {
 fn differs_in_unknown(there: &Entry, here: &Entry) -> bool {
     let unknown = there.fields.iter().filter(|(field, _)| !is_known(**field));
     there.kind != here.kind || { unknown }
-        .any(|(number, field)| !is_held(field, here.fields.get(number)))
+        .any(|(number, field)| !is_held(*number, field, here.fields.get(number)))
+}
+
+/// Whether a secret that this version does not know has a value in the copy that is in no version
+/// here.
+fn loses_unknown_secret(there: &Entry, here: &Entry) -> bool {
+    let mut unknown = there.secrets().filter(|(number, _)| !is_known(*number));
+    unknown.any(|(number, history)| {
+        let found = different_versions(number, history, here.history_at(number));
+        found.iter().any(|(_, in_history)| in_history.is_none())
+    })
 }
 
 /// Whether this vault has every value of an unknown field in the copy.
-fn is_held(there: &Field, here: Option<&Field>) -> bool {
+fn is_held(number: u64, there: &Field, here: Option<&Field>) -> bool {
     match (there, here) {
         (Field::Single(_, value), Some(Field::Single(_, here))) => is_same(Some(value), Some(here)),
         (Field::Single(_, value), None) => is_empty(value),
         (Field::History(there), Some(Field::History(here))) => {
-            different_versions(there, Some(here)).is_empty()
+            different_versions(number, there, Some(here)).is_empty()
         }
-        (Field::History(there), None) => different_versions(there, None).is_empty(),
+        (Field::History(there), None) => different_versions(number, there, None).is_empty(),
         (Field::Mark(there), Some(Field::Mark(here))) => compare(there, here).is_eq(),
         (Field::Items(there), Some(Field::Items(here))) => there
             .iter()
@@ -545,7 +555,7 @@ fn places(fields: &[(FieldName, Option<Stamp>)]) -> BTreeSet<Place<'_>> {
 }
 
 /// What one pick writes, in this order. `here` is the entry of this vault, if there is one.
-fn plan(
+fn writes_of(
     pick: &Pick,
     difference: &Difference,
     there: &Entry,
@@ -572,19 +582,18 @@ fn plan(
     }
 }
 
-/// Whether one history here would get so many versions that the one that is current now is
-/// cleared.
-fn clears_current(found: &[(Difference, &Entry)], plans: &[Vec<Write>]) -> bool {
-    { found.iter().zip(plans) }.any(|((difference, there), writes)| {
-        let is_history = |write: &Write| {
-            let field = there.fields.get(&write.field);
-            matches!(field, Some(Field::History(_)))
-        };
+impl Plan<'_> {
+    /// Whether one history here would get so many versions that the one that is current now is
+    /// cleared.
+    fn clears_current(&self) -> bool {
         // The writes of one field follow each other.
-        let mut fields = writes.chunk_by(|a, b| a.field == b.field);
-        matches!(difference.here, Here::Live | Here::InTrash)
-            && fields.any(|field| field.len() > REPLACED_VERSIONS && field.iter().all(is_history))
-    })
+        let mut fields = self.writes.chunk_by(|a, b| a.field == b.field);
+        matches!(self.here, Here::Live | Here::InTrash)
+            && fields.any(|field| {
+                let is_history = field.iter().all(|write| is_secret(write.field));
+                is_history && field.len() > REPLACED_VERSIONS
+            })
+    }
 }
 
 /// The value of the copy that this difference is about.
@@ -629,7 +638,9 @@ fn whole_difference(difference: &Difference, there: &Entry, here: &Entry) -> Vec
             continue;
         };
         let theirs = there.history(*field);
-        let ours = current(here.history(*field)).filter(|_| current(theirs).is_none());
+        let number = field.number();
+        let ours = current(number, here.history(*field));
+        let ours = ours.filter(|_| current(number, theirs).is_none());
         // A stamp from here says nothing about one of the copy: both can use the same one for
         // different values.
         let (version, copied) = match (ours, theirs.and_then(History::current)) {
@@ -638,7 +649,7 @@ fn whole_difference(difference: &Difference, there: &Entry, here: &Entry) -> Vec
             _ => continue,
         };
         writes.push(Write {
-            field: field.number(),
+            field: number,
             address: None,
             value: version.value.clone(),
             copied,

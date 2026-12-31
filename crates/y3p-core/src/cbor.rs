@@ -269,14 +269,19 @@ fn sorted(pairs: &[(u64, Value)]) -> Result<Vec<&(u64, Value)>, Error> {
 
 /// Decodes a whole input. The order of the checks is part of the format.
 pub fn decode(bytes: &[u8]) -> Result<Value, Error> {
+    decode_inside(bytes, 0)
+}
+
+/// The same for something that belongs inside of so many arrays and maps.
+pub(crate) fn decode_inside(bytes: &[u8], depth: usize) -> Result<Value, Error> {
     // Checks everything before it keeps anything, so a refused input takes no
     // memory: in WebAssembly that memory would never be given back.
     let mut check = Reader::new(bytes, false);
-    check.value(0)?;
+    check.value(depth)?;
     if !check.rest.is_empty() {
         return Err(Error::Damaged);
     }
-    Reader::new(bytes, true).value(0)
+    Reader::new(bytes, true).value(depth)
 }
 
 struct Reader<'a> {

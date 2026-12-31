@@ -297,9 +297,10 @@ pub(crate) fn is_known(field: u64) -> bool {
     (NAME..=WEBSITES).contains(&field) || field == LOCKED
 }
 
-/// Whether a field of an entry keeps older versions.
+/// Whether a history with this number in an entry is a secret, which the extra lock seals: one that
+/// this version knows, or one that only a later version understands (section 8 of the format).
 pub(crate) fn is_secret(field: u64) -> bool {
-    (NOTES..=TOKEN).contains(&field)
+    matches!(field, NOTES..=TOKEN | 17..=255)
 }
 
 /// The table of section 6 of merging: which fields an entry of a type has.
@@ -323,7 +324,7 @@ pub(crate) fn holds(kind: u64, field: u64) -> bool {
 /// The value of a version. `Locked` if it is sealed and there is no key.
 fn open_with(key: Option<&EntryLock>, field: HistoryField, value: &Value) -> Result<Value, Error> {
     match key {
-        Some(key) => key.open(field, value),
+        Some(key) => key.open(field.number(), value),
         None if is_sealed(value) => Err(Error::Locked),
         None => Ok(value.clone()),
     }
@@ -456,7 +457,7 @@ impl Entry {
                 items.insert(address, (stamp, value));
                 Field::Items(items)
             }
-            (NOTES..=TOKEN, None) => {
+            (_, None) if is_secret(field) => {
                 let mut history = match self.fields.remove(&field) {
                     Some(Field::History(history)) => history,
                     _ => History::default(),
@@ -493,10 +494,34 @@ impl Entry {
     }
 
     pub(crate) fn history(&self, field: HistoryField) -> Option<&History> {
-        match self.fields.get(&field.number()) {
+        self.history_at(field.number())
+    }
+
+    /// The same, also for a field that this version does not know.
+    pub(crate) fn history_at(&self, field: u64) -> Option<&History> {
+        match self.fields.get(&field) {
             Some(Field::History(history)) => Some(history),
             _ => None,
         }
+    }
+
+    /// Its secrets, by ascending number: also those that its type does not have, and those that this
+    /// version does not know.
+    pub(crate) fn secrets(&self) -> impl Iterator<Item = (u64, &History)> {
+        self.fields
+            .iter()
+            .filter_map(|(number, field)| match field {
+                Field::History(history) if is_secret(*number) => Some((*number, history)),
+                _ => None,
+            })
+    }
+
+    /// Those that its type has. Every type has every secret that this version does not know, or two
+    /// versions would not agree on whether an entry is locked.
+    pub(crate) fn own_secrets(&self) -> impl Iterator<Item = (u64, &History)> {
+        let kind = self.kind;
+        let secrets = self.secrets();
+        secrets.filter(move |(number, _)| !is_known(*number) || holds(kind, *number))
     }
 
     /// The fields that were changed on two devices. Leaves out those that its type
