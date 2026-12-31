@@ -8,19 +8,6 @@ minimumReleaseAgeExclude:
 trustPolicy: no-downgrade
 shellEmulator: true
 
-# Known faults in tools that only build or lint. What ships has none: `pnpm audit --prod`.
-audit:
-  ignore:
-    # 2026-12-27: domutils, which WXT uses to read our own HTML files. They cost time on hostile documents.
-    - GHSA-42h4-gpjh-8xhf
-    - GHSA-5pwf-qwq7-cwxj
-    - GHSA-67qx-9g9r-35qr
-    - GHSA-f3vc-4w2g-4762
-    - GHSA-pvqx-4ghw-x6gp
-    - GHSA-qx47-vpjg-465w
-    # 2026-12-27: KaTeX, below the ESLint plugin for Markdown. It draws no formulas here.
-    - GHSA-238p-pmpm-9mq7
-
 packages:
   - apps/*
   - locals/*
@@ -28,6 +15,9 @@ packages:
   - tools/*
 
 overrides:
+  # Until the HTML build tools and Markdown linter accept the patched releases.
+  htmlparser2@10>domutils: 4.1.2
+  micromark-extension-math@3>katex: 0.18.2
   # VitePress asks for Vite 5, which gets no more repairs
   vitepress>vite: 6.4.6
 
