@@ -9,7 +9,7 @@ pnpm -F @local/extension run pack:firefox
 - `y3p-<version>-firefox.zip`: the extension.
 - `y3p-<version>-firefox-source.zip`: its source, which is the last commit. Mozilla wants it, because the code is bundled. How a reviewer builds it is in [`BUILD-FIREFOX.md`](./BUILD-FIREFOX.md), which is also at the top of the zip.
 
-**With Google Drive and OneDrive:** set `WXT_GOOGLE_CLIENT_ID` and `WXT_MICROSOFT_CLIENT_ID` before, as for the [Chrome Web Store](./store.md). The source then has them too, in `client-ids.env`: they are no secret, and anybody can read them in the extension. Without one, leave that service out of the texts below.
+**With Google Drive and OneDrive:** set `WXT_GOOGLE_CLIENT_ID` and `WXT_MICROSOFT_CLIENT_ID` before, as for the [Chrome Web Store](./store.md). The source then has them too, in `client-ids.env`: they are no secret, and anybody can read them in the extension. Without one, leave that service out of the texts below. Without both, the extension has no permission `identity`: leave out its line in the notes too.
 
 Whoever adds a permission, or sends something new, changes this file too.
 

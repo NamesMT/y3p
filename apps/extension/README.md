@@ -49,7 +49,7 @@ The last command needs Linux x64, OpenSSL and tar with xz. It downloads two pinn
 
 For Mozilla’s store, `pnpm -F @local/extension run pack:firefox` makes the extension and its source: see [store-firefox.md](./store-firefox.md) and [BUILD-FIREFOX.md](./BUILD-FIREFOX.md).
 
-Firefox offers a y3p server and S3. Use a server version that accepts Firefox extension origins. For backups, choose the downloaded file again so y3p can verify it. See [Firefox differences and checks](../../docs/firefox.md).
+Firefox offers a y3p server and S3, and Google Drive and OneDrive in a build with [client ids](./store-firefox.md). Use a server version that accepts Firefox extension origins. For backups, choose the downloaded file again so y3p can verify it. See [Firefox differences and checks](../../docs/firefox.md).
 
 ## For developers
 
