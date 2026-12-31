@@ -9,6 +9,7 @@ import { isDeepStrictEqual } from 'node:util'
 import { gzipSync } from 'node:zlib'
 import { STOPS } from '@local/app/stops'
 import { parseSync } from 'vite'
+import { hasPath } from '../../../scripts/own-paths.mjs'
 
 /** In bytes, compressed, for what opening it loads. Above this there is only a warning: what counts is how fast it opens. */
 const LARGE_POPUP = 120_000
@@ -55,9 +56,6 @@ export function mistakes(app, out) {
     path.resolve(app, '../..'),
     homedir(),
   ]
-    // A folder like `/src` tells nothing about a computer, and the paths inside of crates have it too.
-    .filter(folder => folder.split(path.sep).length > 2)
-    .map(folder => `${folder}${path.sep}`)
 
   const listed = fs.existsSync(path.join(out, 'licenses.txt'))
     ? fs.readFileSync(path.join(out, 'licenses.txt'), 'utf8')
@@ -74,7 +72,7 @@ export function mistakes(app, out) {
       if (pattern.test(text))
         found.push(`${file}: ${what}`)
     }
-    if (places.some(place => bytes.includes(place)))
+    if (places.some(place => hasPath(bytes, place)))
       found.push(`${file}: a path of this computer`)
     if (file !== 'licenses.txt') {
       for (const [sign, ...parts] of notices) {
@@ -224,6 +222,7 @@ export function copyProject() {
     'apps',
     'locals',
     'packages',
+    'scripts',
     'deny.toml',
     'LICENSE',
     'package.json',

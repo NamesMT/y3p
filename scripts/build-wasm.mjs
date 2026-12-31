@@ -14,6 +14,7 @@ import path from 'node:path'
 import process from 'node:process'
 import { gzipSync } from 'node:zlib'
 import { licenses } from './licenses.mjs'
+import { hasPath } from './own-paths.mjs'
 import { installWasmBindgen } from './wasm-bindgen.mjs'
 
 const [crate, name, limit] = process.argv.slice(2)
@@ -71,8 +72,7 @@ run(path.resolve('node_modules/.bin/wasm-opt'), ['-O3', wasm, '-o', wasm])
 writeFileSync(path.join(out, 'licenses.txt'), licenses(crate))
 
 const module = readFileSync(wasm)
-// A folder like `/src` tells nothing about a computer, and the paths inside of crates have it too.
-const paths = [root, cargoHome].filter(folder => folder.split(path.sep).length > 2 && module.includes(folder))
+const paths = [root, cargoHome].filter(folder => hasPath(module, folder))
 if (paths.length > 0) {
   console.error(`contains paths of this computer: ${paths.join(', ')}`)
   process.exitCode = 1

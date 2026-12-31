@@ -21,6 +21,7 @@
       "inputs": [
         "package.json",
         "$TURBO_ROOT$/scripts/build-wasm.mjs",
+        "$TURBO_ROOT$/scripts/own-paths.mjs",
         "$TURBO_ROOT$/scripts/licenses.mjs",
         "$TURBO_ROOT$/crates/**",
         "!$TURBO_ROOT$/crates/*/tests/**",

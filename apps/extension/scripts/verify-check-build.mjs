@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import fs from 'node:fs'
 import { homedir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
+import { hasPath } from '../../../scripts/own-paths.mjs'
 import { build, copyProject, differences, mistakes, popupSize, sizeWarning } from './check-build.mjs'
+
+// Folders of one name, as `/src` in a container, or the home of root
+for (const [text, isFound] of [
+  ['a="/src/apps/start.ts"', true],
+  ['file:///src/apps/start.ts', true],
+  ['/src/apps/start.ts', true],
+  ['core-1.0/src/lib.rs', false],
+  ['/rustc/library/std/src/panicking.rs', false],
+  ['a="/srcs/start.ts"', false],
+])
+  assert.equal(hasPath(Buffer.from(text), '/src'), isFound, text)
+assert(hasPath(Buffer.from('panicked at/home/alex/start.ts'), '/home/alex'))
+assert(!hasPath(Buffer.from('https://example.com'), '/'))
 
 const copy = copyProject()
 try {
