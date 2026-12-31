@@ -136,6 +136,8 @@ pub struct EntrySummary {
     pub in_trash: Option<u64>,
     /// Whether it has a one-time code: a password can have one too.
     pub has_code: bool,
+    /// Whether it has a password: an entry with the passkey of a website can be without one.
+    pub has_password: bool,
     /// The fields that were changed on two devices, of those that its type can have.
     pub conflicts: Vec<HistoryField>,
     /// Whether it has fields that only a later version understands.
@@ -611,6 +613,10 @@ impl Entry {
         };
         let trash = self.trash.as_ref().filter(|_| self.in_trash());
         let newest = self.fields.values().flat_map(Field::stamps).max();
+        let has = |field: HistoryField| {
+            holds(self.kind, field.number())
+                && self.history(field).and_then(History::current).is_some()
+        };
         EntrySummary {
             id,
             kind: self.kind,
@@ -621,11 +627,8 @@ impl Entry {
             token_expiry: self.uint(TOKEN_EXPIRY),
             websites: self.websites().filter_map(website).collect(),
             in_trash: trash.map(|(date, _)| *date),
-            has_code: holds(self.kind, HistoryField::Otp.number())
-                && self
-                    .history(HistoryField::Otp)
-                    .and_then(History::current)
-                    .is_some(),
+            has_code: has(HistoryField::Otp),
+            has_password: has(HistoryField::Password),
             conflicts: self.conflicts(),
             has_unknown_fields: self.has_unknown_fields(),
             last_change: newest.map(|stamp| (stamp.date_ms(), stamp.device)),
@@ -2183,6 +2186,15 @@ mod tests {
                 assert_eq!(shared.code(E, 59_000), Err(Error::NotFound));
             }
         }
+    }
+
+    #[test]
+    fn a_list_says_whether_there_is_a_password() {
+        assert!(full(2).list()[0].has_password);
+        for kind in [1, 3, UNKNOWN] {
+            assert!(!full(kind).list()[0].has_password, "{kind}");
+        }
+        assert!(!vault(entry(2, &[], vec![])).list()[0].has_password);
     }
 
     #[test]

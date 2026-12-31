@@ -199,6 +199,7 @@ pub fn summary(entry: &EntrySummary) -> JsValue {
             array(entry.conflicts.iter().copied(), HistoryField::name),
         ),
         ("hasCode", entry.has_code.into()),
+        ("hasPassword", entry.has_password.into()),
         ("hasUnknownFields", entry.has_unknown_fields.into()),
         ("lastChange", or_null(entry.last_change.map(last_change))),
         ("size", entry.size.into()),

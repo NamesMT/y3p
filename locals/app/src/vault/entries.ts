@@ -69,6 +69,7 @@ export function entryView(entry: EntrySummary, devices: Map<string, string>, vau
     partlyLocked: entry.partlyLocked,
     sealed: entry.sealed,
     sitePasskey: entry.sitePasskey && passkeyView(entry.sitePasskey),
+    hasPassword: entry.hasPassword,
   }
 }
 

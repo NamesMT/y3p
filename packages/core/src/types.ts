@@ -267,6 +267,8 @@ export interface EntrySummary {
   hasUnknownFields: boolean
   /** Whether it has a one-time code: a password can have one too, made by a later version. */
   hasCode: boolean
+  /** Whether it has a password: an entry with the passkey of a website can be without one. */
+  hasPassword: boolean
   /**
    * When a value of it was last written, and on which device: `Vault.devices` has its name. The date
    * is about right, not exact. `null` if it never had a value.

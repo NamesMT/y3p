@@ -308,6 +308,7 @@ describe('entries', () => {
       conflicts: [],
       hasUnknownFields: false,
       hasCode: true,
+      hasPassword: false,
       lastChange: {
         atMs: BigInt(NOW),
         device: vault.device(),
