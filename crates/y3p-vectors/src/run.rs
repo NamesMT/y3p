@@ -451,6 +451,7 @@ fn error(error: Error) -> Json {
 pub fn run(area: &str, input: Json) -> Option<Json> {
     let run = match area {
         "clock" => clock_case,
+        "site-passkey" => site_ceremony,
         "edit" | "lock" => edit_case,
         "key-search" => key_search,
         "remember" => remember,
@@ -1484,4 +1485,84 @@ fn copy(fields: &mut Fields) -> Result<Json, Error> {
     expect["left"] = copied.refused.iter().map(id).collect();
     expect["conflicts"] = copied.conflicts.iter().map(id).collect();
     Ok(expect)
+}
+
+fn prf_bytes(results: Option<y3p_core::PrfResults>) -> Vec<String> {
+    let Some(results) = results else {
+        return vec![];
+    };
+    std::iter::once(results.first)
+        .chain(results.second)
+        .map(|part| hex(&**part))
+        .collect()
+}
+
+fn site_ceremony(fields: &mut Fields) -> Result<Json, Error> {
+    use y3p_core::{Ceremony, NewSitePasskey, PrfInputs};
+
+    let Opened {
+        mut vault,
+        saved,
+        mut clock,
+        ..
+    } = open(fields);
+    let verified = flag(fields, "verified");
+    let rp = text(&take(fields, "rp_id"));
+    let origin = text(&take(fields, "origin"));
+    let top = take(fields, "top_origin");
+    let create = raw(&take(fields, "create"));
+    let sign_in = raw(&take(fields, "sign_in"));
+    let inputs: Vec<_> = items(take(fields, "prf")).iter().map(raw).collect();
+    let mut request = Ceremony {
+        backed_up: flag(fields, "backed_up"),
+        rp_id: &rp,
+        origin: &origin,
+        top_origin: top.as_str(),
+        challenge: &create,
+        prf: inputs.first().map(|first| PrfInputs {
+            first,
+            second: inputs.get(1).map(Vec::as_slice),
+        }),
+    };
+    let user = NewSitePasskey {
+        user_handle: &raw(&take(fields, "user_handle")),
+        user_name: &text(&take(fields, "user_name")),
+        display_name: &text(&take(fields, "display_name")),
+    };
+    let mut random = raw(&take(fields, "random"));
+    let signing = random.split_off(96);
+    clock.env.random = random;
+    let lock = verified.then(|| Approval::for_tests(&vault).into_lock());
+    let (id, created) =
+        vault.create_site_passkey(&mut clock.env, vec![], &request, &user, lock.as_ref())?;
+    assert!(clock.env.random.is_empty());
+    let after = contents(&mut vault, Some(&saved), &mut clock.env);
+    let stored = &after.shared["3"][0][1]["3"];
+    let vault = unlock(&after.sealed.unwrap(), (vault.id(), vault.device()), &clock)?;
+    request.challenge = &sign_in;
+    clock.env.random = signing;
+    let proof = verified.then(|| Approval::for_tests(&vault).into_lock());
+    let signed = vault.sign_in(&mut clock.env, id, &request, proof.as_ref())?;
+    assert!(clock.env.random.is_empty());
+    let exported = vault
+        .export_site_passkeys(Approval::for_tests(&vault), &[id])?
+        .pop()
+        .unwrap()?;
+    Ok(json!({
+        "id": hex(&id.0), "secret": stored["17"][2][0][1], "info": stored["257"][2],
+        "create": {
+            "credential_id": hex(&created.credential_id), "client_data": hex(&created.client_data),
+            "authenticator_data": hex(&created.authenticator_data), "public_key": hex(&created.public_key),
+            "attestation_object": hex(&created.attestation_object), "prf": prf_bytes(created.prf),
+        },
+        "sign_in": {
+            "credential_id": hex(&signed.credential_id), "client_data": hex(&signed.client_data),
+            "authenticator_data": hex(&signed.authenticator_data), "user_handle": hex(&signed.user_handle),
+            "signature": hex(&signed.signature), "prf": prf_bytes(signed.prf),
+        },
+        "export": {
+            "info": passkey_info(&exported.info), "private_key": hex(&exported.private_key),
+            "prf_secret": exported.prf_secret.map(|secret| hex(&secret)), "counts_by_time": exported.counts_by_time,
+        },
+    }))
 }

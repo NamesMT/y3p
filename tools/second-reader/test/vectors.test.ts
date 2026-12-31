@@ -7,7 +7,7 @@ import { readdirSync } from 'node:fs'
 import { describe, expect, it, vi } from 'vitest'
 import { contentDigest, readBody } from '../src/body.ts'
 import { bigEndian, hex, unhex } from '../src/bytes.ts'
-import { vaultAreas } from '../src/cases.ts'
+import { sitePasskeyCase, vaultAreas } from '../src/cases.ts'
 import { compareValues, decode, encode } from '../src/cbor.ts'
 import { secretKeyOf } from '../src/crypto.ts'
 import { check, VaultError } from '../src/errors.ts'
@@ -370,6 +370,7 @@ const areas: Record<string, Run> = {
       shared: checkedShared(toJson(splitShared(mapFromJson(checkedShared(shared)), unhex(old), unhex(fresh), BigInt(common)))),
     }),
 
+  'site-passkey': sitePasskeyCase,
   ...vaultAreas,
 }
 

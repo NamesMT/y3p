@@ -9,6 +9,7 @@ mod contents;
 mod files;
 mod rounds;
 mod seeds;
+mod site_passkey;
 mod vectors;
 mod world;
 
@@ -17,6 +18,7 @@ pub use contents::{body, cbor, merge};
 pub use files::{header, open_file};
 pub use rounds::round;
 pub use seeds::{Seed, seeds};
+pub use site_passkey::site_passkey;
 
 use y3p_core::crypto::derive;
 use y3p_core::{Env, Error};

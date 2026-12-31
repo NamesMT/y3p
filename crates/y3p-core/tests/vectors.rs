@@ -97,6 +97,7 @@ macro_rules! vaults {
 }
 
 vaults! {
+    site_passkey: "site-passkey",
     clock: "clock",
     edit: "edit",
     lock: "lock",

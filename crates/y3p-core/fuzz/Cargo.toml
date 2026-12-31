@@ -80,3 +80,9 @@ name = "password"
 path = "fuzz_targets/password.rs"
 test = false
 doc = false
+
+[[bin]]
+name = "site_passkey"
+path = "fuzz_targets/site_passkey.rs"
+test = false
+doc = false

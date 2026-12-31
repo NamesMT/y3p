@@ -42,6 +42,21 @@ pub fn seeds() -> Vec<Seed> {
     add_files(&mut add);
     add_rounds(&mut add);
     add_codes(&mut add);
+    add(
+        "site_passkey",
+        "bad_handle",
+        &[&[0], &part(&[1; 65]), &part(b"new")],
+    );
+    add(
+        "site_passkey",
+        "bad_unverified_prf",
+        &[&[4], &part(b"a"), &part(b"new"), &part(b"")],
+    );
+    add(
+        "site_passkey",
+        "bad_sign_in",
+        &[&[1], &part(b"a"), &part(b"new")],
+    );
     add_vectors(&mut add);
     seeds
 }
@@ -391,6 +406,7 @@ mod tests {
                 "kit" => kit,
                 "pairing" => pairing,
                 "password" => password,
+                "site_passkey" => crate::site_passkey,
                 other => panic!("no target {other}"),
             };
             let accepted = run(&seed.data);
@@ -401,7 +417,7 @@ mod tests {
             let names: &mut BTreeSet<_> = targets.entry(target).or_default();
             assert!(names.insert(name), "two seeds of {target} with one name");
         }
-        assert_eq!(targets.len(), 9);
+        assert_eq!(targets.len(), 10);
     }
 
     #[test]

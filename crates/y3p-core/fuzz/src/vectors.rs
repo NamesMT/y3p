@@ -28,6 +28,7 @@ pub(crate) fn add_vectors(add: &mut Add<'_>) {
     add_files(&mut add);
     add_bodies(&mut add);
     add_codes(&mut add);
+    add_site_passkeys(&mut add);
 }
 
 type AddVector<'a> = dyn FnMut(&'static str, &str, Expected, &[&[u8]]) + 'a;
@@ -245,5 +246,25 @@ fn add_codes(add: &mut AddVector<'_>) {
             let parts = [&start(true)[..], &plain(cbor)];
             add("pairing", &name, result, &parts);
         }
+    }
+}
+
+fn add_site_passkeys(add: &mut AddVector<'_>) {
+    for (name, case) in cases!("site-passkey") {
+        let input = &case["input"];
+        let prf = input["prf"].as_array().unwrap();
+        let mut flags = u8::from(input["verified"] == true);
+        flags |= u8::from(!input["top_origin"].is_null()) << 1;
+        flags |= u8::from(!prf.is_empty()) << 2;
+        flags |= u8::from(prf.len() == 2) << 3;
+        flags |= u8::from(input["backed_up"] == true) << 4;
+        let mut data = vec![flags];
+        data.extend(part(&plain(&input["user_handle"])));
+        data.extend(part(&plain(&input["create"])));
+        for value in prf {
+            data.extend(part(&plain(value)));
+        }
+        data.extend(plain(&input["sign_in"]));
+        add("site_passkey", &name, Expected::Accepted, &[&data]);
     }
 }
