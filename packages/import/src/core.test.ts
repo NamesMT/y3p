@@ -281,9 +281,10 @@ it('reads the kits that the core draws', () => {
     old: vault.seal(null).file,
   } as const
   for (let round = 0; round < 100; round++) {
-    const { code } = vault.newKit(byKit, round % 2 === 0
-      ? 'normal'
-      : 'strict')
+    // Only the password gives a strict one.
+    const { code } = round % 10 === 0
+      ? vault.newKit(approval, 'strict')
+      : vault.newKit(byKit, 'normal')
     const { rgba, width, height } = draw(undefined, undefined, core.drawKit(toUtf8(code)))
     for (const kind of ['page', 'camera'] as const) {
       expect(importer.readPicture(rgba, width, height, kind), code).toEqual([
