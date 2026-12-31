@@ -18,7 +18,10 @@ it('names the browser', () => {
   expect(t('look.system')).toBe('Same as Chrome')
   useBrowser('Firefox')
   expect(t('look.system')).toBe('Same as Firefox')
+  const address = 'chrome://extensions/shortcuts'
+  expect(t('settings.shortcutNone', { address })).toContain('open about:addons, click the gear')
   useBrowser('Chrome')
+  expect(t('settings.shortcutNone', { address })).toBe(`No keys are set for this. You can choose some at ${address}.`)
 })
 
 it('takes the last language that was asked for', async () => {

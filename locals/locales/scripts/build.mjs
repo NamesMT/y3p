@@ -24,9 +24,6 @@ function typeOf(key, text) {
         see(part.parts)
         continue
       }
-      // `t` knows it.
-      if (part.name === 'browser')
-        continue
       const type = {
         value: 'string | number',
         plural: 'number',
@@ -34,7 +31,8 @@ function typeOf(key, text) {
           ? '(string & {})'
           : `'${form}'`).join(' | '),
       }[part.type]
-      if (part.type !== 'value' || !values.has(part.name))
+      // `t` knows the browser.
+      if (part.name !== 'browser' && (part.type !== 'value' || !values.has(part.name)))
         values.set(part.name, type)
       Object.values(part.forms ?? {}).forEach(see)
     }
