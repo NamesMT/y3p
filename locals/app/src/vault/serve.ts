@@ -10,11 +10,13 @@ import type { JoinFrom, JoinPreview } from '../sync/join'
 import type { Place } from '../sync/place'
 import type { Source } from './entries'
 import type { Drafting, Form, FormAnswer, FormState } from './forms'
+import type { ExportedPasskeys } from './locks'
 import type { Operations, Proof, Saving } from './operations'
 import type { Announced, Asked, FromPasskey, Given, Need, NoStore, Said, Seen, SeenOpen, Typed } from './protocol'
 import { loadCore } from '@y3p/core'
 import { fileBytes, rewriteCopies } from '../backup/copies'
 import { doubtExport } from '../backup/export'
+import { passkeysOf } from '../backup/plain'
 import { credentialOf, locate, prepareRestore, problemOf, readableCopies, recover, reseal } from '../backup/restore'
 import { isSame } from '../bytes'
 import { approved, keyOf } from '../keys/access'
@@ -514,15 +516,34 @@ function backupToRead(): Source {
   return prepared.source
 }
 
-/** The key of all entries with the extra lock, for one action. Hashes once for a password. */
-async function openLock(number: number, given: Typed | FromPasskey): Promise<Lock> {
+/** The key of all entries for one action. Only the JSON export also asks for passkeys. */
+async function openLock(number: number, given: Typed | FromPasskey, withPasskeys = false): Promise<{ lock: Lock, passkeys?: ExportedPasskeys }> {
   const { vault, row } = await loaded(number)
-  if ('passkey' in given)
-    return lockFrom(vault, row, given.passkey)
+  if ('passkey' in given) {
+    if (withPasskeys)
+      throw new VaultError('WrongCredential')
+    return {
+      lock: lockFrom(vault, row, given.passkey),
+    }
+  }
   const store = {
     copies: (number: number) => withStore(store => store.copies(number)),
   }
-  return await approved({ found: row, store }, given, approval => vault.openLock(approval))
+  return await approved({ found: row, store }, given, (approval) => {
+    const lock = vault.openLock(approval)
+    try {
+      return withPasskeys
+        ? {
+            lock,
+            passkeys: passkeysOf(vault, approval),
+          }
+        : { lock }
+    }
+    catch (error) {
+      lock.wipe()
+      throw error
+    }
+  })
 }
 
 async function locateHere(store: Store, id: string, missing?: number) {
@@ -981,7 +1002,7 @@ const calls = {
   async openEntry(number: number, id: string, given: Typed | FromPasskey): Promise<void> {
     try {
       await inOrder([number], async () => {
-        const lock = await openLock(number, given)
+        const { lock } = await openLock(number, given)
         openOf(number).keys.holdEntry(id, lock)
         await sealUnsealed(number)
       })
@@ -996,11 +1017,11 @@ const calls = {
   },
 
   /** For all entries, until `closeAll`. */
-  async openAll(number: number, given: Typed | FromPasskey): Promise<void> {
+  async openAll(number: number, given: Typed | FromPasskey, withPasskeys: boolean): Promise<void> {
     try {
       await inOrder([number], async () => {
-        const lock = await openLock(number, given)
-        openOf(number).keys.holdAll(lock)
+        const { lock, passkeys } = await openLock(number, given, withPasskeys)
+        openOf(number).keys.holdAll(lock, passkeys)
         await sealUnsealed(number)
       })
     }

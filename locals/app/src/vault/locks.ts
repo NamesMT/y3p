@@ -1,13 +1,20 @@
-import type { Edit, EntryLock, EntrySummary, HistoryField, Lock, RevealedVersion, Vault } from '@y3p/core'
+import type { Edit, EntryLock, EntrySummary, ExportedSitePasskey, HistoryField, Lock, RevealedVersion, Vault } from '@y3p/core'
 import type { Source } from './entries'
-import { VaultError } from './protocol'
+import { VaultError, wipe } from './protocol'
 
 // The keys of the extra lock: `spec/lock.md`. Only the worker has them, from the moment when the user gives the master
 // password, the kit or the passkey for one action until that is over. Nothing here is ever saved or sent.
 
+/** With its private key, only for the unencrypted JSON export */
+export type ExportedPasskey = Extract<ExportedSitePasskey, { type: 'passkey' }>
+
+/** By the id of the entry. `null` for one that cannot be used. */
+export type ExportedPasskeys = Record<string, ExportedPasskey | null>
+
 /** The keys that are held for one vault. */
 export class Keys {
   #all: Lock | null = null
+  #passkeys: ExportedPasskeys = {}
   /** From `#all`, made when they are needed */
   readonly #ofAll = new Map<string, EntryLock>()
   readonly #ofOne = new Map<string, EntryLock>()
@@ -38,9 +45,14 @@ export class Keys {
     }
   }
 
-  holdAll(lock: Lock): void {
+  forExport(id: string): ExportedPasskey | null | undefined {
+    return this.#passkeys[id]
+  }
+
+  holdAll(lock: Lock, passkeys: ExportedPasskeys = {}): void {
     this.dropAll()
     this.#all = lock
+    this.#passkeys = passkeys
   }
 
   dropEntry(id: string): void {
@@ -54,6 +66,8 @@ export class Keys {
     this.#ofAll.clear()
     this.#all?.wipe()
     this.#all = null
+    wipe(this.#passkeys)
+    this.#passkeys = {}
   }
 
   wipe(): void {
@@ -69,6 +83,9 @@ const held = new WeakMap<Source, Keys>()
 export function giveKeys(source: Source, keys: Keys): void {
   held.set(source, keys)
 }
+
+/** Only the worker holds these bytes, until the user saves or leaves. */
+export const passkeyForExport = (vault: Vault, id: string) => held.get(vault)?.forExport(id)
 
 /** For a copy of the same vault, which has the same key */
 export function shareKeys(source: Source, copy: Source): void {

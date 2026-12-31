@@ -1,9 +1,10 @@
 import type { PlainFormat, PlainParts } from '@local/ui'
-import type { EntrySummary, HistoryField, OtpInfo, RevealedVersion, Vault } from '@y3p/core'
+import type { Approval, EntrySummary, HistoryField, OtpInfo, RevealedVersion, Vault } from '@y3p/core'
 import type { Vaults } from '../vault/client'
+import type { ExportedPasskey, ExportedPasskeys } from '../vault/locks'
 import type { ExportResult } from './export'
 import { websiteAddress } from '@y3p/core'
-import { isLocked, reveal } from '../vault/locks'
+import { isLocked, passkeyForExport, reveal } from '../vault/locks'
 import { codeOf, VaultError, wipe } from '../vault/protocol'
 import { TICKS } from '../vault/versions'
 import { fileTime, pickFile, saveFile } from './export'
@@ -29,6 +30,35 @@ function has(vault: Vault, { id, kind }: EntrySummary, field: HistoryField): boo
 function isUnreadable(vault: Vault, { id, kind }: EntrySummary, fields: readonly HistoryField[], onlyInUse = false): boolean {
   return kind !== null && fields.some(field => reveal(vault, id.toHex(), field)
     .some(({ unreadable, current }) => unreadable && (current || !onlyInUse)))
+}
+
+/** All that JSON can hold, for `Keys.holdAll`. Nothing else asks the core for private keys. */
+export function passkeysOf(vault: Vault, approval: Approval): ExportedPasskeys {
+  const ids = vault.list().filter(({ sitePasskey }) => sitePasskey).map(({ id }) => id)
+  // It would hash the password for nothing.
+  if (!ids.length)
+    return {}
+  return Object.fromEntries(vault.exportSitePasskeys(approval, ids).map((one, at) => [
+    ids[at]!.toHex(),
+    one.type === 'passkey'
+      ? one
+      : null,
+  ]))
+}
+
+/** Undefined if absent, null if unreadable. A passkey added after approval needs a fresh export. */
+function passkeyOf(vault: Vault, { id, kind, sitePasskey }: EntrySummary): ExportedPasskey | null | undefined {
+  if (!kind)
+    return undefined
+  const current = reveal(vault, id.toHex(), 'sitePasskey').find(version => version.current)
+  if (!current && !sitePasskey)
+    return undefined
+  if (!current?.sitePasskey || current.unreadable || current.sitePasskey.algorithm !== 1)
+    return null
+  const exported = passkeyForExport(vault, id.toHex())
+  if (exported === undefined || (exported && exported.credentialId.toHex() !== current.sitePasskey.credentialId.toHex()))
+    throw new VaultError('Changed')
+  return exported
 }
 
 /** What `plainFile` has in this format, and what it cannot have. Without secrets. `Locked` if it needs the key for all entries. */
@@ -59,6 +89,12 @@ export function partsOf(vault: Vault, format: PlainFormat): PlainParts {
     passwords: format === 'csv'
       ? inFile.length
       : passwords.length,
+    omittedPasskeys: format === 'json'
+      ? 0
+      : here.filter(entry => entry.sitePasskey || reveal(vault, entry.id.toHex(), 'sitePasskey').length).length,
+    unreadablePasskeys: format === 'json'
+      ? meant.filter(entry => passkeyOf(vault, entry) === null).map(({ name }) => name)
+      : [],
     locked: inFile.filter(isLocked).length,
     unreadable: meant.filter(isDamaged).map(({ name }) => name),
     leftOut: list.filter(isPartly).map(({ name }) => name),
@@ -118,13 +154,17 @@ function entryOf(vault: Vault, entry: EntrySummary) {
     : []
   const inUse = (field: HistoryField) => versions.find(one => one.field === field)?.all.find(({ current }) => current)
   const otp = inUse('otp')
+  const passkey = passkeyOf(vault, entry)
   return {
     type: kind ?? 'unknown',
-    complete: !isPartly(entry) && !versions.some(({ all }) => all.some(({ unreadable }) => unreadable)),
+    complete: passkey !== null && !isPartly(entry) && !versions.some(({ all }) => all.some(({ unreadable }) => unreadable)),
     name,
     account,
     websites: websites.map(({ address, subdomains }) => ({ address, subdomains })),
     password: inUse('password')?.value || null,
+    passkey: passkey
+      ? encoded(passkey)
+      : null,
     token: inUse('token')?.value || null,
     expiresOn: tokenExpiry === null
       ? null
@@ -144,6 +184,22 @@ function entryOf(vault: Vault, entry: EntrySummary) {
       ? null
       : dateOf(Number(inTrash)),
     earlier: versions.flatMap(({ field, all }) => all.filter(({ current, unreadable }) => !current && !unreadable).map(version => earlierOf(field, version))),
+  }
+}
+
+function encoded({ credentialId, privateKey, prfSecret, countsByTime, rpId, userHandle, userName, displayName, createdMs }: ExportedPasskey) {
+  const bytes = (value: Uint8Array) => value.toBase64({ alphabet: 'base64url', omitPadding: true })
+  return {
+    credentialId: bytes(credentialId),
+    algorithm: 'ES256',
+    privateKey: bytes(privateKey),
+    prfSecret: prfSecret && bytes(prfSecret),
+    counter: countsByTime ? 'time' : 'zero',
+    rpId,
+    userHandle: bytes(userHandle),
+    userName,
+    userDisplayName: displayName,
+    createdAt: dateOf(Number(createdMs)),
   }
 }
 

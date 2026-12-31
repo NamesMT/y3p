@@ -13,7 +13,7 @@ import { ownerOf } from '../store/testing'
 import { giveKeys, Keys } from '../vault/locks'
 import { VaultError } from '../vault/protocol'
 import { CLOCK } from '../vault/unlock'
-import { exportPlain, partsOf, plainFile } from './plain'
+import { exportPlain, partsOf, passkeysOf, plainFile } from './plain'
 import { withUnknown } from './testing'
 
 // What `spec/export.md` says.
@@ -33,6 +33,22 @@ function otp(more = {}): EntryEdit {
   }
 }
 const name = (value: string): EntryEdit => ({ type: 'name', value })
+function passkey(more = {}): EntryEdit {
+  return {
+    type: 'sitePasskey',
+    credentialId: Uint8Array.of(0, 255, 254),
+    algorithm: 1,
+    privateKey: Uint8Array.from({ length: 32 }, (_, at) => at + 1),
+    prfSecret: new Uint8Array(32).fill(7),
+    countsByTime: false,
+    rpId: 'forum.example',
+    userHandle: Uint8Array.of(0, 255, 254),
+    userName: 'alex',
+    displayName: 'Alex “ü”',
+    createdMs: 1_709_251_198_123n,
+    ...more,
+  }
+}
 
 let core: Core
 let vault: Vault
@@ -40,6 +56,12 @@ beforeEach(async () => {
   core = await loadCore()
   vault = await newVault()
 })
+/** As after the password for an export as JSON */
+function openAll(): void {
+  const keys = new Keys()
+  keys.holdAll(vault.openLock(ownerOf(vault)), passkeysOf(vault, ownerOf(vault)))
+  giveKeys(vault, keys)
+}
 async function newVault(): Promise<Vault> {
   return core.createVault({
     password: toUtf8('invented words'),
@@ -103,6 +125,7 @@ it('writes everything of an entry, with earlier versions and the trash', () => {
         { address: 'https://forum.example', subdomains: true },
       ],
       password: 'second',
+      passkey: null,
       token: null,
       expiresOn: null,
       code: null,
@@ -209,6 +232,8 @@ it('writes links that our own reader takes, with the same names and settings', a
     trash: 1,
     codes: 3,
     passwords: 1,
+    omittedPasskeys: 0,
+    unreadablePasskeys: [],
     leftOut: [],
     hasUnknown: false,
     locked: 0,
@@ -462,12 +487,6 @@ it('writes dates at the edges', () => {
 })
 
 describe('entries with the extra lock', () => {
-  /** With the key for all entries */
-  function openAll(): void {
-    const keys = new Keys()
-    keys.holdAll(vault.openLock(ownerOf(vault)))
-    giveKeys(vault, keys)
-  }
   function addLocked(): Uint8Array {
     const id = vault.addEntry('password', [
       name('Forum'),
@@ -672,6 +691,119 @@ describe('the file', () => {
     const { steps, run } = make({ picked: 'y3p-2026-12-01-0900-7M2K.y3p' })
     await run()
     expect(steps).toEqual(['pick', 'doubt', 'write'])
+  })
+})
+
+describe('passkeys of websites', () => {
+  it('come back byte for byte, also from a locked entry and the trash', async () => {
+    const both = vault.addEntry('password', [
+      name('Both'),
+      {
+        type: 'password',
+        value: toUtf8('invented'),
+      },
+      passkey(),
+    ])
+    vault.addEntry('password', [
+      name('Only'),
+      passkey({
+        credentialId: Uint8Array.of(1),
+        prfSecret: null,
+        countsByTime: true,
+        userHandle: new Uint8Array(),
+        userName: '',
+        displayName: '',
+      }),
+    ])
+    vault.trash(vault.addEntry('password', [
+      name('Trashed'),
+      passkey({
+        credentialId: Uint8Array.of(2),
+      }),
+    ]))
+    const lock = vault.openLock(ownerOf(vault))
+    vault.lockEntry(lock.entry(both))
+    lock.wipe()
+    openAll()
+    expect(partsOf(vault, 'json')).toMatchObject({ omittedPasskeys: 0, unreadablePasskeys: [] })
+    // Without the trash, as in these files.
+    for (const format of ['csv', 'links'] as const)
+      expect(partsOf(vault, format).omittedPasskeys).toBe(2)
+    const passkeys = () => {
+      const { complete, entries } = json()
+      expect(complete).toBe(true)
+      return Object.fromEntries(entries.map(({ name, passkey }: any) => [name, passkey]))
+    }
+    const before = passkeys()
+    expect(before.Both).toEqual({
+      credentialId: 'AP_-',
+      algorithm: 'ES256',
+      privateKey: 'MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyChRANCAARRXD1uueOWuQTT_sp_VP3NDMHpl783XcpRWtCmw7QDX0U2vjpQ8xj7-aVHWQKiIVAr7w1X4IxTsswKVvF9n5NU',
+      prfSecret: 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc',
+      counter: 'zero',
+      rpId: 'forum.example',
+      userHandle: 'AP_-',
+      userName: 'alex',
+      userDisplayName: 'Alex “ü”',
+      createdAt: '2024-02-29T23:59:58.123Z',
+    })
+    expect(before.Only).toMatchObject({ prfSecret: null, counter: 'time', userHandle: '' })
+
+    const { entries, refused } = (await loadImport()).readFile(plainFile(vault, 'json'), null)
+    expect(refused).toEqual([])
+    vault = await newVault()
+    vault.addEntries(entries.map(item => toNewEntry(item).entry))
+    openAll()
+    expect(passkeys()).toEqual(before)
+  })
+
+  it('that cannot be written are named, and the file is not complete', () => {
+    vault.addEntry('password', [
+      name('Later'),
+      passkey({ algorithm: 2 }),
+    ])
+    vault.addEntry('password', [
+      name('Fine'),
+      passkey(),
+    ])
+    openAll()
+    expect(partsOf(vault, 'json').unreadablePasskeys).toEqual(['Later'])
+    const { complete, entries } = json()
+    expect(complete).toBe(false)
+    expect(Object.fromEntries(entries.map(({ name, complete, passkey }: any) => [
+      name,
+      [complete, !!passkey],
+    ]))).toEqual({
+      Later: [false, false],
+      Fine: [true, true],
+    })
+  })
+
+  it('wipes both secrets when the user leaves the export', () => {
+    const id = vault.addEntry('password', [
+      passkey(),
+    ])
+    const keys = new Keys()
+    const exported = passkeysOf(vault, ownerOf(vault))
+    const { privateKey, prfSecret } = exported[id.toHex()]!
+    keys.holdAll(vault.openLock(ownerOf(vault)), exported)
+    expect(privateKey.some(Boolean)).toBe(true)
+    expect(prfSecret!.some(Boolean)).toBe(true)
+    keys.dropAll()
+    expect(keys.forExport(id.toHex())).toBeUndefined()
+    expect(privateKey.some(Boolean)).toBe(false)
+    expect(prfSecret!.some(Boolean)).toBe(false)
+  })
+
+  it('that came after the password was given stop the export', () => {
+    openAll()
+    vault.addEntry('password', [
+      name('New'),
+      passkey(),
+    ])
+    expect(() => partsOf(vault, 'json')).toThrow('Changed')
+    expect(() => text('json')).toThrow('Changed')
+    expect(partsOf(vault, 'csv').omittedPasskeys).toBe(1)
   })
 })
 
