@@ -229,7 +229,9 @@ export function viewOf(vault: Vault, row: Row): SeenOpen {
     trashDue: clock === 'fine'
       ? list.filter(({ inTrash }) => inTrash !== null && inTrash <= due).length
       : 0,
-    entries: entriesOf(vault, list, readOnly),
+    entries: entriesOf(vault, list, readOnly).map(entry => (entry.locked || entry.sealed.length) && row.unsealed?.includes(entry.id)
+      ? { ...entry, unsealedHere: true }
+      : entry),
     newAccess: row.oldAccess?.password
       ? 'password'
       : row.oldAccess?.kit

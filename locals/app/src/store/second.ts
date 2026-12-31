@@ -40,6 +40,11 @@ export interface Row extends Saved {
   oldAccess?: { password?: string, kit?: string }
   /** Its secrets open the vault and the entries with the extra lock, as long as the password is this one: see `keys/passkey.ts`. */
   passkey?: Passkey & { sealed: SealedForPasskey, passwordId: string }
+  /**
+   * Entries that another device gave the extra lock, in hex: earlier copies or drafts here can still have their secrets
+   * without it, until their key is there. See `sealLeft` in `keys/lock.ts`.
+   */
+  unsealed?: string[]
   /** Of a vault with new keys: what `keys/fresh.ts` still has to say about it. Only this device has that. */
   fresh?: Fresh
 }

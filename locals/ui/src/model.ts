@@ -262,6 +262,8 @@ export interface EntryView {
   locked: boolean
   /** It has, but another device brought a secret that has none. */
   partlyLocked: boolean
+  /** Another device locked it, and this one still has its secrets without the lock beside the vault. */
+  unsealedHere?: boolean
   /** The secrets in use that need the key, also in an entry that does not look locked */
   sealed: HistoryField[]
 }

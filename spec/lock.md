@@ -115,6 +115,8 @@ A client can keep earlier files of the vault (format.md, section 5), which have 
 
 **A copy for which this fails stays as it was.** It can be the only file that the user can still open (merging.md, section 7, "Reports"). The client says that it still has the secret without the lock, and offers to delete it, but never the one that is kept after `PasswordChanged` or `KitChanged`.
 
+**A lock that comes with a merge** brings no key, so nothing beside the vault can be sealed then. The client remembers every entry of which all is locked after the merge and was not before, if it knew the entry. As soon as it has the key of one, for whatever action, also only to show a secret, it seals the earlier copies as above and the drafts (section 5), and forgets the entry. If a copy fails, the client remembers the entry until the user locks it here once more, and is told. Until then, earlier copies and drafts on this device have the secrets under the vault key alone, and the client says so at the entry.
+
 ## 5. Showing and using a locked entry
 
 - Everything that shows, copies, fills or calculates a sealed value asks for the credential first, once for each action. An action is about one entry, or is one that the user starts for many, such as an export.
@@ -134,7 +136,7 @@ The padding and the errors are those of section 3, so that the length says littl
 
 The device id is not in it, because a device can take a new one while nobody gives the key.
 
-A form takes the key only when the user first shows or changes a secret in it. Until then its draft has no secret. When an entry is locked, the client also seals or deletes every draft of it on the device.
+A form takes the key only when the user first shows or changes a secret in it. Until then its draft has no secret. When an entry is locked, the client also seals or deletes every draft of it on the device. After a merge has brought the lock, it does so once it has the key (section 4).
 
 ## 6. Comparing and bringing back
 
@@ -165,7 +167,7 @@ An entry with a sealed value that does not open is not copied, and is named like
 
 ## 9. What it does not protect
 
-- **Earlier files.** A backup, an export, a version that a storage service still keeps, and the file of a device that has not synced since, have the secret under the vault key alone. The client says so when an entry is locked, and suggests to change the password at the website if somebody else may have had the vault open.
+- **Earlier files.** A backup, an export, a version that a storage service still keeps, and the file of a device that has not synced since, have the secret under the vault key alone. So do the earlier copies and drafts of a device that has the lock from a merge, until the key was there once (section 4). The client says so when an entry is locked, and suggests to change the password at the website if somebody else may have had the vault open.
 - **What was in memory or on the screen before.**
 - **Guessing.** Whoever has the vault open has the secret key too, and can try master passwords against slot 1, at the cost of Argon2id for each. So the lock is as strong as the master password on a stolen device. The client says so when the user locks an entry of a vault with a weak one, if it knows that.
 - **An old password or kit.** The lock key never changes. Whoever has an earlier file of the vault, and the password or normal kit of that time, gets the lock key for good. Only a new vault has a new one (merging.md, section 14).

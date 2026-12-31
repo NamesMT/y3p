@@ -43,7 +43,7 @@ const emit = defineEmits<{
   move: []
   /** For `LockEntry` */
   lock: []
-  /** Of an entry that is locked already: what another device brought. Only `AskForEntry` comes before it. */
+  /** Of an entry that is locked already: what another device brought, or what this one still has. Only `AskForEntry` comes before it. */
   lockRest: []
   /** For `RemoveLock` */
   removeLock: []
@@ -98,8 +98,8 @@ const secret = computed(() => {
       </template>
     </Notice>
 
-    <Notice v-if="entry.partlyLocked" warning :title="t('locked.partly')">
-      {{ t('locked.partlyAbout') }}
+    <Notice v-if="entry.partlyLocked || entry.unsealedHere" warning :title="t('locked.partly')">
+      {{ t(entry.partlyLocked ? 'locked.partlyAbout' : 'locked.unsealedHere') }}
       <template v-if="entry.canEdit && !readOnly" #actions>
         <Button @click="$emit('lockRest')">
           {{ t('locked.lockRest') }}

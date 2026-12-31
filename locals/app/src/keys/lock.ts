@@ -2,7 +2,7 @@ import type { Bytes, EntrySummary } from '@y3p/core'
 import type { Saving } from '../vault/operations'
 import { copyId } from '../store/second'
 import { lockDraft } from '../vault/forms'
-import { isLocked, neededKey } from '../vault/locks'
+import { isLocked, keyOf, neededKey } from '../vault/locks'
 import { codeOf } from '../vault/protocol'
 
 // See `edits` in `vault/operations.ts`, and `spec/lock.md`, section 4: putting the extra lock on an entry, also in what
@@ -51,14 +51,18 @@ async function sealKept(saving: Saving, ids: string[]): Promise<Unsealed> {
       ? { id, file: sealed }
       : []
   })
-  if (vault.needsSaving()) {
+  if (vault.needsSaving())
     changes.replaced = seal(copyId(found), found.file) ?? undefined
-    changes.bothCopies = true
-  }
+  // One of the files of the second copy can be from before the lock.
+  changes.bothCopies = true
+  const left = found.unsealed?.filter(id => !ids.includes(id))
   // A form that is open in another page can have what was read before.
   changes.row = {
     ...changes.row,
     erasure: crypto.randomUUID(),
+    unsealed: left?.length
+      ? left
+      : undefined,
   }
   changes.drafts = {
     change: draft => lockDraft(vault, draft, ids),
@@ -70,17 +74,39 @@ async function sealKept(saving: Saving, ids: string[]): Promise<Unsealed> {
   }
 }
 
+/** Those with the extra lock on every secret, in hex */
+function wholeIn(entries: EntrySummary[]): string[] {
+  return entries.filter(entry => isLocked(entry) && !entry.partlyLocked).map(({ id }) => id.toHex())
+}
+
+/**
+ * After a merge, which has no key: the entries whose earlier copies and drafts still have to be sealed. `before`: the
+ * entries before it.
+ */
+export function unsealedAfter({ vault, found }: Pick<Saving, 'vault' | 'found'>, before: EntrySummary[]): string[] | undefined {
+  const was = new Set(wholeIn(before))
+  const known = new Set(before.map(({ id }) => id.toHex()))
+  const left = wholeIn(vault.list()).filter(id => found.unsealed?.includes(id) || (known.has(id) && !was.has(id)))
+  return left.length
+    ? left
+    : undefined
+}
+
+/** Does that for those whose key is there. If a copy fails, they stay in the list: only `lockEntry` tells the user. */
+export async function sealLeft(saving: Saving): Promise<void> {
+  const { vault, found: { unsealed = [] }, changes } = saving
+  const ids = unsealed.filter(id => keyOf(vault, id))
+  if (ids.length && (await sealKept(saving, ids)).unsealedCopies)
+    changes.row!.unsealed = unsealed
+}
+
 /**
  * After an edit that can have put the lock on something: another device had brought it without one, or it came from a copy.
  * `before`: the entries before the edit.
  */
 export function sealAfter(saving: Saving, before: EntrySummary[], ids: string[]): Promise<Unsealed> | undefined {
-  const was = new Map(before.map(entry => [
-    entry.id.toHex(),
-    entry,
-  ]))
-  const isWhole = (entry?: EntrySummary) => !!entry && isLocked(entry) && !entry.partlyLocked
-  const sealed = saving.vault.list().filter(isWhole).map(({ id }) => id.toHex()).filter(id => ids.includes(id) && !isWhole(was.get(id)))
+  const was = wholeIn(before)
+  const sealed = wholeIn(saving.vault.list()).filter(id => ids.includes(id) && !was.includes(id))
   return sealed.length
     ? sealKept(saving, sealed)
     : undefined

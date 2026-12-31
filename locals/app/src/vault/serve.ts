@@ -19,6 +19,7 @@ import { credentialOf, locate, prepareRestore, problemOf, readableCopies, recove
 import { isSame } from '../bytes'
 import { approved, keyOf } from '../keys/access'
 import { copyVault } from '../keys/copy'
+import { sealLeft } from '../keys/lock'
 import { keyFrom, lockFrom, passkeyOf } from '../keys/passkey'
 import { compareSaves } from '../store/compare'
 import { isSamePlace } from '../store/database'
@@ -32,7 +33,7 @@ import { syncOf } from '../sync/place'
 import { datesOf, putBack, removedVaults, removeVault, startErasing } from '../vaults/removed'
 import { isKnown } from './entries'
 import { drafts } from './forms'
-import { giveKeys, Keys, lockOf } from './locks'
+import { keyOf as entryKeyOf, giveKeys, Keys, lockOf } from './locks'
 import { edits, shows, viewOf } from './operations'
 import { closed, codeOf, isDrafting, isNoStore, isShow, VaultError, wipe } from './protocol'
 import { CLOCK, unlock } from './unlock'
@@ -467,6 +468,16 @@ async function save<T>(number: number, change: (saving: Saving) => T | Promise<T
   return given
 }
 
+/** For what another device has locked, once a key is there. If it fails, the next time does it. */
+async function sealUnsealed(number: number): Promise<void> {
+  try {
+    const { vault, row } = await loaded(number)
+    if (row.unsealed?.some(id => entryKeyOf(vault, id)))
+      await save(number, sealLeft)
+  }
+  catch {}
+}
+
 /** The drafts of forms whose save has started. One that comes late would offer the form again after "Saved". */
 const beingSaved = new Set<string>()
 
@@ -606,7 +617,11 @@ async function isHere(store: Store, vault: string): Promise<number | null> {
 const calls = {
   // Only what is saved waits for other changes of the vault, never a storage.
   ...syncCalls(
-    number => change => inOrder([number], () => save(number, change, true)),
+    number => change => inOrder([number], async () => {
+      const given = await save(number, change, true)
+      await sealUnsealed(number)
+      return given
+    }),
     job => ask<boolean>({ need: 'upload', job }).catch(() => false),
   ),
 
@@ -965,6 +980,7 @@ const calls = {
       await inOrder([number], async () => {
         const lock = await openLock(number, given)
         openOf(number).keys.holdEntry(id, lock)
+        await sealUnsealed(number)
       })
     }
     finally {
@@ -982,6 +998,7 @@ const calls = {
       await inOrder([number], async () => {
         const lock = await openLock(number, given)
         openOf(number).keys.holdAll(lock)
+        await sealUnsealed(number)
       })
     }
     finally {

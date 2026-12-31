@@ -4,6 +4,7 @@ import type { Saving } from '../vault/operations'
 import type { Place } from './place'
 import type { Tag } from './storage'
 import { reseal } from '../backup/restore'
+import { unsealedAfter } from '../keys/lock'
 import { copyId } from '../store/second'
 import { VaultError } from '../vault/protocol'
 import { clockWith } from '../vault/unlock'
@@ -88,6 +89,7 @@ export function mergeFiles(saving: Saving, id: string, files: ReadFile[], listed
   const answers = given.length
     ? answer(before ?? saving.core.newAnswers(), given)
     : before
+  const entries = vault.list()
   const round = vault.prepareRound(files, listed && listed.map(device => Uint8Array.fromHex(device)), answers)
   const outcome = round.outcome()
   const toSave = outcome.type === 'complete'
@@ -124,6 +126,9 @@ export function mergeFiles(saving: Saving, id: string, files: ReadFile[], listed
       ...left,
       ...notices,
     ]), reports, vault))
+    const unsealed = unsealedAfter(saving, entries)
+    if (unsealed?.join() !== found.unsealed?.join())
+      row.unsealed = unsealed
   }
   const there = listed
     ? copyIn(vault, sync, files, listed, reports, ownFile)

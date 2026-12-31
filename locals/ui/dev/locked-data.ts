@@ -122,6 +122,10 @@ export const lockedStates: Record<string, State> = {
       sealed: ['notes'],
     },
   },
+  unsealedHere: {
+    shows: 'entry',
+    entry: { ...bank, unsealedHere: true },
+  },
   unreadable: {
     shows: 'entry',
     unreadable: ['password'],

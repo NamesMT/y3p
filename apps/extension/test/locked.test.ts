@@ -610,6 +610,7 @@ it('says that a part has no lock after another device had not heard of it', asyn
     const [laptop, desktop] = await Promise.all(browsers.map(browser => openApp(browser))) as [Page, Page]
     await create(laptop, 'Home')
     const id = await addPassword(laptop, 1, 'Bank')
+    const mail = await addPassword(laptop, 1, 'Mail')
     const invite = await server.invite()
     await laptop.eval((address, invite, password) => vaults.connect(1, {
       type: 'server',
@@ -657,8 +658,21 @@ it('says that a part has no lock after another device had not heard of it', asyn
     await desktop.eval(() => vaults.syncNow(1))
     expect(await secretOf(desktop, 1, id)).toBe('Locked')
     expect(await opened(desktop, 1, id)).toBe(SECOND)
+
+    // This one had no other change there: only its earlier copies are left without the lock.
+    await lockEntry(laptop, 1, mail)
+    await laptop.eval(() => vaults.syncNow(1))
+    await desktop.eval(() => vaults.syncNow(1))
+    expect(await viewOf(desktop, 1, mail)).toMatchObject({ locked: true, partlyLocked: false, unsealedHere: true })
+    const other = await browsers[1]!.page(`vault.html#1/${mail}`)
+    await shows(other, 'Earlier copies and unsaved changes on this device', 'article')
+    await press(other, 'Show')
+    await give(other)
+    await shows(other, FIRST, 'article')
+    await lacks(other, 'Earlier copies and unsaved changes on this device')
+    await expect.poll(async () => (await viewOf(desktop, 1, mail)).unsealedHere, { timeout: 15_000 }).toBeUndefined()
     // Chrome itself writes down each request that failed.
-    for (const one of [laptop, desktop, page])
+    for (const one of [laptop, desktop, page, other])
       expect((await one.violations()).filter(text => !text.includes('net::ERR_CONNECTION'))).toEqual([])
   }
   finally {
