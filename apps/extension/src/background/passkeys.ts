@@ -10,7 +10,7 @@ import { viewOf } from '@local/app/vault/operations'
 import { websiteAddress } from '@y3p/core'
 import { updateScripts } from '../site-passkeys/arming'
 import { checkedCall, limitOf } from '../site-passkeys/asked'
-import { answer, dropCall, forgetTab, keepCall, keepTaken, readCall } from '../site-passkeys/waiting'
+import { answer, dropCall, forgetTab, keepCall, keepMissed, keepTaken, keepWindow, readCall, shownWindow } from '../site-passkeys/waiting'
 import { canUnlock, openAll } from './fill'
 
 // Decides who takes the request of a website for a passkey: the browser, or y3p, with its window or the popup. In doubt it is the browser.
@@ -125,7 +125,7 @@ async function takes({ id, call: given, isForKey, isAllowed, isCrossOrigin, hasG
     if (Date.now() - (waiting.until - limitOf(call)) > LIMIT || await hasWindow())
       return 'browser'
     const count = await inTime(look(waiting, isForKey))
-    if (count === null || aborted.has(id) || !(hasGesture === true || await isFirst(asker)))
+    if (count === null || aborted.has(id) || !await mayOpen(asker, hasGesture === true))
       return 'browser'
     await keepCall(waiting)
     // The page hears first that it has to wait.
@@ -176,44 +176,53 @@ async function look({ call, asker }: WaitingCall, isForKey: boolean): Promise<nu
       if (isForKey)
         return null
     }
-    const locked = (await withSitePasskeys()).filter(number => !opened.some(({ row }) => row.number === number))
-    return (await Promise.all(locked.map(canUnlock))).includes(true)
-      ? 0
-      : null
+    const canUnlockAny = async (numbers: number[]) => (await Promise.all(numbers
+      .filter(number => !opened.some(({ row }) => row.number === number))
+      .map(canUnlock))).includes(true)
+    if (await canUnlockAny(await withSitePasskeys()))
+      return 0
+    // The popup says it then.
+    if (call.type === 'create' && !opened.length && await canUnlockAny(await markedNumbers()))
+      await keepMissed(asker)
+    return null
   }
   finally {
     opened.forEach(({ vault }) => vault.lock())
   }
 }
 
-// A page that nobody has clicked can open one window, and no more.
+// A page that nobody has clicked can open one window, and no more, also not after it has loaded itself again. A click counts for the
+// website in this tab.
 
 const QUIET = 'site-quiet'
 
-async function isFirst({ documentId }: Asker): Promise<boolean> {
+async function mayOpen({ tabId, origin }: Asker, hasGesture: boolean): Promise<boolean> {
   const { [QUIET]: seen = [] } = await chrome.storage.session.get<Record<string, string[]>>(QUIET)
-  if (seen.includes(documentId))
+  const name = `${tabId} ${origin}`
+  const others = seen.filter(other => other !== name)
+  if (!hasGesture && others.length !== seen.length)
     return false
   await chrome.storage.session.set({
-    [QUIET]: [...seen, documentId].slice(-1000),
+    [QUIET]: hasGesture
+      ? others
+      : [...others, name].slice(-1000),
   })
   return true
 }
 
 // The window. There is only one, for one request.
 
-const WINDOW = 'site-window'
-interface Shown { id: string, number: number }
-
-async function shown(): Promise<Shown | null> {
-  const { [WINDOW]: found } = await chrome.storage.session.get<Record<string, Shown>>(WINDOW)
-  return found ?? null
-}
 const isThere = (number: number): Promise<boolean> => chrome.windows.get(number).then(() => true, () => false)
 
+/** One whose request is over only still says so. It gives way to the next request. */
 async function hasWindow(): Promise<boolean> {
-  const found = await shown()
-  return !!found && await isThere(found.number)
+  const found = await shownWindow()
+  if (!found || !await isThere(found.number))
+    return false
+  if (found.isHeld || await readCall(found.id))
+    return true
+  await chrome.windows.remove(found.number).catch(() => {})
+  return false
 }
 
 async function openWindow(waiting: WaitingCall): Promise<void> {
@@ -235,9 +244,7 @@ async function openWindow(waiting: WaitingCall): Promise<void> {
       ...place,
     }).catch(() => chrome.windows.create(options))
     const number = made!.id!
-    await chrome.storage.session.set({
-      [WINDOW]: { id, number } satisfies Shown,
-    })
+    await keepWindow({ id, number })
     if (!await isThere(number))
       return await closed(number)
     if (aborted.has(id))
@@ -249,10 +256,10 @@ async function openWindow(waiting: WaitingCall): Promise<void> {
 }
 
 async function closed(number: number): Promise<void> {
-  const found = await shown()
+  const found = await shownWindow()
   if (found?.number !== number)
     return
-  await chrome.storage.session.remove(WINDOW)
+  await keepWindow(null)
   const waiting = await readCall(found.id)
   if (waiting)
     await answer(waiting, { type: 'refused', name: 'NotAllowedError' })
@@ -267,7 +274,8 @@ async function end(id: string, { documentId }: Asker): Promise<void> {
   if (!waiting || waiting.asker.documentId !== documentId)
     return
   await dropCall(waiting)
-  const found = await shown()
-  if (found?.id === id)
+  const found = await shownWindow()
+  // What it saves would be lost, or nobody would say that it is there.
+  if (found?.id === id && !found.isHeld)
     await chrome.windows.remove(found.number).catch(() => {})
 }

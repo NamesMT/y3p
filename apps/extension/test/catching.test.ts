@@ -237,9 +237,9 @@ describe('after one click', () => {
     return page
   }
   /** Once, with the same arguments and `this`. */
-  async function isNative(page: Page, type: 'get' | 'create', publicKey?: object | null, more?: object): Promise<void> {
+  async function isNative(page: Page, type: 'get' | 'create', publicKey?: object | null, more?: object, isQuiet = false): Promise<void> {
     const before = await page.eval(() => natives.length)
-    const number = await ask(page, type, publicKey, more)
+    const number = await ask(page, type, publicKey, more, isQuiet)
     await goesToBrowser(page, number)
     expect(await page.eval(before => natives.slice(before), before)).toEqual([
       { type, isSame: true, isRight: true },
@@ -523,6 +523,12 @@ describe('after one click', () => {
       'an old key',
       'get',
       {
+        allowCredentials: [
+          {
+            type: 'public-key',
+            id: { bytes: 'AQID' },
+          },
+        ],
         extensions: { appid: 'https://shop.example' },
       },
     ],
@@ -634,6 +640,32 @@ describe('after one click', () => {
     expect(await page.eval(() => natives)).toEqual([
       { type: 'get', isSame: true, isRight: true },
     ])
+  })
+
+  it('takes a request that is also for old keys', async () => {
+    await addPasskey(await openVault())
+    const page = await armed()
+    for (const [type, publicKey] of [
+      [
+        'get',
+        {
+          extensions: { appid: 'https://shop.example' },
+        },
+      ],
+      [
+        'create',
+        {
+          extensions: { appidExclude: 'https://shop.example' },
+        },
+      ],
+    ] as const) {
+      const number = await ask(page, type, publicKey)
+      const { page: window, waiting } = await theWindow()
+      if (waiting.call.type === 'get')
+        expect(waiting.call.wantsAppid).toBe(true)
+      await answers(window, waiting, REFUSED)
+      await ends(page, number, { error: 'NotAllowedError' })
+    }
   })
 
   it('takes a passkey of a parent, but not across a public suffix', async () => {
@@ -774,6 +806,28 @@ describe('after one click', () => {
     const { page: second, waiting } = await theWindow()
     await answers(second, waiting, REFUSED)
     await ends(page, number, { error: 'NotAllowedError' })
+  })
+
+  it('opens no other window for a page that loads itself again, until somebody clicks there', async () => {
+    await openVault()
+    const page = await armed()
+    async function reload(): Promise<void> {
+      await page.eval(() => void setTimeout(() => location.reload()))
+      await sleep(500)
+      await expect.poll(() => page.eval(() => document.readyState === 'complete' && results.length)).toBe(0)
+    }
+    await ask(page, 'create', {}, {}, true)
+    await (await theWindow()).page.close()
+    await reload()
+    await isNative(page, 'create', {}, {}, true)
+    await reload()
+    const number = await ask(page, 'create')
+    await (await theWindow()).page.close()
+    await ends(page, number, { error: 'NotAllowedError' })
+    // From then on, one more.
+    await reload()
+    await ask(page, 'create', {}, {}, true)
+    await (await theWindow()).page.close()
   })
 
   it('gives nothing to the next page', async () => {

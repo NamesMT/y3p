@@ -11,6 +11,8 @@ export interface ToOpenBridge { sitePasskeys: 'still', id: string }
 
 const PREFIX = 'site-call-'
 const TAKEN = 'site-taken-'
+const MISSED = 'site-missed-'
+const WINDOW = 'site-window'
 const nameOf = (id: string) => PREFIX + id
 const { session } = chrome.storage
 
@@ -31,9 +33,13 @@ export async function allCalls(): Promise<WaitingCall[]> {
   return Object.keys(found).filter(name => name.startsWith(PREFIX)).map(name => found[name]!)
 }
 
+/** Whether the page waits for the answer. */
+export const isWaiting = ({ id, asker }: WaitingCall): Promise<boolean> => tell(asker, { sitePasskeys: 'still', id })
+
 /** `fitting`: how many passkeys fit an autofill request, for the button of y3p. */
 export async function keepCall(waiting: WaitingCall, fitting = 0): Promise<void> {
   await session.set({ [nameOf(waiting.id)]: waiting })
+  await session.remove(MISSED + waiting.asker.tabId)
   if (isAutofill(waiting))
     await showNumber(waiting.asker.tabId, fitting)
 }
@@ -50,7 +56,7 @@ export async function readCall(id: string): Promise<WaitingCall | null> {
 export async function heldFor(tabId: number): Promise<WaitingCall | null> {
   const held = (await allCalls()).filter(waiting => isAutofill(waiting) && waiting.asker.tabId === tabId)
   for (const waiting of held) {
-    if (await tell(waiting.asker, { sitePasskeys: 'still', id: waiting.id }))
+    if (await isWaiting(waiting))
       return waiting
     await dropCall(waiting)
   }
@@ -81,21 +87,53 @@ async function showNumber(tabId: number, count: number): Promise<void> {
   }).catch(() => {})
 }
 
-/** Another extension has fixed its own function in this page. */
-export async function keepTaken({ tabId, documentId }: WaitingCall['asker']): Promise<void> {
-  await session.set({ [TAKEN + tabId]: documentId })
+// What the popup says about the page of a tab. It holds for that document only.
+
+async function keepFor(name: string, { tabId, documentId }: WaitingCall['asker']): Promise<void> {
+  await session.set({ [name + tabId]: documentId })
+}
+async function isFor(name: string, tabId: number): Promise<boolean> {
+  const { [name + tabId]: documentId } = await session.get<Record<string, string>>(name + tabId)
+  return !!documentId && await isThere(tabId, documentId)
+}
+/** Whether the bridge is in the page. Any answer is from it. */
+export async function isThere(tabId: number, documentId?: string): Promise<boolean> {
+  return await chrome.tabs.sendMessage(tabId, { sitePasskeys: 'still', id: '' } satisfies ToOpenBridge, documentId
+    ? { documentId }
+    : { frameId: 0 }).then(() => true, () => false)
 }
 
-/** For the popup. */
-export async function isTaken(tabId: number): Promise<boolean> {
-  const { [TAKEN + tabId]: documentId } = await session.get<Record<string, string>>(TAKEN + tabId)
-  if (!documentId)
-    return false
-  // Any answer is from that document.
-  return await chrome.tabs.sendMessage(tabId, { sitePasskeys: 'still', id: '' } satisfies ToOpenBridge, { documentId })
-    .then(() => true, () => false)
-}
+/** Another extension has fixed its own function in this page. */
+export const keepTaken = (asker: WaitingCall['asker']): Promise<void> => keepFor(TAKEN, asker)
+export const isTaken = (tabId: number): Promise<boolean> => isFor(TAKEN, tabId)
+/** The page wanted a new passkey while all vaults were locked. The browser got the request. */
+export const keepMissed = (asker: WaitingCall['asker']): Promise<void> => keepFor(MISSED, asker)
+export const isMissed = (tabId: number): Promise<boolean> => isFor(MISSED, tabId)
 
 export async function forgetTab(tabId: number): Promise<void> {
-  await session.remove(TAKEN + tabId)
+  await session.remove([TAKEN + tabId, MISSED + tabId])
+}
+
+/** The window. There is only one, for one request. */
+export interface Shown {
+  id: string
+  number: number
+  /** It is saving a passkey, and closes by itself. */
+  isHeld?: boolean
+}
+export async function shownWindow(): Promise<Shown | null> {
+  const { [WINDOW]: found } = await session.get<Record<string, Shown>>(WINDOW)
+  return found ?? null
+}
+export async function keepWindow(shown: Shown | null): Promise<void> {
+  if (shown)
+    await session.set({ [WINDOW]: shown })
+  else
+    await session.remove(WINDOW)
+}
+/** For the window itself */
+export async function holdWindow(id: string, isHeld: boolean): Promise<void> {
+  const found = await shownWindow()
+  if (found?.id === id)
+    await keepWindow({ ...found, isHeld })
 }
