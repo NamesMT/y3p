@@ -60,7 +60,10 @@ void run()
 async function run() {
   for (const name of process.argv.slice(2)) {
     const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'y3p-web-'))
-    const site = await startSite()
+    const site = await startSite(name === 'chromium'
+      // A passkey needs a name.
+      ? 'localhost'
+      : undefined)
     site.files.set(site.reader, `(${probe})()\n${site.files.get(site.reader)}`)
     site.release()
     // With a folder: WebKit has no private file storage without one.

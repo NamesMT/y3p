@@ -36,7 +36,7 @@ export async function askForUpdate() {
 }
 
 /** Serves `dist` with its headers, as Cloudflare does. A test can change `files`, and take the site `offline`. */
-export async function startSite() {
+export async function startSite(host = '127.0.0.1') {
   const files = new Map()
   for (const file of fs.globSync('**/*', { cwd: 'dist' })) {
     if (fs.statSync(`dist/${file}`).isFile() && file !== '_headers') {
@@ -85,7 +85,7 @@ export async function startSite() {
   })
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve))
   return Object.assign(site, {
-    origin: `http://localhost:${server.address().port}`,
+    origin: `http://${host}:${server.address().port}`,
     close: () => server.close(),
   })
 }

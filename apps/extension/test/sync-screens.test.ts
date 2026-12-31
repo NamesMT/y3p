@@ -203,14 +203,18 @@ it('says what sync found until the user has read it', async () => {
     return { name, kept: (await chrome.storage.session.get(name))[name] as object }
   })
   // As if the storage had lost something.
-  await app.eval((name, kept) => chrome.storage.session.set({
-    [name]: {
-      ...kept,
-      notes: [
-        { type: 'older', id: '00' },
-      ],
-    },
-  }), name, kept)
+  // A round that still runs can write over it.
+  await expect.poll(async () => {
+    await app.eval((name, kept) => chrome.storage.session.set({
+      [name]: {
+        ...kept,
+        notes: [
+          { type: 'older', id: '00' },
+        ],
+      },
+    }), name, kept)
+    return await text(laptop)
+  }, { timeout: 15_000, interval: 500 }).toContain('Synced, but look at this')
   await press(laptop, 'Synced, but look at this')
   await shows(laptop, 'The storage gave an older file')
   await press(laptop, 'Got it: The storage gave an older file')
@@ -380,6 +384,8 @@ it('comes back to the guide after new keys from each page that it opens', async 
   await press(laptop, 'Manage devices for Home')
   await hasTitle(laptop, 'Devices')
   await shows(laptop, 'Home')
+  // The list, which moves the button
+  await shows(laptop, ' ID ')
   await press(laptop, 'Done')
   await guide()
   await press(laptop, 'Set up sync')
