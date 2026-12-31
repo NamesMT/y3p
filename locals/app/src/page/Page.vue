@@ -15,6 +15,7 @@ import { AddEntry, Button, CanDelete, Dialog, DraftFound, EarlierVersions, Empty
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
 import { openForms } from '../drafts'
 import EntryEditor from '../EntryEditor.vue'
+import Locked from '../Locked.vue'
 import { platform } from '../platform'
 import Stopped from '../Stopped.vue'
 import { useAllCodes } from '../useAllCodes'
@@ -23,6 +24,7 @@ import { useEntries } from '../useEntries'
 import { useForm } from '../useForm'
 import { usePictures } from '../useImport'
 import { useKeys } from '../useKeys'
+import { useLocked } from '../useLocked'
 import { useMove } from '../useMove'
 import { useProblems } from '../useProblems'
 import { useSync } from '../useSync'
@@ -58,6 +60,8 @@ const start = readPlace(location.hash)
 const wish = readWish(location.hash)
 const { own, current, entries, hasNone, isSlow, use, show, lock } = useVaults(vaults, start?.vault ?? wish?.vault)
 const problems = useProblems(vaults, current)
+/** Asks for what opens the extra lock of an entry. */
+const locked = useLocked(vaults)
 const { ofDevice, isStopped, listed } = problems
 /** The vault that was opened with a normal kit */
 const needsPassword = ref<number | null>(null)
@@ -67,7 +71,7 @@ const tries = ref(0)
 const keysStep = shallowRef<KeysStep | null>(null)
 /** The same for sync */
 const syncStep = shallowRef<SyncStep | null>(null)
-const backup = useBackup(vaults, current, problems, computed(() => tries.value > 0 || needsPassword.value !== null || keysStep.value !== null || syncStep.value !== null), use)
+const backup = useBackup(vaults, locked, current, problems, computed(() => tries.value > 0 || needsPassword.value !== null || keysStep.value !== null || syncStep.value !== null), use)
 const { step: backupStep, waiting, taking, isHome } = backup
 const { state: unlocking, withPassword, withPasskey, withKit, withScanned, offerEveryTime, giveUp, hasPicked } = useUnlock(vaults, current, problems.isOnlyHere, backup.openCopy)
 /** The user types a kit code. */
@@ -136,11 +140,11 @@ watch([entry, isOpen, entryId], ([entry]) => {
 
 // One entry
 
-const { shown, notes, codes, outcome: copied, copy, show: reveal, hide } = useEntries(vaults, current, entries)
+const { shown, notes, codes, unreadable, outcome: copied, copy, show: reveal, hide } = useEntries(vaults, locked, current, entries)
 let takeSavedAway = () => {}
 /** All open forms of this page, also those of an import */
 const forms = openForms(vaults)
-const { editing, drafts, look, add, edit, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind: saved, isLeaving }) => {
+const { editing, drafts, look, add, edit, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, locked, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind: saved, isLeaving }) => {
   takeSavedAway = toast(t('page.saved'))
   if (isLeaving || current.value?.number !== vault)
     return
@@ -179,9 +183,9 @@ async function copyEntry({ id, kind }: EntryView, what?: 'code') {
 // The trash, earlier versions, and moving
 
 const frame = useTemplateRef('frame')
-const versions = useVersions(vaults, current, entries)
+const versions = useVersions(vaults, locked, current, entries)
 const { entry: versionsFor, fields: versionFields, shown: shownVersion, saving: savingVersion, problem: versionProblem, unread: versionsUnread } = versions
-const moving = useMove(vaults, current, entries)
+const moving = useMove(vaults, locked, current, entries)
 const { isOpen: asksWhere, entry: movedEntry, moving: isMoving, problem: moveProblem } = moving
 const trash = useTrash(vaults, current, async (vault, entry) => {
   // Undo leads nobody away from something else.
@@ -264,7 +268,7 @@ async function goToVault(number: number) {
 
 // Keys, and vaults as a whole
 
-const keys = useKeys(vaults, keysStep, backup, showVault, () => syncStep.value !== null)
+const keys = useKeys(vaults, locked, keysStep, backup, showVault, () => syncStep.value !== null)
 const sync = useSync(vaults, syncStep, {
   show: showVault,
   setPassword: keys.startPassword,
@@ -465,7 +469,7 @@ function showSaved({ vault, id }: SavedCode) {
 }
 
 /** Something is in front of the list or the lock screen. */
-const isAway = computed(() => isNarrow.value && (!!front.value || !!backupStep.value || !!keysStep.value || !!syncStep.value || importsHere.value || isRecovering.value || needsPassword.value !== null))
+const isAway = computed(() => isNarrow.value && (!!front.value || !!locked.question.value || !!backupStep.value || !!keysStep.value || !!syncStep.value || importsHere.value || isRecovering.value || needsPassword.value !== null))
 useBack(isAway, address, followAddress)
 
 async function lockVault() {
@@ -542,7 +546,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
   <PageParts>
     <main v-if="isRenewing" />
     <Stopped v-else-if="ofDevice" :problems="problems" :vault="current" />
-    <BackupPages v-else-if="backupStep && !tries && needsPassword === null" :backup="backup" :vaults="vaults" :keys="keys" />
+    <BackupPages v-else-if="backupStep && !tries && needsPassword === null" :backup="backup" :vaults="vaults" :keys="keys" :locked="locked" />
     <KeysPages v-else-if="keysStep" :keys="keys" :sync="sync" @entry="openEntry" />
     <SyncPages v-else-if="syncStep" :sync="sync" :vaults="vaults" />
     <FirstRun v-else-if="hasNone" :removed="removed" :installation="web?.installation.value" @create="keys.startCreating('first')" @restore="backup.open()" @join="sync.startJoin" @show-removed="keys.showRemoved" @install="web?.install()" @home="web?.openHome()" />
@@ -700,7 +704,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         @switch="goToVault"
         @recover="giveUp(), isRecovering = true"
       />
-      <EntryEditor v-else-if="editing" ref="editor" :key="editing.key" :vaults="vaults" :own="own" :editing="editing" :saved="onSaved" @vault="toVault" @close="discard" @act="act" />
+      <EntryEditor v-else-if="editing" ref="editor" :key="editing.key" :vaults="vaults" :locked="locked" :own="own" :editing="editing" :saved="onSaved" @vault="toVault" @close="discard" @act="act" />
       <BackupHome v-else-if="isHome" :backup="backup" :keys="keys" :vaults="vaults" :vault="current" />
       <Trash
         v-else-if="inTrash"
@@ -742,6 +746,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         :shown="shown[entry.id]"
         :notes="notes[entry.id]"
         :code="codes[entry.id]"
+        :unreadable="unreadable[entry.id]"
         :movable="own.length > 1"
         @copy="what => copyEntry(entry!, what)"
         @show="what => reveal(entry!.id, what)"
@@ -749,6 +754,9 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         @edit="edit(entry.id)"
         @versions="versions.open(entry.id)"
         @move="moving.ask(entry)"
+        @lock="locked.lock(current.number, entry.id)"
+        @lock-rest="locked.lockRest(current.number, entry.id)"
+        @remove-lock="locked.unlock(current.number, entry.id)"
         @trash="trash.put(entry)"
       />
       <p v-else-if="counts?.[kind]" class="p-5 text-muted-foreground">
@@ -756,6 +764,7 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
       </p>
     </VaultFrame>
     <MoveEntry v-if="movedEntry && current" v-model:open="asksWhere" :entry="movedEntry" :vaults="own" :from="current.number" :moving="isMoving" :problem="moveProblem" @move="moving.move" />
+    <Locked :locked="locked" @versions="versions.open" />
     <Dialog v-if="platform.signIn.cancel" open :title="t('sync.signIn')" @update:open="platform.signIn.cancel?.()">
       <Button @click="platform.signIn.cancel?.()">
         {{ t('common.cancel') }}

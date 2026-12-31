@@ -1,0 +1,869 @@
+import type { Bytes, Core, Edit, EntryType, Vault } from '@y3p/core'
+import type { Draft } from '../store/database'
+import type { Store } from '../store/save'
+import type { Row } from '../store/second'
+import type { Form, FormState } from './forms'
+import type { Saving } from './operations'
+import { loadCore, toUtf8 } from '@y3p/core'
+import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { forge } from '../../../../packages/core/src/testing'
+import { plainFile } from '../backup/plain'
+import { credentialOf } from '../backup/restore'
+import { approved, keyOf as sessionKeyOf } from '../keys/access'
+import { copyVault } from '../keys/copy'
+import { lockFrom } from '../keys/passkey'
+import { copyId, pack } from '../store/second'
+import { ownerOf, rowOf } from '../store/testing'
+import { drafts } from './forms'
+import { giveKeys, Keys, neededKey, valueOf } from './locks'
+import { edits, shows, viewOf } from './operations'
+import { codeOf } from './protocol'
+import { CLOCK, unlock } from './unlock'
+
+// Entries with the extra lock, with the vault worker as far as it runs here: what is saved is opened again for each call.
+// All names, passwords and keys are invented.
+
+const SECRETS = /pineapple|GEZDGNBV|hidden notes/
+
+let core: Core
+let made: { row: Row, key: Bytes }
+let row: Row
+let keys: Keys
+let copies: Map<string, Bytes | null>
+let kept: Map<string, Draft>
+
+function text(type: 'password' | 'notes', value: string): Edit {
+  return {
+    type,
+    value: toUtf8(value),
+  }
+}
+const OTP: Edit = {
+  type: 'otp',
+  secret: toUtf8('12345678901234567890'),
+  algorithm: 'sha256',
+  digits: 8,
+  period: 60,
+}
+
+beforeAll(async () => {
+  core = await loadCore()
+  const { vault } = core.createVault({
+    password: toUtf8('invented words'),
+    setting: 'lowMemory',
+    vaultName: 'Home',
+    deviceName: 'Laptop',
+    kit: null,
+    clock: CLOCK,
+  })
+  made = {
+    row: rowOf({
+      ...vault.seal(null),
+      vaultId: vault.id(),
+      deviceId: vault.device(),
+      secretKey: vault.secretKey(),
+    }),
+    key: vault.sessionKey(),
+  }
+})
+beforeEach(() => {
+  row = structuredClone(made.row)
+  keys = new Keys()
+  copies = new Map()
+  kept = new Map()
+})
+
+const store = {
+  copies: async () => [...copies].map(([id, file]) => ({ id, file })),
+  drafts: async () => [
+    ...kept.values(),
+  ],
+  putDraft: async (_number: number, erasure: string | undefined, draft: Draft) => {
+    expect(erasure).toBe(row.erasure)
+    kept.set(draft.id, draft)
+  },
+} as unknown as Store
+
+function open(): Vault {
+  const vault = unlock(core, row, { type: 'sessionKey', key: made.key })
+  giveKeys(vault, keys)
+  return vault
+}
+
+/** Like `save` in `serve.ts` and the store after it */
+async function save<T>(change: (saving: Saving) => T | Promise<T>): Promise<T> {
+  const vault = open()
+  const found = structuredClone(row)
+  const changes: Saving['changes'] = {}
+  const given = await change({ core, vault, found, store, changes })
+  for (const { id, file } of changes.copies ?? []) {
+    if (file)
+      copies.set(id, file)
+    else
+      copies.delete(id)
+  }
+  const sealed = vault.needsSaving()
+    ? vault.seal(found)
+    : null
+  if (sealed)
+    copies.set(copyId(found), changes.replaced ?? found.file)
+  for (const draft of [
+    ...kept.values(),
+  ]) {
+    const next = changes.drafts?.change
+      ? changes.drafts.change(draft)
+      : draft
+    if (!next || changes.drafts?.drop?.includes(draft.id))
+      kept.delete(draft.id)
+    else
+      kept.set(draft.id, next)
+  }
+  row = {
+    ...found,
+    ...sealed,
+    ...changes.row,
+    save: { count: found.save.count + 1, id: `${found.save.count + 1}` },
+  }
+  vault.lock()
+  return given
+}
+
+function read<T>(run: (vault: Vault) => T): T {
+  const vault = open()
+  try {
+    return run(vault)
+  }
+  finally {
+    vault.lock()
+  }
+}
+
+async function reading<T>(run: (vault: Vault) => Promise<T>): Promise<T> {
+  const vault = open()
+  try {
+    return await run(vault)
+  }
+  finally {
+    vault.lock()
+  }
+}
+
+const codeWith = async (run: () => unknown) => await Promise.try(run).then(() => 'worked', codeOf)
+
+/** What `openAll` and `openEntry` do */
+function openAll(): void {
+  read(vault => keys.holdAll(vault.openLock(ownerOf(vault))))
+}
+function openEntry(id: string): void {
+  read(vault => keys.holdEntry(id, vault.openLock(ownerOf(vault))))
+}
+
+const add = (kind: EntryType, ...values: Edit[]) => save(({ vault }) => vault.addEntry(kind, values).toHex())
+const edit = (id: string, ...values: Edit[]) => save(({ vault }) => vault.edit(Uint8Array.fromHex(id), values))
+
+/** Its password was changed once before it got the lock. No key is held afterwards. */
+async function locked(kind: 'password' | 'code' = 'password'): Promise<string> {
+  const id = await add(kind, { type: 'name', value: 'Shop' }, text('notes', 'hidden notes'), kind === 'code'
+    ? OTP
+    : text('password', 'old pineapple'))
+  if (kind === 'password')
+    await edit(id, text('password', 'new pineapple'))
+  openEntry(id)
+  await save(saving => edits.lockEntry(saving, id))
+  keys.wipe()
+  return id
+}
+
+const viewed = (id: string) => read(vault => viewOf(vault, row).entries.find(entry => entry.id === id)!)
+const password = (id: string) => read(vault => shows.secret(vault, id, 'password'))
+
+function drafting(vault: Vault) {
+  return {
+    vault,
+    number: 1,
+    erasure: row.erasure,
+    store,
+  }
+}
+const start = (id: string) => read(vault => drafts.startForm(drafting(vault), id))
+function put(state: Partial<FormState>) {
+  return reading(vault => drafts.putDraft(drafting(vault), {
+    draft: 'a',
+    entry: null,
+    kind: 'password',
+    changes: {},
+    start: null,
+    ...state,
+  }))
+}
+const opened = (id: string) => reading(vault => drafts.openDraft(drafting(vault), id))
+/** As a page does it: the draft gives the start for the save. */
+async function saveForm(form: Partial<Form>) {
+  const start = await put(form)
+  return await save(saving => edits.saveForm(saving, {
+    draft: 'a',
+    kind: 'password',
+    changes: {},
+    entry: null,
+    ...form,
+    start,
+  }))
+}
+
+/** What whoever has the vault open can read in a sealed value */
+function outside(sealed: Uint8Array): string {
+  return read(vault => new TextDecoder().decode(vault.openLocal(vault.device(), 'draft', sealed)))
+}
+
+describe('the keys', () => {
+  it('stay when the vault is opened again, and are gone after they are dropped', async () => {
+    const id = await locked()
+    expect(await codeWith(() => password(id))).toBe('Locked')
+    openEntry(id)
+    expect(password(id)).toEqual({ text: 'new pineapple' })
+    await save(({ vault }) => vault.renameVault('Again'))
+    expect(password(id)).toEqual({ text: 'new pineapple' })
+    keys.dropEntry(id)
+    expect(await codeWith(() => password(id))).toBe('Locked')
+  })
+
+  it('are only for the entry that was asked for, or for all until these are dropped', async () => {
+    const [one, other] = [await locked(), await locked()]
+    openEntry(one)
+    expect(await codeWith(() => password(other))).toBe('Locked')
+    openAll()
+    expect(password(other)).toEqual({ text: 'new pineapple' })
+    keys.dropAll()
+    expect(await codeWith(() => password(other))).toBe('Locked')
+    // The form of the first one is still open.
+    expect(password(one)).toEqual({ text: 'new pineapple' })
+    keys.wipe()
+    expect(await codeWith(() => password(one))).toBe('Locked')
+  })
+
+  it('come from the passkey only with its second secret', async () => {
+    const id = await locked()
+    const secrets = {
+      key: new Uint8Array(32).fill(5),
+      lock: new Uint8Array(32).fill(6),
+    }
+    await save(saving => edits.addPasskey(saving, {
+      password: toUtf8('invented words'),
+    }, { id: 'aa', salt: 'bb', lockSalt: 'cc' }, secrets))
+    // It goes through the packed row as it is.
+    const packed = new TextDecoder('latin1').decode(await pack(row))
+    expect(packed).toContain('lockSalt')
+    expect(packed).not.toContain(secrets.lock.toBase64())
+    expect(await codeWith(() => read(vault => lockFrom(vault, row, secrets.key)))).toBe('WrongCredential')
+    read(vault => keys.holdEntry(id, lockFrom(vault, row, secrets.lock)))
+    expect(password(id)).toEqual({ text: 'new pineapple' })
+    row.passwordId = 'another'
+    expect(await codeWith(() => read(vault => lockFrom(vault, row, secrets.lock)))).toBe('WrongCredential')
+  })
+})
+
+describe('an entry with the extra lock', () => {
+  it('is in every list, which says so', async () => {
+    const [id, code, other] = [
+      await locked(),
+      await locked('code'),
+      await add('code', OTP),
+    ]
+    expect(viewed(id)).toMatchObject({
+      name: 'Shop',
+      locked: true,
+      partlyLocked: false,
+      sealed: ['notes', 'password'],
+    })
+    expect(viewed(code)).toMatchObject({ locked: true, period: null })
+    expect(viewed(other)).toMatchObject({ locked: false, sealed: [], period: 60 })
+    // Also with the key: the list of all codes is no action on one entry.
+    for (const hold of [
+      () => {},
+      openAll,
+    ]) {
+      hold()
+      expect(Object.keys(read(vault => shows.codes(vault, [id, code, other])))).toEqual([other])
+    }
+    expect(read(vault => shows.code(vault, code))).toMatchObject({
+      code: expect.stringMatching(/^\d{8}$/),
+    })
+  })
+
+  it('needs the key for each of these', async () => {
+    const id = await locked()
+    const code = await locked('code')
+    const form = await start(id)
+    const compared = async (saving: Saving) => {
+      const { save } = await edits.compare(saving, new Blob([row.file]))
+      return save
+    }
+    const { tick, device } = read(vault => vault.reveal(Uint8Array.fromHex(id), 'password')).at(-1)!.stamp
+    const version = `${tick}-${device.toHex()}`
+    const all: [string, () => unknown, unknown?][] = [
+      [
+        'secret',
+        () => password(id),
+      ],
+      [
+        'notes',
+        () => read(vault => shows.secret(vault, id, 'notes')),
+      ],
+      [
+        'code',
+        () => read(vault => shows.code(vault, code)),
+      ],
+      [
+        'versions',
+        () => read(vault => shows.versions(vault, id)),
+      ],
+      [
+        'version',
+        () => read(vault => shows.version(vault, id, 'password', version)),
+      ],
+      [
+        'versions of the vault',
+        () => read(vault => vault.revealLocked(neededKey(vault, id), 'password')),
+      ],
+      [
+        'addWebsite',
+        () => save(saving => edits.addWebsite(saving, id, 'https://shop.example')),
+      ],
+      [
+        'putDraft',
+        () => put({
+          ...form,
+          changes: { secret: 'typed pineapple' },
+        }),
+      ],
+      [
+        'compare',
+        () => save(compared),
+      ],
+      [
+        'plainFile',
+        () => read(vault => plainFile(vault, 'json')),
+      ],
+      [
+        'copyVault',
+        () => read(vault => copyVault(core, null, vault, {
+          name: 'New',
+          device: 'Laptop',
+          password: toUtf8('the next words'),
+          withTrash: true,
+        }).vault.lock()),
+      ],
+      [
+        'lockEntry',
+        () => save(saving => edits.lockEntry(saving, id)),
+      ],
+      [
+        'unlockEntry',
+        () => save(saving => edits.unlockEntry(saving, id)),
+      ],
+    ]
+    for (const [name, run] of all)
+      expect(await codeWith(run), name).toBe('Locked')
+    openAll()
+    for (const [name, run, code = 'worked'] of all)
+      expect(await codeWith(run), name).toBe(code)
+  })
+
+  it('takes an earlier version again, and stays sealed', async () => {
+    const id = await locked()
+    openEntry(id)
+    const [{ versions }] = read(vault => shows.versions(vault, id)) as [ReturnType<typeof shows.versions>[number]]
+    expect(versions.map(({ unreadable }) => unreadable)).toEqual([false, false])
+    await save(saving => edits.chooseVersion(saving, id, 'password', versions[1]!.id, []))
+    expect(password(id)).toEqual({ text: 'old pineapple' })
+    expect(viewed(id)).toMatchObject({
+      partlyLocked: false,
+      sealed: ['notes', 'password'],
+    })
+  })
+
+  it('is as any other after the lock was taken off', async () => {
+    const id = await locked()
+    openEntry(id)
+    await save(saving => edits.unlockEntry(saving, id))
+    expect(viewed(id)).toMatchObject({ locked: false, sealed: [] })
+    expect(password(id)).toEqual({ text: 'new pineapple' })
+    keys.wipe()
+    // A new password needs no key, although the earlier ones do.
+    expect(await saveForm({
+      ...await start(id),
+      changes: { secret: 'next' },
+    })).toEqual({ type: 'saved', id })
+    openEntry(id)
+    expect(password(id)).toEqual({ text: 'next' })
+  })
+
+  it('says which version does not open, and shows the others', async () => {
+    const id = await locked()
+    const file = forge(row.file, made.key, 1, (plain) => {
+      // The sealed values are byte strings of 104 bytes. The notes come first, then the versions of the password.
+      const sealed = [
+        ...plain.keys(),
+      ].filter(at => plain[at] === 0x58 && plain[at + 1] === 104)
+      expect(sealed).toHaveLength(3)
+      plain[sealed[2]! + 50]! ^= 1
+    })
+    row = {
+      ...row,
+      file,
+      state: { ...row.state },
+    }
+    const vault = core.openBackup({
+      file,
+      credential: { type: 'sessionKey', key: made.key },
+    })
+    keys.holdAll(core.openLock({
+      file,
+      credential: credentialOf({
+        password: toUtf8('invented words'),
+      }, row),
+    }))
+    giveKeys(vault, keys)
+    const { versions } = shows.versions(vault, id).find(({ field }) => field === 'password')!
+    expect(versions.map(({ unreadable }) => unreadable).sort()).toEqual([false, true])
+    for (const { id: version, unreadable } of versions) {
+      expect(await codeWith(() => shows.version(vault, id, 'password', version))).toBe(unreadable
+        ? 'Damaged'
+        : 'worked')
+    }
+    expect(shows.secret(vault, id, 'notes')).toEqual({ text: 'hidden notes' })
+  })
+})
+
+describe('a form', () => {
+  it('works without the key as long as no secret is changed, and has none', async () => {
+    const id = await locked()
+    const form = await start(id)
+    expect(form.values).toMatchObject({ name: 'Shop', secret: '', notes: '' })
+    expect(outside(Uint8Array.fromHex(form.start!))).not.toMatch(SECRETS)
+    expect(await saveForm({
+      ...form,
+      changes: { name: 'Shop 2', account: 'alex', icon: 'x' },
+    })).toEqual({ type: 'saved', id })
+    expect(viewed(id)).toMatchObject({
+      name: 'Shop 2',
+      account: 'alex',
+      locked: true,
+      partlyLocked: false,
+    })
+    for (const changes of [
+      { secret: 'typed pineapple' },
+      { notes: 'more hidden notes' },
+      {
+        copied: ['typed pineapple'],
+      },
+    ])
+      expect(await codeWith(() => saveForm({ ...form, changes }))).toBe('Locked')
+    // Nor can somebody at an open vault have the password filled into a page of their own.
+    expect(await codeWith(() => saveForm({
+      ...form,
+      changes: {
+        websites: [
+          { address: 'https://other.example', subdomains: false },
+        ],
+      },
+    }))).toBe('Locked')
+  })
+
+  it('leaves no secret outside of what the key opens', async () => {
+    const id = await locked()
+    const form = await start(id)
+    openEntry(id)
+    const changes = {
+      name: 'Mine',
+      secret: 'typed pineapple',
+      notes: 'typed hidden notes',
+      copied: ['copied pineapple'],
+    }
+    const next = await put({ ...form, changes })
+    expect(outside(Uint8Array.fromHex(next!))).not.toMatch(SECRETS)
+    const { sealed } = kept.get('a')!
+    expect(outside(sealed)).toContain('Mine')
+    expect(outside(sealed)).not.toMatch(SECRETS)
+
+    keys.wipe()
+    expect(await reading(vault => drafts.listDrafts(drafting(vault)))).toMatchObject([
+      { name: 'Mine', entry: id, opens: true },
+    ])
+    expect(await codeWith(() => opened('a'))).toBe('Locked')
+    openEntry(id)
+    const again = await opened('a')
+    expect(again.changes).toEqual(changes)
+    expect(outside(Uint8Array.fromHex(again.start!))).not.toMatch(SECRETS)
+    expect(await saveForm(again)).toEqual({ type: 'saved', id })
+    expect(password(id)).toEqual({ text: 'typed pineapple' })
+    expect(viewed(id)).toMatchObject({
+      partlyLocked: false,
+      sealed: ['notes', 'password'],
+    })
+    keys.wipe()
+    expect(await codeWith(() => password(id))).toBe('Locked')
+  })
+
+  it('finds what was changed elsewhere since the key was there', async () => {
+    const id = await locked()
+    const form = await start(id)
+    openEntry(id)
+    const next = await put({
+      ...form,
+      changes: { secret: 'my' },
+    })
+    await save(saving => saving.vault.editLocked(keys.entry(id)!, [
+      text('password', 'their pineapple'),
+    ]))
+    expect(await saveForm({
+      ...form,
+      start: next,
+      changes: { secret: 'my pineapple' },
+    })).toMatchObject({
+      type: 'changedElsewhere',
+      fields: [
+        { key: 'secret', mine: 'my pineapple', theirs: 'their pineapple' },
+      ],
+    })
+    // The user typed this without having seen the other one before.
+    expect(await saveForm({
+      ...form,
+      changes: { secret: 'my pineapple' },
+    })).toEqual({ type: 'saved', id })
+  })
+
+  it('knows the settings of a setup key only with the key', async () => {
+    const id = await locked('code')
+    expect((await start(id)).values).toMatchObject({ algorithm: 'sha1', digits: 6, period: 30 })
+    openEntry(id)
+    const form = await start(id)
+    expect(form.values).toMatchObject({
+      secret: '',
+      algorithm: 'sha256',
+      digits: 8,
+      period: 60,
+    })
+    expect(outside(Uint8Array.fromHex(form.start!))).not.toContain('sha256')
+    await saveForm({
+      ...form,
+      changes: { digits: 7 },
+    })
+    expect(read(vault => vault.revealLocked(keys.entry(id)!, 'otp'))[0]).toMatchObject({
+      value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
+      otp: { algorithm: 'sha256', digits: 7, period: 60 },
+    })
+  })
+
+  it('of an entry in the trash is restored with its key, or a new one with that for all, which gets the lock too', async () => {
+    const id = await locked()
+    const form = await start(id)
+    await save(saving => edits.trash(saving, [id]))
+    openEntry(id)
+    const changes = { secret: 'typed pineapple' }
+    expect(await saveForm({ ...form, changes })).toEqual({ type: 'entryGone', where: 'trash' })
+    expect(await codeWith(() => saveForm({ ...form, changes, gone: 'new' }))).toBe('Locked')
+    openAll()
+    const copy = await saveForm({
+      ...form,
+      changes: { name: 'Copy' },
+      gone: 'new',
+    }) as { id: string }
+    expect(viewed(copy.id)).toMatchObject({
+      name: 'Copy',
+      locked: true,
+      partlyLocked: false,
+      sealed: ['notes', 'password'],
+    })
+    expect(password(copy.id)).toEqual({ text: 'new pineapple' })
+    expect(await saveForm({ ...form, changes, gone: 'restore' })).toEqual({ type: 'saved', id })
+    expect(password(id)).toEqual({ text: 'typed pineapple' })
+
+    // And of one that was erased.
+    const next = await put({
+      ...await start(id),
+      changes,
+    })
+    await save(saving => edits.trash(saving, [id]))
+    await save(({ vault }) => vault.erase(Uint8Array.fromHex(id)))
+    keys.wipe()
+    expect(outside(kept.get('a')!.sealed)).not.toMatch(SECRETS)
+    expect(await codeWith(() => opened('a'))).toBe('Locked')
+    openAll()
+    const again = await opened('a')
+    expect(again).toMatchObject({ entry: id, changes })
+    expect(await saveForm({ ...again, start: next })).toEqual({ type: 'entryGone', where: 'erased' })
+    const last = await saveForm({ ...again, gone: 'new' }) as { id: string }
+    expect(viewed(last.id)).toMatchObject({ locked: true, partlyLocked: false })
+    expect(password(last.id)).toEqual({ text: 'typed pineapple' })
+  })
+
+  it('that was open before the entry got the lock keeps none of its secrets', async () => {
+    const id = await add('password', text('password', 'first pineapple'))
+    const form = await start(id)
+    expect(outside(Uint8Array.fromHex(form.start!))).toMatch(SECRETS)
+    openEntry(id)
+    await save(saving => edits.lockEntry(saving, id))
+    keys.wipe()
+    const next = await put({
+      ...form,
+      changes: { name: 'Mine' },
+    })
+    expect(outside(Uint8Array.fromHex(next!))).not.toMatch(SECRETS)
+    expect(outside(kept.get('a')!.sealed)).not.toMatch(SECRETS)
+    expect(await codeWith(() => put({
+      ...form,
+      changes: { secret: 'x' },
+    }))).toBe('Locked')
+  })
+})
+
+describe('putting the lock on', () => {
+  const reads = (file: Bytes, id: string) => codeWith(() => read((vault) => {
+    const copy = vault.openCopy(file)
+    return copy.reveal(Uint8Array.fromHex(id), 'password').map(valueOf)
+  }))
+
+  it('seals the earlier copies, the file that is replaced and the drafts', async () => {
+    const id = await add('password', { type: 'name', value: 'Shop' }, text('password', 'old pineapple'))
+    const other = await add('password', text('password', 'another'))
+    await edit(id, text('password', 'new pineapple'))
+    await put({
+      ...await start(id),
+      changes: { secret: 'typed pineapple' },
+    })
+    await put({
+      ...await start(other),
+      draft: 'other',
+      changes: { secret: 'typed' },
+    })
+    expect(outside(kept.get('a')!.sealed)).toMatch(SECRETS)
+    const before = structuredClone(kept.get('other')!)
+    const { erasure } = row
+    openEntry(id)
+    expect(await save(saving => edits.lockEntry(saving, id))).toEqual({ unsealedCopies: 0, copies: [] })
+    expect(row.erasure).not.toBe(erasure)
+    // The first one is from before the entry.
+    expect(await Promise.all([
+      ...copies.values(),
+    ].map(file => reads(file!, id)))).toEqual([
+      'NotFound',
+      'Locked',
+      'Locked',
+      'Locked',
+    ])
+    expect(outside(kept.get('a')!.sealed)).not.toMatch(SECRETS)
+    expect((await opened('a')).changes).toEqual({ secret: 'typed pineapple' })
+    expect(kept.get('other')).toEqual(before)
+  })
+
+  it('keeps a copy that fails, and says it, but offers none that an old password needs', async () => {
+    const id = await add('password', text('password', 'old pineapple'))
+    copies.set('damaged', toUtf8('no vault'))
+    copies.set('needed', toUtf8('no vault either'))
+    copies.set('gone', null)
+    row.oldAccess = { password: 'needed' }
+    openEntry(id)
+    const answer = await save(saving => edits.lockEntry(saving, id))
+    expect(answer).toEqual({
+      unsealedCopies: 3,
+      copies: ['damaged', 'gone'],
+    })
+    expect(copies.get('damaged')).toEqual(toUtf8('no vault'))
+    await save(saving => edits.deleteCopies(saving, [...answer.copies, 'needed']))
+    expect(copies.has('damaged')).toBe(false)
+    expect(copies.has('gone')).toBe(false)
+    expect(copies.has('needed')).toBe(true)
+  })
+
+  it('leaves a copy that opens with the old password as a way in, and that password gives the key', async () => {
+    const id = await add('password', text('password', 'old pineapple'))
+    const file = row.file
+    const old = copyId(row)
+    // As if another device had changed it, with the file from before kept here.
+    await save(({ vault }) => vault.changePassword(ownerOf(vault), toUtf8('other words'), 'lowMemory'))
+    row.oldAccess = { password: old }
+    expect(copies.get(old)).toEqual(file)
+    const typed = () => ({
+      password: toUtf8('invented words'),
+    })
+    const openOld = async () => {
+      const vault = open()
+      keys.holdEntry(id, await approved({ found: row, store }, typed(), approval => vault.openLock(approval)))
+    }
+    await openOld()
+    await save(saving => edits.lockEntry(saving, id))
+    expect(await reads(copies.get(old)!, id)).toBe('Locked')
+    keys.wipe()
+    expect(await sessionKeyOf(core, row, typed(), store.copies.bind(store, 1))).toEqual({ key: made.key, isOld: true })
+    await openOld()
+    expect(password(id)).toEqual({ text: 'old pineapple' })
+  })
+
+  it('happens to what another device brought, with the next change of a secret', async () => {
+    const id = await add('password', text('password', 'old pineapple'))
+    // Another device writes a password before it hears of the lock.
+    const phone = core.restoreBackup({
+      file: row.file,
+      credential: { type: 'sessionKey', key: made.key },
+      deviceName: 'Phone',
+      clock: CLOCK,
+    }).vault
+    phone.edit(Uint8Array.fromHex(id), [
+      text('password', 'pineapple from the phone'),
+    ])
+    openEntry(id)
+    await save(saving => edits.lockEntry(saving, id))
+    keys.wipe()
+    await save(({ vault, found, changes }) => {
+      vault.finishRound(vault.prepareRound([
+        {
+          device: phone.device(),
+          bytes: phone.seal(null).file,
+        },
+      ], null), found)
+      changes.row = {
+        deviceId: vault.device(),
+      }
+    })
+    expect(viewed(id)).toMatchObject({ locked: true, partlyLocked: true })
+    // No key for the name alone, and it stays as it is.
+    expect(await saveForm({
+      ...await start(id),
+      changes: { name: 'Shop' },
+    })).toEqual({ type: 'saved', id })
+    expect(viewed(id)).toMatchObject({ name: 'Shop', partlyLocked: true })
+    openEntry(id)
+    expect(await saveForm({
+      ...await start(id),
+      changes: { secret: 'last pineapple' },
+    })).toEqual({
+      type: 'saved',
+      id,
+      unsealed: { unsealedCopies: 0, copies: [] },
+    })
+    expect(kept.size).toBe(0)
+    expect(viewed(id)).toMatchObject({ partlyLocked: false })
+    for (const file of [
+      ...copies.values(),
+    ].slice(1))
+      expect(await reads(file!, id)).toBe('Locked')
+  })
+})
+
+it('erases versions without the key, also from a draft that nobody can look into', async () => {
+  const id = await locked()
+  const form = await start(id)
+  openEntry(id)
+  await put({
+    ...form,
+    changes: { secret: 'typed pineapple' },
+  })
+  keys.wipe()
+  await save(saving => edits.clearVersions(saving, id, 'password', false))
+  expect(JSON.parse(outside(kept.get('a')!.sealed)).sealed).toEqual({
+    changes: expect.any(String),
+  })
+  openEntry(id)
+  expect(read(vault => shows.versions(vault, id))[0]!.versions).toHaveLength(1)
+  // What was typed is still there, and the form asks which one stays.
+  const again = await opened('a')
+  expect(again.changes).toEqual({ secret: 'typed pineapple' })
+  expect(await saveForm(again)).toMatchObject({ type: 'changedElsewhere' })
+})
+
+describe('another copy', () => {
+  it('is compared and brought back with the key for all entries', async () => {
+    const id = await locked()
+    const before = new Blob([row.file])
+    openAll()
+    await save(saving => saving.vault.editLocked(keys.entry(id)!, [
+      text('password', 'next pineapple'),
+    ]))
+    const { save: compared, differences } = await save(saving => edits.compare(saving, before))
+    expect(differences).toMatchObject([
+      {
+        id,
+        canTake: true,
+        there: { locked: true },
+        now: { locked: true },
+        fields: [
+          { field: 'password' },
+        ],
+      },
+    ])
+    expect(JSON.stringify(differences)).not.toMatch(SECRETS)
+    // It names the save, so nothing may be saved in between.
+    const { save: last } = await save(saving => edits.compare(saving, before))
+    expect(last).not.toBe(compared)
+    const now = `${row.save.id}-${last.split('-')[1]}`
+    const show = (side: 'here' | 'there') => reading(vault => edits.revealCopy({ vault, found: row, store } as Saving, before, now, { id, key: '0', side }))
+    expect(await show('there')).toMatchObject({ text: 'new pineapple' })
+    expect(await show('here')).toMatchObject({ text: 'next pineapple' })
+    await save(saving => edits.bringBack(saving, before, now, [
+      {
+        id,
+        keys: ['0'],
+      },
+    ]))
+    expect(password(id)).toEqual({ text: 'new pineapple' })
+    expect(viewed(id)).toMatchObject({ partlyLocked: false })
+  })
+
+  it('is a new vault, where the lock stays on', async () => {
+    const id = await locked()
+    openAll()
+    const { vault, ...copied } = read(vault => copyVault(core, null, vault, {
+      name: 'New',
+      device: 'Laptop',
+      password: toUtf8('the next words'),
+      withTrash: true,
+    }))
+    expect(copied).toMatchObject({ copied: 1, refused: [] })
+    expect(vault.list()).toMatchObject([
+      { locked: true, partlyLocked: false },
+    ])
+    expect(await codeWith(() => shows.secret(vault, id, 'password'))).toBe('Locked')
+    const there = new Keys()
+    there.holdAll(vault.openLock(ownerOf(vault, 'the next words')))
+    giveKeys(vault, there)
+    expect(shows.secret(vault, id, 'password')).toEqual({ text: 'new pineapple' })
+  })
+})
+
+it('counts a secret with the lock as another one in an import', async () => {
+  await locked()
+  const entry = {
+    kind: 'password' as const,
+    edits: [
+      { type: 'name', value: 'Shop' } as Edit,
+      text('password', 'new pineapple'),
+    ],
+  }
+  expect(read(vault => shows.lookFor(vault, [entry]))).toMatchObject([
+    { already: 'sameName', withEntry: 'Shop' },
+  ])
+  // This one has no lock any more, but its earlier versions and notes have.
+  const id = await locked()
+  openEntry(id)
+  await save(saving => edits.unlockEntry(saving, id))
+  keys.wipe()
+  expect(read(vault => shows.lookFor(vault, [
+    {
+      ...entry,
+      edits: [
+        ...entry.edits,
+        text('notes', 'hidden notes'),
+      ],
+      earlier: [
+        text('password', 'old pineapple'),
+      ],
+    },
+  ]))).toMatchObject([
+    {
+      already: 'same',
+      id,
+      differs: ['notes', 'earlier'],
+    },
+  ])
+})

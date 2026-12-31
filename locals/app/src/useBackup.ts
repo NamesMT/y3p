@@ -4,6 +4,7 @@ import type { Comparison, Source } from './backup/copies'
 import type { ExportResult } from './backup/export'
 import type { Settled } from './backup/restore'
 import type { Choice } from './store/save'
+import type { Locked } from './useLocked'
 import type { Problems } from './useProblems'
 import type { BackupResult, UnlockResult, Vaults } from './vault/client'
 import type { Typed, VaultErrorCode } from './vault/protocol'
@@ -44,8 +45,8 @@ export type BackupStep
     | { type: 'open', file: File | null, strict: boolean, problem: OpenProblem | null, missing?: number, earlierFrom?: number, round: number }
     | { type: 'removed', number: number, file: File }
     | { type: 'restore', preview: RestorePreview, file: File, missing?: number }
-  /** `isCopying`: the page for the new vault that everything in it goes to */
-    | { type: 'readOnly', preview: ReadOnlyPreview, isCopying: boolean }
+  /** `isCopying`: the page for the new vault that everything in it goes to. `kit`: what opened it, and its extra lock. */
+    | { type: 'readOnly', preview: ReadOnlyPreview, isCopying: boolean, kit: 'normal' | 'strict' }
     | { type: 'copies', number: number, copies: EarlierCopyView[] }
     | { type: 'compare', number: number, source: Source, kind: CopyKind, comparison: Comparison }
     | { type: 'done', done: Done }
@@ -62,7 +63,7 @@ interface Waiting {
  * Backups on the full page. `isBusy`: a vault is being opened, or still needs its new password, so nothing may
  * stand in front of that.
  */
-export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null>>, problems: Problems, isBusy: Readonly<Ref<boolean>>, use: (number: number) => void) {
+export function useBackup(vaults: Vaults, locked: Locked, current: Readonly<Ref<VaultView | null>>, problems: Problems, isBusy: Readonly<Ref<boolean>>, use: (number: number) => void) {
   const step = shallowRef<BackupStep | null>(null)
   const working = ref(false)
   /** Makes the text again when the language changes. */
@@ -102,6 +103,9 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
     }
     if (before && 'preview' in before && !(next && 'preview' in next && next.preview === before.preview))
       before.preview.cancel()
+    // The extra lock was opened for the page as a whole.
+    if (before && (before.type === 'plain' || before.type === 'compare') && !(next?.type === before.type && next.number === before.number))
+      void vaults.closeAll(before.number).catch(() => {})
   }
   function leave(): void {
     giveUp()
@@ -187,7 +191,7 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
     })
   }
 
-  function arrive(result: BackupResult, file: File, missing?: number): void {
+  function arrive(result: BackupResult, file: File, missing?: number, kit: 'normal' | 'strict' = 'normal'): void {
     switch (result.type) {
       case 'kit':
         return set(opening(file, missing))
@@ -199,6 +203,8 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
         return set({ type: 'removed', number: result.number, file })
       case 'compare':
         use(result.number)
+        if (!result.comparison)
+          return void compare(result.number, file, 'backup')
         return set({
           type: 'compare',
           number: result.number,
@@ -215,7 +221,12 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
         })
         return closeWith(result)
       case 'readOnly':
-        set({ type: 'readOnly', preview: result, isCopying: false })
+        set({
+          type: 'readOnly',
+          preview: result,
+          isCopying: false,
+          kit,
+        })
         return closeWith(result)
     }
   }
@@ -254,7 +265,9 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
     const kept = typed.kit.slice()
     step.value = { ...now, problem: null }
     await attempt(() => vaults.openBackup(file, typed, now.missing), {
-      done: result => arrive(result, file, now.missing),
+      done: result => arrive(result, file, now.missing, password === undefined
+        ? 'normal'
+        : 'strict'),
       failed(code) {
         if (code === 'InvalidValue' && password === undefined) {
           kit = kept
@@ -292,7 +305,7 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
       },
       failed(code) {
         switch (code) {
-          case 'Locked':
+          case 'NotOpen':
             set(opening(file, missing))
             return toast(t('backup.closed'))
           case 'NotKnown':
@@ -316,16 +329,16 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
   }
   /** Everything in a backup that can only be read. `done` shows what came of it. */
   async function copyAll({ name, password, withTrash }: { name: string, password: string, withTrash: boolean }, done: (preview: ReadOnlyPreview, made: Awaited<ReturnType<ReadOnlyPreview['copy']>>) => void): Promise<void> {
-    const { preview } = step.value as Extract<BackupStep, { type: 'readOnly' }>
+    const { preview, kit } = step.value as Extract<BackupStep, { type: 'readOnly' }>
     const say = (code: VaultErrorCode) => toast(t('keys.newNotCreated', {
       why: newVaultText(code, true),
     }))
-    await attempt(() => preview.copy({
+    await attempt(() => locked.withBackup(preview, kit, null, () => preview.copy({
       name,
       device: deviceName(),
       password: toUtf8(password),
       withTrash,
-    }), {
+    })), {
       done(made) {
         set(null)
         done(preview, made)
@@ -333,7 +346,7 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
       failed(code) {
         if (preview.signal.aborted) {
           leave()
-          return code === 'Locked'
+          return code === 'NotOpen'
             ? toast(t('backup.closed'))
             : say(code)
         }
@@ -345,6 +358,9 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
   }
 
   // Comparing
+
+  /** Asks for the extra lock once, and then the page has it. */
+  const withLock = <T>(number: number, run: () => Promise<T>) => locked.withAll([number], { keeps: true }, run)
 
   async function sourceOf(number: number, source: Source | 'newest'): Promise<Source> {
     if (source !== 'newest')
@@ -359,8 +375,9 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
   async function compare(number: number, from: Source | 'newest', kind: CopyKind, why: CompareProblem | null = null): Promise<void> {
     await attempt(async () => {
       const source = await sourceOf(number, from)
-      return { source, comparison: await vaults.run(number, 'compare', source) }
+      return { source, comparison: await withLock(number, () => vaults.run(number, 'compare', source)) }
     }, {
+      late: () => void vaults.closeAll(number).catch(() => {}),
       done({ source, comparison }) {
         set({
           type: 'compare',
@@ -384,10 +401,14 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
   async function bringBack(picks: ComparePick[]): Promise<void> {
     const now = step.value as CompareStep
     const { number, source, comparison } = now
-    await attempt(() => vaults.run(number, 'bringBack', source, comparison.save, picks), {
-      done() {
+    const [only, ...more] = picks
+    await attempt(() => withLock(number, () => vaults.run(number, 'bringBack', source, comparison.save, picks)), {
+      done(unsealed) {
         set(null)
         tell(number, vault => t('compare.savedTo', { vault }))
+        locked.tell(number, more.length
+          ? null
+          : only!.id, unsealed)
       },
       failed(code) {
         switch (code) {
@@ -419,7 +440,7 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
     const now = step.value as CompareStep
     const place = { id, key, side }
     try {
-      const value = await vaults.run(now.number, 'revealCopy', now.source, now.comparison.save, place)
+      const value = await withLock(now.number, () => vaults.run(now.number, 'revealCopy', now.source, now.comparison.save, place))
       if (step.value !== now)
         return
       hide(place)
@@ -434,7 +455,7 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
       const code = codeOf(error)
       if (code === 'Changed')
         await compareAgain(now)
-      else
+      else if (code !== 'GivenUp')
         toast(compareText(code))
     }
   }
@@ -512,9 +533,12 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
   async function checkPlain(password: string, format: PlainFormat): Promise<void> {
     const now = step.value as Extract<BackupStep, { type: 'plain' }>
     await attempt(async () => {
-      const checked = await vaults.checkPassword(now.number, toUtf8(password))
+      // Also the key of the extra lock, until the file is saved or the user leaves
+      const checked = await vaults.openAll(now.number, {
+        password: toUtf8(password),
+      })
       return checked.type === 'right'
-        ? await vaults.run(now.number, 'plainParts')
+        ? await vaults.run(now.number, 'plainParts', format)
         : checked
     }, {
       done: (found) => {
@@ -524,14 +548,23 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
           set({ ...now, format, parts: found })
       },
       failed: code => why.value = () => errorText(code),
+      late: () => void vaults.closeAll(now.number).catch(() => {}),
     })
   }
 
   /** Straight from the click */
   async function savePlain(): Promise<void> {
     const now = step.value as Extract<BackupStep, { type: 'plain' }>
+    // It went when another vault was locked. Before the file: Chrome empties that as soon as it is picked.
+    if (!vaults.holdsAll(now.number))
+      return set({ ...now, parts: null })
     await attempt(() => exportPlain(vaults, now.number, now.format), {
-      done: result => result && set({ ...now, result }),
+      done(result) {
+        if (!result)
+          return
+        void vaults.closeAll(now.number).catch(() => {})
+        set({ ...now, result })
+      },
       failed: code => why.value = () => plainText(code),
       late: result => result?.state === 'saved' && toast(t('plainExport.savedLate')),
       lost: code => toast(plainText(code)),
@@ -604,7 +637,7 @@ export function useBackup(vaults: Vaults, current: Readonly<Ref<VaultView | null
       }
       // It was saved, but it did not stay open.
       if (result.type === 'locked')
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       if (result.onlyHere)
         problems.isOnlyHere(number)
       return result

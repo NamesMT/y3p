@@ -2,6 +2,7 @@ import type { ImportRow } from '@local/ui'
 import type { Edit, ErrorCode, HistoryField, NewEntry, OtpInfo, Vault } from '@y3p/core'
 import type { Saving } from '../vault/operations'
 
+import { revealOrNull } from '../vault/locks'
 import { VaultError } from '../vault/protocol'
 import { toBase32 } from './join'
 
@@ -66,11 +67,11 @@ export function valuesOf({ edits }: NewEntry): Values {
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
 const textOf = (notes: Uint8Array | null) => notes && decoder.decode(notes)
 
-/** Whether the vault lacks one that the file has. An empty one is no loss. */
-function lacksEarlier(vault: Vault, id: Uint8Array, earlier: readonly Edit[]): boolean {
+/** Whether the vault lacks one that the file has, or nobody can tell without a key. An empty one is no loss. */
+function lacksEarlier(vault: Vault, id: string, earlier: readonly Edit[]): boolean {
   const held = new Set<string>()
   for (const field of new Set(earlier.map(({ type }) => type as HistoryField)))
-    vault.reveal(id, field).forEach(({ value, otp }) => held.add(versionKey(field, value, otp)))
+    revealOrNull(vault, id, field)?.forEach(({ value, otp }) => held.add(versionKey(field, value, otp)))
   return earlier.some((edit) => {
     if (edit.type === 'otp')
       return !held.has(versionKey('otp', toBase32(edit.secret), edit))
@@ -153,11 +154,11 @@ export function lookFor(vault: Vault, entries: ImportEntry[]): Looked[] {
                 ...differences(entries[index]!, {
                   name,
                   account,
-                  notes: vault.reveal(found.id, 'notes').find(({ current }) => current)?.value ?? null,
+                  notes: revealOrNull(vault, id, 'notes')?.find(({ current }) => current)?.value ?? null,
                   websites: websites.map(({ address }) => address),
                   expiry: tokenExpiry,
                 }),
-                ...lacksEarlier(vault, found.id, earlier)
+                ...lacksEarlier(vault, id, earlier)
                   ? ['earlier' as const]
                   : [],
               ]

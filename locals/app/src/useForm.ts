@@ -2,6 +2,7 @@ import type { DraftView, EntryView, FormChanges, VaultView } from '@local/ui'
 import type { EntryType } from '@y3p/core'
 import type { ComputedRef, Ref } from 'vue'
 import type { Forms, OpenForm } from './drafts'
+import type { Locked } from './useLocked'
 import { toast } from '@local/ui'
 import { computed, nextTick, onBeforeUnmount, shallowRef, watch } from 'vue'
 import { codeOf } from './vault/protocol'
@@ -52,13 +53,13 @@ interface FormOfPage {
 
 function tell(error: unknown): void {
   const code = codeOf(error)
-  // The lock screen says it.
-  if (code !== 'Locked')
+  // The lock screen says it, or the user gave up.
+  if (code !== 'NotOpen' && code !== 'GivenUp')
     toast(errorText(code))
 }
 
 /** One form at a time, for a page that shows one vault. */
-export function useForm(forms: Forms, { current, entries, use }: {
+export function useForm(forms: Forms, { withKey }: Pick<Locked, 'withKey'>, { current, entries, use }: {
   current: Readonly<Ref<VaultView | null>>
   entries: Readonly<Ref<EntryView[]>>
   use: (number: number) => void
@@ -169,7 +170,10 @@ export function useForm(forms: Forms, { current, entries, use }: {
     add: kind => start(vault => forms.add(vault, kind)),
     edit: entry => start(vault => forms.edit(vault, entry)),
     async openDraft(id) {
-      await start(vault => forms.open(vault, id))
+      const entry = drafts.value.find(draft => draft.id === id)?.entry
+      await start(vault => entry
+        ? withKey(vault, { entry, keeps: true }, () => forms.open(vault, id))
+        : forms.open(vault, id))
       await look()
     },
 
@@ -219,5 +223,8 @@ function erased({ entry, kind, begin }: OpenForm): EntryView {
     canEdit: true,
     period: null,
     changed: null,
+    locked: false,
+    partlyLocked: false,
+    sealed: [],
   }
 }

@@ -3,6 +3,7 @@ import { axe } from '@local/browser-tests/axe'
 import { cutOff } from '@local/browser-tests/cut-off'
 import { afterAll, beforeAll, expect, inject, it } from 'vitest'
 import { states } from '../dev/daily-data'
+import { lockedStates } from '../dev/locked-data'
 import { lines } from '../dev/sync-data'
 import { storeProblems } from '../dev/vaults-data'
 import { webStates } from '../dev/web-data'
@@ -30,6 +31,12 @@ async function resize(page: Page, width: number, height: number): Promise<void> 
 
 async function check(page: Page, name: string, sizes: [number, number][]): Promise<string[]> {
   const found: string[] = []
+  // A dialog that is still fading in has other colours.
+  await page.eval(async () => {
+    await Promise.all(document.getAnimations()
+      .filter(animation => animation.effect?.getComputedTiming().endTime !== Infinity)
+      .map(({ finished }) => finished.catch(() => {})))
+  })
   // Only the colours differ in the dark.
   const isDark = inject('mode') === 'dark'
   const isTranslated = inject('language') !== 'en'
@@ -68,9 +75,11 @@ const PAGE: [number, number][] = [
 
 it('of the popup', async () => {
   const found: string[] = []
-  for (const state of Object.keys(states)) {
+  for (const [state, { asks }] of Object.entries(states)) {
     const page = await browser.page(`${inLook('daily.html')}&state=${state}`)
     await expect.poll(() => page.eval(() => !!document.querySelector('main')?.textContent.trim())).toBe(true)
+    if (asks)
+      await expect.poll(() => page.eval(() => !!document.querySelector('[role=dialog]'))).toBe(true)
     found.push(...await check(page, state, [
       [420, 560],
     ]))
@@ -143,6 +152,7 @@ const vaults = {
     'earlier',
     'none',
     'fromTrash',
+    'locked',
     'tooLarge',
     'newer',
     'unknown',
@@ -167,6 +177,8 @@ const vaults = {
     'csv',
     'newer',
     'nothing',
+    'locked',
+    'damaged',
     'notSaved',
     'saved',
     'handed',
@@ -183,6 +195,7 @@ const vaults = {
     'copied',
     'some',
     'unknown',
+    'damaged',
     'end',
     'newer',
     'notKnown',
@@ -317,6 +330,10 @@ it.each([
     ],
   ],
   [
+    'locked.html',
+    Object.keys(lockedStates).map(state => ({ state })),
+  ],
+  [
     'web.html',
     Object.keys(webStates).map(state => ({ state })),
   ],
@@ -324,12 +341,34 @@ it.each([
   const found: string[] = []
   for (const screen of screens) {
     const page = await browser.page(`${inLook(file)}&${new URLSearchParams(screen)}`)
-    await expect.poll(() => page.eval(() => !!document.querySelector('h1')?.textContent.trim())).toBe(true)
+    await expect.poll(() => page.eval(() => !!document.querySelector('h1')?.textContent.trim()
+      // `locked.html` has it behind a dialog, which is loaded a moment later.
+      && (!document.querySelector('#open') || !!document.querySelector('[role=dialog]')))).toBe(true)
     found.push(...await check(page, Object.values(screen).join(' '), PAGE))
     await page.close()
   }
   expect(found).toEqual([])
 }, 300_000)
+
+it('of what comes after the first page of the extra lock', async () => {
+  const found: string[] = []
+  // By the button that is pressed: on to the password, and from that to the kit
+  for (const [state, button] of [
+    ['lock', '[role=dialog] button'],
+    ['ask', '[role=dialog] form > div button:not([aria-label])'],
+  ] as const) {
+    const page = await browser.page(`${inLook('locked.html')}&state=${state}`)
+    await expect.poll(() => page.eval((selector) => {
+      const button = document.querySelector<HTMLElement>(selector)
+      button?.click()
+      return !!button
+    }, button)).toBe(true)
+    await expect.poll(() => page.eval(() => !!document.querySelector('[role=dialog] input'))).toBe(true)
+    found.push(...await check(page, `after ${state}`, PAGE))
+    await page.close()
+  }
+  expect(found).toEqual([])
+})
 
 it('of the import', async () => {
   const found: string[] = []

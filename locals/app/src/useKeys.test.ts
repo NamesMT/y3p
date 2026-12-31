@@ -82,7 +82,9 @@ function setUp(...given: VaultView[]) {
       ? fresh.value
       : null),
     ...calls,
-  } as unknown as Vaults, step, backup as never, show))!
+  } as unknown as Vaults, {
+    withAll: (_, __, run) => run(),
+  }, step, backup as never, show))!
   function change(number: number, changes: Partial<VaultView>) {
     views.value = views.value.map(view => view.number === number
       ? {

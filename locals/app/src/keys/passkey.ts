@@ -1,21 +1,21 @@
-import type { Core } from '@y3p/core'
-import type { Passkey } from '../passkey'
+import type { Core, Lock, Vault } from '@y3p/core'
+import type { Passkey, PasskeySecrets } from '../passkey'
 import type { Row } from '../store/second'
 import type { Saving } from '../vault/operations'
 import type { Typed } from '../vault/protocol'
 import { credentialOf } from '../backup/restore'
 import { VaultError } from '../vault/protocol'
 
-// See `edits` in `vault/operations.ts`, and `spec/codes.md`, section 7.
+// See `edits` in `vault/operations.ts`, `spec/codes.md`, section 7, and `spec/lock.md`, section 2.
 
 /**
- * From then on, whoever has this passkey and what is saved here opens the vault. Not with an old password that still works:
+ * From then on, whoever has this passkey and what is saved here opens the vault, and its entries with the extra lock. Not with an old password that still works:
  * the passkey would outlive it.
  */
-export function addPasskey({ vault, found, changes }: Pick<Saving, 'vault' | 'found' | 'changes'>, typed: Typed, passkey: Passkey, secret: Uint8Array): void {
+export function addPasskey({ vault, found, changes }: Pick<Saving, 'vault' | 'found' | 'changes'>, typed: Typed, passkey: Passkey, secrets: PasskeySecrets): void {
   const sealed = vault.sealForPasskey({
     credential: credentialOf(typed, found),
-  }, secret)
+  }, secrets.key, secrets.lock)
   changes.row = {
     passkey: {
       ...passkey,
@@ -47,6 +47,14 @@ export function keyFrom(core: Core, row: Row, secret: Uint8Array): Uint8Array<Ar
   return core.openWithPasskey({
     vaultId: row.vaultId,
     secret,
-    sealed: passkey.sealed,
+    sealed: passkey.sealed.key,
   })
+}
+
+/** The key of the entries with the extra lock, from what the passkey gave for `lockSalt`. */
+export function lockFrom(vault: Vault, row: Row, secret: Uint8Array): Lock {
+  const passkey = passkeyOf(row)
+  if (!passkey)
+    throw new VaultError('WrongCredential')
+  return vault.openLockWithPasskey(secret, passkey.sealed.lock)
 }

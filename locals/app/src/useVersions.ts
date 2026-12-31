@@ -1,6 +1,7 @@
 import type { EntryView, Problem, VaultView, VersionsView } from '@local/ui'
 import type { HistoryField } from '@y3p/core'
 import type { ComputedRef, Ref } from 'vue'
+import type { Locked } from './useLocked'
 import type { Vaults } from './vault/client'
 import { t } from '@local/locales'
 import { toast } from '@local/ui'
@@ -34,8 +35,8 @@ interface VersionsOfPage {
   clear: (field: HistoryField, alsoCopies: boolean) => Promise<void>
 }
 
-/** The earlier versions of one entry of the current vault. */
-export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | null>>, entries: Readonly<Ref<EntryView[]>>): VersionsOfPage {
+/** The earlier versions of one entry of the current vault. With the extra lock, the page has its key until it is closed. */
+export function useVersions(vaults: Vaults, { withKey, tell }: Pick<Locked, 'withKey' | 'tell'>, current: Readonly<Ref<VaultView | null>>, entries: Readonly<Ref<EntryView[]>>): VersionsOfPage {
   const id = ref<string | null>(null)
   const entry = computed(() => entries.value.find(entry => entry.id === id.value && entry.inTrashSince === null) ?? null)
   const fields = shallowRef<VersionsView[] | null>(null)
@@ -47,6 +48,7 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
   let wanted: object | null = null
   let copies = 0
   let reads = 0
+  let vault: number | null = null
 
   function hide(): void {
     wanted = null
@@ -56,6 +58,8 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
     reads++
     copies++
     hide()
+    if (id.value && vault !== null)
+      void vaults.closeEntry(vault, id.value).catch(() => {})
     id.value = null
     fields.value = null
     problem.value = null
@@ -68,13 +72,21 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
     () => current.value?.open,
   ], close, { flush: 'sync' })
 
-  async function read(): Promise<void> {
+  function withLock<T>(run: (vault: number, entry: string) => Promise<T>): Promise<T> {
+    const [number, entry] = [vault!, id.value!]
+    return withKey(number, { entry, keeps: true }, () => run(number, entry))
+  }
+
+  /** `asks`: only for what the user has just clicked */
+  async function read(asks = true): Promise<void> {
     const now = id.value
     if (!now)
       return
     const turn = ++reads
     try {
-      const found = await vaults.run(current.value!.number, 'versions', now)
+      const found = await (asks
+        ? withLock((vault, entry) => vaults.run(vault, 'versions', entry))
+        : vaults.run(vault!, 'versions', now))
       if (turn !== reads)
         return
       fields.value = found
@@ -84,10 +96,14 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
         hide()
     }
     catch (error) {
-      if (turn === reads) {
-        unread.value = {
-          text: errorText(codeOf(error)),
-        }
+      if (turn !== reads)
+        return
+      const code = codeOf(error)
+      // The user did not open the extra lock, or its key is gone because another vault locked.
+      if (code === 'GivenUp' || code === 'Locked')
+        return close()
+      unread.value = {
+        text: errorText(code),
       }
     }
   }
@@ -95,12 +111,15 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
   watch(entries, () => {
     if (id.value && !entry.value)
       close()
-    else
-      void read()
+    // The user is perhaps being asked.
+    else if (fields.value)
+      void read(false)
   })
 
   async function textOf(field: HistoryField, version: string): Promise<string> {
-    const found = await vaults.run(current.value!.number, 'version', id.value!, field, version)
+    const found = await withLock((vault, entry) => vaults.run(vault, 'version', entry, field, version))
+    if (fields.value?.some(group => group.field === field && group.versions.some(({ id, locked }) => id === version && locked)))
+      void read(false)
     return found.text
   }
 
@@ -113,6 +132,10 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
         if (turn !== copies)
           throw new Error('Late')
         return text
+      }, (error) => {
+        if (codeOf(error) === 'GivenUp')
+          copies++
+        throw error
       }))
     }
     catch {}
@@ -136,11 +159,13 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
     problem.value = null
     const entry = id.value
     try {
-      await change(current.value!.number, entry)
+      await withLock(change)
       toast(done)
     }
     catch (error) {
       const code = codeOf(error)
+      if (code === 'GivenUp')
+        return
       if (code === 'NotKnown') {
         toast(errorText(code))
       }
@@ -163,13 +188,14 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
     saving,
     problem,
     unread,
-    read,
+    read: () => read(),
     close,
     hide,
 
     open(entry) {
       close()
       id.value = entry
+      vault = current.value!.number
       void read()
     },
 
@@ -182,14 +208,15 @@ export function useVersions(vaults: Vaults, current: Readonly<Ref<VaultView | nu
           shown.value = { field, id: version, text }
       }
       catch (error) {
-        if (wanted === mine)
-          toast(errorText(codeOf(error)))
+        const code = codeOf(error)
+        if (wanted === mine && code !== 'GivenUp')
+          toast(errorText(code))
       }
     },
 
     copy,
 
-    choose: (field, version, lost) => save((vault, entry) => vaults.run(vault, 'chooseVersion', entry, field, version, lost), t('page.saved')),
+    choose: (field, version, lost) => save(async (vault, entry) => tell(vault, entry, await vaults.run(vault, 'chooseVersion', entry, field, version, lost)), t('page.saved')),
     clear: (field, alsoCopies) => save((vault, entry) => vaults.run(vault, 'clearVersions', entry, field, alsoCopies), t(alsoCopies
       ? 'page.versionsAndCopiesCleared'
       : 'page.versionsCleared')),

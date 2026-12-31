@@ -1,4 +1,5 @@
 import type { Approval, Bytes, Core } from '@y3p/core'
+import type { Store } from '../store/save'
 import type { Row } from '../store/second'
 import type { Saving } from '../vault/operations'
 import type { Typed } from '../vault/protocol'
@@ -38,7 +39,7 @@ export async function answerFor({ vault, found, store, changes }: Saving, slots:
  * For what would help an attacker at an open vault: the core does it only for the password or the kit. An old one is
  * enough as long as it still unlocks the vault here.
  */
-export async function approved<T>({ found, store }: Pick<Saving, 'found' | 'store'>, typed: Typed, run: (approval: Approval) => T): Promise<T> {
+export async function approved<T>({ found, store }: { found: Row, store: Pick<Store, 'copies'> }, typed: Typed, run: (approval: Approval) => T): Promise<T> {
   const credential = credentialOf(typed, found)
   try {
     return run({ credential })

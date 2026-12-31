@@ -37,6 +37,7 @@ export default defineConfig(({ command }) => ({
         'vaults.html',
         'sync.html',
         'daily.html',
+        'locked.html',
         'import.html',
         'web.html',
       ].map(file => path.join(import.meta.dirname, 'dev', file)),

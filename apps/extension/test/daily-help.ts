@@ -168,7 +168,7 @@ export async function nav(page: Page, name: string): Promise<void> {
 export async function show(page: Page, kind: 'Codes' | 'Passwords' | 'Tokens', name: string): Promise<void> {
   await nav(page, kind)
   await expect.poll(() => page.eval((name) => {
-    const found = Array.from(document.querySelectorAll('[role=row]')).find(row => row.querySelector('b')?.textContent.trim() === name)
+    const found = Array.from(document.querySelectorAll('[role=row]')).find(row => row.querySelector('b bdi')?.textContent.trim() === name)
     found?.querySelector('button')!.click()
     return !!found
   }, name), { message: name, timeout: 15_000 }).toBe(true)

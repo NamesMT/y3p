@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import type { ChangedField, FormChanges, FormValues, Problem, VaultView } from '@local/ui'
+import type { ChangedField, EntryView, FormChanges, FormValues, Problem, VaultView } from '@local/ui'
 import type { FormResult, OpenForm } from './drafts'
 import type { Editing } from './useForm'
+import type { Locked } from './useLocked'
 import type { Vaults } from './vault/client'
 import { t } from '@local/locales'
-import { ChangedElsewhere, EntryForm, EntryGone, Notice, toast } from '@local/ui'
+import { ChangedElsewhere, EntryForm, EntryGone, Notice, toast, unreadableText } from '@local/ui'
 import { websiteAddress } from '@y3p/core'
 import { defineAsyncComponent, ref, shallowRef, useTemplateRef } from 'vue'
 import { planClearing } from './clipboard'
@@ -14,8 +15,9 @@ import { codeOf } from './vault/protocol'
 import { errorText, notKept, secretText } from './vault/texts'
 
 /** The form of the popup and of the full page. Give it `editing.key` as `key`. */
-const { vaults, editing, saved } = defineProps<{
+const { vaults, locked, editing, saved } = defineProps<{
   vaults: Vaults
+  locked: Locked
   own: VaultView[]
   editing: Editing
   inPopup?: boolean
@@ -51,13 +53,24 @@ const isGone = ref(false)
 /** What the last click on Save gave */
 let given: FormChanges = {}
 
-async function finish(saving: Promise<FormResult>) {
+/** Asks the user if it needs the key of the entry, which the form then has until it is closed. */
+function withLock<T>(run: () => Promise<T>): Promise<T> {
+  return form.entry === null
+    ? run()
+    : locked.withKey(form.vault, { entry: form.entry, keeps: true }, run)
+}
+
+async function finish(save: () => Promise<FormResult>, asNew = false) {
   problem.value = null
   errors.value = {}
   try {
-    const result = await saving
+    // A new entry gets the lock of the old one too, and nobody knows its id yet.
+    const result = await (asNew
+      ? locked.withAll([form.vault], { entry: form.entry! }, save)
+      : withLock(save))
     switch (result.type) {
       case 'saved':
+        locked.tell(form.vault, result.id, result.unsealed)
         return saved(result.id, form)
       case 'changedElsewhere':
         elsewhere.value = result.fields
@@ -74,21 +87,22 @@ async function finish(saving: Promise<FormResult>) {
     }
   }
   catch (error) {
+    const code = codeOf(error)
     // Otherwise the vault was locked, and offers the draft later.
-    if (form.begin.value) {
+    if (form.begin.value && code !== 'GivenUp') {
       problem.value = {
-        text: errorText(codeOf(error)),
+        text: errorText(code),
       }
     }
   }
 }
 function save(changes: FormChanges, gone?: 'restore' | 'new') {
   given = changes
-  return finish(form.save(changes, gone))
+  return finish(() => form.save(changes, gone), gone === 'new')
 }
 function pick(picks: Parameters<OpenForm['pick']>[0]) {
   asksWhich.value = false
-  return finish(form.pick(picks))
+  return finish(() => form.pick(picks))
 }
 
 // The setup key, from a picture or a link
@@ -104,22 +118,43 @@ function scan(from: 'picture' | 'link') {
 
 // Secrets
 
-async function show(what: 'secret' | 'notes', done: (text: string) => void) {
+const isLocked = (entry: EntryView | null) => !!entry && (entry.locked || entry.sealed.length > 0)
+async function show(what: 'secret' | 'notes', done: (text: string, settings?: Pick<FormValues, 'algorithm' | 'digits' | 'period'>) => void) {
+  const field = what === 'notes'
+    ? 'notes'
+    : secretFields[form.kind]
   try {
-    const found = await vaults.run(form.vault, 'secret', form.entry!, what === 'notes'
-      ? 'notes'
-      : secretFields[form.kind])
-    if (form.begin.value && 'text' in found)
-      done(found.text)
+    const { text, settings } = await withLock(async () => {
+      const found = await vaults.run(form.vault, 'secret', form.entry!, field).catch((error) => {
+        if (codeOf(error) === 'NotFound')
+          return { text: '' }
+        throw error
+      })
+      const isCode = form.kind === 'code' && isLocked(entry)
+      return {
+        text: 'text' in found
+          ? found.text
+          : '',
+        // Without the key, the form did not have them.
+        settings: isCode
+          ? (await vaults.run(form.vault, 'startForm', form.entry!)).values
+          : undefined,
+      }
+    })
+    if (form.begin.value)
+      done(text, settings)
   }
   catch (error) {
     if (!form.begin.value)
       return
     const code = codeOf(error)
-    if (code === 'NotFound')
+    if (code === 'Damaged') {
       done('')
-    else
+      errors.value = { [what]: unreadableText(field, entry?.name ?? '').title }
+    }
+    else if (code !== 'GivenUp') {
       toast(errorText(code))
+    }
   }
 }
 async function copy(password: string, done: () => void) {

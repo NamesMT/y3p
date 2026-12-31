@@ -1,9 +1,12 @@
 import type { ComparePick, DifferenceView, DifferentFieldView, EarlierCopyView, SecretPlace, Shown } from '@local/ui'
-import type { Bytes, Difference, DifferentField, EntrySummary, OtherCopy, Vault } from '@y3p/core'
+import type { Bytes, Difference, DifferentField, EntrySummary, Locks, OtherCopy, Vault } from '@y3p/core'
+import type { Unsealed } from '../keys/lock'
 import type { Store } from '../store/save'
 import type { Contents } from '../vault/entries'
 import type { Saving } from '../vault/operations'
-import { contentsOf, entryView } from '../vault/entries'
+import { sealAfter } from '../keys/lock'
+import { contentsOf, entryView, isKnown } from '../vault/entries'
+import { lockOf, reveal, shareKeys, valueOf } from '../vault/locks'
 import { codeOf, VaultError } from '../vault/protocol'
 
 /** A backup file, or the id of an earlier copy. */
@@ -27,7 +30,8 @@ export async function fileBytes(file: Blob): Promise<Bytes> {
   return new Uint8Array(await file.arrayBuffer())
 }
 
-async function withCopy<T>({ vault, found, store }: Saving, source: Source, save: string | null, run: (copy: OtherCopy, differences: Difference[], compared: string) => T): Promise<T> {
+/** `Locked` if one of the two has a secret with the extra lock, and nobody has given the key for all entries. */
+async function withCopy<T>({ vault, found, store }: Saving, source: Source, save: string | null, run: (copy: OtherCopy, differences: Difference[], compared: string, locks: Locks) => T | Promise<T>): Promise<T> {
   const file = typeof source === 'string'
     ? (await store.copies(found.number)).find(copy => copy.id === source)?.file
     : await fileBytes(source)
@@ -39,8 +43,12 @@ async function withCopy<T>({ vault, found, store }: Saving, source: Source, save
   if (save !== null && save !== compared)
     throw new VaultError('Changed')
   const copy = vault.openCopy(file)
+  // It is the same vault, so it has the same key.
+  const lock = lockOf(vault)
+  const locks = { here: lock, there: lock }
+  shareKeys(vault, copy)
   try {
-    return run(copy, vault.compare(copy), compared)
+    return await run(copy, vault.compare(copy, locks), compared, locks)
   }
   finally {
     copy.wipe()
@@ -58,15 +66,21 @@ function fieldOf({ field }: DifferentField): DifferentFieldView['field'] {
 
 function differenceView({ id, here, there, fields, canTake }: Difference, current: Map<string, EntrySummary>, devices: Map<string, string>): DifferenceView {
   const now = current.get(id.toHex())
+  // Together with `canTake`, it says why nothing can be taken.
+  const isUsual = isKnown(there) && (!now || (isKnown(now) && now.kind === there.kind))
+  const viewOf = (entry: EntrySummary) => ({
+    ...entryView(entry, devices),
+    canEdit: isUsual,
+  })
   const kinds = fields.map(fieldOf)
   const next = new Map<string, number>()
   const groups = Object.groupBy(kinds, kind => kind)
   return {
     id: id.toHex(),
     here,
-    there: entryView(there, devices),
+    there: viewOf(there),
     now: now
-      ? entryView(now, devices)
+      ? viewOf(now)
       : null,
     canTake,
     fields: fields.map(({ field, inHistory }, i) => {
@@ -146,24 +160,28 @@ export const copies = {
       if (field.type !== 'secret' || !version)
         throw new VaultError('NotFound')
       const secret = side === 'here'
-        ? saving.vault.reveal(entry.id, field.field).find(value => value.current)
-        : copy.reveal(entry.id, field.field).find(({ stamp }) => stamp.tick === version.tick && stamp.device.toHex() === version.device.toHex())
+        ? reveal(saving.vault, id, field.field).find(value => value.current)
+        : reveal(copy, id, field.field).find(({ stamp }) => stamp.tick === version.tick && stamp.device.toHex() === version.device.toHex())
       return {
-        text: secret?.value ?? '',
+        text: secret
+          ? valueOf(secret)
+          : '',
         otp: secret?.otp,
       }
     })
   },
 
-  async bringBack(saving: Saving, source: Source, save: string, picks: ComparePick[]): Promise<void> {
-    await withCopy(saving, source, save, (copy, differences) => {
+  async bringBack(saving: Saving, source: Source, save: string, picks: ComparePick[]): Promise<Unsealed | undefined> {
+    const before = saving.vault.list()
+    return await withCopy(saving, source, save, (copy, differences, _, locks) => {
       saving.changes.before = 'restore'
       if (typeof source === 'string')
         saving.changes.source = source
       saving.vault.bringBack(copy, picks.map(({ id, keys }) => {
         const entry = find(differences, id)
         return { id: entry.id, fields: keys?.map(key => fieldAt(entry, key)) ?? null }
-      }))
+      }), locks)
+      return sealAfter(saving, before, picks.map(({ id }) => id))
     })
   },
 }

@@ -48,7 +48,7 @@ export function joinText(code: VaultErrorCode, by: 'password' | 'kit' | 'strict'
         title,
         text: t('syncSetup.noFile'),
       }
-    case 'Locked':
+    case 'NotOpen':
       return {
         title: t('syncSetup.tookLongTitle'),
         text: t('syncSetup.tookLong'),

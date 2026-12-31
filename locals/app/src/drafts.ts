@@ -1,6 +1,7 @@
 import type { ChangedField, DraftView, FormChanges, FormValues } from '@local/ui'
 import type { EntryType } from '@y3p/core'
 import type { Ref } from 'vue'
+import type { Unsealed } from './keys/lock'
 import type { Vaults } from './vault/client'
 import type { Form, FormAnswer, FormState, Started } from './vault/forms'
 import { newValues } from '@local/ui'
@@ -18,7 +19,8 @@ export const POPUP_DELAY = 100
 
 export type FormResult
   /** `id`: of the entry. `null` if the answer got lost. */
-  = | { type: 'saved', id: string | null }
+  /** `unsealed`: see `FormAnswer` */
+  = | { type: 'saved', id: string | null, unsealed?: Unsealed }
   // For all of these, nothing was saved, and the form stays.
   /** The user picks what stays, for `pick`. */
     | { type: 'changedElsewhere', fields: ChangedField[] }
@@ -124,7 +126,7 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
     /** The last draft that was given, as text, and whether it is there. */
     let last = {
       text: JSON.stringify(first),
-      done: Promise.resolve(),
+      done: Promise.resolve() as Promise<unknown>,
     }
     let timer: ReturnType<typeof setTimeout> | undefined
     /** Generated passwords that are, or will be, on the clipboard. */
@@ -136,6 +138,9 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
     function close(): void {
       stopTimer()
       begin.value = null
+      // It may have needed the key of an entry with the extra lock.
+      if (entry !== null)
+        void vaults.closeEntry(vault, entry).catch(() => {})
       changes = {}
       start = null
       last = {
@@ -167,17 +172,21 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
       }
     }
 
-    /** Asks the worker at once: when a vault locks, there is no later. */
-    function give(state: FormState | null): Promise<void> {
+    /** Asks the worker at once: when a vault locks, there is no later. Gives the `start` that belongs to the draft. */
+    function give(state: FormState | null): Promise<string | null> {
       stopTimer()
+      const done = state
+        ? vaults.run(vault, 'putDraft', state)
+        : vaults.run(vault, 'dropDraft', draft).then(() => null)
       const giving = {
         text: JSON.stringify(state?.changes ?? {}),
-        done: state
-          ? vaults.run(vault, 'putDraft', state)
-          : vaults.run(vault, 'dropDraft', draft),
+        done,
       }
       last = giving
-      giving.done.then(() => {
+      done.then((next) => {
+        // The first one that has the secrets, from then on.
+        if (state && begin.value && start === state.start)
+          start = next
         if (last === giving)
           isKept.value = true
       }, () => {
@@ -187,11 +196,11 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
           isKept.value = false
         }
       })
-      return giving.done
+      return done
     }
 
     /** Gives the draft, if it is not the last one. */
-    function keep(): Promise<void> {
+    function keep(): Promise<unknown> {
       stopTimer()
       const state = stateOf(changes)
       if (JSON.stringify(state.changes) === last.text)
@@ -211,18 +220,18 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
 
     async function save(state: FormState, gone: Form['gone']): Promise<FormResult> {
       if (!begin.value)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       if (isSaving.value)
         throw new VaultError('Busy')
       isSaving.value = true
       asked = undefined
       try {
         // Also if it is there: another page may have deleted it, or have moved the database.
-        await give(state)
-        const answer = await vaults.run(vault, 'saveForm', { ...state, gone })
+        const start = await give(state)
+        const answer = await vaults.run(vault, 'saveForm', { ...state, start, gone })
         if (!answer || answer.type === 'saved') {
           close()
-          return { type: 'saved', id: answer?.id ?? null }
+          return { type: 'saved', id: answer?.id ?? null, unsealed: answer?.unsealed }
         }
         if (answer.type !== 'changedElsewhere')
           return answer
@@ -272,7 +281,7 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
         if (!asked) {
           throw new VaultError(begin.value
             ? 'Changed'
-            : 'Locked')
+            : 'NotOpen')
         }
         const { state, gone, fields, now } = asked
         const picked = { ...state.changes }
@@ -302,7 +311,7 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
         copied.add(password)
         const isDone = await copy(keep().then(() => {
           if (!begin.value)
-            throw new VaultError('Locked')
+            throw new VaultError('NotOpen')
           return password
         }))
         if (!isDone) {
@@ -336,7 +345,7 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
     try {
       const started = await began()
       if (!isOpen(vault))
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       const opened = newForm(vault, draft, started, release)
       forms.set(draft, opened)
       return opened.form

@@ -29,13 +29,17 @@ type Preview = Awaited<ReturnType<Calls['prepare']>>
 
 export type BackupResult
   = | { type: 'locked' | 'removed', number: number }
-    | { type: 'compare', number: number, comparison: Comparison }
+  /** `null` if that needs `openAll`: then compare again with `run`. */
+    | { type: 'compare', number: number, comparison: Comparison | null }
     | { type: 'kit' }
     | Extract<Preview, { type: 'readOnly' }> & {
       show: Calls['showBackup']
       versions: Calls['backupVersions']
       version: Calls['backupVersion']
-      /** Everything into a new vault, which is open then */
+      /** The key of its entries with the extra lock, until `closeBackupLock`. Needs the kit, as opening the backup did. */
+      openBackupLock: (typed: Typed) => Promise<UnlockAnswer>
+      closeBackupLock: () => Promise<void>
+      /** Everything into a new vault, which is open then. `Locked` if that needs `openBackupLock`. */
       copy: (options: CopyOptions) => Promise<CopiedEntries & { number: number }>
       cancel: () => void
       signal: AbortSignal
@@ -46,6 +50,9 @@ export type BackupResult
       cancel: () => void
       signal: AbortSignal
     }
+
+/** `tries`: how many wrong ones in a row. `wait`: until the next one, in milliseconds. `wait` alone: nothing was checked. */
+export type UnlockAnswer = { type: 'right' } | { type: 'wrong' | 'wait', tries: number, wait: number }
 
 export type UnlockResult
   = | { type: 'open' }
@@ -132,7 +139,7 @@ export interface Vaults {
    * All entries into a new vault with new keys, which is open then, but locked if the old one was locked
    * meanwhile. The old one stays as it is. `OldPassword` if the password is that of the old one. Without a kit:
    * `newKit` follows as an operation. `file` is a backup of the vault, to copy instead. `mark` is for
-   * `changedSince`, and `null` for a backup.
+   * `changedSince`, and `null` for a backup. `Locked` if that needs `openAll`.
    */
   copyToNewVault: (number: number, options: CopyOptions, file?: Blob) => Promise<CopiedEntries & { number: number, mark: Uint8Array | null }>
   /** Tries again to replace an older second copy, as long as `problems` has `oldCopy`. */
@@ -155,6 +162,19 @@ export interface Vaults {
   waitFor: (number: number) => Promise<number>
   /** Asks again for the password of an open vault. Wrong ones count as they do on the lock screen. */
   checkPassword: (number: number, password: Uint8Array) => Promise<{ type: 'right' } | { type: 'wrong' | 'wait', wait: number }>
+  /**
+   * For one action on an entry with the extra lock, after something threw `Locked`: the worker then has its key, until
+   * `closeEntry`. Wrong tries count as on the lock screen, and a passkey that is not the right one gives
+   * `WrongCredential`. The passkey is asked with `lockSalt`. The key also goes when any vault locks in this page: then
+   * the next call throws `Locked` again.
+   */
+  openEntry: (number: number, entry: string, credential: Typed | FromPasskey) => Promise<UnlockAnswer>
+  closeEntry: (number: number, entry: string) => Promise<void>
+  /** The same for all entries: for an export without encryption, comparing, copying and moving. */
+  openAll: (number: number, credential: Typed | FromPasskey) => Promise<UnlockAnswer>
+  /** Whether the worker has that key now. It can go with the worker. */
+  holdsAll: (number: number) => boolean
+  closeAll: (number: number) => Promise<void>
   /**
    * In all pages, also if it is open "Every time". On the screen at once. If this page is visible, its worker
    * ends when what it is saving is saved, or after a second. The other vaults stay as they are.
@@ -184,9 +204,10 @@ export interface Vaults {
   /**
    * Two open vaults: saves the target first, then puts in the trash only the originals that were copied.
    * Ids in hexadecimal. One that is neither `moved` nor `refused` is in both vaults now: another page saved
-   * the first one in between, or the trash could not be saved.
+   * the first one in between, or the trash could not be saved. `damaged`: those of `refused` with a secret that does not
+   * open. An entry with the extra lock needs `openAll` of both.
    */
-  move: (from: number, to: number, ids: string[]) => Promise<{ moved: string[], refused: string[], conflicts: string[], hasUnknown: boolean }>
+  move: (from: number, to: number, ids: string[]) => Promise<{ moved: string[], refused: string[], damaged: string[], conflicts: string[], hasUnknown: boolean }>
   /**
    * With `canReplace`, makes a new database from the second copies. All that only the old one has is lost: earlier
    * copies, the drafts of forms, and what `problems` says of each vault. `Changed` if that is out of date.

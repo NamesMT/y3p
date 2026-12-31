@@ -11,7 +11,7 @@ it('says that nothing was saved only when that is sure', () => {
 })
 
 it('says how to go on when a vault did not open', () => {
-  expect(unlockText('Locked', null)).toContain('Try again.')
+  expect(unlockText('NotOpen', null)).toContain('Try again.')
   expect(unlockText('Busy', null)).toBe(errorText('Busy'))
   expect(unlockText('TypingMistake', 'normal')).toContain('typing mistake')
   expect(unlockText('WrongCredential', 'normal')).not.toContain('password')
@@ -32,7 +32,7 @@ it('names the secret that is missing', () => {
 })
 
 it('says which vaults are meant when an entry was not moved', () => {
-  expect(moveText('Locked')).toContain('One of the two vaults')
+  expect(moveText('NotOpen')).toContain('One of the two vaults')
   expect(moveText('TooLarge')).toContain('other vault')
   expect(moveText('NotAllowedForType')).toBe(entryGone())
   expect(moveText('DiskFull')).toBe(errorText('DiskFull'))

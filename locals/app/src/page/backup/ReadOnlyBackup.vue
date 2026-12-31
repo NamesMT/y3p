@@ -2,16 +2,18 @@
 import type { EntryView, Shown, VersionsView } from '@local/ui'
 import type { EntryType, HistoryField } from '@y3p/core'
 import type { ReadOnlyPreview } from '../../useBackup'
+import type { Locked } from '../../useLocked'
 import { t } from '@local/locales'
-import { Button, EarlierVersions, EntryDetail, EntryList, entryName, kindsTitle, Notice, toast } from '@local/ui'
+import { Button, EarlierVersions, EntryDetail, EntryList, entryName, kindsTitle, Notice, toast, unreadableText } from '@local/ui'
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { copy as copyText } from '../../clipboard'
+import { codeOf } from '../../vault/protocol'
 
 /**
  * A backup that only a newer version understands, or that is too full for another device. It can be read, one secret
  * at a time, and a full one can be copied into a new vault.
  */
-const { preview } = defineProps<{ preview: ReadOnlyPreview }>()
+const { preview, kit, locked } = defineProps<{ preview: ReadOnlyPreview, kit: 'normal' | 'strict', locked: Locked }>()
 defineEmits<{ copyAll: [], close: [] }>()
 
 const types: EntryType[] = ['code', 'password', 'token']
@@ -45,13 +47,23 @@ function hideAll() {
 watch(id, hideAll, { flush: 'sync' })
 onBeforeUnmount(hideAll)
 
+/** Asks for the kit if the entry has the extra lock. */
+function withLock<T>(run: () => Promise<T>): Promise<T> {
+  return locked.withBackup(preview, kit, id.value, run)
+}
 function fetchValue({ id, kind }: EntryView, what?: What) {
-  return preview.show(id, kind === 'code' || what === 'code'
+  return withLock(() => preview.show(id, kind === 'code' || what === 'code'
     ? undefined
-    : kind!)
+    : kind!))
 }
 
-const failed = () => toast(t('backup.notDone'))
+function failed(error?: unknown, field?: HistoryField) {
+  const code = codeOf(error)
+  if (code === 'Damaged' && field)
+    toast(unreadableText(field, entry.value?.name ?? '').title)
+  else if (code !== 'GivenUp')
+    toast(t('backup.notDone'))
+}
 
 const versions = ref<VersionsView[] | null>(null)
 const version = ref<{ field: HistoryField, id: string, text: string } | null>(null)
@@ -63,33 +75,34 @@ watch(id, closeVersions, { flush: 'sync' })
 async function openVersions() {
   const now = id.value!
   try {
-    const found = await preview.versions(now)
+    const found = await withLock(() => preview.versions(now))
     if (id.value === now)
       versions.value = found
   }
-  catch {
-    failed()
+  catch (error) {
+    failed(error)
   }
 }
 async function showVersion(field: HistoryField, one: string) {
   const now = id.value!
   try {
-    const { text } = await preview.version(now, field, one)
+    const { text } = await withLock(() => preview.version(now, field, one))
     if (id.value === now && versions.value && !preview.signal.aborted)
       version.value = { field, id: one, text }
   }
-  catch {
-    failed()
+  catch (error) {
+    failed(error)
   }
 }
 function copyVersion(field: HistoryField, one: string) {
-  return copyOut(preview.version(id.value!, field, one).then(({ text }) => text))
+  const now = id.value!
+  return copyOut(withLock(() => preview.version(now, field, one)).then(({ text }) => text), field)
 }
 
 async function show(what: What, from = entry.value!) {
   try {
     const value = what === 'notes'
-      ? await preview.show(from.id, 'notes')
+      ? await withLock(() => preview.show(from.id, 'notes'))
       : await fetchValue(from, what)
     if (preview.signal.aborted || id.value !== from.id)
       return
@@ -105,15 +118,26 @@ async function show(what: What, from = entry.value!) {
     place.value = value
     clearTimeout(timers[what])
     // The next code, as long as it is shown
-    if ('code' in value)
-      timers[what] = setTimeout(show, Math.max(0, value.until - Date.now()), what, from)
+    if ('code' in value) {
+      const next = from.sealed.includes('otp')
+        ? () => hide(what)
+        : () => show(what, from)
+      timers[what] = setTimeout(next, Math.max(0, value.until - Date.now()))
+    }
   }
-  catch {
+  catch (error) {
     if (!preview.signal.aborted)
-      failed()
+      failed(error, fieldOf(from, what))
   }
 }
-async function copyOut(text: Promise<string>) {
+function fieldOf({ kind }: EntryView, what?: What): HistoryField {
+  return what === 'notes'
+    ? what
+    : kind === 'code' || what === 'code'
+      ? 'otp'
+      : kind!
+}
+async function copyOut(text: Promise<string>, field: HistoryField) {
   const isCopied = await copyText(text)
   try {
     await text
@@ -121,14 +145,14 @@ async function copyOut(text: Promise<string>) {
       ? t('backup.copied')
       : t('backup.notCopied'))
   }
-  catch {
-    failed()
+  catch (error) {
+    failed(error, field)
   }
 }
 function copy(what?: 'code') {
   return copyOut(fetchValue(entry.value!, what).then(value => 'code' in value
     ? value.code
-    : value.text))
+    : value.text), fieldOf(entry.value!, what))
 }
 function choose(type: EntryType | 'trash') {
   kind.value = type

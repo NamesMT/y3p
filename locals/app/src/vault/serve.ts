@@ -1,4 +1,4 @@
-import type { Bytes, HistoryField, Saved, Vault } from '@y3p/core'
+import type { Bytes, Core, HistoryField, Lock, Saved, Vault } from '@y3p/core'
 import type { RestoreTarget, Settled } from '../backup/restore'
 import type { CopiedEntries, CopyOptions, CopySource } from '../keys/copy'
 import type { Passkey } from '../passkey'
@@ -15,11 +15,11 @@ import type { Announced, Asked, FromPasskey, Given, Need, NoStore, Said, Seen, S
 import { loadCore } from '@y3p/core'
 import { fileBytes, rewriteCopies } from '../backup/copies'
 import { doubtExport } from '../backup/export'
-import { locate, prepareRestore, problemOf, readableCopies, recover, reseal } from '../backup/restore'
+import { credentialOf, locate, prepareRestore, problemOf, readableCopies, recover, reseal } from '../backup/restore'
 import { isSame } from '../bytes'
-import { keyOf } from '../keys/access'
+import { approved, keyOf } from '../keys/access'
 import { copyVault } from '../keys/copy'
-import { keyFrom, passkeyOf } from '../keys/passkey'
+import { keyFrom, lockFrom, passkeyOf } from '../keys/passkey'
 import { compareSaves } from '../store/compare'
 import { isSamePlace } from '../store/database'
 import { choiceOf, openStore, replaceDatabase } from '../store/save'
@@ -29,7 +29,9 @@ import { Joining, UnreadFile } from '../sync/join'
 import { askForLogins } from '../sync/login'
 import { syncOf } from '../sync/place'
 import { datesOf, putBack, removedVaults, removeVault, startErasing } from '../vaults/removed'
+import { isKnown } from './entries'
 import { drafts } from './forms'
+import { giveKeys, Keys, lockOf } from './locks'
 import { edits, shows, viewOf } from './operations'
 import { closed, codeOf, isDrafting, isNoStore, isShow, VaultError, wipe } from './protocol'
 import { CLOCK, unlock } from './unlock'
@@ -219,6 +221,8 @@ interface Open {
   key: Uint8Array
   /** `null` after a failed save: what is saved is opened again before anything else. */
   loaded: Loaded | null
+  /** Of the extra lock. They stay when the vault is opened again. */
+  keys: Keys
 }
 
 interface Loaded extends Omit<Found, 'row'> {
@@ -254,8 +258,14 @@ function unload(open: Open): void {
 function openOf(number: number): Open {
   const open = vaults.get(number)
   if (!open)
-    throw new VaultError('Locked')
+    throw new VaultError('NotOpen')
   return open
+}
+
+function openSaved({ key, keys }: Open, core: Core, row: Row): Vault {
+  const vault = unlock(core, row, { type: 'sessionKey', key })
+  giveKeys(vault, keys)
+  return vault
 }
 
 /** Opens what is saved now, and says what is in it. */
@@ -274,7 +284,7 @@ async function load(number: number, limit?: number): Promise<Loaded> {
       secondCopyFailed: before.secondCopyFailed,
       oldCopyLeft: before.oldCopyLeft,
     }),
-    vault: unlock(core, found.row, { type: 'sessionKey', key: open.key }),
+    vault: openSaved(open, core, found.row),
   }
   seeLoaded(number, open.loaded)
   return open.loaded
@@ -333,6 +343,7 @@ function sayClosed(number: number, problem: Seen['problem'], copyFor?: NoStore):
 function close(number: number): void {
   const open = vaults.get(number)
   if (open) {
+    open.keys.wipe()
     unload(open)
     open.key.fill(0)
   }
@@ -389,7 +400,7 @@ async function save<T>(number: number, change: (saving: Saving) => T | Promise<T
         current = {
           ...current,
           row: found,
-          vault: unlock(core, found, { type: 'sessionKey', key: open.key }),
+          vault: openSaved(open, core, found),
         }
         open.loaded = current
         // Also if the change fails: the page then gets no other news of this.
@@ -481,11 +492,24 @@ function announce(number: number, { mark }: SaveResult): void {
 
 /** A separate worker keeps this only while the user checks the preview. */
 let prepared: ReturnType<typeof prepareRestore> | undefined
+/** Of the extra lock, for a backup that is only shown */
+const backupKeys = new Keys()
 
 function backupToRead(): Source {
   if (!prepared || !('source' in prepared))
-    throw new VaultError('Locked')
+    throw new VaultError('NotOpen')
   return prepared.source
+}
+
+/** The key of all entries with the extra lock, for one action. Hashes once for a password. */
+async function openLock(number: number, given: Typed | FromPasskey): Promise<Lock> {
+  const { vault, row } = await loaded(number)
+  if ('passkey' in given)
+    return lockFrom(vault, row, given.passkey)
+  const store = {
+    copies: (number: number) => withStore(store => store.copies(number)),
+  }
+  return await approved({ found: row, store }, given, approval => vault.openLock(approval))
 }
 
 async function locateHere(store: Store, id: string, missing?: number) {
@@ -683,9 +707,9 @@ const calls = {
   /** The passkey that unlocks this vault, also without its keys. */
   async passkey(number: number): Promise<Passkey | null> {
     const { row } = await find(number)
-    const { id, salt } = passkeyOf(row) ?? {}
-    return id && salt
-      ? { id, salt }
+    const passkey = passkeyOf(row)
+    return passkey
+      ? { id: passkey.id, salt: passkey.salt, lockSalt: passkey.lockSalt }
       : null
   },
 
@@ -715,7 +739,10 @@ const calls = {
 
   async prepare(file: Blob, typed: Typed) {
     try {
+      backupKeys.wipe()
       prepared = prepareRestore(await loadCore(), await fileBytes(file), typed)
+      if ('source' in prepared)
+        giveKeys(prepared.source, backupKeys)
       return prepared.preview
     }
     finally {
@@ -746,7 +773,7 @@ const calls = {
   async join(typed: Typed, device: string) {
     try {
       if (!joining)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       const now = joining
       return await outcomeOf(async () => {
         let joined
@@ -802,6 +829,25 @@ const calls = {
     return shows.version(backupToRead(), id, field, version)
   },
 
+  /** For its entries with the extra lock, until `closeBackupLock`. */
+  async openBackupLock(typed: Typed): Promise<void> {
+    try {
+      if (!prepared || !('source' in prepared))
+        throw new VaultError('NotOpen')
+      backupKeys.holdAll((await loadCore()).openLock({
+        file: prepared.file,
+        credential: credentialOf(typed),
+      }))
+    }
+    finally {
+      wipe(typed)
+    }
+  },
+
+  async closeBackupLock(): Promise<void> {
+    backupKeys.wipe()
+  },
+
   /** For one that is too full to restore */
   async copyBackup(options: CopyOptions): Promise<CopiedEntries & { number: number, key: Bytes }> {
     try {
@@ -819,7 +865,7 @@ const calls = {
   async restoreBackup(device: string, password?: Uint8Array, target?: RestoreTarget) {
     try {
       if (!prepared)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       if ('source' in prepared)
         throw new VaultError('ReadOnly')
       const { vault, preview } = prepared
@@ -909,40 +955,94 @@ const calls = {
     return await withStore(store => datesOf(store, number))
   },
 
-  /** For a worker of its own. If it ends early, there is a whole new vault or none. */
+  // The keys of the extra lock: each of these after everything that was asked before it, which can need them.
+
+  /** For one entry, until `closeEntry`. */
+  async openEntry(number: number, id: string, given: Typed | FromPasskey): Promise<void> {
+    try {
+      await inOrder([number], async () => {
+        const lock = await openLock(number, given)
+        openOf(number).keys.holdEntry(id, lock)
+      })
+    }
+    finally {
+      wipe(given)
+    }
+  },
+
+  async closeEntry(number: number, id: string): Promise<void> {
+    await inOrder([number], async () => vaults.get(number)?.keys.dropEntry(id))
+  },
+
+  /** For all entries, until `closeAll`. */
+  async openAll(number: number, given: Typed | FromPasskey): Promise<void> {
+    try {
+      await inOrder([number], async () => {
+        const lock = await openLock(number, given)
+        openOf(number).keys.holdAll(lock)
+      })
+    }
+    finally {
+      wipe(given)
+    }
+  },
+
+  async closeAll(number: number): Promise<void> {
+    await inOrder([number], async () => vaults.get(number)?.keys.dropAll())
+  },
+
+  /**
+   * For a worker of its own, or for the one that has the key of the entries with the extra lock. If it ends early, there
+   * is a whole new vault or none.
+   */
   async copyToNew(from: CopySource, options: CopyOptions): Promise<CopiedEntries & { number: number, key: Bytes, mark: Bytes | null }> {
     try {
-      const core = await loadCore()
-      const { row } = await find(from.number)
-      const credential = { type: 'sessionKey', key: from.key } as const
-      let { file } = row
-      let source: Source
-      /** Sealed by the old vault, for `changedSince` */
-      let mark: Bytes | null = null
-      if (from.file) {
-        file = await fileBytes(from.file)
-        source = core.openBackup({ file, credential })
-      }
-      else {
-        const old = unlock(core, row, credential)
-        const plain = old.markOf(file)
-        mark = old.sealLocal(row.deviceId, 'draft', plain)
-        plain.fill(0)
-        source = old
-      }
-      const { vault, ...copied } = copyVault(core, { file, secretKey: row.secretKey }, source, options)
-      const { number, key } = await saveNew(vault, undefined, undefined, undefined, mark
-        ? {
-            from: from.number,
-            storage: row.sync?.type ?? null,
-            mark,
-            ids: vault.list().filter(({ inTrash }) => inTrash === null).map(({ id }) => id.toHex()),
-            done: [],
-            refused: copied.refused.length,
-            hasUnknown: copied.hasUnknown,
+      return await inOrder([from.number], async () => {
+        const core = await loadCore()
+        const { row } = await find(from.number)
+        const credential = { type: 'sessionKey', key: from.key } as const
+        const file = from.file
+          ? await fileBytes(from.file)
+          : row.file
+        const source = from.file
+          ? core.openBackup({ file, credential })
+          : unlock(core, row, credential)
+        let vault: Vault | undefined
+        try {
+          /** Sealed by the old vault, for `changedSince` */
+          let mark: Bytes | null = null
+          if ('markOf' in source) {
+            const plain = source.markOf(file)
+            mark = source.sealLocal(row.deviceId, 'draft', plain)
+            plain.fill(0)
           }
-        : undefined)
-      return { ...copied, number, key, mark }
+          const open = vaults.get(from.number)
+          if (open)
+            giveKeys(source, open.keys)
+          const { vault: made, ...copied } = copyVault(core, { file, secretKey: row.secretKey }, source, options)
+          vault = made
+          const { number, key } = await saveNew(vault, undefined, undefined, undefined, mark
+            ? {
+                from: from.number,
+                storage: row.sync?.type ?? null,
+                mark,
+                ids: vault.list().filter(({ inTrash }) => inTrash === null).map(({ id }) => id.toHex()),
+                done: [],
+                refused: copied.refused.length,
+                hasUnknown: copied.hasUnknown,
+              }
+            : undefined)
+          return { ...copied, number, key, mark }
+        }
+        finally {
+          // The worker can live on.
+          vault?.lock()
+          if ('wipe' in source)
+            source.wipe()
+          else
+            source.lock()
+        }
+      })
     }
     finally {
       wipe([from, options])
@@ -998,7 +1098,11 @@ const calls = {
   async open(number: number, key: Uint8Array): Promise<void> {
     await inOrder([number], async () => {
       close(number)
-      vaults.set(number, { key, loaded: null })
+      vaults.set(number, {
+        key,
+        loaded: null,
+        keys: new Keys(),
+      })
       try {
         await load(number)
       }
@@ -1042,9 +1146,10 @@ const calls = {
 
   /**
    * See `Vaults.move`. If this ends in between, or another page saved something else here after they were copied,
-   * the entries are in both vaults. A failure after the first save is no error: the entries were copied.
+   * the entries are in both vaults. A failure after the first save is no error: the entries were copied. An entry with the
+   * extra lock needs the keys of both vaults, or this gives `Locked`.
    */
-  async move(from: number, to: number, ids: string[]): Promise<{ moved: string[], refused: string[], conflicts: string[], hasUnknown: boolean }> {
+  async move(from: number, to: number, ids: string[]): Promise<{ moved: string[], refused: string[], damaged: string[], conflicts: string[], hasUnknown: boolean }> {
     return await inOrder([from, to], async () => {
       // As it is saved now
       const source = await load(from)
@@ -1052,7 +1157,13 @@ const calls = {
         throw new VaultError('ReadOnly')
       const hasUnknown = source.vault.hasUnknownOutsideEntries()
       const copied = await save(to, ({ vault }) =>
-        source.vault.copyTo(vault, ids.map(id => Uint8Array.fromHex(id)), false, false))
+        source.vault.copyTo(vault, ids.map(id => Uint8Array.fromHex(id)), false, false, {
+          here: lockOf(source.vault),
+          there: lockOf(vault),
+        }))
+      const refused = copied.refused.map(id => id.toHex())
+      // The next save can end this vault object.
+      const damaged = source.vault.list().filter(entry => isKnown(entry) && refused.includes(entry.id.toHex())).map(({ id }) => id.toHex())
       const moved = await save(from, ({ vault, found }) => {
         if (found.state.file.toHex() !== source.row.state.file.toHex())
           return []
@@ -1061,7 +1172,8 @@ const calls = {
       }).catch(() => [])
       return {
         moved,
-        refused: copied.refused.map(id => id.toHex()),
+        refused,
+        damaged,
         conflicts: copied.conflicts.map(id => id.toHex()),
         hasUnknown,
       }
@@ -1116,9 +1228,14 @@ export function serve(testStep?: Step): void {
     }
     catch (error) {
       const code = codeOf(error)
-      // Every vault in it is gone. The next call for one opens it again.
-      if (code === 'CoreStopped')
-        vaults.forEach(unload)
+      // Every vault in it is gone, and so are the keys. The next call for one opens it again.
+      if (code === 'CoreStopped') {
+        for (const open of vaults.values()) {
+          open.keys.wipe()
+          unload(open)
+        }
+        backupKeys.wipe()
+      }
       say({ type: 'error', id, code })
     }
   })

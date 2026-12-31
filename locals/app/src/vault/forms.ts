@@ -1,11 +1,14 @@
 import type { ChangedField, DraftView, FormChanges, FormValues } from '@local/ui'
-import type { Bytes, Core, Edit, EntrySummary, EntryType, HistoryField, Vault } from '@y3p/core'
+import type { Bytes, Core, Edit, EntrySummary, EntryType, HistoryField, RevealedVersion, Vault } from '@y3p/core'
+import type { Unsealed } from '../keys/lock'
 import type { Draft } from '../store/database'
 import type { Store } from '../store/save'
 import type { Saving } from './operations'
 import type { DraftingName } from './protocol'
 import { toUtf8 } from '@y3p/core'
 import { tickFresh } from '../keys/fresh'
+import { sealAfter } from '../keys/lock'
+import { editEntry, isLocked, keyOf, lockOf, neededKey, revealOrNull } from './locks'
 import { codeOf, VaultError, wipe } from './protocol'
 
 // Forms in the vault worker: their drafts, and saving them.
@@ -32,14 +35,18 @@ export interface Form extends FormState {
 }
 
 export type FormAnswer
-  = | { type: 'saved', id: string }
+  /** `unsealed`: only if the save put the extra lock on something that had none. */
+  = | { type: 'saved', id: string, unsealed?: Unsealed }
   // For all of these, nothing was saved.
   /** These fields were changed here and elsewhere. `start` has the values that are saved now. */
     | { type: 'changedElsewhere', fields: ChangedField[], start: string }
     | { type: 'entryGone', where: 'trash' | 'erased' }
     | { type: 'wrongSecret', why: 'missing' | 'notSetupKey' }
 
-/** What a form begins with. `values` has no secrets: `secret` and `notes` are empty. */
+/**
+ * What a form begins with. `values` has no secrets: `secret` and `notes` are empty. Of an entry with the extra lock whose
+ * key is not there, `algorithm`, `digits` and `period` are not known either, and have the usual values.
+ */
 export interface Started {
   entry: string | null
   kind: EntryType
@@ -48,11 +55,25 @@ export interface Started {
   start: string | null
 }
 
+/** Values at one moment. What is not known is missing, and `null` is what the vault no longer had. */
+type Then = { [K in keyof FormValues]?: FormValues[K] | null }
+
+/** What is behind `start`, as JSON. */
+interface Start {
+  /** The entry had the extra lock at some time since the form was opened. */
+  isLocked: boolean
+  values: Then
+}
+
 /** What is in a draft, as JSON. */
 interface Kept extends Omit<FormState, 'draft' | 'start'> {
-  /** As at the start of the form. `secret` and `notes` only if they are changed. */
-  start: Partial<FormValues>
+  isLocked: boolean
+  /** As at the start of the form. Secrets only if they are changed. */
+  start: Then
 }
+
+/** How the secrets of an entry with the extra lock are stored: apart, and sealed with its key too. In hex. */
+interface Sealed<T extends string> { sealed?: Partial<Record<T, string>> }
 
 const EMPTY: FormValues = {
   name: '',
@@ -68,31 +89,42 @@ const EMPTY: FormValues = {
   notes: '',
 }
 const SECRETS = ['secret', 'notes'] as const
+/** What the extra lock protects. A setup key is sealed with its settings. */
+const LOCKED = [
+  ...SECRETS,
+  'algorithm',
+  'digits',
+  'period',
+] as const
+function secretsOf(isLocked: boolean) {
+  return isLocked
+    ? LOCKED
+    : SECRETS
+}
 
 const keysOf = (changes: FormChanges) => (Object.keys(EMPTY) as (keyof FormValues)[]).filter(key => changes[key] !== undefined)
 
-/** Without `secret` and `notes`, except for those that are changed. */
-function withoutSecrets(values: Partial<FormValues>, changes: FormChanges = {}): Partial<FormValues> {
+/** Without secrets, except for those that are changed. */
+function withoutSecrets<T extends Then>(values: T, isLocked: boolean, changes: FormChanges = {}): T {
   const rest = { ...values }
-  SECRETS.filter(key => changes[key] === undefined).forEach(key => delete rest[key])
+  secretsOf(isLocked).filter(key => changes[key] === undefined).forEach(key => delete rest[key])
   return rest
 }
 
 // Sealing.
 
-function seal(vault: Vault, value: object): Bytes {
+function sealJson(value: object, seal: (plain: Uint8Array) => Bytes): Bytes {
   // `JSON.stringify` never gives half a character.
   const plain = new TextEncoder().encode(JSON.stringify(value))
   try {
-    return vault.sealLocal(vault.device(), 'draft', plain)
+    return seal(plain)
   }
   finally {
     plain.fill(0)
   }
 }
 
-function open<T>(vault: Vault, device: Uint8Array, sealed: Uint8Array): T {
-  const plain = vault.openLocal(device, 'draft', sealed)
+function readJson<T>(plain: Uint8Array): T {
   try {
     return JSON.parse(new TextDecoder().decode(plain))
   }
@@ -101,16 +133,133 @@ function open<T>(vault: Vault, device: Uint8Array, sealed: Uint8Array): T {
   }
 }
 
-/** As text, because all bytes that a page gives are wiped after one call. */
-const sealStart = (vault: Vault, values: FormValues): string => seal(vault, values).toHex()
+const seal = (vault: Vault, value: object): Bytes => sealJson(value, plain => vault.sealLocal(vault.device(), 'draft', plain))
 
-function openStart(vault: Vault, start: string | null): Partial<FormValues> {
-  return start === null
-    ? {}
-    : open(vault, vault.device(), Uint8Array.fromHex(start))
+function open<T>(vault: Vault, device: Uint8Array, sealed: Uint8Array): T {
+  return readJson(vault.openLocal(device, 'draft', sealed))
 }
 
-const openDraft = (vault: Vault, { device, sealed }: Draft): Kept => open(vault, device, sealed)
+/** Takes the secrets out, sealed with the key of the entry. `Locked` if there are any, and no key. */
+function hide<T extends object>(vault: Vault, entry: string, value: T): [rest: T, sealed?: string] {
+  const isSecret = ([name, value]: [string, unknown]) => value !== undefined && [...LOCKED, 'copied', 'secretCopied'].includes(name)
+  const all = Object.entries(value)
+  const secrets = all.filter(isSecret)
+  if (!secrets.length)
+    return [value]
+  const key = neededKey(vault, entry)
+  return [
+    Object.fromEntries(all.filter(one => !isSecret(one))) as T,
+    sealJson(Object.fromEntries(secrets), plain => key.sealDraft(plain)).toHex(),
+  ]
+}
+
+function show(vault: Vault, entry: string | null, sealed: string | undefined): object {
+  return sealed === undefined
+    ? {}
+    : readJson(neededKey(vault, entry!).openDraft(Uint8Array.fromHex(sealed)))
+}
+
+/** As text, because all bytes that a page gives are wiped after one call. */
+function sealStart(vault: Vault, entry: string, { isLocked, values }: Start): string {
+  const [rest, sealed] = isLocked
+    ? hide(vault, entry, values)
+    : [values]
+  return seal(vault, {
+    isLocked,
+    values: rest,
+    sealed: { values: sealed },
+  } satisfies Start & Sealed<'values'>).toHex()
+}
+
+/** Without the key, the secrets of an entry with the extra lock are not known. */
+function openStart(vault: Vault, entry: string | null, start: string | null): Start {
+  if (start === null)
+    return { isLocked: false, values: {} }
+  const { isLocked, values, sealed } = open<Start & Sealed<'values'>>(vault, vault.device(), Uint8Array.fromHex(start))
+  return {
+    isLocked,
+    values: entry !== null && keyOf(vault, entry)
+      ? {
+          ...values,
+          ...show(vault, entry, sealed?.values),
+        }
+      : values,
+  }
+}
+
+type StoredDraft = Kept & Sealed<'changes' | 'start'>
+
+/** For an entry with the extra lock, nothing that needs its key is outside of what that key opens. */
+function sealDraft(vault: Vault, { isLocked, entry, kind, changes, start }: Kept): Bytes {
+  const [openChanges, sealedChanges] = isLocked
+    ? hide(vault, entry!, changes)
+    : [changes]
+  const [openStart, sealedStart] = isLocked
+    ? hide(vault, entry!, start)
+    : [start]
+  return seal(vault, {
+    entry,
+    kind,
+    isLocked,
+    changes: openChanges,
+    start: openStart,
+    sealed: { changes: sealedChanges, start: sealedStart },
+  } satisfies StoredDraft)
+}
+
+/** Without what needs the key of an entry with the extra lock */
+const readDraft = (vault: Vault, { device, sealed }: Draft): StoredDraft => open(vault, device, sealed)
+
+/** `Locked` if it needs the key of its entry. */
+function openDraft(vault: Vault, draft: Draft): Kept {
+  const { entry, kind, isLocked, changes, start, sealed } = readDraft(vault, draft)
+  return {
+    entry,
+    kind,
+    isLocked,
+    changes: {
+      ...changes,
+      ...show(vault, entry, sealed?.changes),
+    },
+    start: {
+      ...start,
+      ...show(vault, entry, sealed?.start),
+    },
+  }
+}
+
+/** `null` for one that is damaged. */
+function readable<T>(read: () => T): T | null {
+  try {
+    return read()
+  }
+  catch (error) {
+    if (codeOf(error) === 'CoreStopped')
+      throw error
+    return null
+  }
+}
+
+/** After these entries got the extra lock, whose keys are there. A damaged one stays. */
+export function lockDraft(vault: Vault, draft: Draft, ids: string[]): Draft {
+  const kept = readable(() => {
+    const { entry } = readDraft(vault, draft)
+    return entry !== null && ids.includes(entry)
+      ? openDraft(vault, draft)
+      : null
+  })
+  return kept
+    ? {
+        ...draft,
+        device: vault.device(),
+        sealed: sealDraft(vault, {
+          ...kept,
+          isLocked: true,
+          start: withoutSecrets(kept.start, true, kept.changes),
+        }),
+      }
+    : draft
+}
 
 // What is saved.
 
@@ -118,86 +267,120 @@ function findEntry(vault: Vault, id: string | null): EntrySummary | undefined {
   return vault.list().find(entry => entry.id.toHex() === id)
 }
 
-function valuesOf(vault: Vault, { id, kind, name, account, websites, tokenExpiry, icon, iconHue }: EntrySummary): FormValues {
-  const current = (field: HistoryField) => vault.reveal(id, field).find(({ current }) => current)
-  const secret = kind && current(kind === 'code'
-    ? 'otp'
-    : kind)
+/** The secret of a form, as a field of the vault */
+function fieldOf(key: typeof SECRETS[number], kind: EntryType): HistoryField {
+  return key === 'notes'
+    ? key
+    : kind === 'code'
+      ? 'otp'
+      : kind
+}
+
+/** Without the secrets that need a key that is not there, and without those that do not open. */
+function valuesOf(vault: Vault, entry: EntrySummary): Partial<FormValues> {
+  const { kind, name, account, websites, tokenExpiry, icon, iconHue } = entry
+  const id = entry.id.toHex()
+  /** `null` if it is not known. */
+  function current(key: typeof SECRETS[number]): RevealedVersion | null | undefined {
+    const versions = kind && (!isLocked(entry) || keyOf(vault, id))
+      ? revealOrNull(vault, id, fieldOf(key, kind))
+      : null
+    const found = versions && versions.find(({ current }) => current)
+    return found?.unreadable
+      ? null
+      : found
+  }
+  const [secret, notes] = [
+    current('secret'),
+    current('notes'),
+  ]
+  const { algorithm, digits, period } = EMPTY
   return {
-    ...EMPTY,
     name,
     account: account ?? '',
-    secret: secret?.value ?? '',
-    ...secret?.otp,
+    ...secret !== null && {
+      algorithm,
+      digits,
+      period,
+      ...secret?.otp,
+      secret: secret?.value ?? '',
+    },
     websites,
     expiresOn: tokenExpiry === null
       ? null
       : Number(tokenExpiry),
     icon,
     hue: iconHue,
-    notes: current('notes')?.value ?? '',
+    ...notes !== null && { notes: notes?.value ?? '' },
   }
 }
 
-function isSame(key: keyof FormValues, a: Partial<FormValues>, b: Partial<FormValues>): boolean {
-  const textOf = (values: Partial<FormValues>) => JSON.stringify(key === 'websites'
+/** For something that `valuesOf` could not give */
+function notKnown(vault: Vault, entry: string | null): VaultError {
+  return new VaultError(entry !== null && keyOf(vault, entry)
+    ? 'Damaged'
+    : 'Locked')
+}
+
+function isSame(key: keyof FormValues, a: Then, b: Then): boolean {
+  const textOf = (values: Then) => JSON.stringify(key === 'websites'
     ? values.websites?.map(({ address, subdomains }) => [address, subdomains]).sort()
     : values[key])
   return textOf(a) === textOf(b)
 }
 
 /** Another password, token or setup key, and not only another way to write it */
-function isNewSecret(core: Core, kind: EntryType, wanted: FormChanges, now: FormValues): boolean {
+function isNewSecret(core: Core, kind: EntryType, wanted: FormChanges, now: Partial<FormValues>): boolean {
   if (wanted.secret === undefined)
     return false
   if (kind !== 'code')
     return wanted.secret !== now.secret
   const [mine, before] = [
     readSetupKey(core, wanted.secret),
-    readSetupKey(core, now.secret),
+    readSetupKey(core, now.secret ?? ''),
   ]
   const isNew = !!mine && mine.toHex() !== before?.toHex()
   wipe([mine, before])
   return isNew
 }
 
-/** Without the secrets that the vault no longer has: one that was erased does not stay in a draft. */
-function onlySaved(vault: Vault, entry: string | null, kind: EntryType, start: Partial<FormValues>): Partial<FormValues> {
+/**
+ * Without the secrets that the vault no longer has: one that was erased does not stay in a draft. Nor does one of which
+ * nobody can tell that without a key.
+ */
+function onlySaved(vault: Vault, entry: string | null, kind: EntryType, start: Then): Then {
   const saved = findEntry(vault, entry)
   const rest = { ...start }
   for (const key of SECRETS) {
-    const field = key === 'notes'
-      ? key
-      : kind === 'code'
-        ? 'otp'
-        : kind
-    if (rest[key] && !(saved && vault.reveal(saved.id, field).some(({ value }) => value === rest[key])))
+    if (rest[key] && !(saved && revealOrNull(vault, entry!, fieldOf(key, kind))?.some(({ value }) => value === rest[key])))
       delete rest[key]
   }
   return rest
 }
 
-/** After something was erased. `null` for a draft of one of these entries. A damaged one stays. */
-export function cleanDraft(vault: Vault, draft: Draft, erased: Set<string>): Draft | null {
-  let kept: Kept
-  try {
-    kept = openDraft(vault, draft)
-  }
-  catch (error) {
-    if (codeOf(error) === 'CoreStopped')
-      throw error
+/**
+ * After something was erased. `null` for a draft of one of these entries. `cleared`: the entry that lost versions. A
+ * damaged one stays.
+ */
+export function cleanDraft(vault: Vault, draft: Draft, erased: Set<string>, cleared?: string): Draft | null {
+  const kept = readable(() => readDraft(vault, draft))
+  if (!kept)
     return draft
-  }
-  const { entry, kind, start } = kept
+  const { entry, kind, start, sealed } = kept
   if (entry !== null && erased.has(entry))
     return null
+  // Nobody can look into it without the key. The form then asks which value stays.
+  const isGone = entry === cleared || !findEntry(vault, entry)
   return {
     ...draft,
     device: vault.device(),
     sealed: seal(vault, {
       ...kept,
       start: onlySaved(vault, entry, kind, start),
-    } satisfies Kept),
+      sealed: isGone
+        ? { changes: sealed?.changes }
+        : sealed,
+    } satisfies StoredDraft),
   }
 }
 
@@ -214,7 +397,7 @@ export interface Drafting {
 
 /** If the worker ends before it answers, these are asked again: so doing them twice must change nothing. */
 export const drafts = {
-  /** For a form that edits an entry. */
+  /** For a form that edits an entry. Works without the key of an entry with the extra lock. */
   startForm({ vault }: Drafting, id: string): Started {
     const entry = findEntry(vault, id)
     if (!entry?.kind || entry.inTrash !== null)
@@ -225,51 +408,70 @@ export const drafts = {
       kind: entry.kind,
       values: {
         ...EMPTY,
-        ...withoutSecrets(values),
+        ...withoutSecrets(values, false),
       },
       changes: {},
-      start: sealStart(vault, values),
+      start: sealStart(vault, id, {
+        isLocked: isLocked(entry),
+        values,
+      }),
     }
   },
 
-  async putDraft({ vault, number, erasure, store }: Drafting, { draft, entry, kind, changes, start }: FormState): Promise<void> {
+  /**
+   * Gives the `start` that the form has from now on: with the secrets of an entry with the extra lock, once its key is
+   * there. `Locked` without the key if one of them is changed.
+   */
+  async putDraft({ vault, number, erasure, store }: Drafting, { draft, entry, kind, changes, start }: FormState): Promise<string | null> {
+    const saved = findEntry(vault, entry)
+    const given = openStart(vault, entry, start)
+    const now: Start = {
+      isLocked: given.isLocked || (!!saved && isLocked(saved)),
+      values: given.values,
+    }
+    const key = entry === null
+      ? null
+      : keyOf(vault, entry)
+    if (key && saved) {
+      now.values = {
+        ...valuesOf(vault, saved),
+        ...given.values,
+      }
+    }
+    else if (now.isLocked && !given.isLocked) {
+      now.values = withoutSecrets(given.values, true)
+    }
     await store.putDraft(number, erasure, {
       id: draft,
       device: vault.device(),
       savedAt: Date.now(),
-      sealed: seal(vault, {
+      sealed: sealDraft(vault, {
         entry,
         kind,
+        isLocked: now.isLocked,
         changes,
-        start: onlySaved(vault, entry, kind, withoutSecrets(openStart(vault, start), changes)),
-      } satisfies Kept),
+        start: onlySaved(vault, entry, kind, withoutSecrets(now.values, now.isLocked, changes)),
+      }),
     })
+    return entry !== null && (key || now.isLocked !== given.isLocked)
+      ? sealStart(vault, entry, now)
+      : start
   },
 
   async dropDraft({ number, store }: Drafting, id: string): Promise<void> {
     await store.dropDraft(number, id)
   },
 
-  /** All of them, the newest first, also those of forms that are open now. */
+  /**
+   * All of them, the newest first, also those of forms that are open now. Those of an entry with the extra lock are there
+   * without its key, and `openDraft` can give `Locked`.
+   */
   async listDrafts({ vault, number, store }: Drafting): Promise<DraftView[]> {
     const found = await store.drafts(number)
     return found.sort((a, b) => b.savedAt - a.savedAt).map((draft) => {
       const { id, savedAt: at } = draft
-      try {
-        const { entry, kind, changes, start } = openDraft(vault, draft)
-        return {
-          id,
-          kind,
-          name: changes.name ?? start.name ?? '',
-          isNew: entry === null,
-          entry,
-          at,
-          opens: true,
-        }
-      }
-      catch (error) {
-        if (codeOf(error) === 'CoreStopped')
-          throw error
+      const kept = readable(() => readDraft(vault, draft))
+      if (!kept) {
         return {
           id,
           kind: null,
@@ -279,6 +481,16 @@ export const drafts = {
           at,
           opens: false,
         }
+      }
+      const { entry, kind, changes, start } = kept
+      return {
+        id,
+        kind,
+        name: changes.name ?? start.name ?? '',
+        isNew: entry === null,
+        entry,
+        at,
+        opens: true,
       }
     })
   },
@@ -291,28 +503,28 @@ export const drafts = {
     const found = (await store.drafts(number)).find(draft => draft.id === id)
     if (!found)
       throw new VaultError('NoDraft')
-    const { entry, kind, changes, start } = openDraft(vault, found)
+    const { entry, kind, changes, start, isLocked: wasLocked } = openDraft(vault, found)
     const saved = findEntry(vault, entry)
     const now = saved
       ? valuesOf(vault, saved)
-      : {
-          ...EMPTY,
-          ...start,
-        }
-    const then = Object.fromEntries(keysOf(changes).map(key => [key, start[key]]))
+      : start
+    const then = Object.fromEntries(keysOf(changes).map(key => [key, start[key] ?? null]))
     return {
       entry,
       kind,
       values: {
         ...EMPTY,
-        ...withoutSecrets(now),
+        ...withoutSecrets(now, false) as Partial<FormValues>,
       },
       changes,
       start: entry === null
         ? null
-        : sealStart(vault, {
-            ...now,
-            ...then,
+        : sealStart(vault, entry, {
+            isLocked: wasLocked || (!!saved && isLocked(saved)),
+            values: {
+              ...now,
+              ...then,
+            },
           }),
     }
   },
@@ -320,74 +532,100 @@ export const drafts = {
 
 // Saving.
 
-/** See `edits` in `operations.ts`. The draft goes in the same transaction. */
-export async function saveForm({ core, vault, found, store, changes: saving }: Saving, form: Form): Promise<FormAnswer> {
+/**
+ * See `edits` in `operations.ts`. The draft goes in the same transaction. `Locked` if a secret or another website of an
+ * entry with the extra lock was changed, and its key is not there. For `gone: 'new'`, that has to be the key for all
+ * entries: the new one gets the lock too.
+ */
+export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> {
+  const { core, vault, found, store, changes: saved } = saving
   const { draft, entry, kind, changes, gone } = form
   if (!(await store.drafts(found.number)).some(({ id }) => id === draft))
     throw new VaultError('NoDraft')
-  const start = openStart(vault, form.start)
-  const saved = findEntry(vault, entry)
+  const { values: start, isLocked: wasLocked } = openStart(vault, entry, form.start)
+  const before = vault.list()
+  const old = findEntry(vault, entry)
+  const hasLock = wasLocked || (!!old && isLocked(old))
   const isNew = entry === null || gone === 'new'
-  const isInTrash = saved?.inTrash != null
-  if (!isNew && (!saved || (isInTrash && gone !== 'restore'))) {
+  const isInTrash = old?.inTrash != null
+  if (!isNew && (!old || (isInTrash && gone !== 'restore'))) {
     return {
       type: 'entryGone',
       where: isInTrash ? 'trash' : 'erased',
     }
   }
 
-  const now = saved && !isNew
-    ? valuesOf(vault, saved)
+  const now: Partial<FormValues> = old && !isNew
+    ? valuesOf(vault, old)
     : EMPTY
   let wanted: FormChanges = changes
   if (gone === 'new') {
     // An erased secret does not come back, only what was in the form.
     wanted = {
-      ...(saved
-        ? valuesOf(vault, saved)
-        : withoutSecrets(start)),
+      ...(old
+        ? valuesOf(vault, old)
+        : withoutSecrets(start, false) as Partial<FormValues>),
       ...changes,
     }
+    if (hasLock && !lockOf(vault))
+      throw new VaultError('Locked')
+    if (old && SECRETS.some(key => wanted[key] === undefined))
+      throw notKnown(vault, entry)
   }
   else if (!isNew) {
     const fields = keysOf(changes)
-      .filter(key => !isSame(key, now, start) && !isSame(key, now, changes))
+      .filter(key => now[key] !== undefined && !isSame(key, now, start) && !isSame(key, now, changes))
       .map(key => ({ key, mine: changes[key], theirs: now[key] }) as ChangedField)
     if (fields.length) {
       return {
         type: 'changedElsewhere',
         fields,
-        start: sealStart(vault, now),
+        start: sealStart(vault, entry, { isLocked: hasLock, values: now }),
       }
     }
   }
   if (isNew && !wanted.secret?.trim())
     return { type: 'wrongSecret', why: 'missing' }
 
-  const steps = stepsOf(core, kind, wanted, now)
+  const steps = stepsOf(core, kind, wanted, now, () => notKnown(vault, entry))
   if ('type' in steps)
     return steps
   try {
     if (isInTrash && !isNew)
-      vault.restore(saved!.id)
+      vault.restore(old!.id)
     // All of them stay in `steps`, which is wiped.
     const [first, ...rest] = steps
     const id = isNew
       ? vault.addEntry(kind, first!)
-      : saved!.id
+      : old!.id
     for (const edits of isNew ? rest : steps)
-      vault.edit(id, edits)
+      editEntry(vault, id.toHex(), edits)
+    if (isNew && hasLock)
+      vault.lockEntry(neededKey(vault, id.toHex()))
     if (!isNew && isNewSecret(core, kind, wanted, now)) {
-      tickFresh({ found, changes: saving }, [
+      tickFresh({ found, changes: saved }, [
         id.toHex(),
       ], true)
     }
-    saving.drafts = {
-      drop: [draft],
-    }
+    const unsealed = isNew
+      ? undefined
+      : await sealAfter(saving, before, [
+          id.toHex(),
+        ])
+    const { change } = saved.drafts ?? {}
+    saved.drafts = change
+      ? {
+          change: one => one.id === draft
+            ? null
+            : change(one),
+        }
+      : {
+          drop: [draft],
+        }
     return {
       type: 'saved',
       id: id.toHex(),
+      ...unsealed && { unsealed },
     }
   }
   finally {
@@ -397,9 +635,9 @@ export async function saveForm({ core, vault, found, store, changes: saving }: S
 
 /**
  * The edits, in the order in which they are written. A website may have one of the copied passwords, so each
- * becomes a version before the one that stays in use.
+ * becomes a version before the one that stays in use. `notKnown`: for a value that is missing in `now`, and needed.
  */
-function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: FormValues): Edit[][] | Extract<FormAnswer, { type: 'wrongSecret' }> {
+function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: Partial<FormValues>, notKnown: () => VaultError): Edit[][] | Extract<FormAnswer, { type: 'wrongSecret' }> {
   const copied = kind === 'password'
     ? wanted.copied ?? []
     : []
@@ -407,6 +645,10 @@ function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: FormValu
   const value = {
     ...now,
     ...wanted,
+  } as FormValues
+  function need(...keys: (keyof FormValues)[]): void {
+    if (keys.some(key => value[key] === undefined))
+      throw notKnown()
   }
   const edits: Edit[] = []
 
@@ -417,6 +659,7 @@ function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: FormValu
       'digits',
       'period',
     ] as const).some(key => changed.includes(key))) {
+      need('secret', 'algorithm', 'digits', 'period')
       const secret = readSetupKey(core, value.secret)
       if (!secret) {
         return {
@@ -437,6 +680,7 @@ function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: FormValu
     }
   }
   else if (changed.includes('secret') || copied.length) {
+    need('secret')
     edits.push({
       type: kind,
       value: toUtf8(value.secret),
@@ -472,7 +716,7 @@ function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: FormValu
         })
         break
       case 'websites':
-        edits.push(...websiteEdits(value.websites, now.websites))
+        edits.push(...websiteEdits(value.websites, now.websites!))
     }
   }
   return [

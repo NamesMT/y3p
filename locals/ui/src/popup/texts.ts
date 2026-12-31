@@ -2,6 +2,7 @@ import type { Key } from '@local/locales'
 import type { PopupProblem } from '../model'
 import { t } from '@local/locales'
 import { address } from '../entry/texts'
+import { unreadableText } from '../locked/texts'
 
 export interface ProblemText {
   title: string
@@ -34,6 +35,8 @@ function aboutOf(problem: PopupProblem): { title: string, text: string } {
   switch (problem.type) {
     case 'sameName':
       return sameName(problem.name)
+    case 'unreadable':
+      return unreadableText(problem.field, problem.name)
     case 'otherPart':
       return {
         title: t('popup.otherPartTitle', {

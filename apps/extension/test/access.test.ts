@@ -16,13 +16,13 @@ import { PASSWORD } from './vault-help'
 const looks = ['calm', 'compact', 'large'] as const
 const modes = ['light', 'dark'] as const
 
-/** A profile with the vaults Work, 1, and Home, 2, which has a bit of everything. */
+/** A profile with the vaults Work, 1, and Home, 2, which has a bit of everything. Its token has the extra lock. */
 async function makeProfile(): Promise<string> {
   const profile = mkdtempSync(path.join(tmpdir(), 'y3p-access-'))
   const backup = await backupWithPast()
   await prepare(profile, ['Work'], async (page) => {
     await restore(page, backup)
-    await page.eval(async () => {
+    await page.eval(async (password) => {
       await vaults.run(2, 'addEntries', [
         {
           kind: 'token',
@@ -35,8 +35,13 @@ async function makeProfile(): Promise<string> {
           ],
         },
       ])
+      const { id } = vaults.entries(2).value.find(({ kind }) => kind === 'token')!
+      await vaults.openEntry(2, id, {
+        password: modules.toUtf8(password),
+      })
+      await vaults.run(2, 'lockEntry', id)
       await chrome.storage.local.set({ last: 2 })
-    })
+    }, PASSWORD)
   }, 'current')
   return profile
 }
@@ -137,7 +142,19 @@ const inPopup: Step[] = [
     click('[role=tab]:nth-child(3)'),
   ],
   [
+    'the question about a locked entry',
+    'Copy token for npm publish. Extra lock',
+    has('has the extra lock'),
+  ],
+  [
+    'its wrong answer',
+    page => fill(page, 'Master password of Home', 'wrong'),
+    page => page.key('Enter'),
+    has('This is not the master password'),
+  ],
+  [
     'nothing found',
+    escape,
     page => page.click('[type=search]'),
     page => page.type('zzz'),
     has('No matching tokens'),
@@ -213,6 +230,41 @@ const inPage: Step[] = [
     'Close',
     'Move to another vault',
     has('to another vault'),
+  ],
+  [
+    'what the extra lock does',
+    escape,
+    'Add extra lock',
+    has('What it can’t undo'),
+  ],
+  [
+    'its question',
+    'Continue',
+    has('Master password of Home'),
+  ],
+  [
+    'a locked entry',
+    escape,
+    nav('Tokens'),
+    openEntry,
+    has('Locked'),
+  ],
+  [
+    'the question about it',
+    'Show',
+    has('has the extra lock'),
+  ],
+  [
+    'its form',
+    escape,
+    'Edit',
+    has('It has the extra lock'),
+  ],
+  [
+    'the end of the extra lock',
+    'Cancel',
+    'Remove extra lock',
+    has('Remove the extra lock from'),
   ],
   [
     'the trash',
@@ -529,6 +581,7 @@ describe('the daily path', () => {
         "definition",
         "button "Earlier versions"",
         "button "Move to another vault"",
+        "button "Add extra lock"",
       ]
     `)
     await press(page, 'Edit')

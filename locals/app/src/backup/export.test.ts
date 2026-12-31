@@ -40,7 +40,7 @@ it('can be tried again after it was not recorded', async () => {
   const { run, page } = vaults(vi.fn(async (...given: unknown[]) => wipe(given)))
   run.mockImplementationOnce(async (...given) => {
     wipe(given)
-    throw new VaultError('Locked')
+    throw new VaultError('NotOpen')
   })
   const file = new File([bytes], 'y3p.y3p')
   await expect(checkDownload(page, 1, written, file)).rejects.toMatchObject({ code: 'RecordBackup' })

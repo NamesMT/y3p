@@ -78,10 +78,17 @@ export interface PlainParts {
   /** Without the trash */
   entries: number
   trash: number
-  /** Entries that give a link */
+  /** Entries that give a link. Not those in `unreadable` */
   codes: number
-  /** Entries with a password */
+  /** Entries that give a row with a password. Not those in `unreadable` */
   passwords: number
+  /** How many of the entries in the file of the chosen format have the extra lock */
+  locked: number
+  /**
+   * The names of those with a secret that does not open, only for the chosen format: `json` lacks these secrets, and
+   * `csv` and `links` the whole entry. An entry that the format leaves out anyway is not here.
+   */
+  unreadable: string[]
   /** The names of entries of which it lacks something that only a later version understands */
   leftOut: string[]
   /** It also lacks something outside of the entries, and nobody knows what. */

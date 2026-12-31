@@ -3,6 +3,7 @@ import type { EntryType } from '@y3p/core'
 import type { CopyHow, EntryView, LockAfter, Outcome, PopupProblem, Shown } from '../src/index'
 import { computed, reactive, ref, shallowRef } from 'vue'
 import {
+  AskForEntry,
   Button,
   ChooseToFill,
   EmptyVault,
@@ -79,7 +80,7 @@ const opened = shallowRef(new Set<string>())
 const shown = computed(() => {
   const all: Record<string, Shown> = {}
   for (const entry of entries.value) {
-    if (opened.value.has(entry.id) !== (!!state.showAll && entry.kind === 'code')) {
+    if (opened.value.has(entry.id) !== (!!state.showAll && entry.kind === 'code' && !entry.locked)) {
       all[entry.id] = entry.kind === 'code'
         ? {
             code: codeOf(entry),
@@ -94,6 +95,27 @@ const shown = computed(() => {
 })
 function turn(id: string) {
   opened.value = opened.value.symmetricDifference(new Set([id]))
+}
+
+/** What waits for the password of an entry with the extra lock */
+const asked = ref<{ entry: EntryView, host?: string, run: () => void } | null>(null)
+const refused = ref<string>()
+function withKey(id: string, run: () => void, host?: string) {
+  const entry = entries.value.find(entry => entry.id === id)!
+  if (!entry.locked)
+    return run()
+  refused.value = undefined
+  asked.value = { entry, host, run }
+}
+/** The password is `right`. */
+function answer(password: string) {
+  note('key', password)
+  if (password !== 'right') {
+    refused.value = 'This is not the master password of this vault.'
+    return
+  }
+  asked.value!.run()
+  asked.value = null
 }
 
 function copy(id: string, how?: CopyHow) {
@@ -119,6 +141,11 @@ function fill(id: string) {
     outcome.value = { id, type: 'filled', address: state.website! }
   }, 300)
 }
+if (state.asks === 'fill')
+  withKey('e0', () => fill('e0'), state.website)
+else if (state.asks)
+  withKey('e0', () => copy('e0'))
+
 function setLocked(number: number, open: boolean) {
   const vault = vaults.find(vault => vault.number === number)!
   vault.open = open
@@ -236,10 +263,10 @@ function act(problem: PopupProblem, how: string) {
         :outcome="outcome"
         :filling="filling"
         :picks="state.picks"
-        @copy="copy"
-        @show="turn"
+        @copy="(id, how) => withKey(id, () => copy(id, how))"
+        @show="id => withKey(id, () => turn(id))"
         @hide="turn"
-        @fill="fill"
+        @fill="id => withKey(id, () => fill(id), state.website)"
       >
         <template #top>
           <ChooseToFill v-if="state.picks" :website="state.website!" :no-match="!state.matching" />
@@ -262,5 +289,18 @@ function act(problem: PopupProblem, how: string) {
         />
       </template>
     </PopupFrame>
+    <AskForEntry
+      v-if="asked"
+      :name="asked.entry.name"
+      :host="asked.host"
+      vault-name="Personal"
+      has-passkey
+      can-use-kit
+      :error="refused"
+      @password="answer"
+      @passkey="answer('right')"
+      @kit="answer"
+      @cancel="note('cancelKey'), asked = null"
+    />
   </PageParts>
 </template>

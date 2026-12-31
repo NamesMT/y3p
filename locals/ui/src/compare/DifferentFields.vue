@@ -99,6 +99,7 @@ function choose(key: string, side: 'there' | 'here' | undefined) {
             v-if="isSecret(field)"
             :name="`${fieldTitle(field)}, ${from(field, side)}`"
             :shown="find(field.key, side)"
+            :locked="entryOf(side)?.locked"
             @show="$emit('show', field.key, side)"
             @hide="$emit('hide', field.key, side)"
           />

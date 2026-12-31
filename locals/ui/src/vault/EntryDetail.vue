@@ -1,10 +1,15 @@
 <script setup lang="ts">
+import type { HistoryField } from '@y3p/core'
 import type { EntryView, Shown } from '../model'
 import { t } from '@local/locales'
 import { computed } from 'vue'
 import EntryTile from '../entry/EntryTile.vue'
 import { codeText, entryName } from '../entry/texts'
+import Problem from '../lib/Problem.vue'
 import { dateText } from '../lib/texts'
+import LockedValue from '../locked/LockedValue.vue'
+import LockMark from '../locked/LockMark.vue'
+import { isSealed, unreadableText } from '../locked/texts'
 import { Button, Notice } from '../parts'
 import { useHiding } from './hiding'
 import { expiryText, websiteWithMatch } from './texts'
@@ -12,8 +17,9 @@ import { expiryText, websiteWithMatch } from './texts'
 /**
  * One entry, beside the list. The app fetches a secret when `show` asks for it, and drops it at `hide`, which
  * also comes after 30 seconds and before the entry goes from the screen. Give it the id of the entry as `key`.
+ * Those in `entry.sealed` have the extra lock: the app asks the user before each `show` and `copy` of them.
  */
-const { entry, shown = null, notes = null, code = null } = defineProps<{
+const { entry, shown = null, notes = null, code = null, unreadable = [] } = defineProps<{
   entry: EntryView
   /** The code, password or token. For a code, the app gives the next one when it is due. */
   shown?: Shown | null
@@ -21,6 +27,8 @@ const { entry, shown = null, notes = null, code = null } = defineProps<{
   notes?: string | null
   /** The one-time code beside a password */
   code?: Shown | null
+  /** The secrets that did not open the last time, although the key was right */
+  unreadable?: HistoryField[]
   /** Of a vault that cannot be changed. */
   readOnly?: boolean
   /** There is another vault. */
@@ -33,6 +41,12 @@ const emit = defineEmits<{
   edit: []
   versions: []
   move: []
+  /** For `LockEntry` */
+  lock: []
+  /** Of an entry that is locked already: what another device brought. Only `AskForEntry` comes before it. */
+  lockRest: []
+  /** For `RemoveLock` */
+  removeLock: []
   trash: []
 }>()
 
@@ -64,7 +78,7 @@ const secret = computed(() => {
       <div class="flex items-center gap-2.5">
         <EntryTile :entry="entry" />
         <h2 tabindex="-1" class="min-w-0 max-md:(shadow-none! outline-none!) text-title font-650 leading-tight wrap-anywhere">
-          <bdi>{{ entryName(entry) }}</bdi>
+          <bdi>{{ entryName(entry) }}</bdi><LockMark v-if="entry.locked" class="ml-2" />
         </h2>
       </div>
       <p v-if="about" class="mt-2.5 text-muted-foreground wrap-anywhere">
@@ -84,8 +98,22 @@ const secret = computed(() => {
       </template>
     </Notice>
 
+    <Notice v-if="entry.partlyLocked" warning :title="t('locked.partly')">
+      {{ t('locked.partlyAbout') }}
+      <template v-if="entry.canEdit && !readOnly" #actions>
+        <Button @click="$emit('lockRest')">
+          {{ t('locked.lockRest') }}
+        </Button>
+      </template>
+    </Notice>
+    <Problem v-for="field in unreadable" :key="field" v-bind="unreadableText(field, entry.name)" />
+
     <template v-if="entry.kind">
+      <p v-if="isSealed(entry) && !shown" class="text-[calc(var(--text)+0.3125rem)] font-650">
+        <LockedValue />
+      </p>
       <p
+        v-else
         :aria-hidden="!shown || undefined"
         data-secret
         class="leading-[1.1] wrap-anywhere"
@@ -133,10 +161,11 @@ const secret = computed(() => {
       </div>
       <div v-if="entry.kind">
         <dt>{{ t('field.notes') }}</dt>
-        <dd class="mt-0.5">
-          <p v-if="notes !== null" class="whitespace-pre-wrap">
+        <dd class="mt-0.5 flex flex-wrap items-center gap-x-2.5">
+          <p v-if="notes !== null" class="basis-full whitespace-pre-wrap">
             {{ notes || t('entry.noNotes') }}
           </p>
+          <LockedValue v-else-if="entry.sealed.includes('notes')" />
           <Button v-if="notes !== ''" kind="link" :aria-label="notes === null ? t('entry.showNotes') : t('entry.hideNotes')" @click="notes === null ? $emit('show', 'notes') : $emit('hide', 'notes')">
             {{ notes === null ? t('common.show') : t('common.hide') }}
           </Button>
@@ -154,9 +183,12 @@ const secret = computed(() => {
         </dd>
       </div>
     </dl>
-    <div v-if="movable && entry.canEdit && !readOnly">
-      <Button kind="link" @click="$emit('move')">
+    <div v-if="entry.canEdit && !readOnly" class="flex flex-wrap gap-x-5">
+      <Button v-if="movable" kind="link" @click="$emit('move')">
         {{ t('entry.toVault') }}
+      </Button>
+      <Button kind="link" @click="entry.locked ? $emit('removeLock') : $emit('lock')">
+        {{ entry.locked ? t('locked.remove') : t('locked.add') }}
       </Button>
     </div>
   </article>

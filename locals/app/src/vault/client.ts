@@ -7,7 +7,7 @@ import type { Place } from '../store/database'
 import type { Choice, DatabaseState, Loss } from '../store/save'
 import type { Heard, Note } from '../sync/notes'
 import type { SyncState, SyncStatus } from '../sync/timing'
-import type { BackupResult, Name, TakeResult, UnlockResult, VaultProblem, Vaults } from './client-types'
+import type { BackupResult, Name, TakeResult, UnlockAnswer, UnlockResult, VaultProblem, Vaults } from './client-types'
 import type { FormState } from './forms'
 import type { Proof } from './operations'
 import type { Announced, Asked, FromPasskey, Given, Need, NoStore, Said, Seen, SeenOpen, SyncView, Typed, VaultErrorCode } from './protocol'
@@ -50,7 +50,7 @@ function gives(name: Name): boolean {
 /** Whether a call saves the vault. */
 function isChange({ name, args }: Call): boolean {
   const operation = args[1] as Name
-  return name === 'move' || (name === 'run' && !isShow(operation) && !isDrafting(operation) && !readsCopy(operation))
+  return name === 'move' || name === 'copyToNew' || (name === 'run' && !isShow(operation) && !isDrafting(operation) && !readsCopy(operation))
 }
 
 /** What the screens show of sync: nothing of the last result, which has parts that no screen can take. */
@@ -294,7 +294,7 @@ export function openVaults(): Vaults {
         previewing = undefined
       worker.end().forEach(({ name, reject }) => reject(new VaultError(saves.includes(name)
         ? 'NotKnown'
-        : 'Locked')))
+        : 'NotOpen')))
     }
     previewing = { until: Date.now() + OWN_TIME, cancel }
     return { worker, cancel, signal: closed.signal }
@@ -302,6 +302,8 @@ export function openVaults(): Vaults {
 
   const forgotten = new Set<number>()
   const held = new Map<number, Hold>()
+  /** The vaults for which the worker has the key of all entries with the extra lock. It goes with the worker. */
+  const withAll = new Set<number>()
   /** When the last wrong password was typed in this page, or it was opened, by its own clock. */
   const lastWrong = new Map<number, number>()
   const settings = shallowReactive(new Map<number, KeptSettings>())
@@ -361,6 +363,7 @@ export function openVaults(): Vaults {
    */
   function restart({ isSecondTry = false } = {}): Promise<void> {
     const calls = line.end()
+    withAll.clear()
     line = newLine()
     const told = isSecondTry
       ? line.call('tryAgain', [])
@@ -379,9 +382,11 @@ export function openVaults(): Vaults {
 
   function callAgain(call: Call, opened: Map<number, Promise<void>>): void {
     const { name, args, proof, resolve, reject } = call
-    const numbers = args.slice(0, name === 'move'
-      ? 2
-      : 1) as number[]
+    const numbers = name === 'copyToNew'
+      ? [(args as Parameters<Calls['copyToNew']>)[0].number]
+      : args.slice(0, name === 'move'
+        ? 2
+        : 1) as number[]
     if (isChange(call)) {
       // `null`: not known.
       const isSaved: Promise<boolean | null> = proof
@@ -409,7 +414,7 @@ export function openVaults(): Vaults {
     }
     // The key of a vault that was locked is wiped, also if it is open again.
     else if (name === 'open' && held.get(numbers[0]!)?.key !== args[1]) {
-      reject(new VaultError('Locked'))
+      reject(new VaultError('NotOpen'))
     }
     else {
       line.send(call)
@@ -476,7 +481,7 @@ export function openVaults(): Vaults {
       throw error
     }
     if (held.get(number) !== hold)
-      throw new VaultError('Locked')
+      throw new VaultError('NotOpen')
   }
 
   /** For a vault that was just unlocked: only this page has it, until its key is kept. */
@@ -495,12 +500,57 @@ export function openVaults(): Vaults {
     return Math.ceil(Math.max(0, waitAfter(tries) - since))
   }
 
+  /** A try with a password or kit for an open vault. Wrong ones count as they do on the lock screen. Wipes it. */
+  async function counted(number: number, given: Typed | FromPasskey, check: () => Promise<unknown>): Promise<UnlockAnswer> {
+    const hasPassword = 'password' in given && !!given.password
+    try {
+      checkOpen(number)
+      const before = held.get(number)
+      // Nobody can guess what a passkey gives.
+      if ('passkey' in given) {
+        await check()
+      }
+      else {
+        const tries = await readTries(number)
+        const wait = waitLeft(number, tries)
+        if (wait)
+          return { type: 'wait', tries, wait }
+        // Before the check, as when unlocking
+        await writeTries(number, tries + 1)
+        try {
+          await check()
+        }
+        catch (error) {
+          if (['WrongCredential', 'PasswordTooShort'].includes(codeOf(error))) {
+            lastWrong.set(number, performance.now())
+            return {
+              type: 'wrong',
+              tries: tries + 1,
+              wait: waitAfter(tries + 1),
+            }
+          }
+          await writeTries(number, tries)
+          throw vaultError(error)
+        }
+        await writeTries(number, 0)
+        if (hasPassword)
+          await noteTyped(number)
+      }
+      if (held.get(number) !== before)
+        throw new VaultError('NotOpen')
+      return { type: 'right' }
+    }
+    finally {
+      wipe(given)
+    }
+  }
+
   /** Lets the other pages open it too, or keeps the time of "Every time". */
   async function keep(number: number, hold: Hold, lockAfter?: LockAfter): Promise<void> {
     // Recovery can reuse a number before this page has heard of its latest settings.
     lockAfter ??= (await policy(number)).lockAfter
     if (held.get(number) !== hold)
-      throw new VaultError('Locked')
+      throw new VaultError('NotOpen')
     let kept
     try {
       kept = await writeKey(number, hold.key, lockAfter)
@@ -508,13 +558,13 @@ export function openVaults(): Vaults {
     catch (cause) {
       throw new VaultError(held.get(number) === hold
         ? 'OnlyHere'
-        : 'Locked', { cause })
+        : 'NotOpen', { cause })
     }
     if (held.get(number) !== hold) {
       // It was let go meanwhile, perhaps without a lock that takes the key.
       if (!held.has(number))
         await removeKey(number)
-      throw new VaultError('Locked')
+      throw new VaultError('NotOpen')
     }
     Object.assign(hold, { value: kept.name, until: kept.until })
   }
@@ -673,7 +723,7 @@ export function openVaults(): Vaults {
   function checkOpen(number: number): void {
     lockDue()
     if (!held.has(number))
-      throw new VaultError('Locked')
+      throw new VaultError('NotOpen')
   }
 
   async function lockIfSlept(): Promise<void> {
@@ -928,10 +978,13 @@ export function openVaults(): Vaults {
   async function preview(file: Blob, credential: Typed, missing?: number, target?: RestoreTarget): Promise<BackupResult> {
     const { worker, cancel, signal } = startPreview(['restoreBackup', 'copyBackup'])
     let saving = false
+    /** For its extra lock, only here: the vault of the backup may not be on this device. */
+    let tries = 0
+    let lastTry = 0
     /** Saves a new vault once, and closes the preview then. */
     async function saveFrom<T extends { number: number, key: Uint8Array }>(save: () => Promise<T>): Promise<T> {
       if (signal.aborted || saving)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       saving = true
       let locksBefore
       let saved
@@ -939,7 +992,7 @@ export function openVaults(): Vaults {
         // Before the new beat hides it
         await lockIfSlept()
         if (signal.aborted)
-          throw new VaultError('Locked')
+          throw new VaultError('NotOpen')
         locksBefore = locks
         saved = await save()
       }
@@ -954,7 +1007,7 @@ export function openVaults(): Vaults {
     async function reading<T>(call: () => Promise<T>): Promise<T> {
       lockDue()
       if (signal.aborted)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       return await call()
     }
     try {
@@ -967,6 +1020,33 @@ export function openVaults(): Vaults {
           show: (...asked) => reading(() => worker.call('showBackup', asked)),
           versions: (...asked) => reading(() => worker.call('backupVersions', asked)),
           version: (...asked) => reading(() => worker.call('backupVersion', asked)),
+          async openBackupLock(typed) {
+            try {
+              const wait = Math.ceil(Math.max(0, waitAfter(tries) - (performance.now() - lastTry)))
+              if (wait)
+                return { type: 'wait', tries, wait }
+              await reading(() => worker.call('openBackupLock', [typed]))
+              tries = 0
+              return { type: 'right' }
+            }
+            catch (error) {
+              if (!['WrongCredential', 'PasswordTooShort'].includes(codeOf(error)))
+                throw error
+              lastTry = performance.now()
+              return {
+                type: 'wrong',
+                tries: ++tries,
+                wait: waitAfter(tries),
+              }
+            }
+            finally {
+              wipe(typed)
+            }
+          },
+          async closeBackupLock() {
+            if (!signal.aborted)
+              await worker.call('closeBackupLock', [])
+          },
           async copy(options) {
             try {
               const { key: _, ...copied } = await saveFrom(() => worker.call('copyBackup', [options]))
@@ -1078,14 +1158,19 @@ export function openVaults(): Vaults {
       try {
         const here = await ask('locateBackup', file, missing)
         if (!lookups.has(lookup))
-          throw new VaultError('Locked')
+          throw new VaultError('NotOpen')
         if (here && !('copy' in here)) {
           const { number, removed } = here
           if (removed)
             return { type: 'removed', number }
           if (!held.has(number))
             return { type: 'locked', number }
-          return { type: 'compare', number, comparison: await vaults.run(number, 'compare', file) }
+          const comparison = await vaults.run(number, 'compare', file).catch((error) => {
+            if (codeOf(error) !== 'Locked')
+              throw error
+            return null
+          })
+          return { type: 'compare', number, comparison }
         }
         if (!credential)
           return { type: 'kit' }
@@ -1180,11 +1265,15 @@ export function openVaults(): Vaults {
         // Before the new beat hides it
         await lockIfSlept()
         checkOpen(number)
-        const { key, ...copied } = await once('copyToNew', {
+        const from = {
           number,
           key: held.get(number)!.key.slice(),
           file,
-        }, options)
+        }
+        // Only the worker of this page can have the key of the entries with the extra lock.
+        const { key, ...copied } = await (withAll.has(number)
+          ? ask('copyToNew', from, options).finally(() => wipe(from))
+          : once('copyToNew', from, options))
         const { lockAfter, lockWithComputer, lockWhenHidden } = await policy(number)
         await change(copied.number, now => ({
           ...now,
@@ -1226,7 +1315,7 @@ export function openVaults(): Vaults {
       const kit = hold?.recovery?.kit
       if (!kit && !typed) {
         wipe(password)
-        throw new VaultError(hold ? 'PasswordRequired' : 'Locked')
+        throw new VaultError(hold ? 'PasswordRequired' : 'NotOpen')
       }
       const deleted = await this.run(number, 'changePassword', typed ?? {
         kit: kit!.slice(),
@@ -1271,35 +1360,33 @@ export function openVaults(): Vaults {
     waitFor: async number => waitLeft(number, await readTries(number)),
 
     async checkPassword(number, password) {
-      try {
-        const tries = await readTries(number)
-        const wait = waitLeft(number, tries)
-        if (wait)
-          return { type: 'wait', wait }
-        // Before the check, as when unlocking
-        await writeTries(number, tries + 1)
-        try {
-          const { key } = await once('key', number, { password })
-          key.fill(0)
-        }
-        catch (error) {
-          if (['WrongCredential', 'PasswordTooShort'].includes(codeOf(error))) {
-            lastWrong.set(number, performance.now())
-            return {
-              type: 'wrong',
-              wait: waitAfter(tries + 1),
-            }
-          }
-          await writeTries(number, tries)
-          throw vaultError(error)
-        }
-        await writeTries(number, 0)
-        await noteTyped(number)
-        return { type: 'right' }
-      }
-      finally {
-        wipe({ password })
-      }
+      const answer = await counted(number, { password }, async () => {
+        const { key } = await once('key', number, { password })
+        key.fill(0)
+      })
+      return answer.type === 'right'
+        ? answer
+        : { type: answer.type, wait: answer.wait }
+    },
+
+    openEntry: (number, entry, given) => counted(number, given, () => ask('openEntry', number, entry, given)),
+
+    async closeEntry(number, entry) {
+      if (held.has(number))
+        await ask('closeEntry', number, entry)
+    },
+
+    openAll: (number, given) => counted(number, given, async () => {
+      await ask('openAll', number, given)
+      withAll.add(number)
+    }),
+
+    holdsAll: number => withAll.has(number),
+
+    async closeAll(number) {
+      withAll.delete(number)
+      if (held.has(number))
+        await ask('closeAll', number)
     },
 
     lock,
@@ -1358,7 +1445,7 @@ export function openVaults(): Vaults {
     async changeDeviceSettings(changes) {
       lockDue()
       if (!held.size && ('showCodes' in changes || 'clearAfter' in changes))
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       await deviceSettings.setValue({
         ...await deviceSettings.getValue(),
         ...changes,
@@ -1383,7 +1470,7 @@ export function openVaults(): Vaults {
           // The kit was replaced, and nobody has seen the new one.
           throw new VaultError(name === 'newKit'
             ? 'NotKnown'
-            : 'Locked')
+            : 'NotOpen')
         }
         return answer
       }
@@ -1530,7 +1617,7 @@ export function openVaults(): Vaults {
       const made = await ask('pairing', number, typed)
       // It opens the way to the vault.
       if (held.get(number) !== before)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       return heard(number, made)
     }),
 
@@ -1547,7 +1634,7 @@ export function openVaults(): Vaults {
               // Before the new beat hides it
               await lockIfSlept()
               if (signal.aborted)
-                throw new VaultError('Locked')
+                throw new VaultError('NotOpen')
               const locksBefore = locks
               const joined = await worker.call('join', [typed, device])
               if (joined.type !== 'joined')
@@ -1627,7 +1714,7 @@ export function openVaults(): Vaults {
         const computerLocked = lastComputerLock !== computerLockBefore && (settings.get(number) ?? VAULT_SETTINGS).lockWithComputer
         if (signal?.aborted || computerLocked || (lastLock.get(number) ?? 0) > locksBefore) {
           key.fill(0)
-          throw new VaultError('Locked')
+          throw new VaultError('NotOpen')
         }
         const hold = alone(key)
         if (needsPassword && kit) {
@@ -1645,7 +1732,7 @@ export function openVaults(): Vaults {
         if (!onlyNow && lockAfter !== undefined && settings.get(number)?.lockAfter !== lockAfter) {
           await change(number, (now) => {
             if (held.get(number) !== hold)
-              throw new VaultError('Locked')
+              throw new VaultError('NotOpen')
             return { ...now, lockAfter }
           }).catch(() => {})
         }

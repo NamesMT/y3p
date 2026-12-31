@@ -106,6 +106,8 @@ it('lists the versions with their date and device, and without a secret', () => 
           current: true,
           conflicting: false,
           goesNext: false,
+          unreadable: false,
+          locked: false,
         },
         {
           id: expect.any(String),
@@ -115,6 +117,8 @@ it('lists the versions with their date and device, and without a secret', () => 
           current: false,
           conflicting: false,
           goesNext: false,
+          unreadable: false,
+          locked: false,
         },
       ],
     },

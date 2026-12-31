@@ -13,7 +13,7 @@ export interface Erased {
 }
 
 /** After the change of the vault: no draft keeps what the vault no longer has. */
-async function clean({ vault, found, store, changes }: Saving, erased: Set<string>, alsoCopies: boolean, told?: readonly string[]): Promise<Erased> {
+async function clean({ vault, found, store, changes }: Saving, erased: Set<string>, alsoCopies: boolean, { told, cleared }: { told?: readonly string[], cleared?: string } = {}): Promise<Erased> {
   const { held = [] } = await navigator.locks.query()
   const locks = new Set(held.map(({ name }) => name))
   const dropped = new Set<string>()
@@ -27,7 +27,7 @@ async function clean({ vault, found, store, changes }: Saving, erased: Set<strin
       // So does one that the question did not name.
       const cleaned = cleanDraft(vault, draft, locks.has(`draft-${draft.id}`) || (told && !told.includes(draft.id))
         ? new Set()
-        : erased)
+        : erased, cleared)
       if (!cleaned)
         dropped.add(draft.id)
       return cleaned
@@ -58,11 +58,11 @@ export async function eraseEntries(saving: Saving, ids: string[], alsoCopies: bo
   if (found.some(({ inTrash }) => inTrash === null))
     throw new VaultError('Changed')
   found.forEach(({ id }) => vault.erase(id))
-  return await clean(saving, wanted, alsoCopies, told)
+  return await clean(saving, wanted, alsoCopies, { told })
 }
 
 /** Clears the replaced versions of a secret. A draft only loses a cleared value, not what was typed. */
 export async function clearVersions(saving: Saving, id: string, field: HistoryField, alsoCopies: boolean): Promise<void> {
   saving.vault.clearHistory(Uint8Array.fromHex(id), field)
-  await clean(saving, new Set(), alsoCopies)
+  await clean(saving, new Set(), alsoCopies, { cleared: id })
 }

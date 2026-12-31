@@ -212,7 +212,7 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
           forgetKit()
         // Who used a fingerprint sees that it is locked, and has nothing to type again.
         if (signal.aborted && kit !== 'passkey')
-          problem.value = () => unlockText('Locked', null)
+          problem.value = () => unlockText('NotOpen', null)
       }
     }
     return null

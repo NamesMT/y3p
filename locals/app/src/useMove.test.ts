@@ -25,10 +25,13 @@ it.each([false, true])('says to keep the vault if something for a newer version 
     move: async () => ({
       moved: ['aa'],
       refused: [],
+      damaged: [],
       conflicts: [],
       hasUnknown,
     }),
-  } as unknown as Vaults, ref(from!), ref([entry]))
+  } as unknown as Vaults, {
+    withAll: (_, __, run) => run(),
+  }, ref(from!), ref([entry]))
   moving.ask(entry)
   await moving.move(2)
   expect(toasts).toEqual([

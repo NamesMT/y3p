@@ -39,7 +39,7 @@ export function errorText(code: VaultErrorCode): string {
       return t('errors.tooLarge')
     case 'Busy':
       return t('errors.busy')
-    case 'Locked':
+    case 'NotOpen':
       return t('errors.locked')
     case 'OnlyHere':
       return t('errors.onlyHere')
@@ -60,7 +60,7 @@ export const entryGone = (): string => t('errors.entryGone')
 /** Why an entry was not moved. */
 export function moveText(code: VaultErrorCode): string {
   switch (code) {
-    case 'Locked':
+    case 'NotOpen':
       return t('errors.moveLocked')
     case 'TooLarge':
       return t('errors.moveTooLarge')
@@ -92,7 +92,7 @@ export function unlockText(code: VaultErrorCode, kit: 'normal' | 'strict' | 'pas
         : t(kit === 'strict'
             ? 'errors.newerPasswordStrict'
             : 'errors.newerPassword')
-    case 'Locked':
+    case 'NotOpen':
       return t('errors.lockedMeanwhile')
     default:
       return errorText(code)

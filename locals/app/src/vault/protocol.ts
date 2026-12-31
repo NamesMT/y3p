@@ -182,8 +182,10 @@ export type Announced
     | { computer: 'locked' }
 
 export type VaultErrorCode = ErrorCode | PackageErrorCode | StoreErrorCode
-  /** This page does not have the vault open. */
-  | 'Locked'
+  /** This page does not have the vault open. The `Locked` of the core is about the extra lock of an entry. */
+  | 'NotOpen'
+  /** The user did not give the key for an entry with the extra lock, or the vault locked before: nothing is said about it. */
+  | 'GivenUp'
   /** The form has no draft. So it was saved or discarded already, and is not saved again. */
   | 'NoDraft'
   /** The form of this draft is open, perhaps in another page. */

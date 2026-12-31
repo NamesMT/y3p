@@ -1,5 +1,6 @@
 import type { EntryView, Shown } from '@local/ui'
-import type { Core, HistoryField, Saved, Vault } from '@y3p/core'
+import type { Core, HistoryField, OneTimeCode, Saved, Vault } from '@y3p/core'
+import type { Unsealed } from '../keys/lock'
 import type { Changes, Store } from '../store/save'
 import type { Row } from '../store/second'
 import type { Source } from './entries'
@@ -14,15 +15,18 @@ import { answerFor, approved, confirmAccess, passwordShown } from '../keys/acces
 import { clearVersions, eraseEntries } from '../keys/erase'
 import { endFresh, noteOldStorage, tickFresh } from '../keys/fresh'
 import { confirmKit, newKit } from '../keys/kit'
+import { deleteCopies, lockEntry, sealAfter, unlockEntry } from '../keys/lock'
 import { addPasskey, passkeyOf, removePasskey } from '../keys/passkey'
 import { isCloud } from '../sync/names'
 import { accountIn, placeOf } from '../sync/place'
 import { entriesOf } from './entries'
 import { saveForm } from './forms'
+import { editEntry, keyOf, revealSome, valueOf } from './locks'
 import { codeOf, VaultError } from './protocol'
 import { chooseVersion, versionsOf, versionText } from './versions'
 
-// What pages can do with an open vault. Each function runs in the vault worker, and gets and gives plain data.
+// What pages can do with an open vault. Each function runs in the vault worker, and gets and gives plain data. What needs
+// the key of an entry with the extra lock takes it from `locks.ts`, and throws `Locked` if it is not there.
 
 /** What an operation that changes the vault works on. It runs under the lock of the vault. */
 export interface Saving {
@@ -38,24 +42,33 @@ export interface Saving {
 
 const idOf = (id: string): Uint8Array => Uint8Array.fromHex(id)
 
-function codeNow(vault: Vault, id: string): Shown {
+function codeNow(read: () => OneTimeCode): Shown {
   // Before: then a second that ends in between makes it end too early, never too late.
   const now = Math.floor(Date.now() / 1000)
-  const { code, validSeconds } = vault.code(idOf(id))
+  const { code, validSeconds } = read()
   return { code, until: (now + validSeconds) * 1000 }
 }
 
 /** These change nothing. */
 export const shows = {
   lookFor,
-  code: codeNow,
 
-  /** For a list that shows them all: one answer, or a large vault keeps the page busy. Without those that fail. */
+  code(vault: Vault, id: string): Shown {
+    const key = keyOf(vault, id)
+    return codeNow(() => key
+      ? vault.codeLocked(key)
+      : vault.code(idOf(id)))
+  },
+
+  /**
+   * For a list that shows them all: one answer, or a large vault keeps the page busy. Without those that fail,
+   * and never one with the extra lock, also while its key is there for something else.
+   */
   codes(vault: Vault, ids: string[]): Record<string, Shown> {
     const codes: Record<string, Shown> = {}
     for (const id of ids) {
       try {
-        codes[id] = codeNow(vault, id)
+        codes[id] = codeNow(() => vault.code(idOf(id)))
       }
       catch (error) {
         if (codeOf(error) === 'CoreStopped')
@@ -67,10 +80,12 @@ export const shows = {
 
   /** The value of a secret field that is in use. */
   secret(vault: Source, id: string, field: HistoryField): Shown {
-    const version = vault.reveal(idOf(id), field).find(({ current }) => current)
+    const version = revealSome(vault, id, field).find(({ current }) => current)
     if (!version)
       throw new VaultError('NotFound')
-    return { text: version.value }
+    return {
+      text: valueOf(version),
+    }
   },
 
   /**
@@ -115,6 +130,9 @@ export const edits = {
   endFresh,
   eraseEntries,
   clearVersions,
+  lockEntry,
+  unlockEntry,
+  deleteCopies,
 
   /** `null` if it was saved but the answer got lost. */
   saveForm: saveForm as (...args: Parameters<typeof saveForm>) => Promise<FormAnswer | null>,
@@ -127,18 +145,24 @@ export const edits = {
     ids.forEach(id => vault.restore(idOf(id)))
   },
 
-  chooseVersion({ vault }: Saving, id: string, field: HistoryField, version: string, lost: string[]): void {
+  chooseVersion(saving: Saving, id: string, field: HistoryField, version: string, lost: string[]): Promise<Unsealed> | undefined {
+    const { vault } = saving
+    const before = vault.list()
     chooseVersion(vault, id, field, version, lost)
+    return sealAfter(saving, before, [id])
   },
 
   /** Also if another page allowed it meanwhile: then its choice about subdomains stays. */
-  addWebsite({ vault }: Saving, id: string, address: string): void {
-    const entry = vault.list().find(entry => entry.id.toHex() === id)
-    if (!entry?.websites.some(website => website.address === address)) {
-      vault.edit(idOf(id), [
-        { type: 'addWebsite', address, subdomains: false },
-      ])
-    }
+  addWebsite(saving: Saving, id: string, address: string): Promise<Unsealed> | undefined {
+    const { vault } = saving
+    const before = vault.list()
+    const entry = before.find(entry => entry.id.toHex() === id)
+    if (entry?.websites.some(website => website.address === address))
+      return
+    editEntry(vault, id, [
+      { type: 'addWebsite', address, subdomains: false },
+    ])
+    return sealAfter(saving, before, [id])
   },
 
   renameVault({ vault }: Saving, name: string): void {

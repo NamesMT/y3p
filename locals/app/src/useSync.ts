@@ -769,7 +769,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       code: '',
       round: now.round + 1,
     })
-    problem.value = joinText('Locked', null)
+    problem.value = joinText('NotOpen', null)
   }
 
   /** The file of `saveCode`, read as text and never shown */

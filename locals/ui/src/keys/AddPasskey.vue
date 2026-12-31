@@ -22,6 +22,7 @@ defineEmits<{ add: [], cancel: [] }>()
     <Notice warning :title="t('keys.passkeyOthers')">
       {{ t('keys.passkeyOthersAbout') }}
     </Notice>
+    <p>{{ t('keys.passkeyLocked') }}</p>
     <p>{{ t('keys.passkeyAsks') }}</p>
     <p class="text-small text-muted-foreground">
       {{ t('keys.passkeyCopied') }}

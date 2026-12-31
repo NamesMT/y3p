@@ -29,6 +29,9 @@ function entryOf(more: Partial<EntryView> = {}): EntryView {
     canEdit: true,
     period: null,
     changed: null,
+    locked: false,
+    partlyLocked: false,
+    sealed: [],
     ...more,
   }
 }
@@ -63,9 +66,9 @@ it('does not take another failure for a missing password', async () => {
   await expect(valuesOf(entryOf(), FIELDS, {
     code: none,
     password: (): never => {
-      throw new VaultError('Locked')
+      throw new VaultError('NotOpen')
     },
-  })).rejects.toThrow('Locked')
+  })).rejects.toThrow('NotOpen')
 })
 
 it.each<[string, Partial<EntryView>, string | undefined, boolean, string | null]>([

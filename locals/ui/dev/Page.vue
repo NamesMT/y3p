@@ -4,18 +4,27 @@ import type { DraftView, FormChanges, FormValues, FoundCode, LockAfter, Outcome,
 import type { Entry } from './page-data'
 import { Plus } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
-import { ChangedElsewhere, CodeFrom, DraftFound, EarlierVersions, EntryDetail, EntryForm, EntryGone, EntryList, IconButton, LockScreen, MoveEntry, newValues, PageParts, toast, Trash, TrashDue, useNarrow, VaultFrame } from '../src/index'
+import { ChangedElsewhere, CodeFrom, DraftFound, EarlierVersions, EntryDetail, EntryForm, EntryGone, EntryList, IconButton, LockScreen, MoveEntry, newValues, PageParts, secretOf, toast, Trash, TrashDue, useNarrow, VaultFrame } from '../src/index'
 import * as data from './page-data'
 
 // The full page with invented data. It does what the app does with the events, but saves nothing.
 // `?save=` says how the first try to save ends: `slow`, `full`, `key`, `changed`, `trash` or `erased`.
-// `?drafts` begins with drafts.
+// `?drafts` begins with drafts, and `?locked` with an extra lock on GitHub.
 
 const address = new URLSearchParams(location.search)
 let nextSave = address.get('save')
 
 const vaults = ref(data.vaults)
 const entries = ref(data.entries())
+/** Without any question: `locked.html` has these. */
+function setLock({ view }: Entry, locked: boolean) {
+  view.locked = locked
+  view.sealed = locked
+    ? [secretOf[view.kind!], 'notes']
+    : []
+}
+if (address.has('locked'))
+  entries.value.filter(({ view }) => view.name === 'GitHub').forEach(entry => setLock(entry, true))
 const vault = ref(1)
 const shows = ref<EntryType | 'trash' | 'settings'>('code')
 const query = ref('')
@@ -255,6 +264,9 @@ function add(kind: EntryType, changes: Partial<FormValues>) {
       inTrashSince: null,
       conflicts: [],
       canEdit: true,
+      locked: false,
+      partlyLocked: false,
+      sealed: [],
       changed: {
         at: Date.now(),
         device: 'Laptop',
@@ -462,6 +474,8 @@ const canCoverSubdomains = async (website: string) => !website.endsWith('github.
         @hide="hide"
         @edit="edit(chosen)"
         @versions="versionsOpen = true"
+        @lock="setLock(chosen, true)"
+        @remove-lock="setLock(chosen, false)"
         @trash="trash(chosen.view.id)"
       />
       <p v-else class="p-5 text-muted-foreground">

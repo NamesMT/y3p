@@ -73,6 +73,8 @@ const plain = ref({
     'csv',
     'newer',
     'nothing',
+    'locked',
+    'damaged',
     'notSaved',
   ].includes(state)
     ? data.plainParts(state)
@@ -93,6 +95,7 @@ const differences = ref({
   none: [],
   fromTrash: data.fromTrash,
   tooLarge: data.manyVersions,
+  locked: data.lockedDifferences,
 }[state] ?? data.differences)
 const shown = ref<(SecretPlace & { value: Shown })[]>([])
 const compareProblem = ref<CompareProblem | null>(null)
@@ -180,6 +183,10 @@ const kit = {
 const copied = ref({
   copied: data.copied(false, true),
   some: data.copied(false, false),
+  damaged: {
+    ...data.copied(false, false),
+    refused: data.lockedDifferences.slice(2).map(({ there }) => there),
+  },
   end: data.copied(true, true),
   someEnd: data.copied(true, false),
   newer: data.copied(false, true, {

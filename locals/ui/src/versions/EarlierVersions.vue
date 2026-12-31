@@ -4,6 +4,7 @@ import type { EntryView, Problem, VersionsView, VersionView } from '../model'
 import { t } from '@local/locales'
 import { computed, ref, watch } from 'vue'
 import { dateText } from '../lib/texts'
+import LockedValue from '../locked/LockedValue.vue'
 import { AlertAction, AlertDialog, Button, Notice } from '../parts'
 import EraseQuestion from '../trash/EraseQuestion.vue'
 import { useHiding } from '../vault/hiding'
@@ -146,6 +147,12 @@ watch(cleared, (left) => {
             <p v-if="isShown(field, version.id)" class="whitespace-pre-wrap wrap-anywhere">
               {{ shown!.text || t('field.empty') }}
             </p>
+            <p v-else-if="version.unreadable" class="text-small text-warning">
+              {{ t('locked.unreadableVersion') }}
+            </p>
+            <p v-else-if="version.locked">
+              <LockedValue />
+            </p>
             <p v-else aria-hidden="true">
               ••••••••
             </p>
@@ -153,7 +160,7 @@ watch(cleared, (left) => {
               {{ algorithmNames[version.otp.algorithm] }} · {{ t('field.digits', { number: version.otp.digits }) }} · {{ t('field.seconds', { number: version.otp.period }) }}
             </p>
           </div>
-          <div class="flex flex-wrap gap-2.5">
+          <div v-if="!version.unreadable" class="flex flex-wrap gap-2.5">
             <Button kind="quiet" :aria-label="t(isShown(field, version.id) ? 'versions.hideOne' : 'versions.showOne', { which: nameOf(field, version) })" @click="isShown(field, version.id) ? $emit('hide') : $emit('show', field, version.id)">
               {{ isShown(field, version.id) ? t('common.hide') : t('common.show') }}
             </Button>

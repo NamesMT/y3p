@@ -57,6 +57,9 @@ describe('one browser', () => {
         inTrashSince: null,
         conflicts: [],
         canEdit: true,
+        locked: false,
+        partlyLocked: false,
+        sealed: [],
         period: 30,
         codeBeside: false,
         changed: {
@@ -112,7 +115,7 @@ describe('one browser', () => {
     await page.eval(number => vaults.lock(number), number)
     expect((await views(page)).at(-1)).toMatchObject({ name: null, open: false })
     expect(await names(page, number)).toEqual([])
-    expect(await codeOf(page.eval(number => vaults.run(number, 'renameVault', 'No'), number))).toBe('Locked')
+    expect(await codeOf(page.eval(number => vaults.run(number, 'renameVault', 'No'), number))).toBe('NotOpen')
     // Also not in a page that opens now
     expect((await views(await openApp(browser))).at(-1)).toMatchObject({ number, open: false })
 
@@ -133,7 +136,7 @@ describe('one browser', () => {
     // The other worker that hashes has no stop.
     await reached(worker, 'after comparing')
     await page.eval(number => vaults.lock(number), number)
-    expect(await unlocking).toBe('Locked')
+    expect(await unlocking).toBe('NotOpen')
     expect((await views(page)).at(-1)).toMatchObject({ number, open: false })
     expect((await views(await openApp(browser))).at(-1)).toMatchObject({ number, open: false })
   })
@@ -510,7 +513,7 @@ describe('one browser', () => {
       { type: 'notStarted', code: 'Unknown' },
     ])
     expect(await page.eval(() => vaults.isReady.value)).toBe(false)
-    expect(await codeOf(page.eval(() => vaults.move(1, 2, [])))).toBe('Locked')
+    expect(await codeOf(page.eval(() => vaults.move(1, 2, [])))).toBe('NotOpen')
   })
 
   describe('moving', () => {
@@ -529,14 +532,19 @@ describe('one browser', () => {
       const { from, to, ids } = await prepare(page)
       const { moved, ...others } = await move(page, from, to, ids)
       expect(moved.toSorted()).toEqual(ids.toSorted())
-      expect(others).toEqual({ refused: [], conflicts: [], hasUnknown: false })
+      expect(others).toEqual({
+        refused: [],
+        damaged: [],
+        conflicts: [],
+        hasUnknown: false,
+      })
       expect(await names(page, from)).toEqual(['stays'])
       expect(await names(page, from, { trash: true })).toEqual(['a', 'b'])
       expect(await names(page, to)).toEqual(['a', 'b'])
 
       expect(await codeOf(move(page, from, from, ids))).toBe('InvalidValue')
       await page.eval(number => vaults.lock(number), to)
-      expect(await codeOf(move(page, from, to, ids))).toBe('Locked')
+      expect(await codeOf(move(page, from, to, ids))).toBe('NotOpen')
     })
 
     // The second one is only an earlier version: it was generated and copied, and then not used.
@@ -572,6 +580,7 @@ describe('one browser', () => {
       expect(await moving).toEqual({
         moved: [],
         refused: [],
+        damaged: [],
         conflicts: [],
         hasUnknown: false,
       })
@@ -594,6 +603,7 @@ describe('one browser', () => {
       expect(await move(page, from, to, ids)).toEqual({
         moved: [],
         refused: [],
+        damaged: [],
         conflicts: [],
         hasUnknown: false,
       })

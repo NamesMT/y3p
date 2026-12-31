@@ -23,6 +23,7 @@ What the languages call the things of y3p, and how they speak to the user. Alway
 | recovery kit, kit | a sheet of paper or picture that opens the vault without the password | Wiederherstellungs-Kit, Kit | kit de recuperación, kit | kit de récupération, kit | リカバリーキット, キット | 복구 키트, 키트 | kit de recuperação, kit | набор для восстановления, набор | bộ khôi phục | 恢复套件, 套件 |
 | kit code | the 30 characters on it | Kit-Code | código del kit | code du kit | キットのコード | 키트 코드 | código do kit | код набора | mã của bộ khôi phục | 套件代码 |
 | strict kit | one that also needs the password | strenges Kit | kit estricto | kit strict | 厳格なキット | 엄격한 키트 | kit estrito | строгий набор | bộ khôi phục nghiêm ngặt | 严格套件 |
+| extra lock | encrypts the secrets of one entry once more, and asks each time | Zusatzsperre | bloqueo adicional | verrou supplémentaire | 追加ロック | 추가 잠금 | bloqueio extra | дополнительная блокировка | lớp khóa bổ sung | 额外锁定 |
 | code, one-time code | the 6 digits | Code, Einmalcode | código, código de un solo uso | code, code à usage unique | コード, ワンタイムコード | 코드, 일회용 코드 | código, código de uso único | код, одноразовый код | mã, mã dùng một lần | 验证码, 一次性验证码 |
 | setup key | the secret from which codes are made | Einrichtungsschlüssel | clave de configuración | clé de configuration | セットアップキー | 설정 키 | chave de configuração | ключ настройки | khóa thiết lập | 设置密钥 |
 | token | an access key for a program | Token | token | jeton | トークン | 토큰 | token | токен | token | 令牌 |

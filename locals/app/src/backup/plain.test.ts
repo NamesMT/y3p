@@ -1,5 +1,5 @@
 import type { PlainFormat } from '@local/ui'
-import type { EntrySummary, Vault } from '@y3p/core'
+import type { Core, EntrySummary, Vault } from '@y3p/core'
 import type { CodeItem } from '@y3p/import'
 import type { Vaults } from '../vault/client'
 import type { Saving } from '../vault/operations'
@@ -9,6 +9,8 @@ import { loadImport, toNewEntry } from '@y3p/import'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forge } from '../../../../packages/core/src/testing'
 import { addEntries } from '../import/add'
+import { ownerOf } from '../store/testing'
+import { giveKeys, Keys } from '../vault/locks'
 import { VaultError } from '../vault/protocol'
 import { CLOCK } from '../vault/unlock'
 import { exportPlain, partsOf, plainFile } from './plain'
@@ -32,12 +34,14 @@ function otp(more = {}): EntryEdit {
 }
 const name = (value: string): EntryEdit => ({ type: 'name', value })
 
+let core: Core
 let vault: Vault
 beforeEach(async () => {
+  core = await loadCore()
   vault = await newVault()
 })
 async function newVault(): Promise<Vault> {
-  return (await loadCore()).createVault({
+  return core.createVault({
     password: toUtf8('invented words'),
     setting: 'lowMemory',
     vaultName: 'Home',
@@ -200,13 +204,15 @@ it('writes links that our own reader takes, with the same names and settings', a
     name('In the trash'),
     otp(),
   ]))
-  expect(partsOf(vault)).toEqual({
+  expect(partsOf(vault, 'json')).toEqual({
     entries: 5,
     trash: 1,
     codes: 3,
     passwords: 1,
     leftOut: [],
     hasUnknown: false,
+    locked: 0,
+    unreadable: [],
   })
 
   const lines = text('links')
@@ -272,7 +278,7 @@ it('writes passwords as Chrome does, with a row for each website', () => {
     row('https://b.example'),
     'Alone,,,=1+1,\r\n',
   ].sort())
-  expect(partsOf(vault)).toMatchObject({ entries: 4, passwords: 2, codes: 1 })
+  expect(partsOf(vault, 'json')).toMatchObject({ entries: 4, passwords: 2, codes: 1 })
 })
 
 it('says what only a later version understands', () => {
@@ -292,7 +298,7 @@ it('says what only a later version understands', () => {
   ])
   changeInList(unknown, { kind: null })
   changeInList(partly, { hasUnknownFields: true })
-  expect(partsOf(vault)).toMatchObject({
+  expect(partsOf(vault, 'json')).toMatchObject({
     entries: 1,
     leftOut: expect.arrayContaining(['Passkey', 'Forum']),
   })
@@ -367,7 +373,7 @@ it('writes a code beside a password', async () => {
       },
     ],
   })
-  expect(partsOf(vault).codes).toBe(1)
+  expect(partsOf(vault, 'links').codes).toBe(1)
   expect(text('links')).toContain(`secret=${BASE32}`)
 })
 
@@ -383,7 +389,7 @@ it('is never complete for a vault that needs a later version', async () => {
       { complete: true },
     ],
   })
-  expect(partsOf(vault)).toMatchObject({ codes: 1, hasUnknown: true })
+  expect(partsOf(vault, 'json')).toMatchObject({ codes: 1, hasUnknown: true })
 })
 
 it('is not complete if something belongs to no entry', async () => {
@@ -405,7 +411,7 @@ it('is not complete if something belongs to no entry', async () => {
       { complete: true },
     ],
   })
-  expect(partsOf(vault)).toMatchObject({ leftOut: [], hasUnknown: true })
+  expect(partsOf(vault, 'json')).toMatchObject({ leftOut: [], hasUnknown: true })
 })
 
 it('writes both sides of a conflict', async () => {
@@ -455,6 +461,146 @@ it('writes dates at the edges', () => {
   expect(read({ inTrash: 2n ** 60n })).toMatchObject({ inTrash: true, inTrashSince: null })
 })
 
+describe('entries with the extra lock', () => {
+  /** With the key for all entries */
+  function openAll(): void {
+    const keys = new Keys()
+    keys.holdAll(vault.openLock(ownerOf(vault)))
+    giveKeys(vault, keys)
+  }
+  function addLocked(): Uint8Array {
+    const id = vault.addEntry('password', [
+      name('Forum'),
+      {
+        type: 'password',
+        value: toUtf8('first'),
+      },
+      {
+        type: 'notes',
+        value: toUtf8('some notes'),
+      },
+    ])
+    vault.edit(id, [
+      {
+        type: 'password',
+        value: toUtf8('second'),
+      },
+    ])
+    const lock = vault.openLock(ownerOf(vault))
+    vault.lockEntry(lock.entry(id))
+    lock.wipe()
+    return id
+  }
+
+  it('are counted without the key, and written like all others with it', () => {
+    addLocked()
+    vault.addEntry('code', [
+      name('GitHub'),
+      otp(),
+    ])
+    expect(() => partsOf(vault, 'json')).toThrow('Locked')
+    expect(() => text('json')).toThrow('Locked')
+    expect(() => text('csv')).toThrow('Locked')
+    // No code has the lock.
+    expect(text('links')).toContain('GitHub')
+    openAll()
+    for (const format of ['json', 'csv', 'links'] as const) {
+      expect(partsOf(vault, format)).toMatchObject({
+        entries: 2,
+        passwords: 1,
+        codes: 1,
+        locked: format === 'links'
+          ? 0
+          : 1,
+        unreadable: [],
+      })
+    }
+    expect(json()).toMatchObject({ complete: true })
+    expect(json().entries.find(({ name }: any) => name === 'Forum')).toMatchObject({
+      complete: true,
+      password: 'second',
+      notes: 'some notes',
+      earlier: [
+        { field: 'password', value: 'first' },
+      ],
+    })
+    expect(text('csv')).toContain('Forum,,,second,some notes')
+  })
+
+  it.each([
+    [
+      'the notes',
+      0,
+      { notes: null, password: 'second' },
+      1,
+    ],
+    [
+      'the password in use',
+      1,
+      { notes: 'some notes', password: null },
+      1,
+    ],
+    [
+      'an earlier password',
+      2,
+      { notes: 'some notes', password: 'second' },
+      0,
+    ],
+  ])('are not complete if %s does not open', (_, at, values, earlier) => {
+    const id = addLocked()
+    // The sealed values are byte strings of 104 bytes, and the one in use is not always written first.
+    const key = vault.sessionKey()
+    const { file } = vault.seal(null)
+    const lock = vault.openLock(ownerOf(vault))
+    const broken = [0, 1, 2].map(nth => core.restoreBackup({
+      file: forge(file, key, 1, (plain) => {
+        const sealed = [
+          ...plain.keys(),
+        ].filter(at => plain[at] === 0x58 && plain[at + 1] === 104)
+        plain[sealed[nth]! + 50]! ^= 1
+      }),
+      credential: { type: 'sessionKey', key },
+      deviceName: '',
+      clock: CLOCK,
+    }).vault)
+    const isBroken = (vault: Vault, field: 'notes' | 'password', nth: number) => vault.revealLocked(lock.entry(id), field)[nth]!.unreadable
+    vault = broken.find(vault => at === 0
+      ? isBroken(vault, 'notes', 0)
+      : isBroken(vault, 'password', at - 1))!
+    vault.addEntry('password', [
+      name('Shop'),
+      {
+        type: 'password',
+        value: toUtf8('invented-password'),
+      },
+    ])
+    openAll()
+    expect(partsOf(vault, 'json')).toMatchObject({
+      locked: 1,
+      unreadable: ['Forum'],
+      leftOut: [],
+      passwords: 2,
+    })
+    expect(partsOf(vault, 'csv')).toMatchObject(at === 2
+      ? { locked: 1, unreadable: [], passwords: 2 }
+      : {
+          locked: 0,
+          unreadable: ['Forum'],
+          passwords: 1,
+        })
+    expect(partsOf(vault, 'links')).toMatchObject({ locked: 0, unreadable: [], codes: 0 })
+    const all = json()
+    expect(all.complete).toBe(false)
+    const [forum, shop] = ['Forum', 'Shop'].map(wanted => all.entries.find(({ name }: any) => name === wanted))
+    expect(forum).toMatchObject({ complete: false, ...values })
+    expect(forum.earlier).toHaveLength(earlier)
+    expect(shop.complete).toBe(true)
+    expect(text('csv').split('\r\n')).toHaveLength(at === 2
+      ? 4
+      : 3)
+  })
+})
+
 describe('the file', () => {
   const DATA = toUtf8('invented contents')
   afterEach(() => void vi.unstubAllGlobals())
@@ -486,7 +632,7 @@ describe('the file', () => {
       doubtExport: async () => void steps.push('doubt'),
       run: async () => {
         if (fails)
-          throw new VaultError('Locked')
+          throw new VaultError('NotOpen')
         return DATA
       },
     } as unknown as Vaults

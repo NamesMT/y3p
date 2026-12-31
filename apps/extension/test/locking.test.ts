@@ -52,7 +52,7 @@ describe('one browser', () => {
       expect(await isOpenIn(await openApp(browser, { ahead: before + 25_000 }), number)).toBe(false)
       await moveClock(page, 25_000)
       // At the next use, whatever else has not run yet.
-      expect(await codeOf(rename(page, number, 'No'))).toBe('Locked')
+      expect(await codeOf(rename(page, number, 'No'))).toBe('NotOpen')
       expect(await isOpenIn(page, number)).toBe(false)
     })
 
@@ -69,7 +69,7 @@ describe('one browser', () => {
       for (const each of [page, other])
         await expect.poll(() => isOpenIn(each, number), { timeout: 15_000 }).toBe(false)
       expect(await kept(page, number)).toEqual([])
-      expect(await codeOf(rename(other, number, 'No'))).toBe('Locked')
+      expect(await codeOf(rename(other, number, 'No'))).toBe('NotOpen')
     })
 
     it('is over for each vault alone, and the background worker rests when none is open', async () => {
@@ -114,7 +114,7 @@ describe('one browser', () => {
       await moveClock(page, 5 * MINUTE - 20_000)
       await rename(page, number, 'Again')
       await moveClock(page, 25_000)
-      expect(await codeOf(rename(page, number, 'No'))).toBe('Locked')
+      expect(await codeOf(rename(page, number, 'No'))).toBe('NotOpen')
     })
   })
 
@@ -414,7 +414,7 @@ describe('one browser', () => {
         }
         look()
       }, number)
-      expect(await codeOf(page.eval(number => vaults.run(number, 'code', ''), number))).toBe('Locked')
+      expect(await codeOf(page.eval(number => vaults.run(number, 'code', ''), number))).toBe('NotOpen')
       await worker.eval(() => vaultStops.goOn())
       expect(await saving).toMatch(/^[0-9a-f]{32}$/)
       await expect.poll(() => page.workers('vault').includes(worker)).toBe(false)
@@ -448,7 +448,7 @@ describe('one browser', () => {
       }
       else if (how === 'at the next use, when its time is over') {
         await moveClock(page, 31 * MINUTE)
-        expect(await codeOf(page.eval(number => vaults.run(number, 'code', ''), number))).toBe('Locked')
+        expect(await codeOf(page.eval(number => vaults.run(number, 'code', ''), number))).toBe('NotOpen')
       }
       else {
         await endIn(other, number, 2000)
@@ -513,7 +513,7 @@ describe('one browser', () => {
         await happens('idle')
       else
         await lock(other, number)
-      expect(await unlocking).toBe('Locked')
+      expect(await unlocking).toBe('NotOpen')
       expect(await kept(page, number)).toEqual([])
       for (const each of [page, other])
         expect(await isOpenIn(each, number)).toBe(false)
@@ -690,7 +690,7 @@ describe('one browser', () => {
       const page = await openApp(browser)
       const number = await create(page, 'Home')
       await sleepFor(page, 4 * MINUTE)
-      expect(await codeOf(changeSettings(page, number, { lockAfter: 5 }))).toBe('Locked')
+      expect(await codeOf(changeSettings(page, number, { lockAfter: 5 }))).toBe('NotOpen')
       expect(await open(page)).toEqual([])
     })
 

@@ -602,7 +602,10 @@ it('ends a passkey with a new password from another device, and takes no old pas
   const secret = new Uint8Array(32).fill(5)
   const add = (password: string) => b.save(saving => addPasskey(saving, {
     password: toUtf8(password),
-  }, { id: 'aa', salt: 'bb' }, secret))
+  }, { id: 'aa', salt: 'bb', lockSalt: 'cc' }, {
+    key: secret,
+    lock: new Uint8Array(32).fill(6),
+  }))
   await add('invented words')
   expect(keyFrom(core, b.row, secret)).toEqual(b.key)
 

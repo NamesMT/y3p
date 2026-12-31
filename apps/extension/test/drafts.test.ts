@@ -157,7 +157,7 @@ describe('one browser', () => {
       }
       await isLockedIn(page, number)
       expect(await isGone(page)).toBe(true)
-      expect(await codeOf(save(page, NEW))).toBe('Locked')
+      expect(await codeOf(save(page, NEW))).toBe('NotOpen')
       await unlock(other, number)
       expect(await lost(other, number, typed)).toBeLessThanOrEqual(0)
     })
@@ -277,7 +277,7 @@ describe('one browser', () => {
         void vaults.lock(number)
         return await saving
       }, number, NEW))
-      expect(result).toBe('Locked')
+      expect(result).toBe('NotOpen')
       await unlock(other, number)
       expect(await names(other, number)).toEqual([])
       const [draft] = await offered(other, number)

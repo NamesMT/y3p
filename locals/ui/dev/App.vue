@@ -30,6 +30,7 @@ const pages = {
   'page.html': 'The full page',
   'setup.html': 'First run, kit and backup',
   'vaults.html': 'Comparing, vaults, keys and settings',
+  'locked.html': 'The extra lock of entries',
   'sync.html': 'Sync',
   'import.html': 'Scanning and import',
   'web.html': 'What only the web app says',

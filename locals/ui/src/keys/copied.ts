@@ -4,7 +4,7 @@ import type { EntryView } from '../model'
 export interface CopiedVault {
   name: string
   copied: number
-  /** Not copied, because only a later version understands them */
+  /** Not copied: only a later version understands them (`canEdit` is false), or a secret with the extra lock does not open. */
   refused: EntryView[]
   /** Of which only the newest value is in use */
   conflicts: EntryView[]

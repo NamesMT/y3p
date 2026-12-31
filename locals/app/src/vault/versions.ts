@@ -2,6 +2,7 @@ import type { VersionsView } from '@local/ui'
 import type { EntrySummary, EntryType, HistoryField, RevealedVersion, Vault } from '@y3p/core'
 import type { Source } from './entries'
 import { deviceNames } from './entries'
+import { isLocked, keyOf, reveal, revealSome, valueOf } from './locks'
 import { VaultError } from './protocol'
 
 // The versions of the secrets of an entry. The list has no secret: a page asks for one at a time.
@@ -18,7 +19,7 @@ const secretOf: Record<EntryType, HistoryField> = { code: 'otp', password: 'pass
 const idOf = ({ stamp: { tick, device } }: RevealedVersion): string => `${tick}-${device.toHex()}`
 
 function find(vault: Source, id: string, field: HistoryField, version: string): RevealedVersion {
-  const found = vault.reveal(Uint8Array.fromHex(id), field).find(one => idOf(one) === version)
+  const found = revealSome(vault, id, field).find(one => idOf(one) === version)
   // Another page or device has cleared it.
   if (!found)
     throw new VaultError('Changed')
@@ -40,15 +41,19 @@ function fieldsOf({ kind, hasCode }: EntrySummary): HistoryField[] {
   ]
 }
 
-/** The newest first, for each field that has any. */
+/** The newest first, for each field that has any. `Locked` if the entry has the extra lock, and nobody has given the key. */
 export function versionsOf(vault: Source, id: string): VersionsView[] {
   const entry = vault.list().find(entry => entry.id.toHex() === id)
   if (!entry?.kind)
     throw new VaultError('NotFound')
   const devices = deviceNames(vault)
+  // Earlier ones stay sealed after the lock was taken off.
+  const show = isLocked(entry)
+    ? reveal
+    : revealSome
   return fieldsOf(entry).map(field => ({
     field,
-    versions: vault.reveal(entry.id, field).map((version, index) => ({
+    versions: show(vault, id, field).map((version, index) => ({
       id: idOf(version),
       at: Number(version.stamp.tick / TICKS) || null,
       device: devices.get(version.stamp.device.toHex()) || null,
@@ -57,12 +62,16 @@ export function versionsOf(vault: Source, id: string): VersionsView[] {
       conflicting: version.conflicting,
       // The next version replaces those of a conflict, but clears none of them.
       goesNext: index >= KEPT && !version.conflicting,
+      unreadable: version.unreadable,
+      locked: version.locked,
     })),
   })).filter(({ versions }) => versions.length)
 }
 
 export function versionText(vault: Source, id: string, field: HistoryField, version: string): { text: string } {
-  return { text: find(vault, id, field, version).value }
+  return {
+    text: valueOf(find(vault, id, field, version)),
+  }
 }
 
 /**
@@ -71,8 +80,12 @@ export function versionText(vault: Source, id: string, field: HistoryField, vers
  */
 export function chooseVersion(vault: Vault, id: string, field: HistoryField, version: string, lost: string[]): void {
   const { stamp } = find(vault, id, field, version)
-  const going = vault.reveal(Uint8Array.fromHex(id), field).slice(KEPT).filter(({ conflicting }) => !conflicting).map(idOf)
+  const going = revealSome(vault, id, field).slice(KEPT).filter(({ conflicting }) => !conflicting).map(idOf)
   if (going.some(one => one !== version && !lost.includes(one)))
     throw new VaultError('Changed')
-  vault.chooseVersion(Uint8Array.fromHex(id), field, stamp)
+  const key = keyOf(vault, id)
+  if (key)
+    vault.chooseVersionLocked(key, field, stamp)
+  else
+    vault.chooseVersion(Uint8Array.fromHex(id), field, stamp)
 }

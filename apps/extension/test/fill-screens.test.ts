@@ -487,7 +487,7 @@ describe('after a code was copied', () => {
     await popup.eval(async (number) => {
       const { effectScope, ref } = modules.vue
       const current = ref(vaults.views.value.find(view => view.number === number)!)
-      const fill = effectScope().run(() => modules.useFill(vaults, current))!
+      const fill = effectScope().run(() => modules.useFill(vaults, modules.useLocked(vaults), current))!
       Object.assign(globalThis, { current, fill })
       await fill.copied(vaults.entries(number).value[0]!.id)
     }, number)

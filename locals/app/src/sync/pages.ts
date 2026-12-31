@@ -182,7 +182,7 @@ export class SyncPages {
   async now(number: number, answers?: GivenAnswer[]): Promise<SyncResult> {
     const running = this.#running.get(number)
     if (!running)
-      throw new VaultError('Locked')
+      throw new VaultError('NotOpen')
     return await running.timing.now(answers)
   }
 

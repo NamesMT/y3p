@@ -31,6 +31,9 @@ function entry(name: string, account: string | null, icon: string | null, hue: n
     inTrashSince: null,
     conflicts: [],
     canEdit: true,
+    locked: false,
+    partlyLocked: false,
+    sealed: [],
     period: more.kind
       ? null
       : 30,
@@ -73,6 +76,25 @@ const entries = withIds([
   entry('Home Assistant', 'long-lived', 'home', 185, token),
   entry('npm publish', 'ci', 'box', 15, { ...token, expiresOn: 20_513 }),
 ])
+
+/** Two of them with the extra lock */
+const locked = entries.map((entry): EntryView => ({
+  e0: {
+    ...entry,
+    locked: true,
+    sealed: ['otp' as const],
+  },
+  e7: {
+    ...entry,
+    locked: true,
+    sealed: ['otp' as const],
+  },
+  e12: {
+    ...entry,
+    locked: true,
+    sealed: ['password' as const],
+  },
+}[entry.id] ?? entry))
 
 const strange = withIds([
   entry('Ngân hàng Đông Á', 'chị Ánh', null, 145),
@@ -131,6 +153,8 @@ export interface State {
   /** Why unlocking failed */
   failure?: string
   passkey?: 'ready' | 'due'
+  /** Asks for this entry, as if it was copied or filled. */
+  asks?: 'copy' | 'fill'
 }
 
 const github = {
@@ -300,6 +324,37 @@ export const states: Record<string, State> = {
     entries,
     website: 'https://github.com',
     scanned: 'failed',
+  },
+  'extra-lock': {
+    vaults: both,
+    ...github,
+    entries: locked,
+    showAll: true,
+  },
+  'extra-lock-passwords': {
+    vaults: both,
+    ...github,
+    entries: locked,
+    kind: 'password',
+  },
+  'extra-lock-copy': {
+    vaults: both,
+    ...github,
+    entries: locked,
+    asks: 'copy',
+  },
+  'extra-lock-fill': {
+    vaults: both,
+    ...github,
+    entries: locked,
+    asks: 'fill',
+  },
+  'extra-lock-damaged': {
+    vaults: both,
+    entries: locked,
+    problems: [
+      { type: 'unreadable', field: 'otp', name: 'GitHub' },
+    ],
   },
   'locked': {
     vaults: [

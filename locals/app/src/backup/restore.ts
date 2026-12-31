@@ -110,8 +110,10 @@ function restoreWithRoom(core: Core, file: Uint8Array, typed: Typed) {
 }
 
 /** `why`: only a newer version understands it, or it is too full to restore. */
-function toRead(source: Source, why: 'newer' | 'full') {
+function toRead(file: Uint8Array, source: Source, why: 'newer' | 'full') {
   return {
+    /** For the key of its entries with the extra lock */
+    file,
     source,
     preview: {
       type: 'readOnly' as const,
@@ -139,14 +141,14 @@ function namesOf({ vault, notRemoved }: Pick<NewDevice, 'vault' | 'notRemoved'>)
 export function prepareRestore(core: Core, file: Uint8Array, typed: Typed) {
   const restored = restoreWithRoom(core, file, typed)
   if (!restored) {
-    return toRead(core.openBackup({
+    return toRead(file, core.openBackup({
       file,
       credential: credentialOf(typed),
     }), 'full')
   }
   const { vault } = restored
   if (restored.type === 'readOnly')
-    return toRead(vault, 'newer')
+    return toRead(file, vault, 'newer')
   const supplied = 'kit' in typed && core.readKit(typed.kit)
   const kit = vault.kit()
   const copy = vault.openCopy(file)

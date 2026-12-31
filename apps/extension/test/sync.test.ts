@@ -102,7 +102,7 @@ it('joins on another computer', async () => {
     finally {
       Date.now = now
     }
-  }, made.code, made.password, PASSWORD))).toBe('Locked')
+  }, made.code, made.password, PASSWORD))).toBe('NotOpen')
   const result = await desktop.eval(async (code, password, master) => {
     const joining = await vaults.prepareJoin({
       type: 'pairing',
@@ -180,9 +180,12 @@ it('opens with the old password until the user has shown the new one', async () 
   // Nothing that is done meanwhile takes the old one away.
   await add(desktop, joined, 'Opened with the old one')
   expect(await codeOf(desktop.eval(number => vaults.run(number, 'eraseEntries', [], true), joined))).toBe('ConfirmAccess')
-  await desktop.eval((number, password) => vaults.run(number, 'newKit', {
+  const makeKit = (kind: 'normal' | 'strict') => codeOf(desktop.eval(async (number, password, kind) => (await vaults.run(number, 'newKit', {
     password: modules.toUtf8(password),
-  }, 'strict'), joined, PASSWORD)
+  }, kind)).kit.kind, joined, PASSWORD, kind))
+  // A strict kit is worth nothing to somebody who does not know the new password.
+  expect(await makeKit('strict')).toBe('WrongCredential')
+  expect(await makeKit('normal')).toBe('normal')
   await lock(desktop, joined)
   expect(await unlock(desktop, joined)).toEqual({ type: 'open' })
 

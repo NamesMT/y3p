@@ -41,6 +41,9 @@ export function entriesOf(source: Source, list: EntrySummary[], readOnly: boolea
   return list.map(entry => entryView(entry, devices, vault, readOnly))
 }
 
+/** A newer version put nothing into it. So if it is refused all the same, a secret with the extra lock does not open. */
+export const isKnown = ({ kind, hasUnknownFields }: EntrySummary): boolean => kind !== null && !hasUnknownFields
+
 export function entryView(entry: EntrySummary, devices: Map<string, string>, vault?: Vault, readOnly = true): EntryView {
   return {
     id: entry.id.toHex(),
@@ -62,6 +65,9 @@ export function entryView(entry: EntrySummary, devices: Map<string, string>, vau
       at: Number(entry.lastChange.atMs),
       device: devices.get(entry.lastChange.device.toHex()) ?? '',
     },
+    locked: entry.locked,
+    partlyLocked: entry.partlyLocked,
+    sealed: entry.sealed,
   }
 }
 
@@ -78,7 +84,7 @@ function periodOf(vault: Vault, { id, kind, inTrash }: EntrySummary): number | n
     return vault.code(id).period
   }
   catch {
-    // It has no secret.
+    // It has no secret, or that has the extra lock.
     return null
   }
 }

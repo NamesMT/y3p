@@ -2,13 +2,14 @@
 
 Yep, another authenticator, cross-platform: a vault for 2FA codes, passwords and tokens, encrypted on your computer. No account, and nothing is sent anywhere unless you [set up sync](../website/guide/sync.md): see the [privacy policy](./PRIVACY.md).
 
-The format is permanent: later versions will read today's vaults and backups.
+From the first release on, every later version opens your vaults and backups.
 
 **How to use it** is in the guide, which is also at [y3p.app](https://y3p.app/guide/start):
 
 - [Get started](../website/guide/start.md)
 - [Kit and backup](../website/guide/backup.md)
 - [Sync](../website/guide/sync.md)
+- [The extra lock](../website/guide/extra-lock.md)
 - [Import and export](../website/guide/import.md)
 - [Fill in websites](../website/guide/fill.md)
 - [What y3p does not protect against](../website/guide/limits.md)

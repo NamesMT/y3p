@@ -143,7 +143,7 @@ describe('one browser', () => {
       expect(await settings(page, number)).toEqual(changed)
       await expect.poll(() => settings(other, number)).toEqual(changed)
       await lock(page, number)
-      expect(await codeOf(changeSettings(page, number, { lockWithComputer: true }))).toBe('Locked')
+      expect(await codeOf(changeSettings(page, number, { lockWithComputer: true }))).toBe('NotOpen')
       expect(await settings(await openApp(browser), number)).toEqual(changed)
       // Who can open it has chosen this on the lock screen.
       await unlockFor(page, number, 'everyTime')
@@ -180,7 +180,7 @@ describe('one browser', () => {
       const changeDevice = (changes: object) => page.eval(changes => vaults.changeDeviceSettings(changes), changes)
       const { clearAfter, showCodes } = await read()
       expect([clearAfter, showCodes]).toEqual([30, false])
-      expect(await codeOf(changeDevice({ showCodes: true }))).toBe('Locked')
+      expect(await codeOf(changeDevice({ showCodes: true }))).toBe('NotOpen')
       await changeDevice({ rememberWebsites: false })
       await create(page, 'Home')
       await changeDevice({ clearAfter: 60 })

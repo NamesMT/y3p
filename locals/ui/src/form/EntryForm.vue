@@ -8,6 +8,8 @@ import EntryTile from '../entry/EntryTile.vue'
 import Generator from '../generator/Generator.vue'
 import { speak } from '../lib/speak'
 import { dateText } from '../lib/texts'
+import LockedValue from '../locked/LockedValue.vue'
+import { isSealed } from '../locked/texts'
 import { Button, Field, Input, Notice, Select, Textarea } from '../parts'
 import { focusAfterDialogs } from '../vault/focus'
 import { useHiding } from '../vault/hiding'
@@ -71,8 +73,12 @@ const emit = defineEmits<{
   'save': [changes: FormChanges]
   'close': []
   'update:vault': [number: number]
-  /** The saved secret or notes. The app gives them to `done`, and an empty text if there are none. */
-  'show': [what: 'secret' | 'notes', done: (text: string) => void]
+  /**
+   * The saved secret or notes. The app gives them to `done`, and an empty text if there are none. With the extra lock,
+   * it asks the user first, and keeps the key until the form is closed: from then on, the form takes a new secret. Only
+   * then does the app know the settings of a code.
+   */
+  'show': [what: 'secret' | 'notes', done: (text: string, settings?: CodeSettings) => void]
   /**
    * A new password. The app calls `done` when it is on the clipboard, and not before it is in the draft. If the
    * form is gone by then, the app makes `secretCopied` true in the draft, if the draft has that key.
@@ -85,6 +91,8 @@ const emit = defineEmits<{
   'move': []
   'trash': []
 }>()
+
+type CodeSettings = Pick<FormValues, 'algorithm' | 'digits' | 'period'>
 
 const isNew = entry === null
 
@@ -214,16 +222,38 @@ watch(forDraft, (now, old) => {
 // The secret and the notes
 
 const shown = ref(false)
+/** Nobody has shown anything of this form yet that has the extra lock. A draft with any of it needed the key to open. */
+const isLocked = ref(!!entry && (entry.locked || isSealed(entry)) && ([
+  'secret',
+  'notes',
+  'algorithm',
+  'digits',
+  'period',
+] as const).every(key => before[key] === undefined))
+function unlock(settings?: CodeSettings) {
+  if (!isLocked.value)
+    return
+  isLocked.value = false
+  if (settings) {
+    Object.assign(saved, settings)
+    Object.assign(form, settings)
+    period.value = String(settings.period)
+  }
+}
 const isSecretNew = computed(() => 'secret' in changes.value)
 function show() {
   if (isNew || form.secret !== '') {
     shown.value = true
     return
   }
-  emit('show', 'secret', (text) => {
+  emit('show', 'secret', (text, settings) => {
     // Somebody may have typed in the meantime.
     if (form.secret === '')
       form.secret = saved.secret = text
+    // The button that had the focus is gone.
+    if (isLocked.value)
+      focusAfterDialogs(() => document.getElementById('entry-secret'))
+    unlock(settings)
     shown.value = true
   })
 }
@@ -240,9 +270,10 @@ function openNotes() {
     hasNotes.value = true
     return focus()
   }
-  emit('show', 'notes', (text) => {
+  emit('show', 'notes', (text, settings) => {
     form.notes = saved.notes = text
     hasNotes.value = true
+    unlock(settings)
     focus()
   })
 }
@@ -511,8 +542,14 @@ const digits = [6, 7, 8].map(number => ({
     </div>
 
     <div>
-      <Field id="entry-secret" :required="isNew" :label="kind === 'password' && !isNew && isSecretNew ? t('form.newPassword') : nameOfSecret" :hint="isNew ? undefined : t('form.changeSecret', { kind })" :error="errors.secret">
-        <div class="flex flex-wrap gap-2.5">
+      <Field id="entry-secret" :required="isNew" :label="kind === 'password' && !isNew && isSecretNew ? t('form.newPassword') : nameOfSecret" :hint="isNew ? undefined : isLocked ? t('locked.formHint') : t('form.changeSecret', { kind })" :error="errors.secret">
+        <div v-if="isLocked" class="flex flex-wrap items-center gap-4">
+          <LockedValue />
+          <Button id="entry-secret" kind="quiet" :aria-label="t('form.showSecret', { kind })" @click="show">
+            {{ t('common.show') }}
+          </Button>
+        </div>
+        <div v-else class="flex flex-wrap gap-2.5">
           <Input v-model="form.secret" :type="shown ? 'text' : 'password'" :placeholder="isNew ? '' : '••••••••••••••••'" class="flex-1 basis-45" @copy="onCopy" @cut="onCopy" />
           <Button kind="quiet" :aria-label="t(shown ? 'form.hideSecret' : 'form.showSecret', { kind })" @click="shown ? hide() : show()">
             {{ shown ? t('common.hide') : t('common.show') }}
@@ -546,7 +583,7 @@ const digits = [6, 7, 8].map(number => ({
     </Field>
     <WebsiteList v-else ref="websites" v-model="form.websites" v-model:typed="website" :website-address="websiteAddress" :can-cover-subdomains="canCoverSubdomains" :error="errors.websites" />
 
-    <details v-if="kind === 'code'" class="border-t pt-4 look-compact:pt-3" :open="advanced" @toggle="advanced = ($event.target as HTMLDetailsElement).open">
+    <details v-if="kind === 'code' && !isLocked" class="border-t pt-4 look-compact:pt-3" :open="advanced" @toggle="advanced = ($event.target as HTMLDetailsElement).open">
       <summary class="cursor-pointer">
         <b class="font-650">{{ t('form.advanced') }}</b>
         <span class="block text-small text-muted-foreground">{{ t('form.advancedAbout') }}</span>

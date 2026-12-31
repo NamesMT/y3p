@@ -2,20 +2,22 @@
 import type { SavedCode } from '@local/app/useNewCode'
 import type { Unlocked } from '@local/app/useUnlock'
 import type { Vaults } from '@local/app/vault/client'
-import type { CopyHow } from '@local/ui'
+import type { CopyHow, PopupProblem } from '@local/ui'
 import type { EntryType } from '@y3p/core'
 import { openForms, POPUP_DELAY } from '@local/app/drafts'
+import Locked from '@local/app/Locked.vue'
 import { useAllCodes } from '@local/app/useAllCodes'
 import { useEntries } from '@local/app/useEntries'
 import { useForm } from '@local/app/useForm'
+import { useLocked } from '@local/app/useLocked'
 import { useProblems } from '@local/app/useProblems'
 import { useTrash } from '@local/app/useTrash'
 import { useUnlock } from '@local/app/useUnlock'
 import { useVaults } from '@local/app/useVaults'
 import { entryGone } from '@local/app/vault/texts'
 import { t } from '@local/locales'
-import { AddEntry, ChooseToFill, EmptyVault, EntryList, LockScreen, NoVault, OtherVault, PageParts, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
-import { defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
+import { AddEntry, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
+import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { goToFullPage, openFullPage } from '../open'
 import { useFill } from '../useFill'
 
@@ -28,11 +30,13 @@ const Stopped = defineAsyncComponent(() => import('@local/app/Stopped.vue'))
 
 const { own, current, entries, hasNone, isSlow, use, lock } = useVaults(vaults)
 const problems = useProblems(vaults, current)
+/** Asks for what opens the extra lock of an entry. */
+const locked = useLocked(vaults)
 const { ofDevice, isStopped, listed } = problems
 const { state: unlocking, withPassword, withPasskey } = useUnlock(vaults, current, problems.isOnlyHere)
 const kind = ref<EntryType>('code')
 const allCodes = useAllCodes(vaults, current, entries)
-const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, current)
+const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, locked, current)
 /** The user goes to another kind, or an entry was saved: from then on, it stays. */
 let isKindChosen = false
 watch(firstKind, (first) => {
@@ -43,9 +47,9 @@ function choose(chosen: EntryType) {
   isKindChosen = true
   kind.value = chosen
 }
-const { shown, outcome, copy, show, hide } = useEntries(vaults, current, entries)
+const { shown, unreadable, outcome, copy, show, hide } = useEntries(vaults, locked, current, entries)
 const forms = openForms(vaults, POPUP_DELAY)
-const { editing, drafts, add, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
+const { editing, drafts, add, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, locked, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
 
 /** Of an entry of the current vault. The list has a place for one outcome only: the last. */
 function sayNothing() {
@@ -65,11 +69,26 @@ async function copyEntry(id: string, how?: CopyHow) {
   if (picked === 'waits')
     return
   sayNothing()
-  if (picked === 'done')
+  // One with the extra lock is copied only for whoever wants that: here, it would ask first.
+  if (picked === 'done' || (picked === 'asks' && isSealed(entries.value.find(entry => entry.id === id)!)))
     return
   const said = await copy(id)
   if (!picked && said?.type === 'copied')
     await filler.copied(id)
+}
+
+/** Secrets that did not open the last time, although the key was right */
+const damaged = computed((): PopupProblem[] => Object.entries(unreadable.value).flatMap(([id, fields]) => fields.map(field => ({
+  type: 'unreadable',
+  field,
+  name: entries.value.find(entry => entry.id === id)?.name ?? '',
+}))))
+
+function dismiss(given: PopupProblem) {
+  if (given.type === 'unreadable')
+    unreadable.value = {}
+  else
+    problems.dismiss(given)
 }
 
 // A code on the page behind the popup
@@ -190,7 +209,7 @@ function settle() {
       />
     </PopupBox>
     <PopupBox v-else-if="editing">
-      <EntryEditor ref="editor" :key="editing.key" :vaults="vaults" :own="own" :editing="editing" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
+      <EntryEditor ref="editor" :key="editing.key" :vaults="vaults" :locked="locked" :own="own" :editing="editing" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
     </PopupBox>
     <PopupFrame
       v-else
@@ -228,9 +247,9 @@ function settle() {
           <DraftFound v-if="drafts.length" :drafts="drafts" @open="openDraft" @discard="discardDraft" />
           <OtherVault v-if="other && website" :vault="other" :website="website" @switch="use" />
           <Problems
-            :problems="problem ? [problem, ...listed] : listed"
+            :problems="[...problem ? [problem] : [], ...damaged, ...listed]"
             @act="given => given.type === 'mayBeRemoved' ? toBackup() : given.type === 'sameName' ? toSync() : filler.act(given) || problems.act(given)"
-            @dismiss="given => filler.act(given) || problems.dismiss(given)"
+            @dismiss="given => filler.act(given) || dismiss(given)"
           />
         </template>
         <template #empty>
@@ -241,5 +260,6 @@ function settle() {
         <RememberSite :key="`${asked.turn} ${asked.entry.websites.length}`" :entry="asked.entry" :website="asked.website" :fills="asked.fills" @allow="filler.allow" @once="filler.fillOnce" @refuse="filler.refuse" />
       </template>
     </PopupFrame>
+    <Locked :locked="locked" />
   </PageParts>
 </template>

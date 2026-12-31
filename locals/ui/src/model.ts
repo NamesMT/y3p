@@ -252,6 +252,12 @@ export interface EntryView {
   /** Of a one-time code, in seconds. */
   period: number | null
   changed: { at: number, device: string } | null
+  /** It has the extra lock: only the password, the kit or the passkey opens its secrets, once for each action. */
+  locked: boolean
+  /** It has, but another device brought a secret that has none. */
+  partlyLocked: boolean
+  /** The secrets in use that need the key, also in an entry that does not look locked */
+  sealed: HistoryField[]
 }
 
 /** A secret that is on the screen. It was fetched for that, and is hidden again after 30 seconds. */
@@ -306,6 +312,8 @@ export type PopupProblem
     | { type: 'savedLater' }
   /** Until one of the two has another name, or is removed */
     | { type: 'sameName', name: string }
+  /** A secret of this entry with the extra lock does not open, although the key is right. */
+    | { type: 'unreadable', field: HistoryField, name: string }
 
 /** When to ask for the password again. The numbers are minutes. */
 export type LockAfter = 'everyTime' | 5 | 30 | 60 | 240 | 1440
@@ -518,6 +526,10 @@ export interface VersionView {
   conflicting: boolean
   /** Whether it goes for good when another version is written. Only the last ones are kept. */
   goesNext: boolean
+  /** It has the extra lock and does not open, although the key is right. */
+  unreadable: boolean
+  /** It has the extra lock: showing it needs the key. Earlier ones keep it after the lock was taken off. */
+  locked: boolean
 }
 
 /** Those of one field, the newest first */

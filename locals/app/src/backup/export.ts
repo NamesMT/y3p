@@ -78,12 +78,12 @@ export async function doubtExport(store: Store, number: number, mark: () => Prom
 
 /**
  * Straight from the click. Cancelling the picker changes nothing. Chrome empties a file that is there as soon as
- * the user has chosen it: so after any error but `Locked` and `PickBackup`, that file is no backup.
+ * the user has chosen it: so after any error but `NotOpen` and `PickBackup`, that file is no backup.
  */
 export async function exportBackup(vaults: Vaults, number: number): Promise<ExportResult> {
   const kitId = vaults.kit(number).value?.id ?? null
   if (!vaults.views.value.some(vault => vault.number === number && vault.open))
-    throw new VaultError('Locked')
+    throw new VaultError('NotOpen')
   const suggestedName = `y3p-${fileTime()}-${kitId ?? 'no-kit'}.y3p`
   const picked = await pickFile(suggestedName)
   if (!picked)

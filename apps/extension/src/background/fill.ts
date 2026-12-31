@@ -108,7 +108,8 @@ async function start(tab?: chrome.tabs.Tab, picks = false): Promise<void> {
     }
   }
   catch {
-    // The vaults cannot be read now, and the popup finds out why. Or the entry has nothing for this page.
+    // The vaults cannot be read now, and the popup finds out why. Or the entry has nothing for this page, or the extra
+    // lock: then the popup asks for what opens it.
     await openPopup(tab.windowId, { problem: null, kind, picks: picks || kind !== null })
   }
   finally {

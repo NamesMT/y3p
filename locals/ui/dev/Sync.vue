@@ -45,7 +45,7 @@ const failure = computed(() => state === 'failed'
 
 function pairing(): PairingView {
   return {
-    code: `y3p-pair:${'WTNQQwABAQGk7Wq2ZpR9x'.repeat(12)}`,
+    code: `y3p-pair:${'WTNQQwACAQGk7Wq2ZpR9x'.repeat(12)}`,
     password: '7M2KP-Q4XZT',
     ends: storage.value !== 'server'
       ? null

@@ -1,0 +1,73 @@
+<script setup lang="ts">
+import { t } from '@local/locales'
+import { computed } from 'vue'
+import { address } from '../entry/texts'
+import { isolated } from '../lib/texts'
+import { Dialog } from '../parts'
+import OwnerForm from './OwnerForm.vue'
+
+/**
+ * Before a secret with the extra lock is used, each time. It is open as long as it is there: the app takes it away
+ * after a right answer and after `cancel`.
+ */
+const { name = '', host, count } = defineProps<{
+  /** Of the entry. Empty if it has none. */
+  name?: string
+  /** Only for filling: the address of the page */
+  host?: string
+  /** In place of an entry: how many of the vault are needed for one action, such as an export */
+  count?: number
+  vaultName: string
+  hasPasskey?: boolean
+  /** The vault has a normal kit. A strict one opens nothing without the master password. */
+  canUseKit?: boolean
+  /** Of a backup, which nothing else opens. A strict kit needs the master password too. */
+  onlyKit?: 'normal' | 'strict'
+  isBusy?: boolean
+  /** Why the last try failed. Nothing before each new one. */
+  error?: string
+}>()
+defineEmits<{ password: [password: string], kit: [code: string, password?: string], passkey: [], cancel: [] }>()
+
+const title = computed(() => {
+  if (count !== undefined)
+    return t('locked.askAll', { number: count })
+  if (host === undefined) {
+    return name
+      ? t('locked.askEntry', {
+          name: isolated(name),
+        })
+      : t('locked.askUnnamed')
+  }
+  const website = isolated(address(host))
+  return name
+    ? t('locked.askFill', {
+        name: isolated(name),
+        website,
+      })
+    : t('locked.askFillUnnamed', { website })
+})
+const about = computed(() => count === undefined
+  ? t(host === undefined
+      ? 'locked.askAbout'
+      : 'locked.askFillAbout')
+  : t('locked.askAllAbout'))
+</script>
+
+<template>
+  <Dialog open :title="title" :description="about" @update:open="$emit('cancel')">
+    <OwnerForm
+      :vault-name="vaultName"
+      :submit="t('common.continue')"
+      :has-passkey="hasPasskey"
+      :can-use-kit="canUseKit"
+      :only-kit="onlyKit"
+      :is-busy="isBusy"
+      :error="error"
+      @password="password => $emit('password', password)"
+      @kit="(code, password) => $emit('kit', code, password)"
+      @passkey="$emit('passkey')"
+      @cancel="$emit('cancel')"
+    />
+  </Dialog>
+</template>

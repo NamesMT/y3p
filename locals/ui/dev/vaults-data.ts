@@ -18,6 +18,9 @@ function entry(id: string, name: string, more: Partial<EntryView> = {}): EntryVi
     inTrashSince: null,
     conflicts: [],
     canEdit: true,
+    locked: false,
+    partlyLocked: false,
+    sealed: [],
     period: 30,
     changed: null,
     ...more,
@@ -232,12 +235,51 @@ export const differences: DifferenceView[] = [
   },
   {
     id: '06',
-    there: entry('06', 'Passkey for the bank', { kind: null, account: null }),
+    there: entry('06', 'Passkey for the bank', { kind: null, account: null, canEdit: false }),
     here: 'missing',
     now: null,
     fields: [],
     canTake: false,
   },
+]
+
+/** The first has the extra lock. Of the last one, a secret does not open. */
+export const lockedDifferences: DifferenceView[] = [
+  {
+    ...differences[0]!,
+    there: {
+      ...github,
+      locked: true,
+      sealed: ['password'],
+    },
+    now: {
+      ...github,
+      locked: true,
+      sealed: ['password'],
+    },
+  },
+  {
+    ...differences[3]!,
+    there: {
+      ...differences[3]!.there,
+      locked: true,
+      sealed: ['otp'],
+    },
+  },
+  {
+    ...differences[0]!,
+    id: '07',
+    there: entry('07', 'My bank', {
+      kind: 'password',
+      locked: true,
+      sealed: ['password'],
+    }),
+    now: null,
+    here: 'missing',
+    fields: [],
+    canTake: false,
+  },
+  differences[5]!,
 ]
 
 /** A password that only the trash of the copy has */
@@ -516,6 +558,12 @@ export function plainParts(state: string): PlainParts {
     passwords: state === 'nothing'
       ? 0
       : 3,
+    locked: state === 'locked' || state === 'damaged'
+      ? 2
+      : 0,
+    unreadable: state === 'damaged'
+      ? ['My bank', '']
+      : [],
     leftOut: state === 'newer'
       ? ['Northwind', '']
       : [],

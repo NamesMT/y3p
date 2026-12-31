@@ -155,7 +155,7 @@ export function useErasing(vaults: Vaults, current: Readonly<Ref<VaultView | nul
         if (code === 'NotKnown') {
           toast(t('page.eraseUnknown'))
         }
-        else if (code !== 'Locked') {
+        else if (code !== 'NotOpen') {
           problem.value = {
             text: errorText(code),
           }

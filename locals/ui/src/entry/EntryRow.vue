@@ -5,6 +5,8 @@ import { t } from '@local/locales'
 import { ChevronRight, Eye, EyeOff } from '@lucide/vue'
 import { computed } from 'vue'
 import { secondsLeft, useNow } from '../lib/clock'
+import LockMark from '../locked/LockMark.vue'
+import { isSealed } from '../locked/texts'
 import { Button, IconButton } from '../parts'
 import EntryCode from './EntryCode.vue'
 import EntryTile from './EntryTile.vue'
@@ -60,6 +62,7 @@ const copyName = computed(() => [
   spokenName(picks && entry.kind !== 'token'
     ? 'fill'
     : 'copy', entry),
+  entry.locked && t('locked.name'),
   expires.value,
 ].filter(Boolean).join('. '))
 </script>
@@ -85,12 +88,13 @@ const copyName = computed(() => [
           <EntryTile :entry="entry" />
           <span class="min-w-0 flex flex-1 flex-wrap items-center gap-x-2.5 look-large:(flex-col items-start)">
             <span :class="sharesName ? 'contents' : hasPage ? 'min-w-0 flex-[1_1_7rem] wrap-anywhere look-large:(max-w-full flex-none)' : 'min-w-0 flex-[1_1_9rem] wrap-anywhere look-large:(max-w-full flex-none)'">
-              <b class="font-semibold" :class="sharesName ? 'min-w-0 flex-[1_1_9rem] wrap-anywhere look-large:(max-w-full flex-none)' : 'mr-1.5 look-calm:mr-0'"><bdi>{{ entryName(entry) }}</bdi></b>
+              <b class="font-semibold" :class="sharesName ? 'min-w-0 flex-[1_1_9rem] wrap-anywhere look-large:(max-w-full flex-none)' : 'mr-1.5 look-calm:mr-0'"><bdi>{{ entryName(entry) }}</bdi><LockMark v-if="entry.locked" :aria-hidden="!opens || undefined" class="ml-1" /></b>
               {{ ' ' }}<span v-if="entry.account || expires || left" class="text-small text-muted-foreground" :class="sharesName ? 'order-last basis-full min-w-0 wrap-anywhere look-large:(order-none max-w-full basis-auto)' : 'look-calm:block'">
                 <bdi v-if="entry.account">{{ entry.account }}</bdi>{{ entry.account && expires && ' · ' }}{{ expires }}<span v-if="left" aria-hidden="true">{{ (entry.account || expires) && ' · ' }}{{ left }}</span>
               </span>
             </span>
-            <EntryCode v-if="entry.kind === 'code'" :shown="shown" />
+            <span v-if="isSealed(entry) && !isShown" class="text-small text-muted-foreground" aria-hidden="true">{{ t('locked.value') }}</span>
+            <EntryCode v-else-if="entry.kind === 'code'" :shown="shown" />
             <span v-else-if="text === null" class="whitespace-nowrap" aria-hidden="true">••••••••</span>
           </span>
         </button>

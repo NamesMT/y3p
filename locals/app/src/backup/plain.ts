@@ -3,6 +3,7 @@ import type { EntrySummary, HistoryField, OtpInfo, RevealedVersion, Vault } from
 import type { Vaults } from '../vault/client'
 import type { ExportResult } from './export'
 import { websiteAddress } from '@y3p/core'
+import { isLocked, reveal } from '../vault/locks'
 import { codeOf, VaultError, wipe } from '../vault/protocol'
 import { TICKS } from '../vault/versions'
 import { fileTime, pickFile, saveFile } from './export'
@@ -18,15 +19,48 @@ const isPartly = ({ kind, hasUnknownFields }: EntrySummary): boolean => !kind ||
 /** Without the trash */
 const inPlace = (vault: Vault): EntrySummary[] => vault.list().filter(({ inTrash }) => inTrash === null)
 
-/** What `plainFile` has, and what it cannot have. Without secrets. */
-export function partsOf(vault: Vault): PlainParts {
+/** Whether it has this secret in use, also one that does not open */
+function has(vault: Vault, { id, kind }: EntrySummary, field: HistoryField): boolean {
+  const version = kind && reveal(vault, id.toHex(), field).find(({ current }) => current)
+  return !!version && (version.unreadable || !!version.value)
+}
+
+/** Whether one of these secrets has a version that does not open. */
+function isUnreadable(vault: Vault, { id, kind }: EntrySummary, fields: readonly HistoryField[], onlyInUse = false): boolean {
+  return kind !== null && fields.some(field => reveal(vault, id.toHex(), field)
+    .some(({ unreadable, current }) => unreadable && (current || !onlyInUse)))
+}
+
+/** What `plainFile` has in this format, and what it cannot have. Without secrets. `Locked` if it needs the key for all entries. */
+export function partsOf(vault: Vault, format: PlainFormat): PlainParts {
   const list = vault.list()
-  const here = list.filter(({ inTrash }) => inTrash === null)
+  const here = list.filter(({ kind, inTrash }) => kind && inTrash === null)
+  const isDamaged = (entry: EntrySummary) => format === 'json'
+    ? isUnreadable(vault, entry, FIELDS)
+    : isUnreadable(vault, entry, format === 'csv'
+        ? ['password', 'notes']
+        : ['otp'], true)
+  const codes = here.filter(entry => has(vault, entry, 'otp'))
+  const passwords = here.filter(entry => has(vault, entry, 'password'))
+  const meant = {
+    json: list.filter(({ kind }) => kind),
+    csv: passwords,
+    links: codes,
+  }[format]
+  const inFile = format === 'json'
+    ? meant
+    : meant.filter(entry => !isDamaged(entry))
   return {
-    entries: here.filter(({ kind }) => kind).length,
+    entries: here.length,
     trash: list.filter(({ kind, inTrash }) => kind && inTrash !== null).length,
-    codes: here.filter(entry => linkOf(vault, entry)).length,
-    passwords: here.filter(entry => inUse(vault, entry, 'password')).length,
+    codes: format === 'links'
+      ? inFile.length
+      : codes.length,
+    passwords: format === 'csv'
+      ? inFile.length
+      : passwords.length,
+    locked: inFile.filter(isLocked).length,
+    unreadable: meant.filter(isDamaged).map(({ name }) => name),
     leftOut: list.filter(isPartly).map(({ name }) => name),
     hasUnknown: vault.hasUnknownOutsideEntries(),
   }
@@ -34,14 +68,15 @@ export function partsOf(vault: Vault): PlainParts {
 
 function inUse(vault: Vault, { id, kind }: EntrySummary, field: HistoryField): string {
   return kind
-    ? vault.reveal(id, field).find(({ current }) => current)?.value ?? ''
+    ? reveal(vault, id.toHex(), field).find(({ current }) => current)?.value ?? ''
     : ''
 }
 
 /** One for each website, because no other program takes several in one row. */
 function rowsOf(vault: Vault, entry: EntrySummary): string[][] {
   const password = inUse(vault, entry, 'password')
-  if (!password)
+  // `spec/export.md`: no row if one of its values does not open
+  if (!password || isUnreadable(vault, entry, ['notes'], true))
     return []
   const urls = entry.websites.map(({ address }) => websiteAddress(address) ?? address)
   return (urls.length
@@ -62,14 +97,14 @@ function quoted(text: string): string {
 }
 
 function everything(vault: Vault) {
-  const list = vault.list()
+  const entries = vault.list().map(entry => entryOf(vault, entry))
   return {
     format: 'y3p-export',
     version: 1,
     exportedAt: new Date().toISOString(),
     vault: vault.name(),
-    complete: !vault.hasUnknownOutsideEntries() && !list.some(isPartly),
-    entries: list.map(entry => entryOf(vault, entry)),
+    complete: !vault.hasUnknownOutsideEntries() && entries.every(({ complete }) => complete),
+    entries,
   }
 }
 
@@ -78,14 +113,14 @@ function entryOf(vault: Vault, entry: EntrySummary) {
   const versions = kind
     ? FIELDS.map(field => ({
         field,
-        all: vault.reveal(entry.id, field),
+        all: reveal(vault, entry.id.toHex(), field),
       }))
     : []
   const inUse = (field: HistoryField) => versions.find(one => one.field === field)?.all.find(({ current }) => current)
   const otp = inUse('otp')
   return {
     type: kind ?? 'unknown',
-    complete: !isPartly(entry),
+    complete: !isPartly(entry) && !versions.some(({ all }) => all.some(({ unreadable }) => unreadable)),
     name,
     account,
     websites: websites.map(({ address, subdomains }) => ({ address, subdomains })),
@@ -108,7 +143,7 @@ function entryOf(vault: Vault, entry: EntrySummary) {
     inTrashSince: inTrash === null
       ? null
       : dateOf(Number(inTrash)),
-    earlier: versions.flatMap(({ field, all }) => all.filter(({ current }) => !current).map(version => earlierOf(field, version))),
+    earlier: versions.flatMap(({ field, all }) => all.filter(({ current, unreadable }) => !current && !unreadable).map(version => earlierOf(field, version))),
   }
 }
 
@@ -145,7 +180,7 @@ function dateOf(ms: number): string | null {
 function linkOf(vault: Vault, entry: EntrySummary): string | null {
   if (!entry.kind)
     return null
-  const version = vault.reveal(entry.id, 'otp').find(({ current }) => current)
+  const version = reveal(vault, entry.id.toHex(), 'otp').find(({ current }) => current)
   return version?.value && version.otp
     ? linkFor(entry, version.value, version.otp)
     : null
@@ -177,14 +212,18 @@ const TEXTS: Record<PlainFormat, (vault: Vault) => string> = {
   links: vault => inPlace(vault).flatMap(entry => linkOf(vault, entry) ?? []).map(link => `${link}\n`).join(''),
 }
 
+/** `Locked` if it needs the key for all entries. */
 export function plainFile(vault: Vault, format: PlainFormat): Uint8Array<ArrayBuffer> {
   return new TextEncoder().encode(TEXTS[format](vault))
 }
 
-/** Straight from the click. It is never a backup: y3p does not remember that it was made. */
+/**
+ * Straight from the click. It is never a backup: y3p does not remember that it was made. With an entry that has the extra
+ * lock, `openAll` comes before: Chrome empties the file as soon as it is picked.
+ */
 export async function exportPlain(vaults: Vaults, number: number, format: PlainFormat): Promise<ExportResult> {
   if (!vaults.views.value.some(vault => vault.number === number && vault.open))
-    throw new VaultError('Locked')
+    throw new VaultError('NotOpen')
   const name = `y3p-${fileTime()}-NOT-ENCRYPTED.${format === 'links'
     ? 'txt'
     : format}`

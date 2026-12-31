@@ -1,8 +1,10 @@
+import type { Locked } from '@local/app/useLocked'
 import type { Vaults } from '@local/app/vault/client'
 import type { EntryView, Outcome, PopupProblem, VaultView } from '@local/ui'
 import type { EntryType } from '@y3p/core'
 import type { Ref } from 'vue'
 import { deviceSettings } from '@local/app/settings'
+import { secretFields } from '@local/app/useEntries'
 import { codeOf } from '@local/app/vault/protocol'
 import { errorText } from '@local/app/vault/texts'
 import { toast } from '@local/ui'
@@ -26,8 +28,11 @@ interface Question {
 /** In milliseconds: how long the list says that something was filled. */
 const SAID = 5000
 
-/** Filling, for the popup: the page that is open, what fits it, and what became of it. */
-export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, current: Readonly<Ref<VaultView | null>>) {
+/**
+ * Filling, for the popup: the page that is open, what fits it, and what became of it. If an entry has the extra lock, the
+ * user is asked each time, and sees which website gets the secret.
+ */
+export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, { withKey, tell }: Pick<Locked, 'withKey' | 'tell'>, current: Readonly<Ref<VaultView | null>>) {
   const tab = shallowRef<chrome.tabs.Tab>()
   /** Its address, if Chrome gives it and something may be filled there */
   const website = computed(() => (tab.value?.url && websiteAddress(tab.value.url)) || null)
@@ -118,7 +123,9 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     problem.value = null
     say(null)
     try {
-      const result = await fillEntry(tab.value.id, vaults, number, entry, address, once)
+      const tabId = tab.value.id
+      // After the question, it looks at the page again: that can be another one by now.
+      const result = await withKey(number, { entry: id, host: address }, () => fillEntry(tabId, vaults, number, entry, address, once))
       if (result.state !== 'filled')
         problem.value = problemOf(result)
       else
@@ -130,7 +137,9 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
       const code = codeOf(error)
       if (code === 'NotFound' && entry.kind === 'password')
         problem.value = { type: 'nothingForPage' }
-      else
+      else if (code === 'Damaged')
+        problem.value = { type: 'unreadable', field: secretFields[entry.kind!], name: entry.name }
+      else if (code !== 'GivenUp')
         toast(errorText(code))
     }
     finally {
@@ -220,24 +229,29 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curre
     const answered = question.value
     isSaving = true
     try {
-      await vaults.run(number, 'addWebsite', entry.id, website)
-      if (question.value !== answered)
-        return
-      ask(null)
-      if (fills) {
-        // The vault says it only later.
-        await fillOn({
-          ...entry,
-          websites: [
-            ...entry.websites,
-            { address: website, subdomains: false },
-          ],
-        }, website)
-      }
+      await withKey(number, { entry: entry.id, host: website }, async () => {
+        const unsealed = await vaults.run(number, 'addWebsite', entry.id, website)
+        if (question.value !== answered)
+          return
+        ask(null)
+        if (fills) {
+          // The vault says it only later.
+          await fillOn({
+            ...entry,
+            websites: [
+              ...entry.websites,
+              { address: website, subdomains: false },
+            ],
+          }, website)
+        }
+        tell(number, entry.id, unsealed)
+      })
     }
     catch (error) {
+      const code = codeOf(error)
       // The question stays, for another try.
-      toast(errorText(codeOf(error)))
+      if (code !== 'GivenUp')
+        toast(errorText(code))
     }
     finally {
       isSaving = false

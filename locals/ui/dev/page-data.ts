@@ -49,6 +49,8 @@ export function version(text: string, daysAgo: number, device: string, more: Par
     current: false,
     conflicting: false,
     goesNext: false,
+    unreadable: false,
+    locked: false,
     ...more,
   }
 }
@@ -67,6 +69,9 @@ function entry(kind: 'code' | 'password' | 'token', name: string, account: strin
     inTrashSince: null,
     conflicts: [],
     canEdit: true,
+    locked: false,
+    partlyLocked: false,
+    sealed: [],
     period: kind === 'code'
       ? 30
       : null,

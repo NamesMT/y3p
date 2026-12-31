@@ -101,10 +101,11 @@ export function nameOf(entry: EntryView): string {
 }
 
 /** What happens to an entry that is not in use here when it is chosen. */
-export function returnText({ there, here }: DifferenceView, vault: string): string {
+export function returnText({ there, here, now }: DifferenceView, vault: string): string {
   return [
     there.kind && kindName(there.kind),
     there.inTrashSince !== null && t('compare.trashOfCopy'),
+    (now ?? there).locked && t('locked.name'),
     here === 'inTrash' && t('compare.inTrash'),
     here === 'erased' && t('compare.erased'),
     here === 'missing' && t('compare.missing', { vault }),

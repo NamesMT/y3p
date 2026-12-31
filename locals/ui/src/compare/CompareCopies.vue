@@ -7,6 +7,7 @@ import { computed, ref, watch } from 'vue'
 import Problem from '../lib/Problem.vue'
 import Sheet from '../lib/Sheet.vue'
 import { dateText } from '../lib/texts'
+import LockMark from '../locked/LockMark.vue'
 import { Button, Checkbox, Notice } from '../parts'
 import { changeCount, crowded, picksOf } from './choice'
 import DifferentFields from './DifferentFields.vue'
@@ -59,7 +60,21 @@ watch(() => differences, () => {
 const canTake = (difference: DifferenceView) => difference.canTake && !copy.needsNewerVersion
 const live = computed(() => differences.filter(difference => canTake(difference) && difference.here === 'live'))
 const others = computed(() => differences.filter(difference => canTake(difference) && difference.here !== 'live'))
-const onlyShown = computed(() => differences.filter(difference => !canTake(difference)))
+/** What only a newer version can take, and entries with a secret that does not open although the key is right */
+const onlyShown = computed(() => {
+  const left = differences.filter(difference => !canTake(difference))
+  const isDamaged = ({ canTake, there, now }: DifferenceView) => !copy.needsNewerVersion && !canTake && there.canEdit && now?.canEdit !== false
+  return [
+    {
+      about: t('compare.cantTakeAbout'),
+      entries: left.filter(difference => !isDamaged(difference)),
+    },
+    {
+      about: t('locked.cantTake'),
+      entries: left.filter(isDamaged),
+    },
+  ].filter(({ entries }) => entries.length)
+})
 
 const changes = computed(() => changeCount(differences, choice.value))
 const isEverything = computed(() => choice.value.entries.length === others.value.length)
@@ -104,7 +119,7 @@ function find(id: string) {
 
     <section v-for="difference in live" :key="difference.id" class="grid gap-2.5 border-t pt-4">
       <h2 class="font-650 wrap-anywhere">
-        {{ nameOf(difference.now ?? difference.there) }}{{ difference.fields.length === 1 ? ` · ${fieldTitle(difference.fields[0]!)}` : '' }}
+        {{ nameOf(difference.now ?? difference.there) }}{{ difference.fields.length === 1 ? ` · ${fieldTitle(difference.fields[0]!)}` : '' }}<LockMark v-if="(difference.now ?? difference.there).locked" class="ml-1.5" />
       </h2>
       <p v-if="difference.there.inTrashSince !== null" class="text-small text-muted-foreground">
         {{ t('compare.trashThere', { date: dateText(difference.there.inTrashSince), vault }) }}
@@ -158,10 +173,10 @@ function find(id: string) {
       </ul>
     </section>
 
-    <Notice v-if="onlyShown.length" :title="t('compare.cantTake')">
-      {{ t('compare.cantTakeAbout') }}
+    <Notice v-for="{ about, entries } in onlyShown" :key="about" :title="t('compare.cantTake')">
+      {{ about }}
       <ul class="mt-1.25 list-disc pl-5">
-        <li v-for="{ id, there } in onlyShown" :key="id">
+        <li v-for="{ id, there } in entries" :key="id">
           {{ nameOf(there) }}
         </li>
       </ul>

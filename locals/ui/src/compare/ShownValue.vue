@@ -2,10 +2,11 @@
 import type { Shown } from '../model'
 import { t } from '@local/locales'
 import { computed, onBeforeUnmount, watch } from 'vue'
+import LockedValue from '../locked/LockedValue.vue'
 import { Button } from '../parts'
 
 /** A secret that is fetched only when the user asks for it, and goes away again after 30 seconds. */
-const { shown } = defineProps<{ name: string, shown?: Shown }>()
+const { shown } = defineProps<{ name: string, shown?: Shown, locked?: boolean }>()
 const emit = defineEmits<{ show: [], hide: [] }>()
 
 const value = computed(() => {
@@ -41,6 +42,7 @@ onBeforeUnmount(() => {
 <template>
   <div class="flex flex-wrap items-center gap-x-2.5">
     <span v-if="shown" class="min-w-0 whitespace-pre-wrap wrap-anywhere">{{ value || t('field.empty') }}</span>
+    <LockedValue v-else-if="locked" />
     <span v-else aria-hidden="true">••••••••</span>
     <Button kind="link" :aria-label="t(shown ? 'compare.hideOne' : 'compare.showOne', { name })" @click="shown ? $emit('hide') : $emit('show')">
       {{ shown ? t('common.hide') : t('common.show') }}

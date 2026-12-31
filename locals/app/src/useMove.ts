@@ -1,5 +1,6 @@
 import type { EntryView, Problem, VaultView } from '@local/ui'
 import type { Ref } from 'vue'
+import type { Locked } from './useLocked'
 import type { Vaults } from './vault/client'
 import { t } from '@local/locales'
 import { toast, vaultName } from '@local/ui'
@@ -18,7 +19,7 @@ interface MoveOfPage {
 }
 
 /** Moves an entry of the current vault to another one. At every moment it is in at least one of them. */
-export function useMove(vaults: Vaults, current: Readonly<Ref<VaultView | null>>, entries: Readonly<Ref<EntryView[]>>): MoveOfPage {
+export function useMove(vaults: Vaults, { withAll }: Pick<Locked, 'withAll'>, current: Readonly<Ref<VaultView | null>>, entries: Readonly<Ref<EntryView[]>>): MoveOfPage {
   const isOpen = ref(false)
   const entry = shallowRef<EntryView | null>(null)
   const moving = ref(false)
@@ -62,10 +63,12 @@ export function useMove(vaults: Vaults, current: Readonly<Ref<VaultView | null>>
       moving.value = true
       problem.value = null
       try {
-        const { moved, refused, conflicts, hasUnknown } = await vaults.move(number, to, [asked.id])
+        const { moved, refused, damaged, conflicts, hasUnknown } = await withAll([number, to], { entry: asked.id }, () => vaults.move(number, to, [asked.id]))
         if (refused.length) {
           problem.value = {
-            text: t('page.moveNewer'),
+            text: t(damaged.length
+              ? 'locked.unreadableAbout'
+              : 'page.moveNewer'),
           }
           return
         }
@@ -89,7 +92,7 @@ export function useMove(vaults: Vaults, current: Readonly<Ref<VaultView | null>>
           isOpen.value = false
           toast(t('page.moveUnknown'))
         }
-        else {
+        else if (code !== 'GivenUp') {
           problem.value = {
             text: moveText(code),
           }

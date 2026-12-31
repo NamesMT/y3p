@@ -7,7 +7,10 @@ import { codeOf } from './vault/protocol'
 export const running = shallowRef(0)
 
 interface Attempts {
-  /** Calls `run` at once: Chrome wants that for a file picker. `late` and `lost` are for a page that is gone. */
+  /**
+   * Calls `run` at once: Chrome wants that for a file picker. `late` and `lost` are for a page that is gone. If the user
+   * did not give the key for the extra lock, none is called.
+   */
   attempt: <T>(run: () => Promise<T>, then: {
     done: (result: T) => void
     failed: (code: VaultErrorCode) => void
@@ -36,9 +39,11 @@ export function attempts(working: Ref<boolean>, begin: () => void): Attempts {
       }
       catch (error) {
         const code = codeOf(error)
-        go = () => mine === turn
-          ? then.failed(code)
-          : then.lost?.(code)
+        go = () => code === 'GivenUp'
+          ? undefined
+          : mine === turn
+            ? then.failed(code)
+            : then.lost?.(code)
       }
       if (mine === turn)
         working.value = false

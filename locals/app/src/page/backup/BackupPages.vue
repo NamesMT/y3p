@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { Backup } from '../../useBackup'
 import type { Keys } from '../../useKeys'
+import type { Locked } from '../../useLocked'
 import type { Vaults } from '../../vault/client'
 import { t } from '@local/locales'
 import { Button, CompareCopies, EarlierCopies, ExportBackup, momentText, OpenAsSeparate, OpenBackup, PlainExport, RestoreHere, Sheet, SkipExport, vaultName } from '@local/ui'
@@ -12,7 +13,7 @@ import SettledCopies from './SettledCopies.vue'
 import { kitOf } from './texts'
 
 /** The page of `backup.step`. */
-const { backup, vaults, keys } = defineProps<{ backup: Backup, vaults: Vaults, keys: Keys }>()
+const { backup, vaults, keys } = defineProps<{ backup: Backup, vaults: Vaults, keys: Keys, locked: Locked }>()
 const { step, working, problem, compareProblem, shown } = backup
 
 const canCheck = 'showSaveFilePicker' in window
@@ -135,7 +136,7 @@ function cancelCompare() {
     @create="copyAll"
     @cancel="backup.showCopying(false)"
   />
-  <ReadOnlyBackup v-else-if="step?.type === 'readOnly'" :preview="step.preview" @copy-all="backup.showCopying(true)" @close="backup.leave" />
+  <ReadOnlyBackup v-else-if="step?.type === 'readOnly'" :preview="step.preview" :kit="step.kit" :locked="locked" @copy-all="backup.showCopying(true)" @close="backup.leave" />
   <Sheet v-else-if="step?.type === 'removed'" :title="t('backup.removedTitle')" :context="t('backup.context', { vault: name })">
     <p>
       {{ t('backup.removedAbout', { vault: name }) }}

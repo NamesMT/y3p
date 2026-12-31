@@ -311,7 +311,7 @@ describe('new keys', () => {
       const saving = vaults.run(number, 'saveForm', form)
       await vaults.lock(number)
       return await saving
-    }, number, id, start))).toMatch(/^(Locked|NotKnown)$/)
+    }, number, id, start))).toMatch(/^(NotOpen|NotKnown)$/)
   })
 
   it('does not open a new vault if the computer locks while it is made', async () => {
@@ -503,7 +503,7 @@ describe('erasing', () => {
       await new Promise(resolve => setTimeout(resolve, 500))
     }
     else {
-      expect(await codeOf(other.eval((number, form) => vaults.run(number, 'putDraft', form), number, formOf('typed more')))).toBe(undefined)
+      expect(await codeOf(other.eval((number, form) => vaults.run(number, 'putDraft', form), number, formOf('typed more')))).toEqual(expect.any(String))
     }
     if (then === 'goes on')
       await worker.eval(() => vaultStops.goOn())
@@ -540,7 +540,7 @@ describe('erasing', () => {
       kind: 'password',
       changes: { secret: 'typed more' },
       start,
-    }), number, id, start))).toBe(undefined)
+    }), number, id, start))).toEqual(expect.any(String))
     await worker.eval(() => vaultStops.goOn())
     await erasing
     expect(await problems(page)).toContainEqual({ type: 'oldCopy', number })
@@ -562,7 +562,7 @@ describe('erasing', () => {
       kind: 'password',
       changes: { secret: 'typed more' },
       start,
-    }), number, id, start))).toBe(undefined)
+    }), number, id, start))).toEqual(expect.any(String))
     // It would know the new entry by now.
     expect(await names(other, number)).toEqual(['Bank', 'Shop'])
     await worker.eval(() => vaultStops.goOn())
@@ -946,7 +946,7 @@ describe('a new vault with new keys', () => {
         password: modules.toUtf8(password),
         withTrash: false,
       })
-    }, number, NEXT))).toBe('Locked')
+    }, number, NEXT))).toBe('NotOpen')
     expect(await views(page)).toMatchObject([
       { number, open: false },
     ])

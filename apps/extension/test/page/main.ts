@@ -63,6 +63,7 @@ async function load() {
     ...await import('@local/app/settings'),
     ...await import('../../src/permissions'),
     ...await import('../../src/useFill'),
+    ...await import('@local/app/useLocked'),
     ...await import('@local/app/vault/client'),
     ...await import('@local/app/vault/locked'),
     ...await import('@local/app/vault/texts'),

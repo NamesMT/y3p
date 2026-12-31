@@ -5,6 +5,7 @@ import type { Comparison } from './backup/copies'
 import type { CopiedEntries } from './keys/copy'
 import type { Passkey } from './passkey'
 import type { Backup, ReadOnlyPreview } from './useBackup'
+import type { Locked } from './useLocked'
 import type { Vaults } from './vault/client'
 import type { VaultErrorCode } from './vault/protocol'
 import { t } from '@local/locales'
@@ -15,7 +16,7 @@ import { attempts } from './attempts'
 import { asked } from './keys/ask'
 import { confirmText, copiedText, kitText, newVaultText, passwordText } from './keys/texts'
 import { deviceName } from './page/device'
-import { askPasskey, dropPasskey, makePasskey } from './passkey'
+import { askForBoth, dropPasskey, makePasskey } from './passkey'
 import { onComputerLock } from './session/locking'
 import { toastNamed } from './toast'
 import { codeOf, VaultError, wipe } from './vault/protocol'
@@ -128,7 +129,7 @@ function kitIn(step: KeysStep | null): NewKitView | null {
  * Kits, passwords, new vaults and "Removed vaults" on the full page. `show` goes to a vault, away from the
  * settings. A new kit is only in `step`: it is wiped as soon as no page shows it. `hasOther`: a page about sync is open.
  */
-export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backup: Backup, show: (number: number) => void, hasOther: () => boolean = () => false) {
+export function useKeys(vaults: Vaults, { withAll }: Pick<Locked, 'withAll'>, step: ShallowRef<KeysStep | null>, backup: Backup, show: (number: number) => void, hasOther: () => boolean = () => false) {
   const working = ref(false)
   /** What went wrong. A function, so that it follows the language. */
   const why = shallowRef<() => string>()
@@ -267,7 +268,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
         kit.drawing.dark.fill(0)
         sayLost(now)
       },
-      lost: code => code === 'Locked' || code === 'NotKnown'
+      lost: code => code === 'NotOpen' || code === 'NotKnown'
         ? sayLost(now)
         : toast(kitText(code, old?.id)),
     })
@@ -409,7 +410,7 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     const { signal } = asking = new AbortController()
     await attempt(async () => {
       const answer = made
-        ? await askPasskey(made, signal)
+        ? await askForBoth(made, signal)
         : await makePasskey(user, `y3p – ${vaultName({ number, name: null })}`, signal)
       if (typeof answer === 'string') {
         // The next one can be another.
@@ -419,26 +420,26 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
         }
         return answer
       }
-      const { secret, ...passkey } = answer instanceof Uint8Array
-        ? { ...made!, secret: answer }
-        : answer
+      const { secrets, ...passkey } = 'secrets' in answer
+        ? answer
+        : { ...made!, secrets: answer }
       if (signal.aborted) {
-        wipe(secret)
+        wipe(secrets)
         dropPasskey(passkey.id)
-        throw new VaultError('Locked')
+        throw new VaultError('NotOpen')
       }
-      if (!secret) {
+      if (!secrets) {
         step.value = { ...now, made: passkey }
         return 'none'
       }
       // From here on, it is too late to cancel.
       step.value = { ...now, isSaving: true }
       try {
-        await vaults.run(number, 'addPasskey', owner.typed(number), passkey, secret)
+        await vaults.run(number, 'addPasskey', owner.typed(number), passkey, secrets)
       }
       catch (error) {
         // After any other error, it may be saved.
-        if (['WrongCredential', 'Locked', 'DiskFull'].includes(codeOf(error)))
+        if (['WrongCredential', 'NotOpen', 'DiskFull'].includes(codeOf(error)))
           dropPasskey(passkey.id)
         throw error
       }
@@ -537,12 +538,12 @@ export function useKeys(vaults: Vaults, step: ShallowRef<KeysStep | null>, backu
     const now: CopyStep = { ...step.value as CopyStep, isOldPassword: false }
     const { number, backup } = now
     step.value = now
-    await attempt(() => vaults.copyToNewVault(number, {
+    await attempt(() => withAll([number], { asksFirst: true }, () => vaults.copyToNewVault(number, {
       name,
       device: deviceName(),
       password: toUtf8(password),
       withTrash,
-    }, backup?.file), {
+    }, backup?.file)), {
       done(made) {
         // First: the page is about both vaults from now on.
         show(made.number)

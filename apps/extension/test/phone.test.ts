@@ -135,6 +135,23 @@ it('leaves an entry open when it locks, and nothing of it on the screen', async 
   await hasList()
 })
 
+it('goes back from the question about an entry with the extra lock', async () => {
+  await tap(OPEN)
+  await press(page, 'Add extra lock')
+  await answer(page, 'Continue')
+  await fill(page, 'Master password of Personal', PASSWORD)
+  await page.key('Enter')
+  await shows(page, 'Remove extra lock', 'article')
+  await closed(page)
+  await press(page, 'Show')
+  await shows(page, 'has the extra lock', DIALOG)
+  await goBack()
+  await closed(page)
+  await shows(page, 'GitHub', 'article')
+  await goBack()
+  await hasList()
+})
+
 it('shows both beside each other as soon as there is room', async () => {
   await tap(OPEN)
   await page.send('Emulation.setDeviceMetricsOverride', {

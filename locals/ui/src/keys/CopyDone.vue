@@ -8,7 +8,7 @@ import { Button, Notice } from '../parts'
 import CopyLeft from './CopyLeft.vue'
 
 /** What came into the new vault and what did not. After kit and backup, `FreshKeys` says what is left to do. */
-const { result } = defineProps<{
+const { result, oldVault } = defineProps<{
   result: CopiedVault
   /** Where the entries came from, if that was a vault and not a backup */
   oldVault?: string
@@ -23,6 +23,26 @@ const title = computed(() => {
     ? t('keys.allCopied')
     : t('keys.notAllCopied')
 })
+
+/** What only a newer version understands, and entries with a secret that does not open although the key is right */
+const refused = computed(() => {
+  const newer = result.refused.filter(({ canEdit }) => !canEdit)
+  const damaged = result.refused.filter(({ canEdit }) => canEdit)
+  return [
+    {
+      about: oldVault
+        ? t('keys.refusedInVault', { number: newer.length, vault: oldVault })
+        : t('keys.refusedInBackup', { number: newer.length }),
+      entries: newer,
+    },
+    {
+      about: oldVault
+        ? t('locked.notCopied', { number: damaged.length, vault: oldVault })
+        : t('locked.notCopiedBackup', { number: damaged.length }),
+      entries: damaged,
+    },
+  ].filter(({ entries }) => entries.length)
+})
 </script>
 
 <template>
@@ -32,12 +52,10 @@ const title = computed(() => {
         ? t('keys.copiedFromVault', { name: result.name, number: result.copied, vault: oldVault })
         : t('keys.copiedFromBackup', { name: result.name, number: result.copied }) }}
     </p>
-    <Notice v-if="result.refused.length" warning :title="t('keys.refused', { number: result.refused.length })">
-      {{ oldVault
-        ? t('keys.refusedInVault', { number: result.refused.length, vault: oldVault })
-        : t('keys.refusedInBackup', { number: result.refused.length }) }}
+    <Notice v-for="{ about, entries } in refused" :key="about" warning :title="t('keys.refused', { number: entries.length })">
+      {{ about }}
       <ul class="mt-1.25 list-disc pl-5">
-        <li v-for="entry in result.refused" :key="entry.id">
+        <li v-for="entry in entries" :key="entry.id">
           {{ nameOf(entry) }}
         </li>
       </ul>

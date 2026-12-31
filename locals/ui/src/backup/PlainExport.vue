@@ -60,7 +60,7 @@ const nothing = computed(() => !!parts && (format === 'json'
   : !inFile.value))
 /** Entries that the file is not about */
 const others = computed(() => parts
-  ? parts.entries - inFile.value
+  ? parts.entries - inFile.value - parts.unreadable.length
   : 0)
 const title = computed(() => {
   if (result) {
@@ -100,10 +100,10 @@ const nothingText = computed(() => {
       <p>{{ t('plainExport.noBackup') }}</p>
     </template>
     <template v-else-if="parts">
-      <p v-if="nothing">
+      <p v-if="nothing && !parts.unreadable.length">
         {{ nothingText }}
       </p>
-      <template v-else>
+      <template v-else-if="!nothing">
         <p v-if="format === 'json'">
           {{ parts.trash ? t('plainExport.allWithTrash', { number: parts.entries, trash: parts.trash }) : t('plainExport.all', { number: parts.entries }) }}
         </p>
@@ -121,7 +121,20 @@ const nothingText = computed(() => {
           </template>
           {{ t('plainExport.linksLack') }}
         </p>
+        <p v-if="parts.locked">
+          {{ t('locked.inExport', { number: parts.locked }) }}
+        </p>
       </template>
+      <Notice v-if="parts.unreadable.length" warning :title="t('locked.exportLacks')">
+        <p>
+          {{ t('locked.exportLacksAbout') }}
+        </p>
+        <ul class="mt-1.5 list-disc pl-5">
+          <li v-for="(name, index) in parts.unreadable" :key="index">
+            {{ name || t('plainExport.unnamed') }}
+          </li>
+        </ul>
+      </Notice>
       <Notice v-if="parts.leftOut.length || parts.hasUnknown" warning :title="t('plainExport.missing')">
         <p>
           {{ t('plainExport.missingAbout') }}

@@ -175,7 +175,7 @@ it('brings nothing back if another page saved something after the comparison', a
   ])), file)
   if (result.type !== 'compare')
     throw new Error(result.type)
-  const { save, differences } = result.comparison
+  const { save, differences } = result.comparison!
   await rename(other, 1, 'Another name')
   const erased = differences.find(({ here }) => here === 'erased')!
   expect(await codeOf(page.eval((file, save, id) => vaults.run(1, 'bringBack', new Blob([
@@ -202,7 +202,7 @@ it('compares a backup by value, and brings back only the chosen version and entr
   ])), file)
   if (result.type !== 'compare')
     throw new Error(result.type)
-  const { save, differences } = result.comparison
+  const { save, differences } = result.comparison!
   expect(differences.map(entry => entry.here).sort()).toEqual(['erased', 'inTrash', 'live'])
   expect(JSON.stringify(result)).not.toContain(' value')
   const fields = differences.find(entry => entry.id === changed)!.fields
@@ -243,7 +243,7 @@ it('compares a backup by value, and brings back only the chosen version and entr
     vaults.run(1, 'revealCopy', source, save, { id, key, side: 'there' }), earlier.id, old.save, changed, field.key))
   await reached(paused, 'under the lock')
   await lock(page, 1)
-  expect(await reading).toBe('Locked')
+  expect(await reading).toBe('NotOpen')
 })
 
 it.each([
@@ -595,7 +595,7 @@ it('cancels before saving, and a download counts only once the user has chosen i
   }))
   expect(await whileLocked()).toBe('WriteBackup')
   // Now it is locked before the picker opens.
-  expect(await whileLocked()).toBe('Locked')
+  expect(await whileLocked()).toBe('NotOpen')
 })
 
 it('does not count on a backup whose file the picker emptied, if the vault locks there', async () => {
@@ -667,7 +667,7 @@ it.each(['computer', 'pagehide'] as const)('cancels a pending lookup on %s and w
     }
   }, file, code)
   await interrupt(next, 'lookup', event)
-  expect(await opening).toEqual({ result: 'Locked', wiped: true })
+  expect(await opening).toEqual({ result: 'NotOpen', wiped: true })
 })
 
 it.each(['beat', 'vault-1', 'open', 'publish'])('keeps an unmarked copy locked if the computer locks while waiting for %s', async (pause) => {
@@ -815,7 +815,7 @@ it('closes an opened backup after 5 minutes, also if the computer slept meanwhil
   expect(await isClosed()).toBe(true)
   await open()
   await moveClock(page, 5 * 60_000 + 1000)
-  expect(await codeOf(page.eval(() => (globalThis as any).preview.restore('Phone')))).toBe('Locked')
+  expect(await codeOf(page.eval(() => (globalThis as any).preview.restore('Phone')))).toBe('NotOpen')
   expect(await views(page)).toEqual([])
 })
 
@@ -1104,7 +1104,7 @@ it('shows a genuine read-only backup without creating a vault', async () => {
     closed: true,
     canRestore: false,
     secret: { text: 'hidden value' },
-    after: 'Locked',
+    after: 'NotOpen',
   })
   expect(JSON.stringify(preview.entries)).not.toContain('hidden value')
   expect(await views(await openApp(browser))).toEqual([])
