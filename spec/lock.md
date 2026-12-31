@@ -117,6 +117,8 @@ A client can keep earlier files of the vault (format.md, section 5), which have 
 
 **A lock that comes with a merge** brings no key, so nothing beside the vault can be sealed then. The client remembers every entry of which all is locked after the merge and was not before, if it knew the entry. As soon as it has the key of one, for whatever action, also only to show a secret, it seals the earlier copies as above and the drafts (section 5), and forgets the entry. If a copy fails, the client remembers the entry until the user locks it here once more, and is told. Until then, earlier copies and drafts on this device have the secrets under the vault key alone, and the client says so at the entry.
 
+**When another state of the vault takes the place of the one here,** such as a backup or a second copy, the earlier copies and drafts beside it can be from before the lock. The client remembers every entry of which all is locked in the new state, and that has a plain version in one of these copies or a draft from before the lock.
+
 ## 5. Showing and using a locked entry
 
 - Everything that shows, copies, fills or calculates a sealed value asks for the credential first, once for each action. An action is about one entry, or is one that the user starts for many, such as an export.

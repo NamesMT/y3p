@@ -7,6 +7,7 @@ import type { Row } from '../store/second'
 import type { Source } from '../vault/entries'
 import type { Typed } from '../vault/protocol'
 import { keyOf } from '../keys/access'
+import { unsealedIn } from '../keys/lock'
 import { compareSaves, isAhead } from '../store/compare'
 import { copyId } from '../store/second'
 import { forNewDevice } from '../sync/place'
@@ -267,7 +268,14 @@ export async function recover(core: Core, store: Store, taken: Row, other: Row |
   const { changes, deleted } = await rewriteCopies(vault, store, taken.number, other?.file ?? null)
   // The old password may be the one that was typed.
   const { password, kit } = taken.oldAccess ?? {}
-  changes.copies = changes.copies.filter(({ id }) => id !== password && id !== kit)
+  const isNeeded = (id: string) => id === password || id === kit
+  const unsealed = await unsealedIn(vault, [
+    ...changes.copies.filter(({ id, file }) => file || isNeeded(id)).map(({ file }) => file),
+    ...changes.replaced
+      ? [changes.replaced]
+      : [],
+  ], () => store.drafts(taken.number))
+  changes.copies = changes.copies.filter(({ id }) => !isNeeded(id))
   const save: Changes = {
     ...changes,
     row: {
@@ -279,6 +287,9 @@ export async function recover(core: Core, store: Store, taken: Row, other: Row |
       sync: taken.sync && forNewDevice(vault, taken.sync, taken.deviceId),
       // The user may have turned it off since.
       passkey: undefined,
+      // A form that is open in another page can still have what was there before.
+      erasure: crypto.randomUUID(),
+      unsealed,
     },
     drafts: {
       change: draft => reseal(vault, draft),

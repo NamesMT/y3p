@@ -404,6 +404,14 @@ function onlySaved(vault: Vault, entry: string | null, kind: EntryType, start: T
   return rest
 }
 
+/** The entry of a draft without the extra lock */
+export function plainEntryOf(vault: Vault, draft: Draft): string | null {
+  const kept = readable(() => readDraft(vault, draft))
+  return kept && !kept.isLocked
+    ? kept.entry
+    : null
+}
+
 /**
  * After something was erased. `null` for a draft of one of these entries. `cleared`: the entry that lost versions. A
  * damaged one stays.

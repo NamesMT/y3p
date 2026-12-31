@@ -8,11 +8,11 @@ import { loadCore, toUtf8 } from '@y3p/core'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forge } from '../../../../packages/core/src/testing'
 import { plainFile } from '../backup/plain'
-import { credentialOf } from '../backup/restore'
+import { credentialOf, recover } from '../backup/restore'
 import { approved, keyOf as sessionKeyOf } from '../keys/access'
 import { copyVault } from '../keys/copy'
 import { newKit } from '../keys/kit'
-import { sealLeft } from '../keys/lock'
+import { sealLeft, unsealedIn } from '../keys/lock'
 import { lockFrom } from '../keys/passkey'
 import { copyId, pack } from '../store/second'
 import { ownerOf, rowOf } from '../store/testing'
@@ -993,6 +993,51 @@ describe('putting the lock on', () => {
         expect(saving.changes.drafts!.change!(draft)).toBe(draft)
       }))).toBe(given)
     }
+  })
+
+  describe('and then taking another state of the vault', () => {
+    let id: string
+    let plain: Bytes
+    beforeEach(async () => {
+      id = await add('password', text('password', 'old pineapple'))
+      plain = row.file
+      await lockIt(id)
+      copies = new Map([
+        ['sealed', row.file],
+      ])
+    })
+    /** Of the second copy, which has the lock */
+    async function unsealed(): Promise<string[] | undefined> {
+      const { save } = await recover(core, store, row, null, {
+        password: toUtf8('invented words'),
+      })
+      expect(save.row.erasure).not.toBe(row.erasure)
+      return save.row.unsealed
+    }
+
+    it('says nothing if all is sealed', async () => {
+      expect(await unsealed()).toBeUndefined()
+    })
+
+    it('remembers an entry of which an earlier copy has a secret', async () => {
+      copies.set('plain', plain)
+      expect(await unsealed()).toEqual([id])
+    })
+
+    it('remembers an entry with a draft from before the lock', async () => {
+      const { file } = row
+      row.file = plain
+      await put({
+        ...await start(id),
+        changes: { secret: 'typed pineapple' },
+      })
+      row.file = file
+      expect(await unsealed()).toEqual([id])
+    })
+
+    it('counts a file that stays and does not open', async () => {
+      expect(await reading(vault => unsealedIn(vault, [null], async () => []))).toEqual([id])
+    })
   })
 
   it('that came with a sync stays a thing to do if a copy fails, until the user is told', async () => {

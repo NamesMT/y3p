@@ -19,7 +19,7 @@ import { credentialOf, locate, prepareRestore, problemOf, readableCopies, recove
 import { isSame } from '../bytes'
 import { approved, keyOf } from '../keys/access'
 import { copyVault } from '../keys/copy'
-import { sealLeft } from '../keys/lock'
+import { sealLeft, unsealedIn } from '../keys/lock'
 import { keyFrom, lockFrom, passkeyOf } from '../keys/passkey'
 import { compareSaves } from '../store/compare'
 import { isSamePlace } from '../store/database'
@@ -226,6 +226,8 @@ interface Open {
   loaded: Loaded | null
   /** Of the extra lock. They stay when the vault is opened again. */
   keys: Keys
+  /** Entries of `unsealed` in the row for which that failed: only a key that is given again tries it again. */
+  failed: Set<string>
 }
 
 interface Loaded extends Omit<Found, 'row'> {
@@ -472,8 +474,14 @@ async function save<T>(number: number, change: (saving: Saving) => T | Promise<T
 async function sealUnsealed(number: number): Promise<void> {
   try {
     const { vault, row } = await loaded(number)
-    if (row.unsealed?.some(id => entryKeyOf(vault, id)))
-      await save(number, sealLeft)
+    const { failed } = openOf(number)
+    failed.forEach(id => row.unsealed?.includes(id) || failed.delete(id))
+    const ids = row.unsealed?.filter(id => entryKeyOf(vault, id) && !failed.has(id)) ?? []
+    if (!ids.length)
+      return
+    await save(number, sealLeft)
+    // Each save makes all pages look again. Without this, they would never stop.
+    openOf(number).loaded?.row.unsealed?.filter(id => ids.includes(id)).forEach(id => failed.add(id))
   }
   catch {}
 }
@@ -563,11 +571,18 @@ async function saveNew(vault: Vault, restored?: { kitSaved: string | null }, tar
         if (copy && !rewritten.changes.replaced)
           throw new VaultError('Damaged')
         deleted = rewritten.deleted
+        const { copies, replaced } = rewritten.changes
+        const files = [
+          ...copies.map(({ file }) => file),
+          replaced,
+        ].filter(file => file !== null)
         return {
           ...rewritten.changes,
           row: {
             ...row(number),
             passwordSet: (copy?.passwordSet ?? 0) + 1,
+            erasure: crypto.randomUUID(),
+            unsealed: await unsealedIn(vault, files, () => store.drafts(number)),
           },
           drafts: {
             change: draft => reseal(vault, draft),
@@ -669,13 +684,17 @@ const calls = {
   async look(number: number, id?: string): Promise<void> {
     await inOrder([number], async () => {
       const open = vaults.get(number)
-      if (id && open?.loaded?.isSure && open.loaded.row.save.id === id)
-        return
+      const isKnown = id && open?.loaded?.isSure && open.loaded.row.save.id === id
       try {
-        if (open)
-          await load(number)
-        else
+        if (open) {
+          if (!isKnown)
+            await load(number)
+          // A form or page here can have the key of what another one has just brought.
+          await sealUnsealed(number)
+        }
+        else {
           see(number, await find(number), null)
+        }
       }
       catch (error) {
         const code = codeOf(error)
@@ -980,6 +999,7 @@ const calls = {
       await inOrder([number], async () => {
         const lock = await openLock(number, given)
         openOf(number).keys.holdEntry(id, lock)
+        openOf(number).failed.clear()
         await sealUnsealed(number)
       })
     }
@@ -998,6 +1018,7 @@ const calls = {
       await inOrder([number], async () => {
         const lock = await openLock(number, given)
         openOf(number).keys.holdAll(lock)
+        openOf(number).failed.clear()
         await sealUnsealed(number)
       })
     }
@@ -1121,6 +1142,7 @@ const calls = {
         key,
         loaded: null,
         keys: new Keys(),
+        failed: new Set(),
       })
       try {
         await load(number)

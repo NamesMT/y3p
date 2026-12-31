@@ -1110,3 +1110,55 @@ it('shows a genuine read-only backup without creating a vault', async () => {
   expect(await views(await openApp(browser))).toEqual([])
   expect(await (await testWorker(page)).eval(() => workerModules.store.numbers())).toEqual([])
 })
+
+it('remembers a secret without the extra lock beside a restored vault that has it, until the key is there', async () => {
+  browser = await start()
+  const page = await openApp(browser)
+  const { number, code } = await withKit(page, 'strict')
+  await add(page, number, 'first')
+  await add(page, number, 'second')
+  const { file } = await picker(page, number)
+  await lock(page, number)
+  const worker = await testWorker(page)
+  await worker.eval(() => workerModules.backups.damage('missing'))
+
+  // Another device has locked one of them.
+  const core = await loadCore()
+  const credential = () => ({
+    type: 'kit' as const,
+    code: toUtf8(code),
+    password: toUtf8(PASSWORD),
+  })
+  const { vault } = core.restoreBackup({
+    file: Uint8Array.fromBase64(file),
+    credential: credential(),
+    deviceName: 'Tablet',
+    clock: { storageMs: null, jumpedMs: 0n },
+  })
+  const { id } = vault.list().find(({ name }) => name === 'first')!
+  vault.lockEntry(vault.openLock({
+    credential: credential(),
+  }).entry(id))
+
+  const next = await openApp(browser)
+  await next.eval(async (file, code, password) => {
+    const preview = await vaults.openBackup(new Blob([
+      Uint8Array.fromBase64(file),
+    ]), {
+      kit: modules.toUtf8(code),
+      password: modules.toUtf8(password),
+    }, 1)
+    if (preview.type !== 'restore')
+      throw new Error(preview.type)
+    await preview.restore('Phone')
+  }, vault.seal(null).file.toBase64(), code, PASSWORD)
+  const unsealed = () => next.eval(() => vaults.entries(1).value.filter(entry => entry.unsealedHere).map(({ name }) => name))
+  expect(await unsealed()).toEqual(['first'])
+  await next.eval(async (id, password) => {
+    await vaults.openEntry(1, id, {
+      password: modules.toUtf8(password),
+    })
+    await vaults.closeEntry(1, id)
+  }, id.toHex(), PASSWORD)
+  await expect.poll(unsealed, { timeout: 15_000 }).toEqual([])
+})

@@ -1,7 +1,8 @@
-import type { Bytes, EntrySummary } from '@y3p/core'
+import type { Bytes, EntrySummary, Vault } from '@y3p/core'
+import type { Draft } from '../store/database'
 import type { Saving } from '../vault/operations'
 import { copyId } from '../store/second'
-import { lockDraft } from '../vault/forms'
+import { lockDraft, plainEntryOf } from '../vault/forms'
 import { isLocked, keyOf, neededKey } from '../vault/locks'
 import { codeOf } from '../vault/protocol'
 
@@ -87,6 +88,34 @@ export function unsealedAfter({ vault, found }: Pick<Saving, 'vault' | 'found'>,
   const was = new Set(wholeIn(before))
   const known = new Set(before.map(({ id }) => id.toHex()))
   const left = wholeIn(vault.list()).filter(id => found.unsealed?.includes(id) || (known.has(id) && !was.has(id)))
+  return left.length
+    ? left
+    : undefined
+}
+
+/**
+ * The same for a vault that takes the place of another state of it: what stays here beside it can be from before the lock.
+ * `files`: `null` for one that stays although nobody can look into it.
+ */
+export async function unsealedIn(vault: Vault, files: (Bytes | null)[], readDrafts: () => Promise<Draft[]>): Promise<string[] | undefined> {
+  const whole = wholeIn(vault.list())
+  if (!whole.length)
+    return undefined
+  const plain = new Set((await readDrafts()).map(draft => plainEntryOf(vault, draft)))
+  for (const file of files) {
+    if (!file)
+      return whole
+    const copy = vault.openCopy(file)
+    try {
+      const entries = copy.list()
+      const sealed = new Set(wholeIn(entries))
+      entries.map(({ id }) => id.toHex()).filter(id => !sealed.has(id)).forEach(id => plain.add(id))
+    }
+    finally {
+      copy.wipe()
+    }
+  }
+  const left = whole.filter(id => plain.has(id))
   return left.length
     ? left
     : undefined
