@@ -161,6 +161,100 @@ async function stopSending(browser, server) {
   assert.ok(server.requests() > before)
 }
 
+/** Passkeys of websites, on the page that is open: how y3p gets a request, and what the browser gets. */
+async function catchRequests({ evaluate, send }, address) {
+  const { context } = await send('browsingContext.create', { type: 'tab' })
+  await send('browsingContext.navigate', { context, url: address, wait: 'complete' })
+  const tab = await evaluate(`chrome.tabs.query({url:'http://localhost/*'}).then(([tab]) => tab.id)`)
+  async function run(expression) {
+    const { result, exceptionDetails } = await send('script.evaluate', {
+      target: { context },
+      expression: `Promise.resolve(${expression}).then(JSON.stringify)`,
+      awaitPromise: true,
+      userActivation: true,
+    })
+    if (exceptionDetails)
+      throw new Error(exceptionDetails.text)
+    return result.value && JSON.parse(result.value)
+  }
+  const ask = (type, more = '') => run(`void ask('${type}', {${more}})`)
+  const ends = async result => assert.deepEqual(await until(() => run('last')), result)
+  const calls = () => evaluate(`chrome.storage.session.get(null).then(all => JSON.stringify(Object.entries(all).filter(([name]) => name.startsWith('site-call-')).map(([, call]) => call)))`).then(JSON.parse)
+  // A slow computer gives the request to the browser after a second. Then the page asks again.
+  const caught = () => until(async () => {
+    await ask('create')
+    return await until(async () => (await calls())[0] ?? (await run('last') && 'browser')) !== 'browser' && (await calls())[0]
+  })
+  const window = () => evaluate(`chrome.windows.getAll({windowTypes:['popup']}).then(([it]) => it?.id ?? 0)`)
+  const close = async () => evaluate(`chrome.windows.remove(${await until(window)}).then(() => 1)`)
+  const answer = ({ id, asker }, answer) => evaluate(`chrome.tabs.sendMessage(${asker.tabId}, ${JSON.stringify({ sitePasskeys: 'answer', id, answer })}, {documentId:'${asker.documentId}'})`)
+
+  // Without the click, the page has the function of Firefox.
+  assert.equal(await run('isNative()'), true)
+  const press = async () => {
+    await evaluate(`chrome.runtime.sendMessage({press:${tab}}).catch(() => {}).then(() => 1)`)
+    await until(async () => !await run('isNative()'))
+    await evaluate(`chrome.extension.getViews({type:'popup'})[0]?.close()`)
+  }
+  await press()
+  assert.equal(await run('frames[0].navigator.credentials.get.toString().includes("get()")'), true)
+  assert.equal(await run('PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable()'), true)
+
+  const call = await caught()
+  assert.equal(call.asker.origin, new URL(address).origin)
+  assert.equal(call.call.challenge, 'BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc')
+  await until(window)
+  assert.equal(await answer(call, {
+    type: 'credential',
+    json: {
+      id: 'AQID',
+      rawId: 'AQID',
+      type: 'public-key',
+      clientExtensionResults: {},
+      response: {
+        clientDataJSON: 'e30',
+        attestationObject: 'oA',
+        authenticatorData: 'AAAA',
+        publicKey: 'AQ',
+        publicKeyAlgorithm: -7,
+        transports: ['internal'],
+      },
+    },
+  }), true)
+  await ends({ id: 'AQID', bytes: 3, isReal: true })
+  await evaluate(`chrome.storage.session.remove('site-call-${call.id}').then(() => 1)`)
+  await close()
+
+  // The window is closed.
+  await caught()
+  await close()
+  await ends({ error: 'NotAllowedError' })
+
+  // The browser goes on, without another click. Its reader is only pretended.
+  const { contexts: [{ context: firefox }] } = await send('browsingContext.getTree', { 'moz:scope': 'chrome' })
+  await send('script.evaluate', {
+    target: { context: firefox },
+    expression: `Cc['@mozilla.org/webauthn/service;1'].getService(Ci.nsIWebAuthnService).addVirtualAuthenticator('ctap2_1', 'internal', true, true, true, true)`,
+    awaitPromise: true,
+  })
+  const left = await caught()
+  await until(window)
+  assert.equal(await answer(left, { type: 'browser' }), true)
+  await evaluate(`chrome.storage.session.remove('site-call-${left.id}').then(() => 1)`)
+  await close()
+  const { id, isReal } = await until(() => run('last'))
+  assert.ok(isReal && id.length > 20)
+  // Nothing in y3p fits.
+  await ask('get', `allowCredentials: [{ type: 'public-key', id: Uint8Array.fromBase64('${id}', { alphabet: 'base64url' }) }]`)
+  assert.equal((await until(() => run('last'))).id, id)
+  assert.equal(await window(), 0)
+
+  // After a reload, y3p has no part in the page any more.
+  await send('browsingContext.reload', { context, wait: 'complete' })
+  assert.equal(await run('isNative()'), true)
+  await send('browsingContext.close', { context })
+}
+
 /** Our server, and in front of it what counts the requests of one browser. */
 async function counted({ address, invite }) {
   let requests = 0
@@ -185,7 +279,7 @@ async function counted({ address, invite }) {
   }
 }
 
-async function check(number, host, ownServer) {
+async function check(number, host, ownServer, passkeySite) {
   const server = await counted(ownServer)
   const folder = fs.mkdtempSync(path.join(os.tmpdir(), 'y3p-firefox-'))
   let code, backup
@@ -232,6 +326,7 @@ async function check(number, host, ownServer) {
       await press('Save')
       await row('Shop')
       await fillLogin(browser, host)
+      await catchRequests(browser, passkeySite)
       await addMenuItem(browser)
       await press('Back up now')
       await press('Export a backup')
@@ -310,11 +405,33 @@ async function main() {
   site.listen(0, '127.0.0.1')
   await once(site, 'listening')
   const host = `127.0.0.1:${site.address().port}`
+  // Passkeys need a name, and `localhost` needs no certificate.
+  const passkeys = createProxy((_, answer) => {
+    answer.setHeader('Content-Type', 'text/html')
+    answer.end(`<title>Passkeys</title><iframe></iframe><script>
+      const isNative = () => navigator.credentials.get.toString().includes('get()')
+      const bytes = length => new Uint8Array(length).fill(7)
+      let last
+      function ask(type, more) {
+        last = undefined
+        const user = { id: bytes(8), name: 'alex', displayName: 'Alex' }
+        const publicKey = type === 'get'
+          ? { challenge: bytes(32) }
+          : { challenge: bytes(32), rp: { name: 'Shop' }, user, pubKeyCredParams: [{ type: 'public-key', alg: -7 }] }
+        navigator.credentials[type]({ publicKey: { ...publicKey, ...more } }).then(
+          it => last = { id: it.id, bytes: it.rawId.byteLength, isReal: it instanceof PublicKeyCredential },
+          error => last = { error: error.name })
+      }
+    </script>`)
+  })
+  passkeys.listen(0, '127.0.0.1')
+  await once(passkeys, 'listening')
+  const passkeySite = `http://localhost:${passkeys.address().port}/`
   const server = await startServer()
   try {
     for (const result of await Promise.allSettled([
-      check(153, host, server),
-      check(162, host, server),
+      check(153, host, server, passkeySite),
+      check(162, host, server, passkeySite),
     ])) {
       if (result.status === 'rejected')
         throw result.reason
@@ -322,6 +439,7 @@ async function main() {
   }
   finally {
     site.close()
+    passkeys.close()
     await server.stop()
   }
 }
