@@ -255,6 +255,7 @@ mod tests {
         challenge: b"challenge",
         origin: "https://login.example.com",
         top_origin: None,
+        backed_up: false,
         prf: None,
     };
     const PRF: PrfInputs<'_> = PrfInputs {
@@ -415,11 +416,18 @@ mod tests {
         for lock in [None, Some(&lock)] {
             let flag = if lock.is_some() { VERIFIED } else { 0 };
             let (id, made) = create(&mut vault, lock);
-            assert_eq!(made.authenticator_data[32], 0x59 | flag);
+            assert_eq!(made.authenticator_data[32], 0x49 | flag);
             assert_eq!(made.prf, None);
             let signed = sign(&vault, id, &REQUEST, lock).unwrap();
-            assert_eq!(signed.authenticator_data[32], 0x19 | flag);
+            assert_eq!(signed.authenticator_data[32], 0x09 | flag);
             assert_eq!(signed.prf, None);
+            let backed_up = Ceremony {
+                backed_up: true,
+                ..REQUEST
+            };
+            let signed = sign(&vault, id, &backed_up, lock).unwrap();
+            assert_eq!(signed.authenticator_data[32], 0x19 | flag);
+            verify(&made.public_key, &signed);
         }
     }
 

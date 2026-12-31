@@ -574,3 +574,53 @@ pub fn copying(cases: &mut Cases) {
     let name = "left out, a passkey in a token";
     cases.runs(AREA, name, input, hand);
 }
+
+/// passkeys.md, sections 2 to 7. The same inputs to prf at registration and sign-in.
+pub fn ceremonies() -> Cases {
+    let mut cases = Cases::default();
+    for (name, verified, backed_up, top, prf) in [
+        ("present", false, false, None, json!([])),
+        ("backed up", false, true, None, json!([])),
+        (
+            "verified in a frame",
+            true,
+            true,
+            Some("https://shop.test:8443"),
+            json!(["", "ff00"]),
+        ),
+        ("one prf input", true, false, None, json!(["ff00"])),
+    ] {
+        let input = json!({
+            "vault": file("A", 1, 1, &empty(), &notes_at(0, 0)),
+            "time_ms": "1798761600000",
+            "random": hex(&(0..128).collect::<Vec<u8>>()),
+            "rp_id": "example.com", "origin": "https://login.example.com", "top_origin": top,
+            "user_handle": "00ff", "user_name": "alex", "display_name": "Álex",
+            "create": "fbff", "sign_in": "00ff01", "verified": verified, "backed_up": backed_up, "prf": prf,
+        });
+        let credential = hex(&(0..16).collect::<Vec<u8>>());
+        let result = cases.runs(
+            "site-passkey",
+            name,
+            input,
+            json!({
+                "/id": hex(&(80..96).collect::<Vec<u8>>()),
+                "/create/credential_id": credential, "/sign_in/credential_id": credential,
+                "/sign_in/user_handle": "00ff", "/export/counts_by_time": false,
+                "/export/prf_secret": hex(&(48..80).collect::<Vec<u8>>()),
+            }),
+        );
+        assert_eq!(result["create"]["prf"], result["sign_in"]["prf"]);
+        if top.is_some() {
+            // Independently signed with @noble/curves, extraEntropy = 60..7f, lowS = false.
+            assert_eq!(
+                result["sign_in"]["signature"],
+                concat!(
+                    "3046022100a011add0ba63567518745bc85785f89ab8f06f44299c78a866ab7ced30d60685",
+                    "022100d7da56cb3c5d34f9ed37d44df5400cc6a5a7d322b411a2b8a51b023011d19bdc",
+                )
+            );
+        }
+    }
+    cases
+}

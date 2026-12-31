@@ -13,6 +13,7 @@ import type { Stamp } from './shapes.ts'
 import type { Finished, Mark, Vault } from './vault.ts'
 import { hex, unhex } from './bytes.ts'
 import { encode } from './cbor.ts'
+import { ceremony } from './ceremony.ts'
 import { checkClock, looksWrong, nextTick } from './clock.ts'
 import { bringBack, compareWith, hasUnknownOutsideEntries, lacks, markOf, readMark } from './compare.ts'
 import { copyEntries } from './copy.ts'
@@ -734,6 +735,10 @@ function copyCase(input: Fields, lock: LockInput): Fields {
     left: left.map(hex),
     conflicts: conflicts.map(hex),
   }
+}
+
+export function sitePasskeyCase(input: Fields, expected: Fields): Fields {
+  return ceremony(input, open(input).clock.now, expected.sign_in.signature)
 }
 
 /** The areas that the crossing test uses too. */

@@ -24,8 +24,8 @@ const AAGUID: [u8; 16] = [
 // The flags in the authenticator data.
 const USER_PRESENT: u8 = 0x01;
 const USER_VERIFIED: u8 = 0x04;
-/// It can be backed up, and it is.
-const BACKED_UP: u8 = 0x08 | 0x10;
+const BACKUP_ELIGIBLE: u8 = 0x08;
+const BACKED_UP: u8 = 0x10;
 const HAS_PUBLIC_KEY: u8 = 0x40;
 
 /// `SubjectPublicKeyInfo` up to the point, for a key on P-256.
@@ -52,6 +52,8 @@ pub struct Ceremony<'a> {
     /// Of the outermost page, if the one that asks is inside of a page of another origin. Also from
     /// the browser.
     pub top_origin: Option<&'a str>,
+    /// For a sign-in, the client has verified a recoverable copy with this passkey.
+    pub backed_up: bool,
     pub prf: Option<PrfInputs<'a>>,
 }
 
@@ -152,7 +154,7 @@ impl Ceremony<'_> {
     fn authenticator_data(&self, flags: u8, is_verified: bool, counter: u32) -> Vec<u8> {
         let verified = if is_verified { USER_VERIFIED } else { 0 };
         let mut data = Sha256::digest(self.rp_id).to_vec();
-        data.push(USER_PRESENT | BACKED_UP | verified | flags);
+        data.push(USER_PRESENT | BACKUP_ELIGIBLE | verified | flags);
         data.extend(counter.to_be_bytes());
         data
     }
@@ -218,7 +220,8 @@ impl Ceremony<'_> {
         is_verified: bool,
     ) -> Result<Assertion, Error> {
         let client_data = self.client_data("webauthn.get");
-        let authenticator_data = self.authenticator_data(0, is_verified, counter);
+        let backup = if self.backed_up { BACKED_UP } else { 0 };
+        let authenticator_data = self.authenticator_data(backup, is_verified, counter);
         let message = Sha256::new()
             .chain_update(&authenticator_data)
             .chain_update(Sha256::digest(&client_data));
@@ -376,6 +379,7 @@ mod tests {
             challenge,
             origin: "https://example.org",
             top_origin,
+            backed_up: false,
             prf: None,
         }
     }
@@ -459,7 +463,7 @@ mod tests {
             // After the map up to the data, and the SHA-256 of the RP ID.
             let flags = expected.len() - made.authenticator_data.len() + 32;
             let mut found = made.attestation_object.clone();
-            assert_eq!(found[flags], 0x5d);
+            assert_eq!(found[flags], 0x4d);
             found[flags] = expected[flags];
             assert_eq!(found, *expected);
             assert!(expected.ends_with(&made.authenticator_data[33..]));
@@ -478,7 +482,7 @@ mod tests {
             let found = get.assert(key, None, &[9; 32], 0, false).unwrap();
             starts(&found.client_data, client);
             assert_eq!(found.authenticator_data[..32], data[..32]);
-            assert_eq!(found.authenticator_data[32..], [0x19, 0, 0, 0, 0]);
+            assert_eq!(found.authenticator_data[32..], [0x09, 0, 0, 0, 0]);
             let ours = (&found.authenticator_data, &found.client_data);
             verify(ours.0, ours.1, &found.signature).unwrap();
             assert!(verify(&data[1..], ours.1, &found.signature).is_err());
@@ -518,10 +522,10 @@ mod tests {
     fn flags_and_counter() {
         let request = request(b"x", None);
         for (is_new, is_verified, flags) in [
-            (false, false, 0x19),
-            (false, true, 0x1d),
-            (true, false, 0x59),
-            (true, true, 0x5d),
+            (false, false, 0x09),
+            (false, true, 0x0d),
+            (true, false, 0x49),
+            (true, true, 0x4d),
         ] {
             let new = if is_new { super::HAS_PUBLIC_KEY } else { 0 };
             let data = request.authenticator_data(new, is_verified, 0x0102_0304);
