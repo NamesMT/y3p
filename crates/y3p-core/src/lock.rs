@@ -7,7 +7,7 @@ use std::mem::take;
 use zeroize::Zeroizing;
 
 use crate::body::is_entry_value;
-use crate::cbor::{Value, compare, decode_inside, encode};
+use crate::cbor::{Value, decode_inside, encode};
 use crate::crypto::{
     Derived, LABEL_PREFIX, LockKey, TAG_BYTES, VaultKey, clear_stack_after, derive, open,
     seal_in_place,
@@ -15,7 +15,7 @@ use crate::crypto::{
 use crate::edit::{can_have_any_value, is_secret};
 use crate::limits::MAX_CBOR_DEPTH;
 use crate::{
-    Entry, EntryId, Env, Error, Field, History, HistoryField, Shared, VaultId, fingerprint,
+    Entry, EntryId, Env, Error, Field, History, HistoryField, ItemKey, Shared, VaultId, fingerprint,
 };
 
 /// The field of an entry that says whether it is locked.
@@ -189,14 +189,14 @@ impl EntryLock {
             let before = before.and_then(|before| before.history_at(field));
             // A forged file can have so many versions that comparing each with all others takes
             // minutes.
-            let mut known = BTreeMap::<InOrder, Value>::new();
+            let mut known = BTreeMap::<ItemKey, Value>::new();
             for (stamp, version) in &mut history.versions {
                 if !needs_seal(&version.value) {
                     continue;
                 }
                 any = true;
                 let was_plain = before.is_some_and(|before| before.versions.contains_key(stamp));
-                let plain = InOrder(take(&mut version.value));
+                let plain = ItemKey(take(&mut version.value));
                 let equal = known.get(&plain).filter(|_| was_plain);
                 let sealed = if let Some(sealed) = equal {
                     sealed.clone()
@@ -240,22 +240,6 @@ fn secrets_mut(entry: &mut Entry) -> impl Iterator<Item = (u64, &mut History)> {
         Field::History(history) if is_secret(*number) => Some((*number, history)),
         _ => None,
     })
-}
-
-/// A value as a key of a map.
-#[derive(PartialEq, Eq)]
-struct InOrder(Value);
-
-impl Ord for InOrder {
-    fn cmp(&self, other: &Self) -> std::cmp::Ordering {
-        compare(&self.0, &other.0)
-    }
-}
-
-impl PartialOrd for InOrder {
-    fn partial_cmp(&self, other: &Self) -> Option<std::cmp::Ordering> {
-        Some(self.cmp(other))
-    }
 }
 
 /// The length with its own 4 bytes and the zeros after the value, or `None` if it is too much to

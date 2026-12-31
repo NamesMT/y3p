@@ -162,6 +162,10 @@ impl Source<'_> {
             }
         }
         for (from, there) in picked {
+            if is_refused(there) {
+                copied.refused.push(from);
+                continue;
+            }
             let mut opened = there.clone();
             if let Some(lock) = locks.here.filter(|_| there.has_sealed()) {
                 lock.entry(from).open_all(&mut opened)?;
@@ -170,7 +174,7 @@ impl Source<'_> {
                 opened.set_lock_on();
             }
             // Still sealed: it does not open.
-            if is_refused(there) || opened.has_sealed() {
+            if opened.has_sealed() {
                 copied.refused.push(from);
                 continue;
             }

@@ -601,7 +601,7 @@ impl Plan<'_> {
         let mut fields = self.writes.chunk_by(|a, b| a.field == b.field);
         matches!(self.here, Here::Live | Here::InTrash)
             && fields.any(|field| {
-                let is_history = field.iter().all(|write| is_secret(write.field));
+                let is_history = field.first().is_some_and(|write| is_secret(write.field));
                 is_history && field.len() > REPLACED_VERSIONS
             })
     }

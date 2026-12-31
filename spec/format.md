@@ -529,7 +529,7 @@ An installed client cannot learn new rules, so this version already treats newer
 An **entry with unknown parts** has an unknown type or an unknown field. Clients also follow these rules, because they cannot be added later:
 
 - Refuse to move an entry with unknown parts to another vault.
-- Say that an entry is locked, or partly locked, by the rules of lock.md, section 4, also if only an unknown secret is the reason. An unknown secret that is plain in a locked entry is sealed like the others, by locking the entry again.
+- Say that an entry is locked, or partly locked, by the rules of lock.md, section 4, also if only an unknown secret is the reason. An unknown secret that is plain in a locked entry is sealed like the others, by locking the entry again. Only in an entry of an unknown type it stays plain: a version that knows the type has to lock that again.
 - Before an entry with an unknown secret is unlocked for good, say that a secret which this version cannot show becomes readable too. If that is refused with `NeedsNewerVersion`, because an unknown secret is in conflict, say that only a newer y3p can end the conflict.
 - Ask of an open vault, and of another copy of it, whether it holds **something unknown outside of its entries**: a settings field other than 1 and 3, a field of a device record other than 1 to 4, or a record in a collection with body key 16 and up. It also counts if the minimum reader version is above 1, because something can have been left out. Slots and notes do not count. Then:
   - After copying entries to another vault, also all of them, say that something is only in the old one, and to keep that and update. Never say that everything was copied, or that the old vault is not needed any more.
