@@ -4,6 +4,8 @@ A file that other programs can read, for whoever wants to leave y3p or use their
 
 Entries with the extra lock ([lock.md](lock.md)) are in it like all others. If there are any, the client also needs the lock key: the master password that it asks for gives it, and so does the kit or the passkey. If a value of them does not open, the client names the entry before it writes the file.
 
+Before writing links or CSV the client says how many passkeys will be left out. Only JSON can hold them.
+
 There are three kinds. All are UTF-8 without a byte order mark, and lines end with a line feed, or in CSV with a carriage return and a line feed.
 
 ## 1. Links
@@ -34,7 +36,7 @@ Forum,https://forum.example,alex,"a ""quoted"" one",
 - An entry whose password or notes in use have the extra lock and do not open has no row.
 - A value with a comma, a quotation mark or a line break, or with white space at an end, stands in quotation marks, and those inside it are doubled. Nothing else is changed: a spreadsheet can take a value that begins with `=` for a formula.
 
-Codes, tokens, earlier versions and the trash are not in this file, nor whether a website counts with its subdomains.
+Codes, tokens, passkeys, earlier versions and the trash are not in this file, nor whether a website counts with its subdomains.
 
 ## 3. JSON
 
@@ -59,6 +61,7 @@ Each entry has all of these:
 | `account` | Text or `null` |
 | `websites` | A list of `{"address", "subdomains"}`. `subdomains` says whether the entry is for those too |
 | `password`, `token`, `notes` | The text in use, or `null` |
+| `passkey` | The passkey of a website, as below, or `null`. It never changes, so it occurs only once, even if several versions hold it |
 | `expiresOn` | When a token ends, as `YYYY-MM-DD`, or `null` |
 | `code` | `null`, or the one-time code in use: `{"secret", "algorithm", "digits", "period", "link"}`. The first four are as in a link, with `digits` and `period` (in seconds) as numbers. `link` is the whole link |
 | `icon`, `iconHue` | What the client uses for its picture, or `null` |
@@ -70,5 +73,21 @@ Each entry has all of these:
 - `field` is `"password"`, `"token"`, `"notes"` or `"code"`. For `"code"`, `value` is an object with `secret`, `algorithm`, `digits` and `period`, and otherwise text. `conflicting` is `true` if it was written on another device at the same time as the one in use, and nobody has chosen between them yet.
 - `null` also stands for a time that no calendar has. Years over 9999 have a `+` and six digits.
 - Dates with a time are in UTC, as `2026-12-29T09:15:00.000Z`.
+
+### Passkey
+
+The byte strings are base64url without padding. The limits are those of [the vault](format.md#8-contents). If the passkey is unreadable or its algorithm is unknown, the client names the entry, writes `null` and marks the entry incomplete.
+
+| Name | Value |
+|---|---|
+| `credentialId` | The credential id, in bytes |
+| `algorithm` | `"ES256"` |
+| `privateKey` | PKCS#8 DER bytes for P-256. The public point in the EC private key is optional |
+| `prfSecret` | 32 bytes, or `null` |
+| `counter` | `"zero"` for a counter that stays at zero, `"time"` for the time in seconds |
+| `rpId` | The RP ID as text |
+| `userHandle` | Bytes, possibly empty |
+| `userName`, `userDisplayName` | Text as the website gave it |
+| `createdAt` | Date and time of creation, or `null` for a time outside the calendar |
 
 **Later versions.** A new name can be added at any time, so a reader ignores those that it does not know. Any other change gets a new `version`.

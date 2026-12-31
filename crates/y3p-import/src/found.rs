@@ -78,6 +78,8 @@ impl Secret {
 /// What only some files say about an entry.
 #[derive(Debug, Default, PartialEq, Eq)]
 pub struct Extra {
+    /// In a login, with or without a password.
+    pub passkey: Option<crate::Passkey>,
     /// Of each website, whether its subdomains count too.
     pub subdomains: Vec<bool>,
     /// `None` if the file says nothing about it.
@@ -103,7 +105,7 @@ pub struct Look {
     pub icon_hue: Option<u16>,
 }
 
-/// A part of an entry that no vault can hold.
+/// A part of an entry that could not be imported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Lack {
     /// Fields that the user has made.
@@ -178,7 +180,7 @@ pub enum Reason {
     UnknownType,
     /// An entry of a list of passwords has none.
     NoPassword,
-    /// It has a passkey, and neither a password nor a code.
+    /// Its only secret is an unreadable or unsupported passkey.
     Passkey,
     Note,
     Card,

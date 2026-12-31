@@ -17,6 +17,7 @@ mod json;
 mod link;
 mod migration;
 mod openssl;
+mod passkey;
 mod picture;
 mod protobuf;
 #[cfg(test)]
@@ -27,6 +28,7 @@ pub use found::{
     Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Lack, Look, Otp, Part, Reason,
     Refused, Secret,
 };
+pub use passkey::Passkey;
 pub use picture::{Kind, pixels, read_picture};
 
 /// How long a text can be for [`read_text`].

@@ -1,0 +1,23 @@
+{
+  "format": "y3p-export",
+  "version": 1,
+  "entries": [
+    {
+      "type": "password",
+      "name": "Forum",
+      "account": "alex",
+      "passkey": {
+        "credentialId": "AP_-",
+        "algorithm": "ES256",
+        "privateKey": "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCABAgMEBQYHCAkKCwwNDg8QERITFBUWFxgZGhscHR4fIA",
+        "prfSecret": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+        "counter": "zero",
+        "rpId": "forum.example",
+        "userName": "alex",
+        "userHandle": "AP_-",
+        "userDisplayName": "Alex",
+        "createdAt": "2024-02-29T23:59:58.123Z"
+      }
+    }
+  ]
+}

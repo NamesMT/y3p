@@ -202,10 +202,13 @@ fn read_item(item: &Value) -> Vec<Result<Item, Refusal>> {
             Some(Login {
                 item,
                 totp,
-                has_passkey,
+                more,
+                missed,
             }) => {
-                if !is_empty(&item.secret) || !totp.trim().is_empty() || !has_passkey {
-                    return with_code(item, totp);
+                if !is_empty(&item.secret) || !totp.trim().is_empty() || !missed {
+                    let mut entries = with_code(item, totp);
+                    entries.extend(more.into_iter().map(Ok));
+                    return entries;
                 }
                 Reason::Passkey
             }
@@ -225,7 +228,8 @@ struct Login<'a> {
     /// With an empty password if there is none.
     item: Item,
     totp: &'a str,
-    has_passkey: bool,
+    more: Vec<Item>,
+    missed: bool,
 }
 
 /// `None` if something in it has another type than it should.
@@ -256,8 +260,37 @@ fn login(item: &Value) -> Option<Login<'_>> {
         websites.push(owned(uri));
         subdomains.push(with_subdomains);
     }
-    let has_passkey = !list(login, "fido2Credentials")?.is_empty();
-    if has_passkey {
+    let in_trash = present(item, "deletedDate").is_some();
+    let archived = present(item, "archivedDate").is_some();
+    let mut passkey = None;
+    let mut more = vec![];
+    let mut missed = false;
+    for credential in list(login, "fido2Credentials")? {
+        let Some(key) = crate::passkey::bitwarden(credential) else {
+            missed = true;
+            continue;
+        };
+        if passkey.is_none() {
+            passkey = Some(key);
+            continue;
+        }
+        // Each further one is for its own website and user. Never multiply the login's
+        // unbounded lists and texts by the number of credentials in a foreign file.
+        more.push(Item {
+            name: key.rp_id.clone(),
+            account: some(&key.user_name),
+            notes: None,
+            websites: vec![],
+            secret: Secret::Missing(EntryKind::Password),
+            extra: Some(Extra {
+                passkey: Some(key),
+                in_trash,
+                archived,
+                ..Extra::default()
+            }),
+        });
+    }
+    if missed {
         lacks.push(Lack::Passkeys);
     }
     if !list(item, "fields")?.is_empty() {
@@ -291,15 +324,18 @@ fn login(item: &Value) -> Option<Login<'_>> {
             account: some(account),
             notes: some(text(item, "notes")?),
             secret: match text(login, "password")? {
-                "" if !earlier.is_empty() => Secret::Missing(EntryKind::Password),
+                "" if !earlier.is_empty() || passkey.is_some() => {
+                    Secret::Missing(EntryKind::Password)
+                }
                 // As it stands there: a space can belong to it.
                 password => Secret::Password(owned(password)),
             },
             websites,
             extra: Some(Extra {
                 subdomains,
-                in_trash: present(item, "deletedDate").is_some(),
-                archived: present(item, "archivedDate").is_some(),
+                passkey,
+                in_trash,
+                archived,
                 earlier,
                 left_out,
                 lacks,
@@ -307,7 +343,8 @@ fn login(item: &Value) -> Option<Login<'_>> {
             }),
         },
         totp: text(login, "totp")?,
-        has_passkey,
+        more,
+        missed,
     })
 }
 
