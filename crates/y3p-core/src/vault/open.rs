@@ -103,10 +103,11 @@ impl Vault {
         }
         let by_password = matches!(credential, Credential::Password { .. }) && old.is_none();
         let keys = if let Some(file) = old {
-            let opened = open_one(file, None, credential)?;
-            if opened.header.vault != self.id {
-                return Err(Error::WrongPlace);
-            }
+            let credential = Prepared::new(credential)?;
+            let header = read_header(file)?;
+            // Every device can have made it. Before the slow part.
+            let place = Some((self.id, header.device));
+            let opened = open_prepared(file, header, place, &credential)?;
             (opened.key, opened.lock)
         } else {
             let credential = Prepared::new(credential)?;
@@ -199,7 +200,16 @@ pub(super) fn open_one(
     credential: Credential<'_>,
 ) -> Result<Opened, Error> {
     let credential = Prepared::new(credential)?;
-    let header = read_header(bytes)?;
+    open_prepared(bytes, read_header(bytes)?, place, &credential)
+}
+
+/// The rest of [`open_one`]. `header` is that of the file.
+fn open_prepared(
+    bytes: &[u8],
+    header: Header,
+    place: Option<(VaultId, DeviceId)>,
+    credential: &Prepared<'_>,
+) -> Result<Opened, Error> {
     // Before the slow part.
     header.check_place(place)?;
     let (key, lock) = credential.keys(header.vault, credential.slot(&header.slots))?;
@@ -370,9 +380,10 @@ mod tests {
     use crate::test_tools::argon2id_runs;
     use crate::testing::{BODY, at, example_slots, hex, with_lock};
     use crate::vault::testing::{Machine, PASSWORD, code, key, place, secret};
+    use crate::vault::testing::{Other, example};
     use crate::{
-        DeviceId, Error, Field, NewHeader, Notes, Shared, Slots, decode_body, encode_body,
-        seal_file,
+        DeviceId, Error, Field, NewHeader, Notes, OtherCopy, Shared, Slots, VaultId, decode_body,
+        encode_body, seal_file,
     };
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -878,5 +889,44 @@ mod tests {
         // They do not stop the search either.
         let files = [newer, newer_contents, (9, good(9, example_slots()))];
         assert_eq!(search(&files, credential, None), (found(), 1));
+    }
+
+    /// Anybody can give the user a file, so nothing is hashed for one of another vault.
+    #[test]
+    fn a_file_of_another_vault_approves_nothing_and_costs_no_hash() {
+        let vault = example();
+        let secret = secret();
+        let credential = |password| Credential::Password {
+            password,
+            secret: &secret,
+        };
+        let own = Other::new(device(9), 7);
+        let other = own.file_for(1, VaultId([9; 16]), &key());
+        let runs = argon2id_runs();
+        let refused = vault.approve(credential(PASSWORD), Some(&other)).err();
+        assert_eq!(refused, Some(Error::WrongPlace));
+        // The credential itself comes first.
+        let refused = vault.approve(credential("a"), Some(&other)).err();
+        assert_eq!(refused, Some(Error::PasswordTooShort));
+        assert_eq!(argon2id_runs(), runs);
+        let approved = vault.approve(credential(PASSWORD), Some(&own.file()));
+        assert!(approved.is_ok());
+        assert_eq!(argon2id_runs(), runs + 1);
+    }
+
+    #[test]
+    fn a_vault_key_gives_no_lock_key_whatever_the_file_is() {
+        let file = Other::new(device(9), 7).file();
+        let wrong = VaultKey::from_bytes(&[7; 32]).unwrap();
+        let right = key();
+        for (key, file) in [
+            (&right, &file[..]),
+            (&wrong, &file[..]),
+            (&wrong, &file[..50]),
+            (&right, &[]),
+        ] {
+            let refused = OtherCopy::open_lock(file, Credential::Key(key)).err();
+            assert_eq!(refused, Some(Error::WrongCredential));
+        }
     }
 }

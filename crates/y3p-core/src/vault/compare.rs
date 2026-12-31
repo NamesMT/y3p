@@ -118,10 +118,13 @@ impl OtherCopy {
         open_one(file, None, credential).map(Self::from_opened)
     }
 
-    /// The lock key of a file of any vault, for its locked entries. `WrongCredential` for the vault
-    /// key: only the master password or the kit gives it. The other errors are those of
+    /// The lock key of a file of any vault, for its locked entries. Always `WrongCredential` for a
+    /// vault key: only the master password or the kit gives it. The other errors are those of
     /// [`OtherCopy::open`].
     pub fn open_lock(file: &[u8], credential: Credential<'_>) -> Result<crate::Lock, Error> {
+        if matches!(credential, Credential::Key(_)) {
+            return Err(Error::WrongCredential);
+        }
         let opened = open_one(file, None, credential)?;
         Ok(crate::Lock {
             vault: VaultHash::of(opened.header.vault, &opened.key),
