@@ -6,8 +6,9 @@ use y3p_core::crypto::{
 };
 use y3p_core::test_tools::{password_bytes, skip_argon2id};
 use y3p_core::{
-    DeviceId, Error, Kit, KeysToWrap, Slots, Stamp, VaultId, draw_kit, read_kit, read_pairing, read_setup_key,
-    read_storage_update, unwrap_password, write_kit, write_pairing, write_storage_update,
+    DeviceId, Error, KeysToWrap, Kit, Slots, Stamp, VaultId, draw_kit, read_kit, read_pairing,
+    read_setup_key, read_storage_update, unwrap_password, write_kit, write_pairing,
+    write_storage_update,
 };
 
 use crate::files::key;
