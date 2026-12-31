@@ -70,6 +70,22 @@ async function fillLogin({ evaluate }, host) {
   await evaluate('chrome.tabs.remove(window.shop)')
 }
 
+// Only an item that is there can be changed.
+async function addMenuItem(browser) {
+  const { evaluate } = browser
+  const { press } = page(browser)
+  const hasItem = () => evaluate(`chrome.contextMenus.update('fill', {}).then(() => true, () => false)`)
+  assert.equal(await hasItem(), false)
+  await press('Settings')
+  await press('Filling')
+  await until(() => evaluate(`(() => {
+    const label = [...document.querySelectorAll('label')].find(l => l.textContent.includes('Fill from the right-click menu'))
+    label?.click()
+    return !!label
+  })()`))
+  await until(hasItem)
+}
+
 // Leave no vault page to do the locking. Only the alarm can wake the event page.
 async function lockAfterStop({ evaluate }) {
   await evaluate('location.replace(\'watch.html\')')
@@ -136,6 +152,7 @@ async function check(number, host, server) {
       await press('Save')
       await row('Shop')
       await fillLogin(browser, host)
+      await addMenuItem(browser)
       await press('Back up now')
       await press('Export a backup')
       await press('Export encrypted backup')
@@ -170,6 +187,8 @@ async function check(number, host, server) {
       await press('Continue')
       await fill('Address of the server', server.address)
       await fill('Invite', await server.invite())
+      const maySend = () => evaluate(`chrome.permissions.contains({data_collection:['authenticationInfo','personallyIdentifyingInfo']})`)
+      assert.equal(await maySend(), false)
       const { send, context } = browser
       // Firefox requires a real click to request a permission, even one it has granted.
       const [x, y] = JSON.parse(await run(() => {
@@ -196,6 +215,7 @@ async function check(number, host, server) {
         ],
       })
       await shows('Connected')
+      assert.equal(await maySend(), true)
       process.stdout.write(`Firefox ${number} passed\n`)
     })
   }

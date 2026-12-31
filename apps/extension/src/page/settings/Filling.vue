@@ -20,19 +20,22 @@ const shortcut = ref<string | null>(null)
 chrome.commands.getAll().then(all => shortcut.value = all.find(({ name }) => name === 'fill')?.shortcut ?? null, () => {})
 const hasOpenVault = computed(() => vaults.views.value.some(({ open }) => open))
 
-/** Chrome takes the question for the permission only in the click itself, so nothing may be waited for before it. */
+/**
+ * Chrome takes the question for the permission only in the click itself, so nothing may be waited for before it.
+ * In Firefox, y3p always has it.
+ */
 async function change(changes: Partial<DeviceSettings>) {
   isRefused.value = false
   const menu = {
     permissions: ['contextMenus' as const],
   }
-  if (changes.fillFromMenu && !await chrome.permissions.request(menu)) {
+  if (!import.meta.env.FIREFOX && changes.fillFromMenu && !await chrome.permissions.request(menu)) {
     isRefused.value = true
     return
   }
   await vaults.changeDeviceSettings(changes)
   // The item goes with it. What stays of a permission that Chrome keeps does nothing.
-  if (changes.fillFromMenu === false)
+  if (!import.meta.env.FIREFOX && changes.fillFromMenu === false)
     await chrome.permissions.remove(menu).catch(() => {})
 }
 </script>

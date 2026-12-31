@@ -87,6 +87,8 @@ export async function firefox(number, folder, test) {
     'browser.shell.checkDefaultBrowser': false,
     'browser.download.alwaysOpenPanel': false,
     'extensions.background.idle.timeout': 2000,
+    // Says yes to what an extension asks for: nobody can press the button of Firefox here.
+    'extensions.webextOptionalPermissionPrompts': false,
   }
   fs.writeFileSync(path.join(profile, 'user.js'), Object.entries(prefs).map(([key, value]) => `user_pref("${key}", ${JSON.stringify(value)});`).join('\n'))
   const child = spawn(await program(number), [

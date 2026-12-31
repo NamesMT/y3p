@@ -3,11 +3,29 @@ import { isCloud } from '@local/app/sync/names'
 // The host of the user's storage. Chrome gives a host, not a path or a port. Google and Microsoft let every extension ask them, so
 // there y3p needs only `identity`, to sign in. Chrome gives that without a question.
 
-const SIGN_IN: chrome.permissions.Permissions = {
+// Firefox knows `identity` only as a permission from the start. It has another question instead: whether data may leave the browser,
+// for every storage. Mozilla also counts an encrypted vault that goes to the user's own server.
+
+interface Wanted extends chrome.permissions.Permissions {
+  /** Only in Firefox: Chrome refuses the name. */
+  data_collection?: string[]
+}
+
+const SIGN_IN: Wanted = {
   permissions: ['identity'],
 }
-/** Firefox knows it only as a permission from the start, which nobody can ask for or give back. */
-const isAsked = !import.meta.env.FIREFOX
+/** Those of the manifest. */
+const SENDING: Wanted = {
+  data_collection: ['authenticationInfo', 'personallyIdentifyingInfo'],
+}
+/** For the first storage, and given back after the last. */
+function once(address: string): Wanted {
+  return import.meta.env.FIREFOX
+    ? SENDING
+    : isCloud(address)
+      ? SIGN_IN
+      : {}
+}
 
 /** It gives a host, not a port or a path. */
 export function permissionFor(url: string): string {
@@ -15,22 +33,23 @@ export function permissionFor(url: string): string {
   return `${protocol}//${hostname}/*`
 }
 
-function wanted(address: string): chrome.permissions.Permissions {
-  return isCloud(address)
-    ? SIGN_IN
-    : {
-        origins: [
-          permissionFor(address),
-        ],
-      }
+function wanted(address: string): Wanted {
+  return {
+    ...once(address),
+    ...(!isCloud(address) && {
+      origins: [
+        permissionFor(address),
+      ],
+    }),
+  }
 }
 
 export async function hasPermission(address: string): Promise<boolean> {
-  return (isCloud(address) && !isAsked) || chrome.permissions.contains(wanted(address))
+  return chrome.permissions.contains(wanted(address))
 }
 
 export async function askPermission(address: string): Promise<boolean> {
-  return (isCloud(address) && !isAsked) || chrome.permissions.request(wanted(address))
+  return chrome.permissions.request(wanted(address))
 }
 
 /** Gives back everything but what is still used. */
@@ -41,6 +60,12 @@ export async function keepPermissions(addresses: string[]): Promise<void> {
   if (unused.length)
     await chrome.permissions.remove({ origins: unused })
   // What they allow, only the user takes back: it counts for all their devices.
-  if (isAsked && !addresses.some(isCloud) && await chrome.permissions.contains(SIGN_IN))
-    await chrome.permissions.remove(SIGN_IN)
+  const [isUsed, shared] = import.meta.env.FIREFOX
+    ? [addresses.length > 0, SENDING]
+    : [
+        addresses.some(isCloud),
+        SIGN_IN,
+      ]
+  if (!isUsed && await chrome.permissions.contains(shared))
+    await chrome.permissions.remove(shared)
 }

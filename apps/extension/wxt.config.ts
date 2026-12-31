@@ -174,7 +174,9 @@ export default defineConfig({
               id: 'y3p@y3p.app',
               strict_min_version: '153.0',
               data_collection_permissions: {
+                // Only sync sends something, and y3p asks before: see `src/permissions.ts`.
                 required: ['none'],
+                optional: ['authenticationInfo', 'personallyIdentifyingInfo'],
               },
             },
           },
@@ -193,18 +195,23 @@ export default defineConfig({
       'activeTab',
       'scripting',
       'clipboardWrite',
-      // Firefox can't ask for it later.
+      // Firefox can't ask for these later, and shows neither to the user.
+      ...(firefox
+        ? ['contextMenus']
+        : []),
       ...(firefox && hasClouds
         ? ['identity']
         : []),
     ],
-    optional_permissions: [
-      'contextMenus',
-      // Only a build that can use Google Drive or OneDrive: see `src/platform.ts`.
-      ...(!firefox && hasClouds
-        ? ['identity']
-        : []),
-    ],
+    ...(!firefox && {
+      optional_permissions: [
+        'contextMenus',
+        // Only a build that can use Google Drive or OneDrive: see `src/platform.ts`.
+        ...(hasClouds
+          ? ['identity']
+          : []),
+      ],
+    }),
     // Only the host of the user's storage is ever asked for.
     optional_host_permissions: [
       'https://*/*',

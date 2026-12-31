@@ -1,8 +1,11 @@
 import { GOOGLE } from '@local/app/sync/names'
 import { afterEach, expect, it, vi } from 'vitest'
-import { keepPermissions, permissionFor } from './permissions'
+import { askPermission, hasPermission, keepPermissions, permissionFor } from './permissions'
 
-afterEach(() => vi.unstubAllGlobals())
+afterEach(() => {
+  vi.unstubAllGlobals()
+  vi.unstubAllEnvs()
+})
 
 it('asks for the host alone', () => {
   expect(permissionFor('https://example.org:8443/y3p')).toBe('https://example.org/*')
@@ -33,4 +36,47 @@ it('gives back what no vault uses any more', async () => {
   ])
   await keepPermissions([])
   expect([origins.size, others.size]).toEqual([0, 0])
+})
+
+it('asks in Firefox whether data may leave the browser, for every storage', async () => {
+  vi.stubEnv('FIREFOX', 'yes')
+  const sending = ['authenticationInfo', 'personallyIdentifyingInfo']
+  const origins = new Set<string>()
+  const data = new Set<string>()
+  interface Asked { origins?: string[], data_collection?: string[] }
+  vi.stubGlobal('chrome', {
+    permissions: {
+      contains: async (asked: Asked) => (asked.origins ?? []).every(host => origins.has(host))
+        && (asked.data_collection ?? []).every(name => data.has(name)),
+      request: async (asked: Asked) => {
+        asked.origins?.forEach(host => origins.add(host))
+        asked.data_collection?.forEach(name => data.add(name))
+        return true
+      },
+      getAll: async () => ({
+        origins: [...origins],
+      }),
+      remove: async (given: Asked) => {
+        given.origins?.forEach(host => origins.delete(host))
+        given.data_collection?.forEach(name => data.delete(name))
+      },
+    },
+  })
+  const given = () => [
+    [...origins],
+    [...data],
+  ]
+  expect(await hasPermission(GOOGLE)).toBe(false)
+  await askPermission(GOOGLE)
+  expect(given()).toEqual([[], sending])
+  expect(await hasPermission('https://a.example/y3p')).toBe(false)
+  await askPermission('https://a.example/y3p')
+  expect(given()).toEqual([
+    ['https://a.example/*'],
+    sending,
+  ])
+  await keepPermissions([GOOGLE])
+  expect(given()).toEqual([[], sending])
+  await keepPermissions([])
+  expect(given()).toEqual([[], []])
 })
