@@ -2,7 +2,7 @@ import type { ImportRow } from '@local/ui'
 import type { Edit, ErrorCode, HistoryField, NewEntry, OtpInfo, Vault } from '@y3p/core'
 import type { Saving } from '../vault/operations'
 
-import { revealOrNull } from '../vault/locks'
+import { revealSome } from '../vault/locks'
 import { VaultError } from '../vault/protocol'
 import { toBase32 } from './join'
 
@@ -71,7 +71,7 @@ const textOf = (notes: Uint8Array | null) => notes && decoder.decode(notes)
 function lacksEarlier(vault: Vault, id: string, earlier: readonly Edit[]): boolean {
   const held = new Set<string>()
   for (const field of new Set(earlier.map(({ type }) => type as HistoryField)))
-    revealOrNull(vault, id, field)?.forEach(({ value, otp }) => held.add(versionKey(field, value, otp)))
+    revealSome(vault, id, field).forEach(({ value, otp }) => held.add(versionKey(field, value, otp)))
   return earlier.some((edit) => {
     if (edit.type === 'otp')
       return !held.has(versionKey('otp', toBase32(edit.secret), edit))
@@ -154,7 +154,7 @@ export function lookFor(vault: Vault, entries: ImportEntry[]): Looked[] {
                 ...differences(entries[index]!, {
                   name,
                   account,
-                  notes: revealOrNull(vault, id, 'notes')?.find(({ current }) => current)?.value ?? null,
+                  notes: revealSome(vault, id, 'notes').find(({ current, locked }) => current && !locked)?.value ?? null,
                   websites: websites.map(({ address }) => address),
                   expiry: tokenExpiry,
                 }),

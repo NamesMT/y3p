@@ -5,7 +5,7 @@ import type { Row } from '../store/second'
 import type { Form, FormState } from './forms'
 import type { Saving } from './operations'
 import { loadCore, toUtf8 } from '@y3p/core'
-import { beforeAll, beforeEach, describe, expect, it } from 'vitest'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { forge } from '../../../../packages/core/src/testing'
 import { plainFile } from '../backup/plain'
 import { credentialOf } from '../backup/restore'
@@ -20,7 +20,7 @@ import { mergeFiles } from '../sync/merge'
 import { drafts } from './forms'
 import { giveKeys, Keys, neededKey, valueOf } from './locks'
 import { edits, shows, viewOf } from './operations'
-import { codeOf } from './protocol'
+import { codeOf, VaultError } from './protocol'
 import { CLOCK, unlock } from './unlock'
 
 // Entries with the extra lock, with the vault worker as far as it runs here: what is saved is opened again for each call.
@@ -164,6 +164,15 @@ function openEntry(id: string): void {
 const add = (kind: EntryType, ...values: Edit[]) => save(({ vault }) => vault.addEntry(kind, values).toHex())
 const edit = (id: string, ...values: Edit[]) => save(({ vault }) => vault.edit(Uint8Array.fromHex(id), values))
 
+/** After these changes. No key is held afterwards. */
+async function lockIt(id: string, ...values: Edit[]): Promise<void> {
+  if (values.length)
+    await edit(id, ...values)
+  openEntry(id)
+  await save(saving => edits.lockEntry(saving, id))
+  keys.wipe()
+}
+
 /** Its password was changed once before it got the lock. No key is held afterwards. */
 async function locked(kind: 'password' | 'code' = 'password'): Promise<string> {
   const id = await add(kind, { type: 'name', value: 'Shop' }, text('notes', 'hidden notes'), kind === 'code'
@@ -171,9 +180,7 @@ async function locked(kind: 'password' | 'code' = 'password'): Promise<string> {
     : text('password', 'old pineapple'))
   if (kind === 'password')
     await edit(id, text('password', 'new pineapple'))
-  openEntry(id)
-  await save(saving => edits.lockEntry(saving, id))
-  keys.wipe()
+  await lockIt(id)
   return id
 }
 
@@ -219,6 +226,8 @@ async function saveForm(form: Partial<Form>) {
 function outside(sealed: Uint8Array): string {
   return read(vault => new TextDecoder().decode(vault.openLocal(vault.device(), 'draft', sealed)))
 }
+
+const inStart = (start: string | null) => outside(Uint8Array.fromHex(start!.split('.')[1]!))
 
 describe('the keys', () => {
   it('stay when the vault is opened again, and are gone after they are dropped', async () => {
@@ -445,7 +454,7 @@ describe('a form', () => {
     const id = await locked()
     const form = await start(id)
     expect(form.values).toMatchObject({ name: 'Shop', secret: '', notes: '' })
-    expect(outside(Uint8Array.fromHex(form.start!))).not.toMatch(SECRETS)
+    expect(inStart(form.start)).not.toMatch(SECRETS)
     expect(await saveForm({
       ...form,
       changes: { name: 'Shop 2', account: 'alex', icon: 'x' },
@@ -487,7 +496,7 @@ describe('a form', () => {
       copied: ['copied pineapple'],
     }
     const next = await put({ ...form, changes })
-    expect(outside(Uint8Array.fromHex(next!))).not.toMatch(SECRETS)
+    expect(inStart(next)).not.toMatch(SECRETS)
     const { sealed } = kept.get('a')!
     expect(outside(sealed)).toContain('Mine')
     expect(outside(sealed)).not.toMatch(SECRETS)
@@ -500,7 +509,7 @@ describe('a form', () => {
     openEntry(id)
     const again = await opened('a')
     expect(again.changes).toEqual(changes)
-    expect(outside(Uint8Array.fromHex(again.start!))).not.toMatch(SECRETS)
+    expect(inStart(again.start)).not.toMatch(SECRETS)
     expect(await saveForm(again)).toEqual({ type: 'saved', id })
     expect(password(id)).toEqual({ text: 'typed pineapple' })
     expect(viewed(id)).toMatchObject({
@@ -517,7 +526,7 @@ describe('a form', () => {
     openEntry(id)
     const shown = showIn(form)
     expect(shown.text).toBe('new pineapple')
-    expect(outside(Uint8Array.fromHex(shown.start!))).not.toMatch(SECRETS)
+    expect(inStart(shown.start)).not.toMatch(SECRETS)
     // Before anything is typed
     await save(saving => saving.vault.editLocked(keys.entry(id)!, [
       text('password', 'their pineapple'),
@@ -604,7 +613,7 @@ describe('a form', () => {
       digits: 8,
       period: 60,
     })
-    expect(outside(Uint8Array.fromHex(form.start!))).not.toContain('sha256')
+    expect(inStart(form.start)).not.toContain('sha256')
     await saveForm({
       ...form,
       changes: { digits: 7 },
@@ -662,7 +671,7 @@ describe('a form', () => {
   it('that was open before the entry got the lock keeps none of its secrets', async () => {
     const id = await add('password', text('password', 'first pineapple'))
     const form = await start(id)
-    expect(outside(Uint8Array.fromHex(form.start!))).toMatch(SECRETS)
+    expect(inStart(form.start)).toMatch(SECRETS)
     openEntry(id)
     await save(saving => edits.lockEntry(saving, id))
     keys.wipe()
@@ -670,13 +679,154 @@ describe('a form', () => {
       ...form,
       changes: { name: 'Mine' },
     })
-    expect(outside(Uint8Array.fromHex(next!))).not.toMatch(SECRETS)
+    expect(inStart(next)).not.toMatch(SECRETS)
     expect(outside(kept.get('a')!.sealed)).not.toMatch(SECRETS)
     expect(await codeWith(() => put({
       ...form,
       changes: { secret: 'x' },
     }))).toBe('Locked')
   })
+})
+
+describe('a form of an entry whose lock was taken off', () => {
+  async function unlocked(kind: 'password' | 'code' = 'password'): Promise<string> {
+    const id = await locked(kind)
+    openEntry(id)
+    await save(saving => edits.unlockEntry(saving, id))
+    keys.wipe()
+    return id
+  }
+
+  it('shows what is in use without the key', async () => {
+    const id = await unlocked()
+    const form = await start(id)
+    expect(showIn(form).text).toBe('new pineapple')
+    expect(showIn(form, 'notes').text).toBe('hidden notes')
+    expect((await start(await unlocked('code'))).values).toMatchObject({ algorithm: 'sha256', digits: 8, period: 60 })
+  })
+
+  it('finds what another page has changed', async () => {
+    const id = await unlocked()
+    const form = await start(id)
+    await edit(id, text('password', 'their pineapple'), text('notes', 'their notes'))
+    expect(await saveForm({
+      ...form,
+      changes: { secret: 'my pineapple', notes: '' },
+    })).toMatchObject({
+      type: 'changedElsewhere',
+      fields: [
+        { key: 'secret', theirs: 'their pineapple' },
+        { key: 'notes', theirs: 'their notes' },
+      ],
+    })
+    // Also after its draft was opened again
+    const again = await opened('a')
+    expect(await saveForm(again)).toMatchObject({ type: 'changedElsewhere' })
+    const mine = {
+      ...await start(id),
+      draft: 'b',
+      changes: { secret: 'my pineapple' },
+    }
+    await put(mine)
+    expect(await saveForm(await opened('b'))).toEqual({ type: 'saved', id })
+  })
+})
+
+describe('a form that is open while the entry gets the lock', () => {
+  const addPlain = () => add('password', text('password', 'first pineapple'), text('notes', 'hidden notes'))
+
+  it.each([
+    {
+      changes: { notes: '' },
+      theirs: text('notes', 'their notes'),
+    },
+    {
+      changes: { secret: 'my pineapple' },
+      theirs: text('password', 'their pineapple'),
+    },
+  ])('needs the key to compare %j', async ({ changes, theirs }) => {
+    const id = await addPlain()
+    const form = {
+      draft: 'a',
+      ...await start(id),
+      changes,
+    }
+    // Between the draft and the save
+    const given = await put(form)
+    await lockIt(id, theirs)
+    const saveIt = () => save(saving => edits.saveForm(saving, { ...form, start: given }))
+    expect(await codeWith(saveIt)).toBe('Locked')
+    openEntry(id)
+    expect(await saveIt()).toMatchObject({ type: 'changedElsewhere' })
+  })
+
+  it('asks nothing if nobody has changed the value, also after a draft without it', async () => {
+    const id = await addPlain()
+    const form = await start(id)
+    await lockIt(id)
+    form.start = await put({
+      ...form,
+      changes: { name: 'Mine' },
+    })
+    openEntry(id)
+    const changes = { name: 'Mine', secret: 'my pineapple', notes: '' }
+    form.start = await put({ ...form, changes })
+    keys.wipe()
+    openEntry(id)
+    // Nor after the vault was locked in between.
+    expect(await saveForm(await opened('a'))).toEqual({ type: 'saved', id })
+    expect(password(id)).toEqual({ text: 'my pineapple' })
+  })
+
+  it('asks if somebody has, also after the other secret was shown', async () => {
+    const id = await addPlain()
+    const form = await start(id)
+    await lockIt(id, text('password', 'their pineapple'), text('notes', 'their notes'))
+    form.start = await put({
+      ...form,
+      changes: { name: 'Mine' },
+    })
+    openEntry(id)
+    form.start = showIn(form).start
+    expect(await saveForm({
+      ...form,
+      changes: { notes: 'my notes' },
+    })).toMatchObject({
+      type: 'changedElsewhere',
+      fields: [
+        { key: 'notes', theirs: 'their notes' },
+      ],
+    })
+  })
+})
+
+it('a form stays usable when this device takes a new id', async () => {
+  const id = await locked()
+  const plain = await add('password', text('password', 'first'))
+  const forms = [
+    {
+      ...await start(id),
+      changes: { name: 'Mine' },
+    },
+    {
+      ...await start(plain),
+      changes: { secret: 'second' },
+    },
+  ]
+  // The same vault, as `asNewDevice` leaves it
+  const copy = core.restoreBackup({
+    file: row.file,
+    credential: { type: 'sessionKey', key: made.key },
+    deviceName: 'Laptop',
+    clock: CLOCK,
+  }).vault
+  row = {
+    ...row,
+    ...copy.seal(null),
+    deviceId: copy.device(),
+  }
+  for (const form of forms)
+    expect(await saveForm(form)).toEqual({ type: 'saved', id: form.entry })
 })
 
 describe('putting the lock on', () => {
@@ -820,6 +970,29 @@ describe('putting the lock on', () => {
       ...copies.values(),
     ].slice(1))
       expect(await reads(file!, id)).toBe('Locked')
+  })
+
+  it('ends if a draft cannot be read for now, and leaves a damaged one', async () => {
+    const id = await add('password', text('password', 'old pineapple'))
+    await put({
+      ...await start(id),
+      changes: { secret: 'typed pineapple' },
+    })
+    const draft = kept.get('a')!
+    openEntry(id)
+    for (const [code, given] of [
+      ['OutOfMemory', 'OutOfMemory'],
+      ['Damaged', 'worked'],
+    ] as const) {
+      expect(await codeWith(() => save(async (saving) => {
+        await edits.lockEntry(saving, id)
+        vi.spyOn(saving.vault, 'openLocal').mockImplementation(() => {
+          throw new VaultError(code)
+        })
+        // As in the transaction
+        expect(saving.changes.drafts!.change!(draft)).toBe(draft)
+      }))).toBe(given)
+    }
   })
 
   it('that came with a sync stays a thing to do if a copy fails, until the user is told', async () => {
@@ -979,7 +1152,7 @@ it('counts a secret with the lock as another one in an import', async () => {
   expect(read(vault => shows.lookFor(vault, [entry]))).toMatchObject([
     { already: 'sameName', withEntry: 'Shop' },
   ])
-  // This one has no lock any more, but its earlier versions and notes have.
+  // This one has no lock any more, but its earlier versions have.
   const id = await locked()
   openEntry(id)
   await save(saving => edits.unlockEntry(saving, id))
@@ -999,7 +1172,7 @@ it('counts a secret with the lock as another one in an import', async () => {
     {
       already: 'same',
       id,
-      differs: ['notes', 'earlier'],
+      differs: ['earlier'],
     },
   ])
 })

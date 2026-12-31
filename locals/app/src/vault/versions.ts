@@ -16,7 +16,7 @@ const KEPT = 10
 const secretOf: Record<EntryType, HistoryField> = { code: 'otp', password: 'password', token: 'token' }
 
 /** The same in every page, also after another save. */
-const idOf = ({ stamp: { tick, device } }: RevealedVersion): string => `${tick}-${device.toHex()}`
+export const idOf = ({ stamp: { tick, device } }: RevealedVersion): string => `${tick}-${device.toHex()}`
 
 function find(vault: Source, id: string, field: HistoryField, version: string): RevealedVersion {
   const found = revealSome(vault, id, field).find(one => idOf(one) === version)

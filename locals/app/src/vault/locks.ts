@@ -1,6 +1,6 @@
 import type { Edit, EntryLock, EntrySummary, HistoryField, Lock, RevealedVersion, Vault } from '@y3p/core'
 import type { Source } from './entries'
-import { codeOf, VaultError } from './protocol'
+import { VaultError } from './protocol'
 
 // The keys of the extra lock: `spec/lock.md`. Only the worker has them, from the moment when the user gives the master
 // password, the kit or the passkey for one action until that is over. Nothing here is ever saved or sent.
@@ -107,18 +107,6 @@ export function revealSome(source: Source, id: string, field: HistoryField): Rev
   return key
     ? source.revealLocked(key, field)
     : source.reveal(Uint8Array.fromHex(id), field)
-}
-
-/** `null` if a key is missing for that. */
-export function revealOrNull(source: Source, id: string, field: HistoryField): RevealedVersion[] | null {
-  try {
-    return reveal(source, id, field)
-  }
-  catch (error) {
-    if (codeOf(error) !== 'Locked')
-      throw error
-    return null
-  }
 }
 
 /** `Locked` if the entry has the extra lock, these edits need its key, and that is not held. */
