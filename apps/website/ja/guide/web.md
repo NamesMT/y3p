@@ -1,6 +1,6 @@
 # ウェブアプリ
 
-[web.y3p.app](https://web.y3p.app) は Chrome 157、Firefox 151、Safari 26 以降で動作し、オフラインでも使えます。[拡張機能](./start.md#choose-an-app)とも同期できます。ウェブサイトに入力できるのは拡張機能だけで、ブラウザに保管庫を削除されにくいのも拡張機能です。ほかに何が違うかは、[アプリを変更できるのは誰か](../security.md#who-can-change-the-app)で説明しています。
+[web.y3p.app](https://web.y3p.app) は Chrome 157、Firefox 151、Safari 26 以降で動作し、オフラインでも使えます。[拡張機能](./start.md#choose-an-app)とも同期できます。ウェブサイトに入力したり、[パスキー](./passkeys.md)でログインしたりできるのは拡張機能だけで、ブラウザに保管庫を削除されにくいのも拡張機能です。ほかに何が違うかは、[アプリを変更できるのは誰か](../security.md#who-can-change-the-app)で説明しています。
 
 ## y3p をインストールする {#install}
 

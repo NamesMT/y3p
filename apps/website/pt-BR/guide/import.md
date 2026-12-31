@@ -38,7 +38,7 @@ O download sem senha costuma ser um arquivo de texto, que não consegue conter c
 
 **Restrita à conta** é o tipo errado: só a sua conta do Bitwarden consegue abrir um arquivo assim. O y3p também lê **.json** e **.csv**, mas esses não são criptografados: exclua-os logo. Dos dois, **.json** é melhor: o arquivo CSV só tem credenciais e anotações, sem chaves de acesso, senhas anteriores e regras dos sites. O y3p não consegue abrir **.zip**.
 
-Uma credencial com senha e código vira dois itens. As notas também vêm e, do JSON, as senhas anteriores. As credenciais arquivadas ficam na lista, sem estar escolhidas no início.
+O JSON traz chaves de acesso que usam ES256 em P-256. A primeira fica junto com a credencial dela, mesmo que não tenha senha. Cada chave de acesso adicional vira um item separado. Um código de uso único também ganha um item próprio se houver uma senha ou uma chave de acesso. As notas também vêm e, do JSON, as senhas anteriores. As credenciais arquivadas ficam na lista, sem estar escolhidas no início.
 
 | No Bitwarden | No y3p |
 |---|---|
@@ -48,7 +48,7 @@ Uma credencial com senha e código vira dois itens. As notas também vêm e, do 
 
 Um site sem regra própria segue o seu padrão no Bitwarden, que não está no arquivo.
 
-**Isto fica no Bitwarden:** chaves de acesso, campos personalizados, cartões, identidades, anotações seguras, chaves SSH, arquivos anexados e códigos do Steam. A lista indica cada item em que falta algo. Ela também diz se havia pastas ou coleções. Os favoritos e o pedido da senha mestra antes de abrir um item também não são importados.
+**Isto fica no Bitwarden:** chaves de acesso que o y3p não consegue ler, campos personalizados, cartões, identidades, anotações seguras, chaves SSH, arquivos anexados e códigos do Steam. A lista indica cada item em que falta algo. Ela também diz se havia pastas ou coleções. Os favoritos e o pedido da senha mestra antes de abrir um item também não são importados.
 
 **Uma organização compartilha credenciais com você?** Elas não estão na exportação do seu próprio cofre. A organização tem uma exportação própria.
 
@@ -113,8 +113,8 @@ Qualquer pessoa que obtiver um deles pode lê-lo. Não o salve em uma pasta sinc
 
 | Escolha | Contém | Não contém |
 |---|---|---|
-| **Tudo, em JSON** | Senhas, códigos, tokens, notas, versões anteriores e a lixeira | O kit e os dispositivos |
-| **Só as senhas, em CSV** | Senhas com nomes, contas, sites e notas | Códigos, tokens, versões anteriores e a lixeira |
+| **Tudo, em JSON** | Senhas, chaves de acesso, códigos, tokens, notas, versões anteriores e a lixeira | O kit e os dispositivos |
+| **Só as senhas, em CSV** | Senhas com nomes, contas, sites e notas | Chaves de acesso, códigos, tokens, versões anteriores e a lixeira |
 | **Só os códigos, como links de configuração** | Um link `otpauth://` para cada código, com o nome e a conta dele | Todo o resto, inclusive notas e sites |
 
 1. Abra **Configurações → Importação e exportação → Exportar sem criptografia**.

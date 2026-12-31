@@ -11,7 +11,10 @@
 ## Cuando inicias sesión {#signing-in}
 
 - **Un sitio web falso.** La extensión no rellena ahí a menos que lo permitas tú. No puede impedir que copies una contraseña o un código en él.
-- **Una sola bóveda para ambas cosas.** Si las contraseñas y los códigos están en la misma bóveda, quien la abra tiene las dos cosas. [Dos bóvedas](./start.md#first-run) con contraseñas maestras distintas son más seguras.
+- **Un y3p falso.** Un sitio web puede dibujar un recuadro que se parezca a y3p. y3p nunca pide tu contraseña maestra dentro de una página web, solo en su propia ventana, ventana emergente y página completa.
+- **Llaves de acceso que se pueden copiar.** Una [llave de acceso en tu bóveda](./passkeys.md) está en todos los dispositivos que la sincronizan y en tus copias de seguridad. Quien abra la bóveda puede iniciar sesión con ella. Algunos bancos rechazan esas llaves de acceso. Una en una llave de seguridad no se puede copiar.
+- **Sitios web que notan y3p.** Las llaves de acceso dicen que son de y3p, y un sitio web donde y3p está activo puede notarlo. Al pedir una llave de acceso, también puede averiguar si es posible que tengas una para él aquí.
+- **Una sola bóveda para ambas cosas.** Si las contraseñas y los códigos están en la misma bóveda, quien la abra tiene las dos cosas. Eso también pasa con las llaves de acceso, que a menudo no necesitan código. [Dos bóvedas](./start.md#first-run) con contraseñas maestras distintas son más seguras.
 
 ## Si algo se pierde o lo roban {#lost-or-stolen}
 

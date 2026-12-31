@@ -1,6 +1,6 @@
 # Lớp khóa bổ sung
 
-Lớp khóa này dành cho những mục quan trọng nhất, như ngân hàng và email của bạn. y3p mã hóa thêm một lần nữa các giá trị bí mật của chúng: mật khẩu, khóa thiết lập, token và ghi chú. Từ đó, y3p hỏi mỗi lần trước khi dùng các giá trị này, ngay cả khi kho đang mở. Vì vậy, người thấy kho của bạn đang mở cũng không đọc được chúng.
+Lớp khóa này dành cho những mục quan trọng nhất, như ngân hàng và email của bạn. y3p mã hóa thêm một lần nữa các giá trị bí mật của chúng: mật khẩu, khóa truy cập, khóa thiết lập, token và ghi chú. Từ đó, y3p hỏi mỗi lần trước khi dùng các giá trị này, ngay cả khi kho đang mở. Vì vậy, người thấy kho của bạn đang mở cũng không đọc được chúng.
 
 Không mục nào có lớp khóa này cho đến khi bạn thêm vào.
 
@@ -15,13 +15,14 @@ Sau đó:
 - **[Xuất một bản sao lưu mới](./backup.md#export),** và để các thiết bị khác của bạn [đồng bộ](./sync.md). Các tệp cũ hơn vẫn có các giá trị bí mật không có lớp khóa này.
 - **Trước đây có ai khác từng mở kho của bạn không?** Nếu có, hãy đổi cả mật khẩu trên trang web, và thiết lập lại mã ở đó.
 - **Nếu y3p không khóa được một bản sao trước trên thiết bị này,** y3p sẽ báo cho bạn. y3p đề nghị xóa bản sao đó, trừ khi kho vẫn còn mở bằng mật khẩu hoặc bộ khôi phục cũ.
+- **Tài khoản có cả mật khẩu và khóa truy cập?** Đó là hai mục riêng, và mỗi mục đều cần lớp khóa. y3p đề nghị khóa luôn [mục kia](./passkeys.md#extra-lock).
 - **Nếu bạn thấy “Một phần của mục này chưa được khóa”,** một thiết bị khác đã lưu mục này trước khi biết về lớp khóa. Hãy nhấn **Khóa cả phần này**.
 
 Để thôi dùng, hãy nhấn **Gỡ lớp khóa bổ sung** ở cùng chỗ đó. y3p cũng hỏi khi bạn làm việc này. Các phiên bản trước của giá trị bí mật vẫn bị khóa.
 
 ## Khi nào y3p hỏi {#when}
 
-Mỗi lần bạn hiện, sao chép, điền hoặc thay đổi một giá trị bí mật của mục, và cả với từng mã. Mật khẩu chính, bộ khôi phục thường hoặc sinh trắc học/khóa truy cập sẽ mở được. Chỉ có bộ khôi phục nghiêm ngặt thì chưa đủ.
+Mỗi lần bạn hiện, sao chép, điền hoặc thay đổi một giá trị bí mật của mục, cả với từng mã và mỗi lần bạn đăng nhập bằng [khóa truy cập](./passkeys.md) của mục đó. Mật khẩu chính, bộ khôi phục thường hoặc sinh trắc học/khóa truy cập sẽ mở được. Chỉ có bộ khôi phục nghiêm ngặt thì chưa đủ.
 
 - **y3p không ghi nhớ câu trả lời của bạn.** Chỉ khi bạn đang sửa mục hoặc xem các phiên bản trước, một lần trả lời mới đủ cho đến khi bạn đóng lại.
 - **Trước khi điền,** y3p nêu tên mục và trang web. Chỉ tiếp tục nếu cả hai đều đúng. Phím tắt không bao giờ điền ngay một mục như vậy: nó mở cửa sổ bật lên để bạn nhấp vào mục.
@@ -30,7 +31,7 @@ Mỗi lần bạn hiện, sao chép, điền hoặc thay đổi một giá trị
 
 ## Những gì vẫn đọc được {#readable}
 
-Khi kho đang mở: tên, tài khoản, biểu tượng và trang web, thời điểm token hết hạn, và thời điểm từng giá trị bí mật được thay đổi. Bạn cần chúng để tìm mục, còn y3p cần chúng để điền. Vì vậy, đừng ghi điều gì bí mật vào tên hoặc tài khoản.
+Khi kho đang mở: tên, tài khoản, biểu tượng và trang web, thời điểm token hết hạn, và thời điểm từng giá trị bí mật được thay đổi. Với khóa truy cập, cả trang web, tài khoản và thời điểm được tạo. Bạn cần chúng để tìm mục, còn y3p cần chúng để điền. Vì vậy, đừng ghi điều gì bí mật vào tên hoặc tài khoản.
 
 ## Những gì lớp khóa này không bảo vệ được {#limits}
 

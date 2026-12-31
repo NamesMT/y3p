@@ -14,4 +14,4 @@ The newest release of the extension, the server and the packages, and what is on
 
 ## What counts
 
-Above all: opening, changing or forging a vault without its keys, losing entries without a word, filling a secret into the wrong website, and getting access at a sync server that somebody shouldn't have. [What y3p does not protect against](https://y3p.app/guide/limits) lists the known limits.
+Above all: opening, changing or forging a vault without its keys, losing entries without a word, filling a secret into the wrong website, signing in with a passkey without the user or on the wrong website, and getting access at a sync server that somebody shouldn't have. [What y3p does not protect against](https://y3p.app/guide/limits) lists the known limits.

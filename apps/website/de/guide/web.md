@@ -1,6 +1,6 @@
 # Die Web-App
 
-[web.y3p.app](https://web.y3p.app) funktioniert in Chrome 157, Firefox 151, Safari 26 oder neuer, auch offline. Sie lässt sich mit der [Erweiterung](./start.md#choose-an-app) synchronisieren. Nur die Erweiterung kann Websites ausfüllen, und dort ist es weniger wahrscheinlich, dass dein Browser einen Tresor löscht. [Wer kann die App ändern?](../security.md#who-can-change-the-app) erklärt, was sonst noch anders ist.
+[web.y3p.app](https://web.y3p.app) funktioniert in Chrome 157, Firefox 151, Safari 26 oder neuer, auch offline. Sie lässt sich mit der [Erweiterung](./start.md#choose-an-app) synchronisieren. Nur die Erweiterung kann Websites ausfüllen oder dich dort mit [Passkeys](./passkeys.md) anmelden, und dort ist es weniger wahrscheinlich, dass dein Browser einen Tresor löscht. [Wer kann die App ändern?](../security.md#who-can-change-the-app) erklärt, was sonst noch anders ist.
 
 ## y3p installieren {#install}
 

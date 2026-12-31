@@ -1,24 +1,29 @@
 y3p = yep, another authenticator, cross-platform
 Em português: “pois é, mais um autenticador, multiplataforma”.
 
-Um cofre gratuito e de código aberto para seus códigos de dois fatores (TOTP), senhas e tokens. Ele é criptografado no seu computador, e você escolhe onde ele sincroniza. Use-o como extensão do navegador e como app web. Apps para computador e celular estão planejados.
+Um cofre gratuito e de código aberto para seus códigos de dois fatores (TOTP), senhas, chaves de acesso e tokens. Ele é criptografado no seu computador, e você escolhe onde ele sincroniza. Use-o como extensão do navegador e como app web. Apps para computador e celular estão planejados.
 
 TRAGA SEU PRÓPRIO ARMAZENAMENTO
 • Sincronize seus dispositivos pelo seu próprio servidor y3p, por um armazenamento compatível com S3, pelo Google Drive ou pelo OneDrive
 • Criptografia de ponta a ponta: quem administra o armazenamento não consegue ler seu cofre
-• A sincronização é opcional: sem ela, nada sai do seu computador. Com ela, o y3p envia o cofre criptografado ao armazenamento que você escolheu, e a nenhum outro lugar
+• A sincronização é opcional: sem ela, seu cofre nunca sai do seu computador. Com ela, o y3p envia o cofre criptografado ao armazenamento que você escolheu, e a nenhum outro lugar
 
 RÁPIDO NO DIA A DIA
 • Copie um código ou uma senha com um clique
 • Preencha na página, só quando você pedir
+• Crie chaves de acesso para sites e faça login com elas
 • Adicione códigos a partir de um QR code na página, de uma imagem ou da sua câmera
-• Importe do Google Authenticator, do 2FAS, do authenticator.cc, do Bitwarden e de arquivos CSV com senhas
+• Importe do Google Authenticator, do 2FAS, do authenticator.cc, do Bitwarden (também chaves de acesso) e de arquivos CSV com senhas
 
 SÓ SEU
 • Sem conta, sem anúncios, sem coleta de dados de uso por padrão
 • Kit de recuperação e backups criptografados
+• Bloqueio extra para os itens mais importantes: o y3p pergunta toda vez antes de usar os segredos deles, mesmo com o cofre aberto
+• Desbloqueie com biometria ou uma chave de acesso, se você ativar isso
 • Sem amarras: exporte tudo como um arquivo sem criptografia, quando quiser
 • Guarde as senhas em um cofre separado, se preferir
 
 BOM SABER
 Ninguém pode redefinir sua senha mestra, nem mesmo nós. Por isso, salve seu kit de recuperação e exporte um backup. Com o kit normal, esse backup abre mesmo que você esqueça sua senha ou perca este computador. O kit estrito também precisa da sua senha.
+As chaves de acesso não funcionam em todos os sites. O y3p deixa o que não consegue fazer com o navegador.
+Nenhum especialista independente em segurança auditou o y3p ainda.

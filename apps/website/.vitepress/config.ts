@@ -130,6 +130,10 @@ function localeOf(code: Language): LocaleConfig<DefaultTheme.Config>[string] {
               link: `${at}guide/fill`,
             },
             {
+              text: t('passkeys'),
+              link: `${at}guide/passkeys`,
+            },
+            {
               text: appTexts(code)['locked.name']!,
               link: `${at}guide/extra-lock`,
             },

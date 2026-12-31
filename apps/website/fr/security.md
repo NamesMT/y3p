@@ -52,6 +52,8 @@ Un appareil que vous retirez ne peut pas revenir de lui-même, et y3p ne reprend
 
 L’extension ne [remplit](./guide/fill.md) qu’à votre demande, uniquement sur les sites web que vous avez autorisés pour cette entrée, pour toujours ou une fois, et jamais dans un champ qu’une page affiche depuis un autre site web.
 
+Elle ne vous connecte avec une [clé d’accès](./guide/passkeys.md) qu’après un clic sur un bouton dans y3p, et uniquement sur le site web pour lequel la clé a été créée. C’est le navigateur qui indique quel site demande, pas la page. Le site web reçoit une signature, jamais la clé privée.
+
 Les codes QR et les fichiers d’autres applications sont lus à part du reste, sans accès au réseau. Cette partie ne reçoit jamais votre mot de passe maître ni un coffre ouvert, et elle ne voit votre kit que si vous le scannez ou ouvrez une image de celui-ci.
 
 ## Comment y3p est vérifié {#checked}

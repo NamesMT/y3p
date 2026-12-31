@@ -11,7 +11,10 @@
 ## Quando você faz login {#signing-in}
 
 - **Um site falso.** A extensão não preenche ali, a menos que você mesmo permita. Ela não consegue impedir você de copiar uma senha ou código para lá.
-- **Um só cofre para as duas coisas.** Se senhas e códigos estão no mesmo cofre, quem o abrir terá os dois. [Dois cofres](./start.md#first-run) com senhas mestras diferentes são mais seguros.
+- **Um y3p falso.** Um site pode desenhar uma caixa parecida com o y3p. O y3p nunca pede sua senha mestra dentro de uma página da web, só na própria janela, no pop-up e na página completa.
+- **Chaves de acesso que podem ser copiadas.** Uma [chave de acesso no seu cofre](./passkeys.md) fica em todos os dispositivos que o sincronizam e nos seus backups. Quem abrir o cofre pode fazer login com ela. Alguns bancos recusam essas chaves de acesso. Uma em uma chave de segurança não pode ser copiada.
+- **Sites que percebem o y3p.** As chaves de acesso dizem que são do y3p, e um site em que o y3p está ativo pode perceber isso. Ao pedir uma chave de acesso, ele também pode descobrir se você pode ter uma para ele aqui.
+- **Um só cofre para as duas coisas.** Se senhas e códigos estão no mesmo cofre, quem o abrir terá os dois. Isso também vale para chaves de acesso, que muitas vezes não precisam de código. [Dois cofres](./start.md#first-run) com senhas mestras diferentes são mais seguros.
 
 ## Se algo for perdido ou roubado {#lost-or-stolen}
 

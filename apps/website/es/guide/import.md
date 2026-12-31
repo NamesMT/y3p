@@ -38,7 +38,7 @@ Una descarga sin contraseña suele ser un archivo de texto, que no puede llevar 
 
 **Cuenta restringida** es el tipo equivocado: solo tu cuenta de Bitwarden puede abrir un archivo así. y3p también lee **.json** y **.csv**, pero no están cifrados: elimínalos pronto. De los dos, **.json** es mejor: el archivo CSV solo tiene inicios de sesión y notas, sin llaves de acceso, contraseñas anteriores ni reglas de los sitios web. y3p no puede abrir **.zip**.
 
-Un inicio de sesión con contraseña y código se convierte en dos entradas. También vienen las notas y, desde JSON, las contraseñas anteriores. Los inicios de sesión archivados están en la lista, sin elegir al principio.
+JSON trae las llaves de acceso que usan ES256 en P-256. La primera se queda con su inicio de sesión, aunque no tenga contraseña. Cada llave de acceso adicional se convierte en una entrada aparte. Un código de un solo uso también tiene su propia entrada si hay una contraseña o una llave de acceso. También vienen las notas y, desde JSON, las contraseñas anteriores. Los inicios de sesión archivados están en la lista, sin elegir al principio.
 
 | En Bitwarden | En y3p |
 |---|---|
@@ -48,7 +48,7 @@ Un inicio de sesión con contraseña y código se convierte en dos entradas. Tam
 
 Un sitio web sin regla propia sigue tu ajuste predeterminado de Bitwarden, que no está en el archivo.
 
-**Esto se queda en Bitwarden:** llaves de acceso, campos personalizados, tarjetas, identidades, notas seguras, claves SSH, archivos adjuntos y códigos de Steam. La lista indica cada entrada a la que le falta algo. También dice si había carpetas o colecciones. Tampoco se importan los favoritos ni la petición de la contraseña maestra antes de abrir una entrada.
+**Esto se queda en Bitwarden:** llaves de acceso que y3p no puede leer, campos personalizados, tarjetas, identidades, notas seguras, claves SSH, archivos adjuntos y códigos de Steam. La lista indica cada entrada a la que le falta algo. También dice si había carpetas o colecciones. Tampoco se importan los favoritos ni la petición de la contraseña maestra antes de abrir una entrada.
 
 **¿Una organización comparte inicios de sesión contigo?** No están en la exportación de tu propia caja fuerte. La organización tiene su propia exportación.
 
@@ -113,8 +113,8 @@ Cualquiera que consiga uno puede leerlo. No lo guardes en una carpeta sincroniza
 
 | Opción | Contiene | Le falta |
 |---|---|---|
-| **Todo, como JSON** | Contraseñas, códigos, tokens, notas, versiones anteriores y la papelera | El kit y los dispositivos |
-| **Solo las contraseñas, como CSV** | Contraseñas con nombres, cuentas, sitios web y notas | Códigos, tokens, versiones anteriores y la papelera |
+| **Todo, como JSON** | Contraseñas, llaves de acceso, códigos, tokens, notas, versiones anteriores y la papelera | El kit y los dispositivos |
+| **Solo las contraseñas, como CSV** | Contraseñas con nombres, cuentas, sitios web y notas | Llaves de acceso, códigos, tokens, versiones anteriores y la papelera |
 | **Solo los códigos, como enlaces de configuración** | Un enlace `otpauth://` para cada código, con su nombre y cuenta | Todo lo demás, también notas y sitios web |
 
 1. Abre **Configuración → Importar y exportar → Exportar sin cifrar**.

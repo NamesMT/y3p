@@ -1,6 +1,6 @@
 # 网页应用
 
-[web.y3p.app](https://web.y3p.app) 可在 Chrome 157、Firefox 151、Safari 26 或更高版本中使用，也支持离线使用。它能与[扩展程序](./start.md#choose-an-app)同步。只有扩展程序能填充网站，保险库在那里被浏览器删除的可能性也更小。[谁能更改这个应用？](../security.md#who-can-change-the-app)说明了其他不同之处。
+[web.y3p.app](https://web.y3p.app) 可在 Chrome 157、Firefox 151、Safari 26 或更高版本中使用，也支持离线使用。它能与[扩展程序](./start.md#choose-an-app)同步。只有扩展程序能填充网站或用[通行密钥](./passkeys.md)登录网站，保险库在那里被浏览器删除的可能性也更小。[谁能更改这个应用？](../security.md#who-can-change-the-app)说明了其他不同之处。
 
 ## 安装 y3p {#install}
 

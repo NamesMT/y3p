@@ -38,7 +38,7 @@ Ein Download ohne Passwort ist meist eine Textdatei, die keine hexadezimalen Sch
 
 **Konto eingeschränkt** ist der falsche Typ: Eine solche Datei kann nur dein Bitwarden-Konto öffnen. y3p liest auch **.json** und **.csv**, aber diese sind nicht verschlüsselt: Lösche sie bald. **.json** ist die bessere der beiden: Die CSV-Datei enthält nur Logins und Notizen, ohne Passkeys, frühere Passwörter und die Regeln für Websites. **.zip** kann y3p nicht öffnen.
 
-Aus einem Login mit Passwort und Code werden zwei Einträge. Notizen kommen mit, aus JSON auch frühere Passwörter. Archivierte Logins stehen in der Liste und sind zunächst nicht ausgewählt.
+JSON übernimmt Passkeys, die ES256 auf P-256 verwenden. Der erste bleibt bei seinem Login, auch wenn dieser kein Passwort hat. Jeder weitere Passkey wird ein eigener Eintrag. Ein Einmalcode bekommt ebenfalls einen eigenen Eintrag, wenn es ein Passwort oder einen Passkey gibt. Notizen kommen mit, aus JSON auch frühere Passwörter. Archivierte Logins stehen in der Liste und sind zunächst nicht ausgewählt.
 
 | In Bitwarden | In y3p |
 |---|---|
@@ -48,7 +48,7 @@ Aus einem Login mit Passwort und Code werden zwei Einträge. Notizen kommen mit,
 
 Für eine Website ohne eigene Regel gilt deine Standardeinstellung in Bitwarden, und die steht nicht in der Datei.
 
-**Das bleibt in Bitwarden:** Passkeys, benutzerdefinierte Felder, Karten, Identitäten, sichere Notizen, SSH-Schlüssel, angehängte Dateien und Codes von Steam. Die Liste nennt jeden Eintrag, dem etwas fehlt. Sie sagt auch, ob es Ordner oder Sammlungen gab. Favoriten und die Frage nach dem Master-Passwort vor dem Öffnen eines Eintrags werden ebenfalls nicht übernommen.
+**Das bleibt in Bitwarden:** Passkeys, die y3p nicht lesen kann, benutzerdefinierte Felder, Karten, Identitäten, sichere Notizen, SSH-Schlüssel, angehängte Dateien und Codes von Steam. Die Liste nennt jeden Eintrag, dem etwas fehlt. Sie sagt auch, ob es Ordner oder Sammlungen gab. Favoriten und die Frage nach dem Master-Passwort vor dem Öffnen eines Eintrags werden ebenfalls nicht übernommen.
 
 **Teilt eine Organisation Logins mit dir?** Im Export deines eigenen Tresors fehlen sie. Die Organisation hat einen eigenen Export.
 
@@ -113,8 +113,8 @@ Jeder, der eine bekommt, kann sie lesen. Speichere sie nicht in einem Ordner, de
 
 | Auswahl | Die Datei enthält | Es fehlt |
 |---|---|---|
-| **Alles, als JSON** | Passwörter, Codes, Tokens, Notizen, frühere Versionen und den Papierkorb | Das Kit und die Geräte |
-| **Nur die Passwörter, als CSV** | Passwörter mit Namen, Konten, Websites und Notizen | Codes, Tokens, frühere Versionen und der Papierkorb |
+| **Alles, als JSON** | Passwörter, Passkeys, Codes, Tokens, Notizen, frühere Versionen und den Papierkorb | Das Kit und die Geräte |
+| **Nur die Passwörter, als CSV** | Passwörter mit Namen, Konten, Websites und Notizen | Passkeys, Codes, Tokens, frühere Versionen und der Papierkorb |
 | **Nur die Codes, als Einrichtungslinks** | Einen `otpauth://`-Link für jeden Code, mit Namen und Konto | Alles andere, auch Notizen und Websites |
 
 1. Öffne **Einstellungen → Import und Export → Ohne Verschlüsselung exportieren**.

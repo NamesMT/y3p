@@ -52,6 +52,8 @@ Thiết bị mà bạn đã gỡ không thể tự quay lại, và những gì n
 
 Tiện ích chỉ [điền](./guide/fill.md) khi bạn yêu cầu, chỉ trên các trang web bạn đã cho phép cho mục đó, luôn luôn hoặc một lần, và không bao giờ điền vào ô mà một trang hiển thị từ trang web khác.
 
+Tiện ích chỉ đăng nhập bằng [khóa truy cập](./guide/passkeys.md) sau khi bạn nhấn một nút trong y3p, và chỉ trên trang web dành cho khóa đó. Trình duyệt mới là bên cho biết trang web nào đang yêu cầu, chứ không phải trang đó. Trang web chỉ nhận chữ ký, không bao giờ nhận khóa riêng tư.
+
 Mã QR và tệp của ứng dụng khác được đọc tách biệt với phần còn lại, không có quyền truy cập mạng. Phần này không bao giờ nhận được mật khẩu chính hay một kho đang mở, và chỉ thấy bộ khôi phục của bạn nếu bạn quét nó hoặc mở ảnh của nó.
 
 ## Cách y3p được kiểm tra {#checked}

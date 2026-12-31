@@ -38,7 +38,7 @@ Tệp tải xuống không có mật khẩu thường là tệp văn bản, khô
 
 Đừng chọn kiểu **Tài khoản bị hạn chế**: chỉ tài khoản Bitwarden của bạn mới mở được tệp đó. y3p cũng đọc được **.json** và **.csv**, nhưng các tệp này không được mã hóa: hãy sớm xóa chúng. Trong hai loại này, **.json** tốt hơn: tệp CSV chỉ có thông tin đăng nhập và ghi chú, thiếu khóa truy cập, các mật khẩu trước đây và quy tắc của trang web. y3p không mở được **.zip**.
 
-Một thông tin đăng nhập có cả mật khẩu và mã sẽ thành hai mục. Ghi chú cũng được nhập, và từ JSON thì cả các mật khẩu trước đây. Thông tin đăng nhập đã lưu trữ có trong danh sách nhưng ban đầu không được chọn.
+JSON chuyển sang cả các khóa truy cập dùng ES256 trên P-256. Khóa đầu tiên ở lại cùng thông tin đăng nhập của nó, ngay cả khi không có mật khẩu. Mỗi khóa truy cập tiếp theo trở thành một mục riêng. Mã dùng một lần cũng có mục riêng nếu có mật khẩu hoặc khóa truy cập. Ghi chú cũng được nhập, và từ JSON thì cả các mật khẩu trước đây. Thông tin đăng nhập đã lưu trữ có trong danh sách nhưng ban đầu không được chọn.
 
 | Trong Bitwarden | Trong y3p |
 |---|---|
@@ -48,7 +48,7 @@ Một thông tin đăng nhập có cả mật khẩu và mã sẽ thành hai m�
 
 Trang web không có quy tắc riêng sẽ theo thiết lập mặc định của bạn trong Bitwarden, và thiết lập đó không có trong tệp.
 
-**Những thứ này ở lại Bitwarden:** khóa truy cập, trường tùy chỉnh, thẻ, danh tính, ghi chú bảo mật, khóa SSH, tệp đính kèm và mã của Steam. Danh sách nêu tên từng mục bị thiếu gì đó, và cho biết có thư mục hay bộ sưu tập nào không. Mục yêu thích và yêu cầu nhập mật khẩu chính trước khi mở một mục cũng không được nhập.
+**Những thứ này ở lại Bitwarden:** khóa truy cập mà y3p không đọc được, trường tùy chỉnh, thẻ, danh tính, ghi chú bảo mật, khóa SSH, tệp đính kèm và mã của Steam. Danh sách nêu tên từng mục bị thiếu gì đó, và cho biết có thư mục hay bộ sưu tập nào không. Mục yêu thích và yêu cầu nhập mật khẩu chính trước khi mở một mục cũng không được nhập.
 
 **Có tổ chức nào chia sẻ thông tin đăng nhập với bạn không?** Tệp xuất từ kho của riêng bạn không có chúng. Tổ chức có phần xuất riêng.
 
@@ -113,8 +113,8 @@ Bất kỳ ai lấy được tệp đều đọc được. Đừng lưu tệp tr
 
 | Chọn | Có | Thiếu |
 |---|---|---|
-| **Mọi thứ, dạng JSON** | Mật khẩu, mã, token, ghi chú, các phiên bản trước và thùng rác | Bộ khôi phục và các thiết bị |
-| **Chỉ mật khẩu, dạng CSV** | Mật khẩu kèm tên, tài khoản, trang web và ghi chú | Mã, token, các phiên bản trước và thùng rác |
+| **Mọi thứ, dạng JSON** | Mật khẩu, khóa truy cập, mã, token, ghi chú, các phiên bản trước và thùng rác | Bộ khôi phục và các thiết bị |
+| **Chỉ mật khẩu, dạng CSV** | Mật khẩu kèm tên, tài khoản, trang web và ghi chú | Khóa truy cập, mã, token, các phiên bản trước và thùng rác |
 | **Chỉ mã, dạng liên kết thiết lập** | Một liên kết `otpauth://` cho mỗi mã, kèm tên và tài khoản của mã | Mọi thứ còn lại, kể cả ghi chú và trang web |
 
 1. Mở **Cài đặt → Nhập và xuất → Xuất không mã hóa**.

@@ -1,6 +1,6 @@
 # Die Zusatzsperre
 
-Sie ist für die Einträge, die dir am wichtigsten sind, etwa deine Bank und deine E-Mail. y3p verschlüsselt ihre Geheimnisse noch einmal: Passwort, Einrichtungsschlüssel, Token und Notizen. Danach fragt es jedes Mal, bevor es sie verwendet, auch bei offenem Tresor. Wer deinen Tresor offen vorfindet, kann sie also nicht lesen.
+Sie ist für die Einträge, die dir am wichtigsten sind, etwa deine Bank und deine E-Mail. y3p verschlüsselt ihre Geheimnisse noch einmal: Passwort, Passkey, Einrichtungsschlüssel, Token und Notizen. Danach fragt es jedes Mal, bevor es sie verwendet, auch bei offenem Tresor. Wer deinen Tresor offen vorfindet, kann sie also nicht lesen.
 
 Kein Eintrag hat sie, bis du sie hinzufügst.
 
@@ -15,13 +15,14 @@ Danach:
 - **[Exportiere ein neues Backup](./backup.md#export)** und lass deine anderen Geräte [synchronisieren](./sync.md). Ältere Dateien enthalten die Geheimnisse weiterhin ohne diese Sperre.
 - **Hatte vorher jemand anderes deinen Tresor offen?** Dann ändere auch das Passwort auf der Website und richte die Codes dort neu ein.
 - **Wenn y3p eine frühere Kopie auf diesem Gerät nicht sperren konnte,** sagt es das. Es bietet an, sie zu löschen, außer wenn der Tresor sich noch mit dem alten Passwort oder Kit öffnet.
+- **Hat das Konto ein Passwort und einen Passkey?** Es sind zwei Einträge, und jeder braucht die Sperre. y3p bietet an, auch [den anderen](./passkeys.md#extra-lock) zu sperren.
 - **Wenn du „Ein Teil dieses Eintrags ist nicht gesperrt“ siehst,** hat ein anderes Gerät den Eintrag gespeichert, bevor es von der Sperre wusste. Klicke auf **Auch diesen Teil sperren**.
 
 Um sie zu beenden, klicke an derselben Stelle auf **Zusatzsperre entfernen**. Auch dafür fragt y3p. Frühere Versionen der Geheimnisse bleiben gesperrt.
 
 ## Wann y3p fragt {#when}
 
-Jedes Mal, wenn du ein Geheimnis des Eintrags anzeigst, kopierst, ausfüllst oder änderst, auch bei jedem Code. Dein Master-Passwort, ein normales Kit oder Biometrie/Passkey öffnet es. Ein strenges Kit reicht nicht.
+Jedes Mal, wenn du ein Geheimnis des Eintrags anzeigst, kopierst, ausfüllst oder änderst, auch bei jedem Code und jedes Mal, wenn du dich mit seinem [Passkey](./passkeys.md) anmeldest. Dein Master-Passwort, ein normales Kit oder Biometrie/Passkey öffnet es. Ein strenges Kit reicht nicht.
 
 - **y3p merkt sich deine Antwort nicht.** Nur solange du den Eintrag bearbeitest oder seine früheren Versionen ansiehst, reicht eine Antwort, bis du sie schließt.
 - **Vor dem Ausfüllen** nennt y3p den Eintrag und die Website. Mach nur weiter, wenn beide stimmen. Das Tastenkürzel füllt einen solchen Eintrag nie sofort aus: Es öffnet das Popup, wo du auf den Eintrag klickst.
@@ -30,7 +31,7 @@ Jedes Mal, wenn du ein Geheimnis des Eintrags anzeigst, kopierst, ausfüllst ode
 
 ## Was lesbar bleibt {#readable}
 
-Bei offenem Tresor: Name, Konto, Symbol und Websites, wann ein Token abläuft und wann jedes Geheimnis geändert wurde. Du brauchst das, um den Eintrag zu finden, und y3p, um ihn auszufüllen. Schreib also nichts Geheimes in den Namen oder das Konto.
+Bei offenem Tresor: Name, Konto, Symbol und Websites, wann ein Token abläuft und wann jedes Geheimnis geändert wurde. Bei einem Passkey auch die Website, das Konto und wann er erstellt wurde. Du brauchst das, um den Eintrag zu finden, und y3p, um ihn auszufüllen. Schreib also nichts Geheimes in den Namen oder das Konto.
 
 ## Wovor sie nicht schützt {#limits}
 

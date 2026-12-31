@@ -52,6 +52,8 @@ Um dispositivo que você remove não consegue voltar por conta própria, e o y3p
 
 A extensão [preenche](./guide/fill.md) só quando você pede, só nos sites que você permitiu para aquele item, para sempre ou uma vez, e nunca em uma caixa de outro site que uma página exibe.
 
+Ela só faz login com uma [chave de acesso](./guide/passkeys.md) depois que você clica em um botão no y3p, e só no site para o qual essa chave foi feita. Quem informa qual site está pedindo é o navegador, não a página. O site recebe uma assinatura, nunca a chave privada.
+
 QR codes e arquivos de outros apps são lidos separados do resto, sem acesso à rede. Essa parte nunca recebe sua senha mestra nem um cofre aberto, e só vê seu kit se você o escanear ou abrir uma imagem dele.
 
 ## Como é verificado {#checked}

@@ -1,0 +1,81 @@
+# Clés d’accès pour les sites web
+
+Avec une clé d’accès, vous vous connectez à un site web sans mot de passe. L’extension peut créer des clés d’accès, les garder dans votre coffre et vous connecter avec elles.
+
+Cette page parle des clés d’accès pour les sites web. Celle qui [déverrouille y3p lui-même](./start.md#passkey) en est une autre : c’est votre appareil ou votre navigateur qui la garde, pas le coffre.
+
+## Avant de commencer {#before}
+
+Un site web peut demander une clé d’accès à tout moment. y3p le remarque de l’une de ces deux façons :
+
+| | Ce que vous faites | Où cela fonctionne |
+|---|---|---|
+| **Un clic** | Ouvrez y3p sur la page, avant de cliquer sur le bouton de clé d’accès du site web | Chrome : dans cet onglet, tant que vous restez sur le même site web. Firefox : seulement jusqu’au prochain chargement de la page |
+| **Tous les sites** | Activez une fois **Paramètres → Remplissage → Fonctionner sur tous les sites** | Sur tous les sites web. Rechargez les pages déjà ouvertes |
+
+**Fonctionner sur tous les sites** est désactivé au départ. Quand vous l’activez, votre navigateur demande l’accès à tous les sites web. y3p ne s’en sert que pour remarquer les demandes de clés d’accès. [Ce qu’il lit](../privacy.md#websites-screen-and-camera) est dans la politique de confidentialité (en anglais).
+
+Si vous le désactivez, y3p rend cet accès. Si vous [synchronisez](./sync.md) par un serveur ou S3, votre navigateur peut alors redemander l’accès à son adresse. Autorisez-le, sinon la synchronisation se met en pause.
+
+## Créer une clé d’accès {#create}
+
+1. Connectez-vous au site web et cherchez la section des clés d’accès dans les paramètres de votre compte, souvent sous « Sécurité ».
+2. Sur cette page, ouvrez y3p depuis la barre d’outils et déverrouillez votre coffre. Si **Fonctionner sur tous les sites** est activé et que votre coffre est ouvert, vous pouvez passer cette étape.
+3. Sur le site web, choisissez d’ajouter une clé d’accès.
+4. Une petite fenêtre de y3p demande **Créer une clé d’accès ?** Vérifiez le site web et le compte, choisissez un coffre si vous en avez plusieurs, et cliquez sur **Créer la clé d’accès**.
+
+La clé d’accès est une entrée à part, sous **Mots de passe**. Si vous avez aussi un mot de passe pour ce compte, chacune des deux entrées montre l’autre sous **Même compte**.
+
+**Gardez un autre moyen de vous connecter,** au moins jusqu’à ce que vous vous soyez connecté une fois avec la clé d’accès. Et [exportez une nouvelle sauvegarde](./backup.md#export) : les anciennes n’ont pas la clé d’accès.
+
+## Se connecter {#sign-in}
+
+1. Sans **Fonctionner sur tous les sites**, cliquez d’abord sur le bouton y3p dans la barre d’outils.
+2. Cliquez sur le bouton de clé d’accès du site web.
+3. La fenêtre de y3p s’ouvre. Vérifiez le site web, choisissez le compte s’il y en a plusieurs, et cliquez sur **Se connecter**.
+
+- **y3p est verrouillé ?** La fenêtre vous demande de le déverrouiller, si l’un de vos coffres a des clés d’accès. Sinon, le navigateur prend le relais.
+- **Vous voulez une autre clé d’accès,** par exemple sur votre téléphone ou sur une clé de sécurité ? Cliquez sur **Utiliser le navigateur ou une clé de sécurité**.
+- **Le site web refuse la clé d’accès ?** Réessayez en cochant **Confirmez votre identité**. Certains sites web en ont besoin. y3p demande alors votre mot de passe maître, votre kit ou la biométrie/clé d’accès.
+- **Certains sites web demandent pendant le chargement de la page,** pour proposer des clés d’accès dans le champ de connexion. Si y3p est déverrouillé et en a une, un nombre apparaît sur son bouton : ouvrez y3p et cliquez sur **Se connecter avec une clé d’accès**. Sans **Fonctionner sur tous les sites**, cliquez d’abord sur **Recharger la page** dans y3p. Dans Firefox, il faut ce réglage.
+
+::: warning y3p ne demande jamais votre mot de passe maître dans une page web
+Il ne le demande que dans sa propre fenêtre, dans son pop-up et dans sa page complète. Si un site web affiche un cadre qui ressemble à y3p, n’y saisissez rien.
+:::
+
+## Avec le verrou supplémentaire {#extra-lock}
+
+Une clé d’accès peut aussi avoir le [verrou supplémentaire](./extra-lock.md). y3p vous interroge alors chaque fois que vous vous connectez avec elle.
+
+**Un mot de passe et sa clé d’accès se verrouillent séparément.** Quand vous verrouillez l’un, y3p propose de verrouiller l’autre aussi. Laissez la case cochée, sinon une personne qui trouve votre coffre ouvert peut encore se connecter avec l’autre.
+
+## Sur vos autres appareils {#devices}
+
+La [synchronisation](./sync.md) apporte vos clés d’accès à vos autres appareils, comme tout ce qui est dans le coffre. Vous pouvez vous connecter avec elles partout où l’extension fonctionne. L’[application web](./web.md) les affiche, mais ne peut pas vous connecter à des sites web avec elles. Sur un téléphone, cela ne marche donc pas encore.
+
+## Supprimer une clé d’accès {#remove}
+
+**Si c’est votre seul moyen de connexion, ajoutez-en d’abord un autre sur le site web.**
+
+1. Supprimez la clé d’accès sur le site web, dans les paramètres de votre compte.
+2. Mettez son entrée dans y3p à la corbeille.
+
+La corbeille seule ne suffit pas : le site web accepte encore cette clé d’accès, et une personne qui a une ancienne copie de votre coffre pourrait l’utiliser.
+
+## Ce qui ne fonctionne pas {#limits}
+
+- **Une demande commencée avant que vous ouvriez y3p.** Fermez la fenêtre de clés d’accès du navigateur, ouvrez y3p une fois, et cliquez de nouveau sur le bouton du site web.
+- **Une autre adresse du même site web.** Sans **Fonctionner sur tous les sites**, passer de `example.com` à `login.example.com` demande un nouveau clic sur y3p.
+- **Un cadre de connexion d’un autre site web dans une page.** Cela ne marche que dans Chrome, seulement avec **Fonctionner sur tous les sites**, et seulement pour se connecter.
+- **Un second gestionnaire de mots de passe.** Un seul peut répondre sur une page. Si y3p affiche **Une autre extension gère les clés d’accès ici**, désactivez-les dans l’autre.
+- **Les sites web qui exigent un appareil précis.** Certaines banques et certains employeurs refusent les clés d’accès qui peuvent être copiées, comme celles de y3p.
+- **Une clé d’accès pour plusieurs domaines.** Certaines entreprises utilisent la même sur `example.com` et `example.net`. y3p ne la trouve que sur le domaine où elle a été créée.
+- **Les applications hors du navigateur,** et les pages où les extensions n’ont pas le droit de fonctionner, comme le Chrome Web Store.
+- **Les clés d’accès venues d’ailleurs.** y3p peut les reprendre de [Bitwarden](./import.md#bitwarden) et de [son propre fichier JSON](./import.md#json). Pour toutes les autres, créez-en une nouvelle sur le site web.
+
+Si y3p ne peut pas faire quelque chose, il laisse la demande au navigateur. Vous pouvez alors utiliser une clé d’accès enregistrée là, sur votre téléphone ou sur une clé de sécurité.
+
+## Ce qu’un site web apprend {#websites-learn}
+
+- **Quand vous créez ou utilisez une clé d’accès,** le site web reçoit une clé publique ou une signature, et l’identifiant de compte qu’il a choisi lui-même. Il ne reçoit jamais la clé privée. Quelques sites web demandent aussi un secret tiré de la clé d’accès, pour chiffrer quelque chose.
+- **Il peut savoir que vous utilisez y3p.** Chaque clé d’accès dit qu’elle a été créée par y3p. Un site web où y3p est actif peut aussi le remarquer sans clé d’accès.

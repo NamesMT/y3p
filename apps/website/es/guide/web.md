@@ -1,6 +1,6 @@
 # La app web
 
-[web.y3p.app](https://web.y3p.app) funciona en Chrome 157, Firefox 151, Safari 26 o posterior, también sin conexión. Se puede sincronizar con la [extensión](./start.md#choose-an-app). Solo la extensión puede rellenar sitios web, y es menos probable que tu navegador elimine una bóveda ahí. En [¿Quién puede cambiar la app?](../security.md#who-can-change-the-app) se explica qué más es diferente.
+[web.y3p.app](https://web.y3p.app) funciona en Chrome 157, Firefox 151, Safari 26 o posterior, también sin conexión. Se puede sincronizar con la [extensión](./start.md#choose-an-app). Solo la extensión puede rellenar sitios web o iniciar sesión en ellos con [llaves de acceso](./passkeys.md), y es menos probable que tu navegador elimine una bóveda ahí. En [¿Quién puede cambiar la app?](../security.md#who-can-change-the-app) se explica qué más es diferente.
 
 ## Instala y3p {#install}
 

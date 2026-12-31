@@ -1,24 +1,29 @@
 y3p = yep, another authenticator, cross-platform
 Auf Deutsch etwa: „Jep, noch ein Authenticator, für alle Plattformen“.
 
-Ein kostenloser Open-Source-Tresor für deine Zwei-Faktor-Codes (TOTP), Passwörter und Tokens. Er wird auf deinem Computer verschlüsselt, und du wählst, wo er synchronisiert wird. Nutze ihn als Browser-Erweiterung und als Web-App. Desktop- und Mobil-Apps sind geplant.
+Ein kostenloser Open-Source-Tresor für deine Zwei-Faktor-Codes (TOTP), Passwörter, Passkeys und Tokens. Er wird auf deinem Computer verschlüsselt, und du wählst, wo er synchronisiert wird. Nutze ihn als Browser-Erweiterung und als Web-App. Desktop- und Mobil-Apps sind geplant.
 
 BRING DEINEN EIGENEN SPEICHER MIT
 • Synchronisiere deine Geräte über deinen eigenen y3p-Server, S3-kompatiblen Speicher, Google Drive oder OneDrive
 • Ende-zu-Ende-verschlüsselt: Wer den Speicher betreibt, kann deinen Tresor nicht lesen
-• Synchronisierung ist optional: Ohne sie verlässt nichts deinen Computer. Mit ihr sendet y3p den verschlüsselten Tresor an den Speicher, den du gewählt hast, und sonst nirgendwohin
+• Synchronisierung ist optional: Ohne sie verlässt dein Tresor nie deinen Computer. Mit ihr sendet y3p den verschlüsselten Tresor an den Speicher, den du gewählt hast, und sonst nirgendwohin
 
 SCHNELL IM ALLTAG
 • Kopiere einen Code oder ein Passwort mit einem Klick
 • Fülle sie auf der Seite aus, nur wenn du es verlangst
+• Erstelle Passkeys für Websites und melde dich damit an
 • Füge Codes per QR-Code hinzu: von der Seite, aus einem Bild oder mit der Kamera
-• Importiere aus Google Authenticator, 2FAS, authenticator.cc, Bitwarden und CSV-Dateien mit Passwörtern
+• Importiere aus Google Authenticator, 2FAS, authenticator.cc, Bitwarden (auch Passkeys) und CSV-Dateien mit Passwörtern
 
 GEHÖRT NUR DIR
 • Kein Konto, keine Werbung, von Haus aus keine Analysedienste
 • Wiederherstellungs-Kit und verschlüsselte Backups
+• Zusatzsperre für die wichtigsten Einträge: y3p fragt jedes Mal, bevor es ihre Geheimnisse verwendet, auch bei offenem Tresor
+• Entsperren mit Biometrie oder Passkey, wenn du das einschaltest
 • Kein Lock-in: Exportiere alles als unverschlüsselte Datei, wann immer du willst
 • Bewahre Passwörter in einem eigenen Tresor auf, wenn du magst
 
 GUT ZU WISSEN
 Niemand kann dein Master-Passwort zurücksetzen, auch wir nicht. Sichere also dein Wiederherstellungs-Kit und exportiere ein Backup. Mit dem normalen Kit lässt sich dieses Backup auch dann öffnen, wenn du dein Passwort vergisst oder diesen Computer verlierst. Das strenge Kit braucht außerdem dein Passwort.
+Passkeys funktionieren nicht auf jeder Website. Was y3p nicht kann, überlässt es deinem Browser.
+Noch hat kein unabhängiger Sicherheitsexperte y3p geprüft.

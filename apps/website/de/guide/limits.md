@@ -11,7 +11,10 @@
 ## Wenn du dich anmeldest {#signing-in}
 
 - **Eine gefälschte Website.** Die Erweiterung füllt dort nichts aus, außer du erlaubst es selbst. Sie kann dich nicht daran hindern, ein Passwort oder einen Code hineinzukopieren.
-- **Ein Tresor für beides.** Wenn Passwörter und Codes im selben Tresor sind, hat jeder, der ihn öffnet, beides. [Zwei Tresore](./start.md#first-run) mit verschiedenen Master-Passwörtern sind sicherer.
+- **Ein gefälschtes y3p.** Eine Website kann ein Feld zeichnen, das wie y3p aussieht. y3p fragt nie in einer Webseite nach deinem Master-Passwort, sondern nur in seinem eigenen Fenster, Popup und seiner Vollansicht.
+- **Passkeys, die sich kopieren lassen.** Ein [Passkey in deinem Tresor](./passkeys.md) liegt auf jedem Gerät, das ihn synchronisiert, und in deinen Backups. Wer den Tresor öffnet, kann sich damit anmelden. Manche Banken lehnen solche Passkeys ab. Einer auf einem Sicherheitsschlüssel lässt sich nicht kopieren.
+- **Websites, die y3p bemerken.** Passkeys sagen, dass sie von y3p stammen, und eine Website, auf der y3p aktiv ist, kann das bemerken. Indem sie nach einem Passkey fragt, kann sie auch herausfinden, ob du hier vielleicht einen für sie hast.
+- **Ein Tresor für beides.** Wenn Passwörter und Codes im selben Tresor sind, hat jeder, der ihn öffnet, beides. Das gilt auch für Passkeys, die oft keinen Code brauchen. [Zwei Tresore](./start.md#first-run) mit verschiedenen Master-Passwörtern sind sicherer.
 
 ## Wenn etwas verloren geht oder gestohlen wird {#lost-or-stolen}
 

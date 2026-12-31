@@ -1,0 +1,81 @@
+# Khóa truy cập cho trang web
+
+Với khóa truy cập, bạn đăng nhập vào trang web mà không cần mật khẩu. Tiện ích có thể tạo khóa truy cập, giữ chúng trong kho của bạn và đăng nhập bằng chúng.
+
+Trang này nói về khóa truy cập cho trang web. Khóa truy cập dùng để [mở khóa chính y3p](./start.md#passkey) là một khóa khác: thiết bị hoặc trình duyệt của bạn giữ nó, không phải kho.
+
+## Trước khi bắt đầu {#before}
+
+Trang web có thể yêu cầu khóa truy cập bất cứ lúc nào. y3p nhận biết việc đó theo một trong hai cách:
+
+| | Việc bạn làm | Nơi hoạt động |
+|---|---|---|
+| **Một cú nhấp** | Mở y3p trên trang, trước khi nhấn nút khóa truy cập của trang web | Chrome: trong thẻ này, chừng nào bạn còn ở cùng trang web. Firefox: chỉ cho đến khi trang được tải lại |
+| **Mọi trang web** | Bật một lần **Cài đặt → Điền vào trang web → Hoạt động trên mọi trang web** | Trên mọi trang web. Hãy tải lại những trang đang mở |
+
+Ban đầu, **Hoạt động trên mọi trang web** đang tắt. Khi bạn bật, trình duyệt sẽ hỏi quyền truy cập vào mọi trang web. y3p chỉ dùng quyền đó để nhận biết yêu cầu khóa truy cập. [Những gì y3p đọc](../privacy.md#websites-screen-and-camera) được ghi trong chính sách quyền riêng tư (tiếng Anh).
+
+Nếu bạn tắt đi, y3p trả lại quyền này. Nếu bạn [đồng bộ](./sync.md) qua máy chủ hoặc S3, trình duyệt có thể hỏi lại về địa chỉ của nơi đó. Hãy cho phép, nếu không việc đồng bộ sẽ tạm dừng.
+
+## Tạo khóa truy cập {#create}
+
+1. Đăng nhập vào trang web và tìm mục khóa truy cập trong phần cài đặt tài khoản, thường ở mục “Bảo mật”.
+2. Trên trang đó, mở y3p từ thanh công cụ và mở khóa kho của bạn. Nếu **Hoạt động trên mọi trang web** đang bật và kho của bạn đang mở, bạn có thể bỏ qua bước này.
+3. Trên trang web, chọn thêm khóa truy cập.
+4. Một cửa sổ nhỏ của y3p sẽ hỏi **Tạo khóa truy cập?** Hãy xem kỹ trang web và tài khoản, chọn một kho nếu bạn có nhiều kho, rồi nhấn **Tạo khóa truy cập**.
+
+Khóa truy cập là một mục riêng, nằm trong **Mật khẩu**. Nếu bạn cũng có mật khẩu cho tài khoản này, mỗi mục sẽ hiện mục kia ở phần **Cùng tài khoản**.
+
+**Hãy giữ một cách đăng nhập khác,** ít nhất cho đến khi bạn đã đăng nhập được một lần bằng khóa truy cập. Và hãy [xuất bản sao lưu mới](./backup.md#export): các bản cũ không có khóa truy cập này.
+
+## Đăng nhập {#sign-in}
+
+1. Nếu chưa bật **Hoạt động trên mọi trang web**, trước tiên hãy nhấn nút y3p trên thanh công cụ.
+2. Nhấn nút khóa truy cập trên trang web.
+3. Cửa sổ của y3p mở ra. Hãy xem kỹ trang web, chọn tài khoản nếu có nhiều, rồi nhấn **Đăng nhập**.
+
+- **y3p đang khóa?** Cửa sổ sẽ yêu cầu bạn mở khóa, nếu một trong các kho của bạn có khóa truy cập. Nếu không, trình duyệt sẽ xử lý.
+- **Bạn muốn dùng khóa truy cập khác,** chẳng hạn khóa trên điện thoại hoặc trên khóa bảo mật? Nhấn **Dùng trình duyệt hoặc khóa bảo mật**.
+- **Trang web từ chối khóa truy cập?** Hãy thử lại và đánh dấu **Xác nhận danh tính**. Một số trang web cần điều đó. Khi đó y3p sẽ hỏi mật khẩu chính, bộ khôi phục hoặc sinh trắc học/khóa truy cập.
+- **Một số trang web yêu cầu ngay khi trang đang tải,** để gợi ý khóa truy cập trong ô đăng nhập. Nếu y3p đang mở khóa và có khóa phù hợp, một con số sẽ hiện trên nút của y3p: hãy mở y3p và nhấn **Đăng nhập bằng khóa truy cập**. Nếu chưa bật **Hoạt động trên mọi trang web**, trước đó hãy nhấn **Tải lại trang** trong y3p. Trong Firefox, bạn phải bật cài đặt này.
+
+::: warning y3p không bao giờ hỏi mật khẩu chính bên trong một trang web
+y3p chỉ hỏi trong cửa sổ riêng, cửa sổ bật lên và trang đầy đủ của chính nó. Nếu một trang web hiện ô trông giống y3p, đừng nhập gì vào đó.
+:::
+
+## Với lớp khóa bổ sung {#extra-lock}
+
+Khóa truy cập cũng có thể có [lớp khóa bổ sung](./extra-lock.md). Khi đó y3p sẽ hỏi mỗi lần bạn đăng nhập bằng khóa đó.
+
+**Mật khẩu và khóa truy cập của cùng tài khoản được khóa riêng.** Khi bạn khóa một mục, y3p đề nghị khóa luôn mục kia. Hãy giữ nguyên dấu chọn, nếu không, người thấy kho của bạn đang mở vẫn có thể đăng nhập bằng mục kia.
+
+## Trên các thiết bị khác {#devices}
+
+[Đồng bộ](./sync.md) đưa khóa truy cập đến các thiết bị khác của bạn, như mọi thứ trong kho. Bạn có thể đăng nhập bằng chúng ở bất cứ đâu có tiện ích. [Ứng dụng web](./web.md) hiện chúng nhưng không dùng chúng để đăng nhập vào trang web được, nên trên điện thoại thì chưa dùng được.
+
+## Xóa khóa truy cập {#remove}
+
+**Nếu đây là cách đăng nhập duy nhất, trước tiên hãy thêm cách khác trên trang web.**
+
+1. Xóa khóa truy cập trên trang web, trong phần cài đặt tài khoản.
+2. Chuyển mục của khóa đó trong y3p vào thùng rác.
+
+Chỉ chuyển vào thùng rác thì chưa đủ: trang web vẫn chấp nhận khóa này, và người có bản sao cũ của kho có thể dùng nó.
+
+## Những gì không dùng được {#limits}
+
+- **Yêu cầu bắt đầu trước khi bạn mở y3p.** Hãy đóng cửa sổ khóa truy cập của trình duyệt, mở y3p một lần, rồi nhấn lại nút trên trang web.
+- **Địa chỉ khác của cùng trang web.** Nếu chưa bật **Hoạt động trên mọi trang web**, khi chuyển từ `example.com` sang `login.example.com` bạn phải nhấn y3p thêm một lần.
+- **Ô đăng nhập của trang web khác nằm bên trong một trang.** Chỉ dùng được trong Chrome, chỉ khi bật **Hoạt động trên mọi trang web**, và chỉ để đăng nhập.
+- **Trình quản lý mật khẩu thứ hai.** Trên một trang chỉ có một trình trả lời được. Nếu y3p báo **Tiện ích khác đang xử lý khóa truy cập ở đây**, hãy tắt khóa truy cập ở tiện ích đó.
+- **Trang web đòi một thiết bị nhất định.** Một số ngân hàng và công ty từ chối khóa truy cập có thể sao chép, và khóa trong y3p thuộc loại này.
+- **Một khóa truy cập cho nhiều tên miền.** Một số công ty dùng chung một khóa trên `example.com` và `example.net`. y3p chỉ tìm thấy nó trên tên miền nơi khóa được tạo.
+- **Ứng dụng ngoài trình duyệt,** và những trang mà tiện ích không được phép chạy, như Chrome Web Store.
+- **Khóa truy cập từ nơi khác.** y3p có thể nhập chúng từ [Bitwarden](./import.md#bitwarden) và từ [tệp JSON của y3p](./import.md#json). Với mọi khóa khác, hãy tạo khóa mới trên trang web.
+
+Nếu y3p không làm được việc gì, y3p để trình duyệt xử lý yêu cầu. Khi đó bạn có thể dùng khóa truy cập lưu ở đó, trên điện thoại hoặc trên khóa bảo mật.
+
+## Trang web biết được gì {#websites-learn}
+
+- **Khi bạn tạo hoặc dùng khóa truy cập,** trang web nhận được khóa công khai hoặc chữ ký, và mã tài khoản do chính trang web chọn. Trang web không bao giờ nhận được khóa riêng tư. Một số ít trang web còn yêu cầu một giá trị bí mật tạo từ khóa truy cập, để mã hóa thứ gì đó.
+- **Trang web có thể biết bạn dùng y3p.** Mỗi khóa truy cập đều cho biết nó do y3p tạo ra. Trang web nơi y3p đang hoạt động có thể nhận ra điều đó ngay cả khi không có khóa truy cập.

@@ -1,6 +1,6 @@
 # O bloqueio extra
 
-Ele é para os itens que mais importam, como os do seu banco e do seu e-mail. O y3p criptografa mais uma vez os segredos deles: senha, chave de configuração, token e notas. Depois, ele pergunta toda vez antes de usá-los, mesmo com o cofre aberto. Assim, quem encontrar seu cofre aberto não consegue lê-los.
+Ele é para os itens que mais importam, como os do seu banco e do seu e-mail. O y3p criptografa mais uma vez os segredos deles: senha, chave de acesso, chave de configuração, token e notas. Depois, ele pergunta toda vez antes de usá-los, mesmo com o cofre aberto. Assim, quem encontrar seu cofre aberto não consegue lê-los.
 
 Nenhum item tem o bloqueio até você adicioná-lo.
 
@@ -15,13 +15,14 @@ Depois disso:
 - **[Exporte um novo backup](./backup.md#export)** e deixe seus outros dispositivos [sincronizarem](./sync.md). Os arquivos mais antigos continuam com os segredos sem este bloqueio.
 - **Outra pessoa já teve seu cofre aberto?** Então mude também a senha no site e configure os códigos de novo por lá.
 - **Se o y3p não conseguiu bloquear uma cópia anterior neste dispositivo,** ele avisa. Ele oferece excluí-la, a não ser que o cofre ainda abra com a senha ou o kit antigos.
+- **A conta tem uma senha e uma chave de acesso?** São dois itens, e cada um precisa do bloqueio. O y3p oferece bloquear [o outro](./passkeys.md#extra-lock) também.
 - **Se aparecer “Uma parte deste item não está bloqueada”,** outro dispositivo salvou o item antes de saber do bloqueio. Clique em **Bloquear também esta parte**.
 
 Para tirar o bloqueio, clique em **Remover bloqueio extra** no mesmo lugar. O y3p também pergunta nesse caso. As versões anteriores dos segredos continuam bloqueadas.
 
 ## Quando o y3p pergunta {#when}
 
-Toda vez que você mostra, copia, preenche ou altera um segredo do item, e também para cada código. Sua senha mestra, um kit normal ou biometria/chave de acesso o abre. Um kit estrito não basta.
+Toda vez que você mostra, copia, preenche ou altera um segredo do item, também para cada código e cada vez que você entra com a [chave de acesso](./passkeys.md) dele. Sua senha mestra, um kit normal ou biometria/chave de acesso o abre. Um kit estrito não basta.
 
 - **O y3p não guarda sua resposta.** Só enquanto você edita o item ou olha as versões anteriores dele uma resposta basta, até você fechar.
 - **Antes de preencher,** o y3p diz o nome do item e o site. Continue só se os dois estiverem certos. O atalho nunca preenche um item desses na hora: ele abre o pop-up, onde você clica no item.
@@ -30,7 +31,7 @@ Toda vez que você mostra, copia, preenche ou altera um segredo do item, e tamb�
 
 ## O que continua legível {#readable}
 
-Enquanto o cofre está aberto: o nome, a conta, o ícone e os sites, quando um token expira e quando cada segredo foi alterado. Você precisa deles para encontrar o item, e o y3p, para preenchê-lo. Por isso, não coloque nada secreto no nome nem na conta.
+Enquanto o cofre está aberto: o nome, a conta, o ícone e os sites, quando um token expira e quando cada segredo foi alterado. De uma chave de acesso, também o site, a conta e quando foi criada. Você precisa deles para encontrar o item, e o y3p, para preenchê-lo. Por isso, não coloque nada secreto no nome nem na conta.
 
 ## Do que ele não protege {#limits}
 

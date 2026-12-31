@@ -1,6 +1,6 @@
 # y3p for Chrome and Firefox
 
-Yep, another authenticator, cross-platform: a vault for 2FA codes, passwords and tokens, encrypted on your computer. No account, and nothing is sent anywhere unless you [set up sync](../website/guide/sync.md): see the [privacy policy](./PRIVACY.md).
+Yep, another authenticator, cross-platform: a vault for 2FA codes, passwords, passkeys and tokens, encrypted on your computer. No account, and your vault is sent nowhere unless you [set up sync](../website/guide/sync.md): see the [privacy policy](./PRIVACY.md).
 
 From the first release on, every later version opens your vaults and backups.
 
@@ -12,6 +12,7 @@ From the first release on, every later version opens your vaults and backups.
 - [The extra lock](../website/guide/extra-lock.md)
 - [Import and export](../website/guide/import.md)
 - [Fill in websites](../website/guide/fill.md)
+- [Passkeys for websites](../website/guide/passkeys.md)
 - [What y3p does not protect against](../website/guide/limits.md)
 
 ## Get it

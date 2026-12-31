@@ -1,6 +1,6 @@
 # Le verrou supplémentaire
 
-Il est fait pour les entrées qui comptent le plus, comme celles de votre banque et de votre messagerie. y3p chiffre une fois de plus leurs secrets : mot de passe, clé de configuration, jeton et notes. Il vous interroge ensuite chaque fois avant de les utiliser, même quand le coffre est ouvert. Une personne qui trouve votre coffre ouvert ne peut donc pas les lire.
+Il est fait pour les entrées qui comptent le plus, comme celles de votre banque et de votre messagerie. y3p chiffre une fois de plus leurs secrets : mot de passe, clé d’accès, clé de configuration, jeton et notes. Il vous interroge ensuite chaque fois avant de les utiliser, même quand le coffre est ouvert. Une personne qui trouve votre coffre ouvert ne peut donc pas les lire.
 
 Aucune entrée ne l’a tant que vous ne l’ajoutez pas.
 
@@ -15,13 +15,14 @@ Ensuite :
 - **[Exportez une nouvelle sauvegarde](./backup.md#export),** et laissez vos autres appareils [se synchroniser](./sync.md). Les anciens fichiers contiennent encore les secrets sans ce verrou.
 - **Quelqu’un d’autre a-t-il eu votre coffre ouvert avant ?** Changez alors aussi le mot de passe sur le site web, et configurez-y de nouveau les codes.
 - **Si y3p n’a pas pu verrouiller une copie antérieure sur cet appareil,** il vous le dit. Il propose de la supprimer, sauf si le coffre s’ouvre encore avec l’ancien mot de passe ou kit.
+- **Le compte a un mot de passe et une clé d’accès ?** Ce sont deux entrées, et chacune a besoin du verrou. y3p propose de verrouiller [l’autre](./passkeys.md#extra-lock) aussi.
 - **Si vous voyez « Une partie de cette entrée n’est pas verrouillée »,** un autre appareil a enregistré l’entrée avant de connaître le verrou. Cliquez sur **Verrouiller aussi cette partie**.
 
 Pour y mettre fin, cliquez au même endroit sur **Retirer le verrou supplémentaire**. y3p vous interroge aussi pour cela. Les versions antérieures des secrets restent verrouillées.
 
 ## Quand y3p vous interroge {#when}
 
-Chaque fois que vous affichez, copiez, remplissez ou modifiez un secret de l’entrée, et aussi pour chaque code. Votre mot de passe maître, un kit normal ou la biométrie/clé d’accès l’ouvre. Un kit strict ne suffit pas.
+Chaque fois que vous affichez, copiez, remplissez ou modifiez un secret de l’entrée, aussi pour chaque code et chaque fois que vous vous connectez avec sa [clé d’accès](./passkeys.md). Votre mot de passe maître, un kit normal ou la biométrie/clé d’accès l’ouvre. Un kit strict ne suffit pas.
 
 - **y3p ne retient pas votre réponse.** Une seule réponse suffit uniquement pendant que vous modifiez l’entrée ou regardez ses versions antérieures, jusqu’à ce que vous les fermiez.
 - **Avant de remplir,** y3p nomme l’entrée et le site web. Ne continuez que si les deux sont corrects. Le raccourci ne remplit jamais aussitôt une telle entrée : il ouvre le pop-up, où vous cliquez sur l’entrée.
@@ -30,7 +31,7 @@ Chaque fois que vous affichez, copiez, remplissez ou modifiez un secret de l’e
 
 ## Ce qui reste lisible {#readable}
 
-Quand le coffre est ouvert : le nom, le compte, l’icône et les sites web, la date d’expiration d’un jeton, et la date de modification de chaque secret. Vous en avez besoin pour trouver l’entrée, et y3p pour la remplir. Ne mettez donc rien de secret dans le nom ni dans le compte.
+Quand le coffre est ouvert : le nom, le compte, l’icône et les sites web, la date d’expiration d’un jeton, et la date de modification de chaque secret. Pour une clé d’accès, aussi le site web, le compte et la date de création. Vous en avez besoin pour trouver l’entrée, et y3p pour la remplir. Ne mettez donc rien de secret dans le nom ni dans le compte.
 
 ## Ce contre quoi il ne protège pas {#limits}
 

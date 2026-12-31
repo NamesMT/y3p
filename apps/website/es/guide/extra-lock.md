@@ -1,6 +1,6 @@
 # El bloqueo adicional
 
-Es para las entradas que más te importan, como las de tu banco y tu correo. y3p cifra una vez más sus secretos: contraseña, clave de configuración, token y notas. Después pregunta cada vez antes de usarlos, aunque la bóveda esté abierta. Así, quien encuentre tu bóveda abierta no puede leerlos.
+Es para las entradas que más te importan, como las de tu banco y tu correo. y3p cifra una vez más sus secretos: contraseña, llave de acceso, clave de configuración, token y notas. Después pregunta cada vez antes de usarlos, aunque la bóveda esté abierta. Así, quien encuentre tu bóveda abierta no puede leerlos.
 
 Ninguna entrada lo tiene hasta que tú lo añades.
 
@@ -15,13 +15,14 @@ Después:
 - **[Exporta una nueva copia de seguridad](./backup.md#export)** y deja que tus otros dispositivos [se sincronicen](./sync.md). Los archivos anteriores siguen teniendo los secretos sin este bloqueo.
 - **¿Alguien más tuvo antes tu bóveda abierta?** Entonces cambia también la contraseña en el sitio web y configura allí los códigos de nuevo.
 - **Si y3p no pudo bloquear una copia anterior en este dispositivo,** te lo dice. Te ofrece eliminarla, salvo que la bóveda todavía se abra con la contraseña o el kit antiguos.
+- **¿La cuenta tiene una contraseña y una llave de acceso?** Son dos entradas, y cada una necesita el bloqueo. y3p ofrece bloquear también [la otra](./passkeys.md#extra-lock).
 - **Si ves “Una parte de esta entrada no está bloqueada”,** otro dispositivo guardó la entrada antes de saber del bloqueo. Pulsa **Bloquear también esta parte**.
 
 Para terminarlo, pulsa **Quitar bloqueo adicional** en el mismo lugar. y3p también pregunta para eso. Las versiones anteriores de los secretos siguen bloqueadas.
 
 ## Cuándo pregunta y3p {#when}
 
-Cada vez que muestras, copias, rellenas o cambias un secreto de la entrada, también para cada código. Lo abre tu contraseña maestra, un kit normal o biometría/llave de acceso. Un kit estricto no basta.
+Cada vez que muestras, copias, rellenas o cambias un secreto de la entrada, también para cada código y cada vez que inicias sesión con su [llave de acceso](./passkeys.md). Lo abre tu contraseña maestra, un kit normal o biometría/llave de acceso. Un kit estricto no basta.
 
 - **y3p no recuerda tu respuesta.** Solo mientras editas la entrada o miras sus versiones anteriores basta con una respuesta, hasta que las cierras.
 - **Antes de rellenar,** y3p nombra la entrada y el sitio web. Sigue solo si ambos son correctos. El atajo nunca rellena enseguida una entrada así: abre la ventana emergente, donde haces clic en la entrada.
@@ -30,7 +31,7 @@ Cada vez que muestras, copias, rellenas o cambias un secreto de la entrada, tamb
 
 ## Qué sigue siendo legible {#readable}
 
-Mientras la bóveda está abierta: el nombre, la cuenta, el icono y los sitios web, cuándo caduca un token y cuándo se cambió cada secreto. Tú los necesitas para encontrar la entrada, y y3p para rellenarla. Así que no pongas nada secreto en el nombre ni en la cuenta.
+Mientras la bóveda está abierta: el nombre, la cuenta, el icono y los sitios web, cuándo caduca un token y cuándo se cambió cada secreto. De una llave de acceso, también el sitio web, la cuenta y cuándo se creó. Tú los necesitas para encontrar la entrada, y y3p para rellenarla. Así que no pongas nada secreto en el nombre ni en la cuenta.
 
 ## De qué no protege {#limits}
 

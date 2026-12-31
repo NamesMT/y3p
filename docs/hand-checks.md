@@ -1,6 +1,6 @@
 # Checks by hand
 
-What no test can see: real keys, real windows of Chrome and Windows, a real camera and a real printer. Checks 1 to 16 are for Windows with Chrome, and check 15 also for a Mac and an Android phone. Check 17 is for an iPhone. Those for Firefox are in [firefox.md](./firefox.md#still-to-check-by-hand).
+What no test can see: real keys, real windows of Chrome and Windows, a real camera and a real printer. Checks 1 to 16 are for Windows with Chrome, and check 15 also for a Mac and an Android phone. Check 17 is for an iPhone. Check 18 is for all computers. Those for Firefox are in [firefox.md](./firefox.md#still-to-check-by-hand).
 
 Use invented entries only, except in checks 6 and 7. Write down for each check: passed, or what happened instead, with the versions of Chrome (`chrome://version`) and Windows.
 
@@ -169,3 +169,32 @@ Use invented entries, a test account at each provider and an iPhone with Safari 
 4. Return to Safari. The Home Screen vault is absent. Choose **Restore a backup**, select the downloaded file and open it with the kit. Restore the vault and compare the code again.
 5. From the Home Screen app, try **Google Drive** and **OneDrive** with separate test vaults. Record where each sign-in opens, whether it returns to y3p and whether you see **Connected**. If it fails, try again in Safari and check that a y3p server or S3 works from the Home Screen.
 6. Stop sync and delete the test files, vaults and kits.
+
+## 18. Passkeys on real websites
+
+Tests use a website of our own and no real window of a system. Do this on Windows, on a Mac, also with Chrome in full screen, and on Linux with Wayland. Use a test account at each website, with a password as a second way in. Use an invented vault, and close all other password managers.
+
+**The window, once on each system**
+
+1. Open [webauthn.io](https://webauthn.io) and y3p, then press **Register** on the website. The window of y3p opens in front, near the right edge of the browser, and says **Create a passkey?** with `webauthn.io` above it. Press **Create passkey**. The website says that it worked.
+2. Open y3p again, and press **Authenticate** on the website. Press **Sign in** in the window.
+3. Do it again, but press **Use browser or security key**. The window closes, and the browser asks for a passkey of its own.
+4. Do it again, and press **Cancel**. The website says that it failed, and nothing else opens.
+5. Without opening y3p, load the website in a new tab and press **Authenticate**. The browser asks. While its question is open, press the y3p button, and write down what happens. Close the question, open y3p once and press **Authenticate**: now y3p asks.
+6. In **Settings**, **Filling**, turn on **Work on every website**. The browser asks for access to all websites. Refuse once: y3p says so, and the switch stays off. Then allow it, load the website again, and sign in without opening y3p first.
+7. Lock y3p, and press **Authenticate**. The window asks to unlock, and goes on after that.
+8. Turn the switch off, with sync through a server set up. The browser no longer lists access to all websites, and y3p still syncs.
+
+**The websites**
+
+For each one: create a passkey, sign out, and sign in with it. Then sign in from another browser that syncs the vault. Do it once with and once without **Work on every website**. At last, remove the passkey there.
+
+| Website | Look at this too |
+|---|---|
+| Google, Microsoft, GitHub | They ask while the page loads: a number appears on the y3p button |
+| Amazon, PayPal, eBay, LinkedIn | Whether they take the passkey without **Confirm it’s you** |
+| Apple, at icloud.com | The sign-in is a frame of another website: the window names both. Only in Chrome with the switch on |
+| [passkeys.io](https://www.passkeys.io) | Signing in without a user name |
+| A WordPress site with a plugin for security keys | y3p stays away, and the security key works |
+
+Write down for each: created, signed in, whether it needed **Confirm it’s you**, whether it shows “y3p” in its list of passkeys, and which message it gave if it refused.

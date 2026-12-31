@@ -137,6 +137,10 @@ const questions = ['stops', 'together', 'leave']
         </li>
       </ul>
       <p class="more">
+        <a :href="to('guide/passkeys')">{{ t('passkeys') }}</a><br>
+        {{ t('passkeysAbout') }}
+      </p>
+      <p class="more">
         <a :href="to('guide/import')">{{ t('bring') }}</a>
       </p>
     </section>
@@ -342,7 +346,7 @@ h3 { font-size: 1.125rem; font-weight: 650; }
 
 .places { display: grid; margin-top: 28px; border-top: 1px solid var(--line); }
 .places li { display: grid; gap: 4px 24px; align-items: baseline; padding: 18px 0; border-bottom: 1px solid var(--line); }
-.places p { color: var(--vp-c-text-2); line-height: 1.5; }
+.places p, .more { color: var(--vp-c-text-2); line-height: 1.5; }
 
 .get { padding-bottom: 24px; }
 .more { margin-top: 20px; }

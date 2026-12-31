@@ -1,6 +1,6 @@
 # Rellenar sitios web
 
-Solo la extensión puede rellenar sitios web. En la app web, copia y pega.
+Solo la extensión puede rellenar sitios web. En la app web, copia y pega. Para iniciar sesión sin contraseña, mira [Llaves de acceso para sitios web](./passkeys.md).
 
 ## Permite un sitio web {#allow}
 

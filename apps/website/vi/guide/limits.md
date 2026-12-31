@@ -11,7 +11,10 @@
 ## Khi bạn đăng nhập {#signing-in}
 
 - **Trang web giả mạo.** Tiện ích không điền ở đó trừ khi chính bạn cho phép. Tiện ích không ngăn được bạn sao chép mật khẩu hoặc mã vào đó.
-- **Một kho cho cả hai.** Nếu mật khẩu và mã ở chung một kho, ai mở được kho đó sẽ có cả hai. [Hai kho](./start.md#first-run) với mật khẩu chính khác nhau thì an toàn hơn.
+- **y3p giả mạo.** Trang web có thể vẽ một ô trông giống y3p. y3p không bao giờ hỏi mật khẩu chính bên trong một trang web, mà chỉ hỏi trong cửa sổ riêng, cửa sổ bật lên và trang đầy đủ của chính nó.
+- **Khóa truy cập có thể sao chép.** [Khóa truy cập trong kho của bạn](./passkeys.md) có mặt trên mọi thiết bị đồng bộ kho và trong các bản sao lưu của bạn. Ai mở được kho đều có thể đăng nhập bằng khóa đó. Một số ngân hàng từ chối loại khóa này. Khóa trên khóa bảo mật thì không sao chép được.
+- **Trang web nhận ra y3p.** Khóa truy cập cho biết nó đến từ y3p, và trang web nơi y3p đang hoạt động có thể nhận ra điều đó. Bằng cách yêu cầu khóa truy cập, trang web cũng có thể biết liệu bạn có thể đang giữ khóa cho trang đó ở đây hay không.
+- **Một kho cho cả hai.** Nếu mật khẩu và mã ở chung một kho, ai mở được kho đó sẽ có cả hai. Điều này cũng đúng với khóa truy cập, vốn thường không cần mã. [Hai kho](./start.md#first-run) với mật khẩu chính khác nhau thì an toàn hơn.
 
 ## Khi bị mất hoặc bị đánh cắp {#lost-or-stolen}
 

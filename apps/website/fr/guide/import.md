@@ -38,7 +38,7 @@ Un téléchargement sans mot de passe est en général un fichier texte, qui ne 
 
 **Restreint à ce compte** n’est pas le bon type : seul votre compte Bitwarden peut ouvrir un tel fichier. y3p lit aussi **.json** et **.csv**, mais ceux-ci ne sont pas chiffrés : supprimez-les rapidement. Des deux, **.json** est préférable : le fichier CSV ne contient que les identifiants et les notes, sans les clés d’accès, les mots de passe antérieurs ni les règles des sites web. y3p ne peut pas ouvrir **.zip**.
 
-Un identifiant avec un mot de passe et un code devient deux entrées. Les notes sont reprises aussi et, depuis JSON, les mots de passe antérieurs. Les identifiants archivés sont dans la liste, mais pas choisis au départ.
+JSON reprend les clés d’accès qui utilisent ES256 sur P-256. La première reste avec son identifiant, même s’il n’a pas de mot de passe. Chaque clé d’accès supplémentaire devient une entrée séparée. Un code à usage unique obtient aussi sa propre entrée s’il y a un mot de passe ou une clé d’accès. Les notes sont reprises aussi et, depuis JSON, les mots de passe antérieurs. Les identifiants archivés sont dans la liste, mais pas choisis au départ.
 
 | Dans Bitwarden | Dans y3p |
 |---|---|
@@ -48,7 +48,7 @@ Un identifiant avec un mot de passe et un code devient deux entrées. Les notes 
 
 Un site web sans règle propre suit votre réglage par défaut dans Bitwarden, qui n’est pas dans le fichier.
 
-**Restent dans Bitwarden :** les clés d’accès, les champs personnalisés, les cartes, les identités, les notes sécurisées, les clés SSH, les fichiers joints et les codes de Steam. La liste indique chaque entrée à laquelle il manque quelque chose. Elle dit aussi s’il y avait des dossiers ou des collections. Les favoris et la demande du mot de passe maître avant d’ouvrir une entrée ne sont pas repris non plus.
+**Restent dans Bitwarden :** les clés d’accès que y3p ne peut pas lire, les champs personnalisés, les cartes, les identités, les notes sécurisées, les clés SSH, les fichiers joints et les codes de Steam. La liste indique chaque entrée à laquelle il manque quelque chose. Elle dit aussi s’il y avait des dossiers ou des collections. Les favoris et la demande du mot de passe maître avant d’ouvrir une entrée ne sont pas repris non plus.
 
 **Une organisation partage des identifiants avec vous ?** Ils ne sont pas dans l’export de votre propre coffre. L’organisation a son propre export.
 
@@ -113,8 +113,8 @@ Toute personne qui en obtient un peut le lire. Ne l’enregistrez pas dans un do
 
 | Choix | Il contient | Il lui manque |
 |---|---|---|
-| **Tout, en JSON** | Mots de passe, codes, jetons, notes, versions antérieures et corbeille | Le kit et les appareils |
-| **Seulement les mots de passe, en CSV** | Mots de passe avec noms, comptes, sites web et notes | Codes, jetons, versions antérieures et corbeille |
+| **Tout, en JSON** | Mots de passe, clés d’accès, codes, jetons, notes, versions antérieures et corbeille | Le kit et les appareils |
+| **Seulement les mots de passe, en CSV** | Mots de passe avec noms, comptes, sites web et notes | Clés d’accès, codes, jetons, versions antérieures et corbeille |
 | **Seulement les codes, en liens de configuration** | Un lien `otpauth://` pour chaque code, avec son nom et son compte | Tout le reste, y compris notes et sites web |
 
 1. Ouvrez **Paramètres → Importation et exportation → Exporter sans chiffrement**.

@@ -1,6 +1,6 @@
 # L’application web
 
-[web.y3p.app](https://web.y3p.app) fonctionne dans Chrome 157, Firefox 151, Safari 26 ou une version plus récente, y compris hors ligne. Elle peut se synchroniser avec l’[extension](./start.md#choose-an-app). Seule l’extension peut remplir les sites web, et votre navigateur risque moins de supprimer un coffre qui s’y trouve. [Qui peut modifier l’application ?](../security.md#who-can-change-the-app) explique ce qui change d’autre.
+[web.y3p.app](https://web.y3p.app) fonctionne dans Chrome 157, Firefox 151, Safari 26 ou une version plus récente, y compris hors ligne. Elle peut se synchroniser avec l’[extension](./start.md#choose-an-app). Seule l’extension peut remplir les sites web ou vous y connecter avec des [clés d’accès](./passkeys.md), et votre navigateur risque moins de supprimer un coffre qui s’y trouve. [Qui peut modifier l’application ?](../security.md#who-can-change-the-app) explique ce qui change d’autre.
 
 ## Installer y3p {#install}
 

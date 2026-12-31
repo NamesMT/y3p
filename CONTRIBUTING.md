@@ -6,7 +6,7 @@ Thank you for helping. Bug reports, ideas, code and better translations are all 
 
 No independent security expert has audited y3p yet, so every honest attempt helps, also one that finds nothing. Use invented passwords, and only your own vaults, storage and server: never attack y3p.app, web.y3p.app or anybody else's server.
 
-**As a user:** import, sync, fill, restore from your kit, or pull the plug in the middle of it. Tell us what broke, got lost or confused you.
+**As a user:** import, sync, fill, use passkeys, restore from your kit, or pull the plug in the middle of it. Tell us what broke, got lost or confused you.
 
 **As a security expert:** begin with [what y3p promises](https://y3p.app/security), [its known limits](https://y3p.app/guide/limits) and the [specification](./spec/README.md). [SECURITY.md](./SECURITY.md) says what matters most.
 
@@ -15,11 +15,12 @@ No independent security expert has audited y3p yet, so every honest attempt help
 ```text
 Try to break y3p, the password and 2FA vault in this repository. Read AGENTS.md, SECURITY.md,
 spec/README.md, apps/website/security.md and apps/website/guide/limits.md first. Then pick one area,
-such as the vault format, merging and sync, the sync server, filling in websites, or imports, and look
-for a way to:
+such as the vault format, merging and sync, the sync server, filling in websites, passkeys, or imports,
+and look for a way to:
 - read, change or forge a vault without its keys
 - lose an entry without a word
 - get a secret into the wrong website, a log or a request
+- sign in with a passkey without a click in y3p, or on a website that it is not for
 - get access at a sync server that somebody shouldn't have
 
 Work only on this computer, with invented data. Never touch y3p.app, web.y3p.app or another server.

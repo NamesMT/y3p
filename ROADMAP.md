@@ -2,15 +2,15 @@
 
 Our first goal is an open-source authenticator you can rely on even if you lose your phone. Your codes work offline. You choose where to sync, if anywhere. No y3p account, no ads, no analytics by default.
 
-We also want y3p to replace your password manager, including for passkeys. These are priorities, with no fixed dates.
+We also want y3p to replace your password manager. The extension already [signs in to websites with passkeys](https://y3p.app/guide/passkeys). These are priorities, with no fixed dates.
 
 ## 1. Before the first release
 
-- **Settle the [vault format](./spec/format.md#10-room-for-later-versions).** Use sample files with new kinds of secrets, such as a website’s recovery codes or a passkey. Check what an older app does when you lock an entry, sync, restore a backup, export or move entries between vaults. It should tell you what it can’t do and leave those secrets intact.
+- **Settle the [vault format](./spec/format.md#10-room-for-later-versions).** Use sample files with new kinds of secrets, such as a website’s recovery codes. Check what an older app does when you lock an entry, sync, restore a backup, export or move entries between vaults. It should tell you what it can’t do and leave those secrets intact.
 - **Make upgrades safe.** Keep sample vaults, backups and kits from the first release. Test each update with them, including when one device stays on the old version.
 - **Help people choose a strong master password.** Offer five random words and raise the minimum length for new passwords.
 - **Practise recovering a lost vault.** Ask people new to y3p to import test accounts and check their codes. Can they sign in again on another device with only what they saved? Try both kinds of [recovery kit](https://y3p.app/guide/backup), including the strict kit that also needs the master password from the time of the backup.
-- **Check the release on real devices.** [Try it by hand](./docs/hand-checks.md), including offline use, sync, locking, updates and a screen reader. Publish checksums and signed build records for the extension, web app and server. Show how to verify them.
+- **Check the release on real devices.** [Try it by hand](./docs/hand-checks.md), including offline use, sync, locking, passkeys on real websites, updates and a screen reader. Publish checksums and signed build records for the extension, web app and server. Show how to verify them.
 
 ## 2. Make it easy to switch
 
@@ -25,7 +25,7 @@ We also want y3p to replace your password manager, including for passkeys. These
 The [web app](https://y3p.app/guide/web) works on phones today. Install it before making a vault on an iPhone or iPad.
 
 - **Android first.** Start with codes and passwords offline, QR scanning, fingerprint unlock and restoring an encrypted backup. Use the same core as the extension. Test sync with the extension before adding more storage services.
-- **Next on Android,** fill in codes and passwords in apps and on websites.
+- **Next on Android,** fill in codes and passwords in apps and on websites, and sign in there with passkeys.
 - **Then iPhone.** Start with the same essentials. On both platforms, test moving to a new phone when the old one is gone.
 
 ## 4. Everyday use
@@ -39,7 +39,9 @@ Smaller improvements can ship while we work on the phone apps.
 
 ## 5. Longer term
 
-- **Sign in to websites and apps with passkeys.** Start on Android. Explore browser support and moving passkeys and passwords between compatible apps with FIDO Credential Exchange.
+- **Move passkeys and passwords between apps** with the FIDO standard for it, Credential Exchange. Today, y3p takes passkeys from Bitwarden and from its own JSON file.
+- **Passkeys that count on several domains.** Some companies use one passkey on all of their domains (“related origins”). y3p finds it only on the one where it was made.
+- **Listen when a website says that a passkey is gone or renamed** (“signals”). y3p would mark it and ask you, and never delete it by itself.
 - **Import from 1Password and KeePass.** Add custom fields and separate notes.
 - **Save encrypted backups automatically** to a folder you choose, where the browser allows it. Keep earlier backups and tell you if a save fails.
 - **Explore an offline backup reader** you can keep with your backups, so you can get your entries out without installing y3p. The same kit and password rules would apply.

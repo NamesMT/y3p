@@ -1,24 +1,29 @@
 y3p = yep, another authenticator, cross-platform
 En español: “sí, otro autenticador más, multiplataforma”.
 
-Una bóveda gratuita y de código abierto para tus códigos de dos factores (TOTP), contraseñas y tokens. Se cifra en tu equipo, y tú eliges dónde se sincroniza. Úsala como extensión del navegador y como app web. Hay apps de escritorio y móvil previstas.
+Una bóveda gratuita y de código abierto para tus códigos de dos factores (TOTP), contraseñas, llaves de acceso y tokens. Se cifra en tu equipo, y tú eliges dónde se sincroniza. Úsala como extensión del navegador y como app web. Hay apps de escritorio y móvil previstas.
 
 TRAE TU PROPIO ALMACENAMIENTO
 • Sincroniza tus dispositivos a través de tu propio servidor de y3p, almacenamiento compatible con S3, Google Drive u OneDrive
 • Cifrado de extremo a extremo: quien administre el almacenamiento no puede leer tu bóveda
-• La sincronización es opcional: sin ella, nada sale de tu equipo. Con ella, y3p envía la bóveda cifrada al almacenamiento que elegiste, y a ningún otro lugar
+• La sincronización es opcional: sin ella, tu bóveda nunca sale de tu equipo. Con ella, y3p envía la bóveda cifrada al almacenamiento que elegiste, y a ningún otro lugar
 
 RÁPIDO EN EL DÍA A DÍA
 • Copia un código o una contraseña con un clic
 • Rellénalos en la página, solo cuando lo pides
+• Crea llaves de acceso para sitios web e inicia sesión con ellas
 • Añade códigos desde un código QR de la página, una imagen o tu cámara
-• Importa desde Google Authenticator, 2FAS, authenticator.cc, Bitwarden y archivos CSV con contraseñas
+• Importa desde Google Authenticator, 2FAS, authenticator.cc, Bitwarden (también llaves de acceso) y archivos CSV con contraseñas
 
 SOLO TUYA
 • Sin cuenta, sin anuncios, sin analíticas por defecto
 • Kit de recuperación y copias de seguridad cifradas
+• Bloqueo adicional para las entradas más importantes: y3p pregunta cada vez antes de usar sus secretos, incluso con la bóveda abierta
+• Desbloquea con biometría o una llave de acceso, si lo activas
 • Sin ataduras: exporta todo como archivo sin cifrar, cuando quieras
 • Guarda las contraseñas en una bóveda aparte, si lo prefieres
 
 CONVIENE SABER
 Nadie puede restablecer tu contraseña maestra, ni siquiera nosotros. Por eso, guarda tu kit de recuperación y exporta una copia de seguridad. Con el kit normal, esa copia se abre aunque olvides tu contraseña o pierdas este equipo. El kit estricto también necesita tu contraseña.
+Las llaves de acceso no funcionan en todos los sitios web. y3p deja lo que no puede hacer a tu navegador.
+Ningún experto independiente en seguridad ha auditado y3p todavía.

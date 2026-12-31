@@ -11,7 +11,10 @@
 ## When you sign in {#signing-in}
 
 - **A false website.** The extension doesn’t fill there unless you allow it yourself. It can’t stop you from copying a password or code into it.
-- **One vault for both.** If passwords and codes are in the same vault, whoever opens it has both. [Two vaults](./start.md#first-run) with different master passwords are safer.
+- **A false y3p.** A website can draw a box that looks like y3p. y3p never asks for your master password inside a web page, only in its own window, popup and full page.
+- **Passkeys that can be copied.** A [passkey in your vault](./passkeys.md) is on every device that syncs it, and in your backups. Whoever opens the vault can sign in with it. Some banks refuse such passkeys. One on a security key can’t be copied.
+- **Websites that notice y3p.** Passkeys say that they are from y3p, and a website where y3p is active can notice it. By asking for a passkey, it can also find out whether you may have one for it here.
+- **One vault for both.** If passwords and codes are in the same vault, whoever opens it has both. That is also true for passkeys, which often need no code. [Two vaults](./start.md#first-run) with different master passwords are safer.
 
 ## If something is lost or stolen {#lost-or-stolen}
 

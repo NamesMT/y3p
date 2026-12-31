@@ -1,6 +1,6 @@
 # Ứng dụng web
 
-[web.y3p.app](https://web.y3p.app) hoạt động trên Chrome 157, Firefox 151, Safari 26 trở lên, cả khi ngoại tuyến. Ứng dụng có thể đồng bộ với [tiện ích](./start.md#choose-an-app). Chỉ tiện ích mới điền vào trang web được, và trình duyệt cũng ít có khả năng xóa kho của bạn ở đó hơn. Mục [Ai có thể thay đổi ứng dụng?](../security.md#who-can-change-the-app) nói rõ những điểm khác biệt còn lại.
+[web.y3p.app](https://web.y3p.app) hoạt động trên Chrome 157, Firefox 151, Safari 26 trở lên, cả khi ngoại tuyến. Ứng dụng có thể đồng bộ với [tiện ích](./start.md#choose-an-app). Chỉ tiện ích mới điền vào trang web hoặc đăng nhập bằng [khóa truy cập](./passkeys.md) được, và trình duyệt cũng ít có khả năng xóa kho của bạn ở đó hơn. Mục [Ai có thể thay đổi ứng dụng?](../security.md#who-can-change-the-app) nói rõ những điểm khác biệt còn lại.
 
 ## Cài đặt y3p {#install}
 

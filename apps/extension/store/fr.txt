@@ -1,24 +1,29 @@
 y3p = yep, another authenticator, cross-platform
 En français : « yep, encore un authentificateur, multiplateforme ».
 
-Un coffre libre et open source pour vos codes à deux facteurs (TOTP), vos mots de passe et vos jetons. Il est chiffré sur votre ordinateur, et vous choisissez où il se synchronise. Utilisez-le comme extension de navigateur et comme application web. Des applications de bureau et mobiles sont prévues.
+Un coffre libre et open source pour vos codes à deux facteurs (TOTP), vos mots de passe, vos clés d’accès et vos jetons. Il est chiffré sur votre ordinateur, et vous choisissez où il se synchronise. Utilisez-le comme extension de navigateur et comme application web. Des applications de bureau et mobiles sont prévues.
 
 APPORTEZ VOTRE PROPRE STOCKAGE
 • Synchronisez vos appareils par votre propre serveur y3p, un stockage compatible S3, Google Drive ou OneDrive
 • Chiffré de bout en bout : quiconque gère le stockage ne peut pas lire votre coffre
-• La synchronisation est facultative : sans elle, rien ne quitte votre ordinateur. Avec elle, y3p envoie le coffre chiffré au stockage que vous avez choisi, et nulle part ailleurs
+• La synchronisation est facultative : sans elle, votre coffre ne quitte jamais votre ordinateur. Avec elle, y3p envoie le coffre chiffré au stockage que vous avez choisi, et nulle part ailleurs
 
 RAPIDE AU QUOTIDIEN
 • Copiez un code ou un mot de passe en un clic
 • Remplissez-le dans la page, uniquement à votre demande
+• Créez des clés d’accès pour les sites web et connectez-vous avec elles
 • Ajoutez des codes depuis un code QR sur la page, une image ou votre caméra
-• Importez depuis Google Authenticator, 2FAS, authenticator.cc, Bitwarden et des fichiers CSV de mots de passe
+• Importez depuis Google Authenticator, 2FAS, authenticator.cc, Bitwarden (aussi les clés d’accès) et des fichiers CSV de mots de passe
 
 RIEN QU’À VOUS
 • Pas de compte, pas de publicité, et par défaut pas de mesure d’audience
 • Kit de récupération et sauvegardes chiffrées
+• Verrou supplémentaire pour les entrées les plus importantes : y3p vous demande à chaque fois avant d’utiliser leurs secrets, même quand le coffre est ouvert
+• Déverrouillage par biométrie ou clé d’accès, si vous l’activez
 • Libre de partir : exportez tout dans un fichier lisible, quand vous voulez
 • Gardez les mots de passe dans un coffre séparé si vous le souhaitez
 
 BON À SAVOIR
 Personne ne peut réinitialiser votre mot de passe maître, pas même nous. Enregistrez donc votre kit de récupération et exportez une sauvegarde. Avec le kit normal, cette sauvegarde s’ouvre même si vous oubliez votre mot de passe ou perdez cet ordinateur. Le kit strict demande aussi votre mot de passe.
+Les clés d’accès ne fonctionnent pas sur tous les sites web. y3p laisse ce qu’il ne peut pas faire à votre navigateur.
+Aucun expert indépendant en sécurité n’a encore audité y3p.
