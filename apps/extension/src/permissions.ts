@@ -60,17 +60,18 @@ export async function askPermission(address: string): Promise<boolean> {
 /** Gives back everything but what is still used. */
 export async function keepPermissions(addresses: string[]): Promise<void> {
   const used = new Set(addresses.filter(address => !isCloud(address)).map(permissionFor))
-  const { origins = [] } = await chrome.permissions.getAll()
+  const { origins = [], data_collection: data = [] }: Wanted = await chrome.permissions.getAll()
   const unused = origins.filter(origin => !used.has(origin))
   if (unused.length)
     await chrome.permissions.remove({ origins: unused })
   // What they allow, only the user takes back: it counts for all their devices.
-  const [isUsed, shared] = import.meta.env.FIREFOX
-    ? [addresses.length > 0, SENDING]
-    : [
-        addresses.some(isCloud),
-        SIGN_IN,
-      ]
-  if (!isUsed && await chrome.permissions.contains(shared))
-    await chrome.permissions.remove(shared)
+  if (import.meta.env.FIREFOX) {
+    // One of them can be left alone.
+    const left = SENDING.data_collection!.filter(kind => data.includes(kind))
+    if (!addresses.length && left.length)
+      await chrome.permissions.remove({ data_collection: left } as Wanted)
+  }
+  else if (!addresses.some(isCloud) && await chrome.permissions.contains(SIGN_IN)) {
+    await chrome.permissions.remove(SIGN_IN)
+  }
 }

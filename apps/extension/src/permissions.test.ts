@@ -1,6 +1,6 @@
 import { GOOGLE } from '@local/app/sync/names'
 import { afterEach, expect, it, vi } from 'vitest'
-import { askPermission, hasPermission, keepPermissions, permissionFor } from './permissions'
+import { askPermission, hasPermission, keepPermissions, maySend, permissionFor } from './permissions'
 
 afterEach(() => {
   vi.unstubAllGlobals()
@@ -55,6 +55,7 @@ it('asks in Firefox whether data may leave the browser, for every storage', asyn
       },
       getAll: async () => ({
         origins: [...origins],
+        data_collection: [...data],
       }),
       remove: async (given: Asked) => {
         given.origins?.forEach(host => origins.delete(host))
@@ -77,6 +78,18 @@ it('asks in Firefox whether data may leave the browser, for every storage', asyn
   ])
   await keepPermissions([GOOGLE])
   expect(given()).toEqual([[], sending])
+  expect(await maySend()).toBe(true)
+  await keepPermissions([])
+  expect(given()).toEqual([[], []])
+
+  // The user took back one of them.
+  data.add('authenticationInfo')
+  expect(await maySend()).toBe(false)
+  await keepPermissions([GOOGLE])
+  expect(given()).toEqual([
+    [],
+    ['authenticationInfo'],
+  ])
   await keepPermissions([])
   expect(given()).toEqual([[], []])
 })
