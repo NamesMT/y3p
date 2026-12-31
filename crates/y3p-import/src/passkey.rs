@@ -126,6 +126,9 @@ fn uuid(id: &str) -> Option<Zeroizing<Vec<u8>>> {
     groups.next().is_none().then_some(bytes)
 }
 
+/// How many points P-256 has. A private key is smaller.
+const ORDER: [u8; 32] = *b"\xff\xff\xff\xff\x00\x00\x00\x00\xff\xff\xff\xff\xff\xff\xff\xff\xbc\xe6\xfa\xad\xa7\x17\x9e\x84\xf3\xb9\xca\xc2\xfc\x63\x25\x51";
+
 /// PKCS#8 PrivateKeyInfo for id-ecPublicKey and prime256v1, containing an ECPrivateKey.
 /// WebCrypto includes the uncompressed public point. Some exports leave it out.
 fn private_key(encoded: &str) -> Option<Zeroizing<Vec<u8>>> {
@@ -145,15 +148,14 @@ fn private_key(encoded: &str) -> Option<Zeroizing<Vec<u8>>> {
     if !rest.is_empty() && !rest.starts_with(b"\xa1\x44\x03\x42\x00\x04") {
         return None;
     }
-    Some(key.to_vec().into())
+    // Any other number is no key, and the vault would refuse the whole entry.
+    (key.iter().any(|byte| *byte != 0) && key < &ORDER[..]).then(|| key.to_vec().into())
 }
 
 /// UTC, with or without fractions of a second.
 fn milliseconds(date: &str) -> Option<u64> {
     let (date, time) = date.strip_suffix('Z')?.split_once('T')?;
-    let (time, fraction) = time
-        .split_once('.')
-        .map_or((time, "000"), |(time, part)| (time, part));
+    let (time, fraction) = time.split_once('.').unwrap_or((time, "0"));
     let mut parts = time.split(':');
     let mut component = |last| {
         let two = parts.next()?;
@@ -162,15 +164,22 @@ fn milliseconds(date: &str) -> Option<u64> {
     let hour = component(23)?;
     let minute = component(59)?;
     let second = component(59)?;
-    if parts.next().is_some() || fraction.len() != 3 {
+    if parts.next().is_some() {
         return None;
+    }
+    // Some programs write 6 or 9 digits.
+    let (mut thousandths, mut worth) = (0_u64, 100);
+    for digit in fraction.chars() {
+        thousandths =
+            thousandths.checked_add(u64::from(digit.to_digit(10)?).checked_mul(worth)?)?;
+        worth /= 10;
     }
     u64::from(day(date)?)
         .checked_mul(86_400_000)?
         .checked_add(hour.checked_mul(3_600_000)?)?
         .checked_add(minute.checked_mul(60_000)?)?
         .checked_add(second.checked_mul(1000)?)?
-        .checked_add(number(fraction)?)
+        .checked_add(thousandths)
 }
 
 #[cfg(test)]
@@ -268,6 +277,48 @@ mod tests {
             assert_eq!(**key.credential_id, [255]);
             assert!(key.user_handle.is_empty());
             assert!(!key.counts_by_time);
+        }
+    }
+
+    #[test]
+    fn only_numbers_that_are_keys() {
+        use super::{ORDER, private_key};
+        use base64ct::{Base64UrlUnpadded, Encoding};
+
+        let short = "MEECAQAwEwYHKoZIzj0CAQYIKoZIzj0DAQcEJzAlAgEBBCA";
+        let read = |key: &[u8; 32]| {
+            let mut der = Base64UrlUnpadded::decode_vec(short).unwrap();
+            der.extend(key);
+            private_key(&Base64UrlUnpadded::encode_string(&der))
+        };
+        let mut largest = ORDER;
+        largest[31] -= 1;
+        assert_eq!(**read(&largest).unwrap(), largest);
+        assert_eq!(read(&ORDER), None);
+        assert_eq!(read(&[0xff; 32]), None);
+        assert_eq!(read(&[0; 32]), None);
+    }
+
+    #[test]
+    fn dates_of_any_precision() {
+        use super::milliseconds;
+
+        for (date, ms) in [
+            ("1970-01-02T00:00:01Z", 86_401_000),
+            ("1970-01-02T00:00:01.5Z", 86_401_500),
+            ("1970-01-02T00:00:01.123Z", 86_401_123),
+            ("1970-01-02T00:00:01.123987654Z", 86_401_123),
+        ] {
+            assert_eq!(milliseconds(date), Some(ms));
+        }
+        for date in [
+            "1970-01-02",
+            "1970-01-02T00:00:01",
+            "1970-01-02T00:00:01.x23Z",
+            "1970-01-02T24:00:00Z",
+            "1970-01-02T00:00:00:00Z",
+        ] {
+            assert_eq!(milliseconds(date), None);
         }
     }
 

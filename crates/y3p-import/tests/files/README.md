@@ -33,7 +33,7 @@ A real backup of schema 4 with a password is in [2fas-backup-decryptor](https://
 
 ## authenticator.cc
 
-`authenticator-5*`, `-6*` and `-8*` were written by that app itself: its published [releases](https://github.com/Authenticator-Extension/Authenticator/releases) for Chrome, run in Chrome 120 without a network and with an empty profile. The number is the release. Only the line break at the end of the JSON files was added. Later, one account name was replaced by another of the same length, also in what is encrypted, with the same keys, salts and settings. The two beginning with `bitwarden-password` need `Café au lait `, with `é` as U+00E9 and a space at the end.
+`authenticator-5*`, `-6*` and `-8*` were written by that app itself: its published [releases](https://github.com/Authenticator-Extension/Authenticator/releases) for Chrome, run in Chrome 120 without a network and with an empty profile. The number is the release. Only the line break at the end of the JSON files was added. Later, one account name was replaced by another of the same length, also in what is encrypted, with the same keys, salts and settings. Those with `password` in their name need `Café au lait `, with `é` as U+00E9 and a space at the end.
 
 | File | What it is |
 |---|---|
