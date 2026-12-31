@@ -666,14 +666,18 @@ export function openVaults(): Vaults {
     return true
   }
 
+  /** Also lock screens and vaults that already have a key but are still opening. */
+  function numbersHere(): Set<number> {
+    return new Set([
+      ...seen.keys(),
+      ...held.keys(),
+    ])
+  }
+
   function lockForComputer(): void {
     cancelBackups()
     lastComputerLock = ++locks
-    // Include lock screens and pending attempts, even without a session key.
-    for (const number of new Set([
-      ...seen.keys(),
-      ...held.keys(),
-    ])) {
+    for (const number of numbersHere()) {
       if ((settings.get(number) ?? VAULT_SETTINGS).lockWithComputer && lockHere(number))
         follow(removeKey(number))
     }
@@ -1413,6 +1417,12 @@ export function openVaults(): Vaults {
     },
 
     lock,
+
+    async lockAll() {
+      await Promise.all([
+        ...numbersHere(),
+      ].map(lock))
+    },
 
     async settled() {
       while (waits.size || unfinished.size) {

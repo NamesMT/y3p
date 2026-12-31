@@ -28,9 +28,7 @@ const kit = computed(() => vaults.kit(vault.number).value)
 
 /** Also those that look locked here: one can be open in another page alone. */
 async function lockAll() {
-  const locked = await Promise.allSettled(views.value.map(({ number }) => vaults.lock(number)))
-  if (locked.some(({ status }) => status === 'rejected'))
-    toast(t('page.lockedHere'))
+  await vaults.lockAll().catch(() => toast(t('page.lockedHere')))
 }
 
 const renaming = ref(false)

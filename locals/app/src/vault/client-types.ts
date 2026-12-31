@@ -182,6 +182,7 @@ export interface Vaults {
    * ends when what it is saving is saved, or after a second. The other vaults stay as they are.
    */
   lock: (number: number) => Promise<void>
+  lockAll: () => Promise<void>
   /**
    * Called when a vault locks in this page while that is visible, to save the draft of a form with `run`: it
    * must ask for that at once, and has 300 milliseconds. Not called while anything else is being saved, nor in
