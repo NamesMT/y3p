@@ -500,9 +500,11 @@ function restoreStopped() {
 }
 /** Beside the list, not in front of something else. */
 const offersDrafts = computed(() => isOpen.value && !editing.value && !inSettings.value && !isHome.value && drafts.value.length > 0)
-// A page in front of the frame takes the focus with it.
+// A page in front of the frame takes the focus with it, and earlier versions would keep the key of their entry behind it.
 watch(() => !!keysStep.value || !!syncStep.value || !!backupStep.value || importsHere.value || needsPassword.value !== null, (isInFront) => {
-  if (!isInFront && document.activeElement === document.body)
+  if (isInFront)
+    versions.close()
+  else if (document.activeElement === document.body)
     frame.value?.focusMain()
 }, { flush: 'post' })
 /** The trash says it itself. */

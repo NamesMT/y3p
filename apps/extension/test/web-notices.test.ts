@@ -4,7 +4,7 @@ import { writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { launch } from '@local/browser-tests'
 import { expect, it, onTestFinished } from 'vitest'
-import { chooseFile, confirm, goToSettings, hasTitle, press, readKit, setPassword, shows, text } from './daily-help'
+import { chooseFile, closed, confirm, DIALOG, goToSettings, hasTitle, press, readKit, setPassword, show, shows, text } from './daily-help'
 import { profileFolder } from './store-help'
 import { add, openApp, PASSWORD } from './vault-help'
 
@@ -87,7 +87,21 @@ it('asks to keep a new vault, and says that the browser can delete it until a do
   await press(page, 'Install y3p')
   expect(await calls()).toEqual(['persist', 'install'])
 
-  await add(await openApp(browser), 1, 'GitHub')
+  const app = await openApp(browser)
+  await app.eval(async (id, password) => {
+    await vaults.openEntry(1, id, {
+      password: modules.toUtf8(password),
+    })
+    await vaults.run(1, 'lockEntry', id)
+    await vaults.closeEntry(1, id)
+  }, await add(app, 1, 'GitHub'), PASSWORD)
+  await show(page, 'Codes', 'GitHub')
+  await press(page, 'Earlier versions')
+  await expect.poll(() => page.eval(selector => !!document.activeElement?.closest(selector), DIALOG)).toBe(true)
+  await page.type(PASSWORD)
+  await page.key('Enter')
+  await closed(page)
+  await shows(page, 'Earlier versions of', 'main')
   await press(page, 'Export a backup')
   await hasTitle(page, 'Export an encrypted backup')
   await shows(page, 'Afterwards, choose the file once more')
@@ -103,6 +117,11 @@ it('asks to keep a new vault, and says that the browser can delete it until a do
   await shows(page, 'This is not a backup yet')
   await press(page, 'Not now')
   await shows(page, NOTICE)
+  // The versions behind that page would have kept the key of the entry.
+  await press(page, 'Earlier versions')
+  await shows(page, 'has the extra lock', DIALOG)
+  await page.key('Escape')
+  await closed(page)
 
   await press(page, 'Export a backup')
   await page.eval(() => void (globalThis.web.download = ''))
