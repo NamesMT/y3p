@@ -74,14 +74,15 @@ const kind = forFirefox
     : ''
 const name = `y3p-${version}${kind}.zip`
 fs.mkdirSync(packed, { recursive: true })
-const zip = await zipOf(kind ? '' : 'y3p/')
-fs.writeFileSync(path.join(packed, name), zip)
-
+// First: it finds out whether this can be packed at all.
 if (forFirefox) {
   const source = path.join(packed, `y3p-${version}-firefox-source.zip`)
   writeSource(source)
   console.log(`Source: ${source}`)
 }
+const zip = await zipOf(kind ? '' : 'y3p/')
+fs.writeFileSync(path.join(packed, name), zip)
+
 if (!kind) {
   fs.rmSync(folder, { recursive: true, force: true })
   fs.cpSync(dist, folder, { recursive: true })

@@ -19,7 +19,7 @@ On a clean Ubuntu 24.04, in the folder of the source, the one with `pnpm-lock.ya
 
 ```sh
 sudo apt-get update
-sudo apt-get install -y build-essential ca-certificates curl xz-utils
+sudo apt-get install -y build-essential ca-certificates curl unzip xz-utils
 
 curl -fsSL https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt | grep 'linux-x64.tar.xz$' > node.sha256
 curl -fsSLO "https://nodejs.org/dist/latest-v26.x/$(cut -c67- node.sha256)"
