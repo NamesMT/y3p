@@ -1,0 +1,18 @@
+//! What every y3p app outside of a browser does with its vaults. It keeps them in one SQLite
+//! database, and holds the open ones in memory. The screens and what the system offers, such as
+//! a fingerprint, are not here.
+//!
+//! An app and a part of it that runs in another process, such as the one that fills in passwords,
+//! can use the same database at the same time.
+
+mod client;
+mod env;
+mod error;
+mod store;
+#[cfg(test)]
+mod tests;
+
+pub use client::{Client, Draft, DraftId, Restored, Typed};
+pub use env::System;
+pub use error::Error;
+pub use store::Store;

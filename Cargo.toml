@@ -1,6 +1,7 @@
 [workspace]
 resolver = "3"
 members = [
+  "crates/y3p-client",
   "crates/y3p-core",
   "crates/y3p-import",
   "crates/y3p-import-wasm",

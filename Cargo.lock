@@ -1694,6 +1694,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "y3p-client"
+version = "0.0.0"
+dependencies = [
+ "base64ct",
+ "getrandom",
+ "rusqlite",
+ "serde_json",
+ "y3p-core",
+ "zeroize",
+]
+
+[[package]]
 name = "y3p-core"
 version = "0.0.0"
 dependencies = [

@@ -1,0 +1,417 @@
+use std::cell::Cell;
+use std::path::{Path, PathBuf};
+use std::rc::Rc;
+use std::{env, fs};
+
+use base64ct::{Base64, Encoding};
+use serde_json::Value;
+use y3p_core::crypto::HashSetting;
+use y3p_core::test_tools::skip_argon2id;
+use y3p_core::{
+    Credential, Edit, EntryId, EntryType, Env, HistoryField, Kit, KitKind, NewHeader, NewVault,
+    Vault, VaultId, open_file, read_kit, seal_file,
+};
+
+use crate::{Client, DraftId, Error, Restored, Store, System, Typed};
+
+const PASSWORD: &str = "invented words for a test";
+const DRAFT: DraftId = DraftId([7; 16]);
+
+/// A folder that is gone after the test.
+struct Folder(PathBuf);
+
+impl Folder {
+    fn new() -> Self {
+        let mut name = [0; 8];
+        System.fill_random(&mut name).unwrap();
+        let path = env::temp_dir().join(format!("y3p-client-{}", u64::from_le_bytes(name)));
+        fs::create_dir(&path).unwrap();
+        Self(path)
+    }
+
+    fn file(&self) -> PathBuf {
+        self.0.join("vaults.db")
+    }
+
+    fn open(&self) -> Client<System> {
+        Client::new(Store::open(&self.file()).unwrap(), System)
+    }
+}
+
+impl Drop for Folder {
+    fn drop(&mut self) {
+        let _ = fs::remove_dir_all(&self.0);
+    }
+}
+
+/// A device with one vault, which is open.
+fn device() -> (Folder, Client<System>, VaultId) {
+    skip_argon2id(true);
+    let folder = Folder::new();
+    let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
+    let (id, kit) = client
+        .create(&NewVault {
+            password: PASSWORD,
+            setting: HashSetting::LowMemory,
+            vault_name: "Home",
+            device_name: "Phone",
+            kit: Some(KitKind::Normal),
+        })
+        .unwrap();
+    assert!(kit.is_some());
+    (folder, client, id)
+}
+
+fn add(client: &mut Client<System>, id: VaultId, name: &str) -> Result<EntryId, Error> {
+    client.change(id, None, |vault, env| {
+        vault.add_entry(env, EntryType::Password, login(name, "one"))
+    })
+}
+
+fn login(name: &str, password: &str) -> Vec<Edit> {
+    vec![
+        Edit::Name(name.to_owned().into()),
+        Edit::Password(password.to_owned().into()),
+    ]
+}
+
+fn names(client: &mut Client<System>, id: VaultId) -> Vec<String> {
+    let mut names = client
+        .read(id, |vault, _| Ok(vault.list()))
+        .unwrap()
+        .iter()
+        .map(|entry| entry.name.to_string())
+        .collect::<Vec<_>>();
+    names.sort();
+    names
+}
+
+fn password(client: &mut Client<System>, id: VaultId, entry: EntryId) -> String {
+    client
+        .read(id, |vault, _| {
+            let versions = vault.reveal(entry, HistoryField::Password)?;
+            let open = versions.iter().find(|version| version.current).unwrap();
+            Ok(open.value.to_string())
+        })
+        .unwrap()
+}
+
+/// All of it with what each release of the extension wrote.
+#[test]
+fn restores_what_was_released_and_changes_it() {
+    let released = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../apps/extension/test/released");
+    let mut count = 0;
+    for file in fs::read_dir(released).unwrap() {
+        let file = fs::read(file.unwrap().path()).unwrap();
+        let all: Value = serde_json::from_slice(&file).unwrap();
+        let text = |value: &Value| value.as_str().unwrap().to_owned();
+        for vault in all["vaults"].as_array().unwrap() {
+            count += 1;
+            let typed = text(&all["password"]);
+            let kit = read_kit(&text(&vault["kit"]["code"])).unwrap();
+            let credential = match &kit {
+                Kit::Normal(code) => Credential::Recovery(code),
+                Kit::Strict(secret) => Credential::Password {
+                    password: &typed,
+                    secret,
+                },
+            };
+            let backup = Base64::decode_vec(&text(&vault["backup"])).unwrap();
+
+            let folder = Folder::new();
+            let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
+            let restored = client.restore(&backup, credential, "Phone");
+            let Ok(Restored::New { vault: id, .. }) = restored else {
+                panic!("{restored:?}")
+            };
+            assert_eq!(
+                client.restore(&backup, credential, "Phone").err(),
+                Some(Error::HasVault(id))
+            );
+
+            let mut client = folder.open();
+            assert_eq!(client.vaults(), Ok(vec![id]));
+            assert_eq!(
+                client.read(id, |vault, _| Ok(vault.list())),
+                Err(Error::NotOpen)
+            );
+            assert_eq!(
+                client.unlock(id, Typed::Password("another one")),
+                Err(Error::Core(y3p_core::Error::WrongCredential))
+            );
+            client.unlock(id, Typed::Password(&typed)).unwrap();
+            let entries = client.read(id, |vault, _| Ok(vault.list())).unwrap();
+            let expected = vault["entries"]["entries"].as_array().unwrap();
+            let visible = entries.iter().filter(|entry| entry.in_trash.is_none());
+            for entry in expected {
+                let name = text(&entry["name"]);
+                assert!(entries.iter().any(|found| *found.name == name), "{name}");
+            }
+            let with_code = visible
+                .clone()
+                .find(|entry| entry.has_code && !entry.locked)
+                .unwrap();
+            let code = client.read(id, |vault, env| vault.code(env, with_code.id));
+            assert!(
+                code.unwrap()
+                    .code
+                    .bytes()
+                    .all(|digit| digit.is_ascii_digit())
+            );
+
+            let entry = add(&mut client, id, "Added on the phone").unwrap();
+            drop(client);
+            let mut client = folder.open();
+            client
+                .unlock(
+                    id,
+                    match &kit {
+                        Kit::Normal(code) => Typed::Kit(code),
+                        Kit::Strict(_) => Typed::Password(&typed),
+                    },
+                )
+                .unwrap();
+            assert_eq!(password(&mut client, id, entry), "one");
+            assert_eq!(names(&mut client, id).len(), entries.len() + 1);
+        }
+    }
+    assert!(count >= 4);
+}
+
+#[test]
+fn a_draft_goes_with_the_change_that_saves_it() {
+    let (folder, mut client, id) = device();
+    let entry = add(&mut client, id, "Shop").unwrap();
+    client.save_draft(id, DRAFT, b"typed").unwrap();
+    client.save_draft(id, DRAFT, b"typed more").unwrap();
+    drop(client);
+
+    // The process died before anything was saved.
+    let mut client = folder.open();
+    client.unlock(id, Typed::Password(PASSWORD)).unwrap();
+    let drafts = client.drafts(id).unwrap();
+    assert_eq!(drafts.len(), 1);
+    assert_eq!(**drafts[0].contents.as_ref().unwrap(), b"typed more"[..]);
+    let refused = client.change(id, Some(DRAFT), |_, _| {
+        Err::<(), _>(y3p_core::Error::InvalidValue)
+    });
+    assert_eq!(refused, Err(Error::Core(y3p_core::Error::InvalidValue)));
+    assert_eq!(client.drafts(id).unwrap().len(), 1);
+
+    let save = |client: &mut Client<System>| {
+        client.change(id, Some(DRAFT), |vault, env| {
+            vault.edit(env, entry, login("Shop", "two"))
+        })
+    };
+    save(&mut client).unwrap();
+    drop(client);
+
+    // It died after that, before the app heard of it.
+    let mut client = folder.open();
+    client.unlock(id, Typed::Password(PASSWORD)).unwrap();
+    assert!(client.drafts(id).unwrap().is_empty());
+    assert_eq!(save(&mut client), Err(Error::NoDraft));
+    assert_eq!(password(&mut client, id, entry), "two");
+    let versions = client.read(id, |vault, _| vault.reveal(entry, HistoryField::Password));
+    assert_eq!(versions.unwrap().len(), 2);
+}
+
+#[test]
+fn a_draft_that_cannot_be_read_stays() {
+    let (_folder, mut client, id) = device();
+    client.save_draft(id, DRAFT, b"typed").unwrap();
+    client
+        .store
+        .connection
+        .execute("UPDATE draft SET sealed = x'00'", [])
+        .unwrap();
+    assert!(client.drafts(id).unwrap()[0].contents.is_none());
+    client.drop_draft(id, DRAFT).unwrap();
+    assert_eq!(client.drop_draft(id, DRAFT), Err(Error::NoDraft));
+}
+
+#[test]
+fn two_processes_lose_nothing_of_each_other() {
+    let (folder, mut one, id) = device();
+    let mut two = folder.open();
+    two.unlock(id, Typed::Password(PASSWORD)).unwrap();
+    for name in ["a", "b", "c"] {
+        add(&mut one, id, name).unwrap();
+        add(&mut two, id, &name.to_uppercase()).unwrap();
+    }
+    for client in [&mut one, &mut two] {
+        assert_eq!(names(client, id), ["A", "B", "C", "a", "b", "c"]);
+    }
+    one.lock(id);
+    assert_eq!(add(&mut one, id, "d"), Err(Error::NotOpen));
+    assert!(two.is_open(id));
+}
+
+#[test]
+fn a_change_waits_for_another_process() {
+    let (folder, mut one, id) = device();
+    let mut two = folder.open();
+    two.unlock(id, Typed::Password(PASSWORD)).unwrap();
+    two.store
+        .connection
+        .busy_timeout(std::time::Duration::ZERO)
+        .unwrap();
+    let inside = one.change(id, None, |vault, env| {
+        assert_eq!(add(&mut two, id, "b"), Err(Error::Busy));
+        assert_eq!(names(&mut two, id), [""; 0]);
+        vault.add_entry(env, EntryType::Password, login("a", "one"))
+    });
+    inside.unwrap();
+    add(&mut two, id, "b").unwrap();
+    assert_eq!(names(&mut one, id), ["a", "b"]);
+}
+
+#[test]
+fn a_change_that_fails_leaves_nothing() {
+    let (folder, mut client, id) = device();
+    add(&mut client, id, "a").unwrap();
+    let failed = client.change(id, None, |vault, env| {
+        vault.add_entry(env, EntryType::Password, login("b", "one"))?;
+        Err::<(), _>(y3p_core::Error::NotFound)
+    });
+    assert_eq!(failed, Err(Error::Core(y3p_core::Error::NotFound)));
+    assert_eq!(names(&mut client, id), ["a"]);
+
+    // No space is left.
+    client.save_draft(id, DRAFT, b"typed").unwrap();
+    let pages: i64 = client
+        .store
+        .connection
+        .query_row("PRAGMA page_count", [], |row| row.get(0))
+        .unwrap();
+    let limit = |client: &Client<System>, pages: i64| {
+        let set = client.store.connection.query_row(
+            &format!("PRAGMA max_page_count = {pages}"),
+            [],
+            |row| row.get::<_, i64>(0),
+        );
+        set.unwrap();
+    };
+    limit(&client, pages);
+    let long = client.change(id, Some(DRAFT), |vault, env| {
+        let notes = Edit::Notes("x".repeat(60_000).into());
+        vault.add_entry(
+            env,
+            EntryType::Password,
+            [login("b", "one"), vec![notes]].concat(),
+        )
+    });
+    assert_eq!(long.err(), Some(Error::Full));
+    assert_eq!(names(&mut client, id), ["a"]);
+    assert_eq!(client.drafts(id).unwrap().len(), 1);
+    limit(&client, 1 << 30);
+    add(&mut client, id, "c").unwrap();
+
+    let mut client = folder.open();
+    client.unlock(id, Typed::Password(PASSWORD)).unwrap();
+    assert_eq!(names(&mut client, id), ["a", "c"]);
+}
+
+#[test]
+fn a_vault_of_a_later_version_only_opens_to_read() {
+    let (_folder, mut client, id) = device();
+    add(&mut client, id, "a").unwrap();
+    let later = client
+        .read(id, |vault, _| Ok(Vault::key(vault).as_bytes().to_vec()))
+        .map(|key| y3p_core::crypto::VaultKey::from_bytes(&key).unwrap())
+        .unwrap();
+    let change = client.store.change().unwrap();
+    let mut saved = change.read(id).unwrap().saved;
+    let (header, body) = open_file(&saved.file, &later, None).unwrap();
+    let header = NewHeader {
+        min_reader: 2,
+        vault: header.vault,
+        device: header.device,
+        sequence: header.sequence,
+        slots: header.slots,
+    };
+    saved.file = seal_file(&mut System, &header, &later, &body).unwrap();
+    change.save(id, &saved).unwrap();
+    change.commit().unwrap();
+
+    let read_only = Err(Error::Core(y3p_core::Error::ReadOnly));
+    for _ in 0..2 {
+        assert_eq!(names(&mut client, id), ["a"]);
+        assert_eq!(add(&mut client, id, "b"), read_only);
+    }
+    client.lock_all();
+    client.unlock(id, Typed::Password(PASSWORD)).unwrap();
+    assert_eq!(names(&mut client, id), ["a"]);
+    assert!(client.store.read(id).unwrap().saved.file == saved.file);
+}
+
+#[test]
+fn a_damaged_or_missing_database_never_becomes_an_empty_one() {
+    let (folder, client, id) = device();
+    let file = folder.file();
+    let error = |made: Result<Store, Error>| made.err();
+    assert_eq!(error(Store::create(&file)), Some(Error::HasDatabase));
+    client
+        .store
+        .connection
+        .pragma_update(None, "user_version", 2)
+        .unwrap();
+    drop(client);
+    assert_eq!(error(Store::open(&file)), Some(Error::NewerDatabase));
+
+    for bytes in [
+        &b""[..],
+        b"something else that is long enough to be read as a header of it",
+    ] {
+        fs::write(&file, bytes).unwrap();
+        assert_eq!(error(Store::open(&file)), Some(Error::DamagedDatabase));
+        assert_eq!(error(Store::create(&file)), Some(Error::HasDatabase));
+        assert_eq!(fs::read(&file).unwrap(), bytes);
+    }
+    fs::remove_file(&file).unwrap();
+    assert_eq!(error(Store::open(&file)), Some(Error::NoDatabase));
+    fs::write(folder.0.join("vaults.db-wal"), b"the last changes").unwrap();
+    assert_eq!(error(Store::create(&file)), Some(Error::HasDatabase));
+    fs::remove_file(folder.0.join("vaults.db-wal")).unwrap();
+    // Left by a first start that did not get to its end
+    fs::write(folder.0.join("vaults.db.new"), b"half").unwrap();
+    let client = Client::new(Store::create(&file).unwrap(), System);
+    assert!(client.store.read(id).is_err());
+    assert_eq!(client.vaults(), Ok(vec![]));
+}
+
+/// The kit is given only once the vault is saved: before that it opens nothing.
+#[test]
+fn nothing_is_made_without_random_bytes() {
+    struct Broken(Rc<Cell<u32>>);
+    impl Env for Broken {
+        fn now_ms(&self) -> u64 {
+            1_800_000_000_000
+        }
+        fn fill_random(&mut self, out: &mut [u8]) -> Result<(), y3p_core::Error> {
+            let left = self.0.get().checked_sub(1);
+            self.0.set(left.ok_or(y3p_core::Error::RandomFailed)?);
+            System.fill_random(out)
+        }
+    }
+    skip_argon2id(true);
+    let folder = Folder::new();
+    let left = Rc::new(Cell::new(0));
+    let store = Store::create(&folder.file()).unwrap();
+    let mut client = Client::new(store, Broken(Rc::clone(&left)));
+    let new = NewVault {
+        password: PASSWORD,
+        setting: HashSetting::LowMemory,
+        vault_name: "Home",
+        device_name: "Phone",
+        kit: Some(KitKind::Normal),
+    };
+    let mut tries = 0;
+    while client.create(&new).is_err() {
+        assert_eq!(client.vaults(), Ok(vec![]));
+        tries += 1;
+        left.set(tries);
+    }
+    assert!(tries > 3);
+    assert_eq!(client.vaults().unwrap().len(), 1);
+}
