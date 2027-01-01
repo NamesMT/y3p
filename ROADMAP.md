@@ -8,6 +8,7 @@ The first release uses **vault format 2, reader 1**. See [how the roadmap fits t
 
 ## 1. Before the first release
 
+- **Check older apps with a future vault.** Use an encrypted sample containing unfamiliar secrets. Lock, sync and restore it, then try a plaintext export and a move to another vault. Verify the warnings and reopen the original with the newer reader to check every secret.
 - **Make upgrades safe.** Keep sample vaults, backups and kits from the first release. Test each update with them, including when one device stays on the old version.
 - **Help people choose a strong master password.** Offer five random words and raise the minimum length for new passwords.
 - **Practise recovering a lost vault.** Ask people new to y3p to import test accounts and check their codes. Can they sign in again on another device with only what they saved? Try both kinds of [recovery kit](https://y3p.app/guide/backup), including the strict kit that also needs the master password from the time of the backup.

@@ -597,17 +597,22 @@ it('seals the entry in an earlier copy', () => {
 })
 
 it('recovers both codes and their independent usage marks from a merged backup', () => {
-  const sample = readCases('merge').find(c => c.name.startsWith('future recovery codes:'))!
+  const sample = readCases('merge').find(c => c.name === 'future recovery codes: retain the seal and both offline uses')!
   const shared = mergeShared(mapFromJson(sample.input.a), mapFromJson(sample.input.b))
   const backup = readCases('restore').find(c => c.name === 'restore future recovery codes with the kit')!
   expect(backup.input.backup.shared[3]).toEqual((toJson(shared) as Fields)[3])
   const restored = vaultAreas.restore!(backup.input)
   expect(restored.shared[3]).toEqual(sample.expect.merged[3])
-  const record = restored.shared[3][0][1][3]
+  const entry = restored.shared[3][0][1]
+  expect(isLocked(mapFromJson(entry))).toBe(true)
+  const record = entry[3]
   const secret = fromJson(record[18][2][0][1])
   expect(() => openValue(undefined, 18n, secret)).toThrow('Locked')
   const codes = openValue(key, 18n, secret)
-  const used = record[258][1].map(([item]: Json[]) => item)
+  const used = record[258][1].map(([item, , value]: Json[]) => {
+    expect(value).toBe('1')
+    return item
+  })
   expect(toJson(codes)).toEqual([
     [used[0], 't:red'],
     [used[1], 't:blue'],

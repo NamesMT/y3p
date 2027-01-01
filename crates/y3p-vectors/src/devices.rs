@@ -573,7 +573,7 @@ fn backups(cases: &mut Cases) {
         by(1),
         json!({ "/reports": [], "/slots": hex(&kit.concat()) }),
     );
-    let (_, _, merged) = crate::joining::recovery_codes();
+    let (_, _, _, merged) = crate::joining::recovery_codes();
     let mut future = by(1);
     future["backup"]["shared"]["3"] = merged["3"].clone();
     cases.runs(
