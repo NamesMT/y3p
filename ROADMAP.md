@@ -50,7 +50,6 @@ Smaller improvements can ship while we work on the phone apps.
 - **Keep upgrades safe.** From the first release on, each new version has to open the vaults, backups and kits that earlier ones wrote. Test syncing with a device that stays on the old version, too.
 - Seek funding for an **independent security audit**, starting with the format and core. Ask for a public report covering what was checked and what was fixed. Then cover the extension, web app, sync and server.
 - Find more testers, reviewers for each language and a second maintainer. [Here’s how to help](./CONTRIBUTING.md#try-to-break-it).
-- Publish [`@y3p/core`](./packages/core/README.md) and [`@y3p/import`](./packages/import/README.md) on npm for other apps to use.
 
 ## What we don’t plan
 
