@@ -265,7 +265,15 @@ it('keeps them when a backup with the extra lock is restored', async () => {
   home = await restore(laptop, file)
   expect(await entry(laptop, home)).toMatchObject({ name: NAME, locked: true })
   expectAll(await exported(laptop, home))
-  // What this version knows still opens as before.
+  // What this version knows still opens as before, with the key and only with it.
   const { id } = (await entry(laptop, home))!
   expect(await codeOf(laptop.eval((number, id) => vaults.run(number, 'secret', id, 'password'), home, id))).toBe('Locked')
+  expect(await laptop.eval(async (number, id, password) => {
+    await vaults.openEntry(number, id, {
+      password: modules.toUtf8(password),
+    })
+    const found = await vaults.run(number, 'secret', id, 'password')
+    await vaults.closeEntry(number, id)
+    return found
+  }, home, id, PASSWORD)).toEqual({ text: KNOWN })
 })

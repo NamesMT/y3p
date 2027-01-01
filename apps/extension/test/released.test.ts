@@ -1,10 +1,11 @@
 import type { Browser, Page } from '@local/browser-tests'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import process from 'node:process'
 import { launch } from '@local/browser-tests'
+import { startServer } from '@local/sync-lab/services'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { create, openApp, PASSWORD, unlock } from './vault-help'
+import { codeOf, create, lock, openApp, PASSWORD, problems, unlock } from './vault-help'
 
 // What each release wrote has to open in every later one: its storage, its backups and its kits. Each file in
 // `released` was made by the code of that release and is never changed or made again. `Y3P_RELEASED=<version>` makes the
@@ -24,10 +25,14 @@ interface Released {
   /** All that the browser had of both vaults. Bytes are `{ bytes: <base64> }`. */
   storage: unknown
   vaults: Made[]
-  draft: string
+  draft: { name: string, secret: string }
+  /** Where the first vault syncs. Nothing answers there any more. */
+  server: string
+  /** What the passkey gives that unlocks the first vault, in base64 */
+  passkey: { key: string, lock: string }
 }
 
-/** Everything in the database and in `chrome.storage.local`, as it is. Nothing of y3p reads it. */
+/** Everything in the database, the private files and `chrome.storage.local`, as it is. Nothing of y3p reads it. */
 function takeStorage(page: Page): Promise<unknown> {
   return page.eval(async () => {
     const plain = (value: unknown): unknown => {
@@ -64,18 +69,27 @@ function takeStorage(page: Page): Promise<unknown> {
     }
     const { version } = db
     db.close()
+    const files: Record<string, string> = {}
+    for await (const [name, handle] of (await navigator.storage.getDirectory()).entries())
+      files[name] = new Uint8Array(await (await (handle as FileSystemFileHandle).getFile()).arrayBuffer()).toBase64()
     return {
       version,
       stores,
+      files,
       local: plain(await chrome.storage.local.get(null)),
     }
   })
 }
 
-/** Before any page of y3p is open there. */
-function putStorage(page: Page, storage: unknown): Promise<void> {
-  return page.eval(async (given) => {
-    const { version, stores, local } = given as { version: number, stores: Record<string, [IDBValidKey, unknown][]>, local: unknown }
+/** Before any page of y3p is open there. Without the database, only the second copies are left. */
+function putStorage(page: Page, storage: unknown, hasDatabase = true): Promise<void> {
+  return page.eval(async (given, hasDatabase) => {
+    const { version, stores, files, local } = given as {
+      version: number
+      stores: Record<string, [IDBValidKey, unknown][]>
+      files: Record<string, string>
+      local: unknown
+    }
     const real = (value: unknown): unknown => {
       if (Array.isArray(value))
         return value.map(real)
@@ -95,7 +109,8 @@ function putStorage(page: Page, storage: unknown): Promise<void> {
       request.onupgradeneeded = () => {
         for (const [name, rows] of Object.entries(stores)) {
           const store = request.result.createObjectStore(name)
-          rows.forEach(([key, value]) => store.put(real(value), key))
+          if (hasDatabase)
+            rows.forEach(([key, value]) => store.put(real(value), key))
         }
       }
       request.onsuccess = () => {
@@ -103,8 +118,14 @@ function putStorage(page: Page, storage: unknown): Promise<void> {
         resolve()
       }
     })
+    const folder = await navigator.storage.getDirectory()
+    for (const [name, bytes] of Object.entries(files)) {
+      const writer = await (await folder.getFileHandle(name, { create: true })).createWritable()
+      await writer.write(Uint8Array.fromBase64(bytes))
+      await writer.close()
+    }
     await chrome.storage.local.set(real(local) as object)
-  }, storage)
+  }, storage, hasDatabase)
 }
 
 /** Every secret that is in the vault, also the earlier ones, and those with the extra lock. */
@@ -117,6 +138,13 @@ async function entriesOf(page: Page, number: number, password = PASSWORD): Promi
   }, number, password)
   const { exportedAt, ...rest } = JSON.parse(text)
   return rest
+}
+
+/** The export does not say that an entry has the extra lock. `entriesOf` has to come after this: it holds the keys. */
+async function hasLock(page: Page, number: number): Promise<void> {
+  const locked = await page.eval(number => vaults.entries(number).value.filter(({ locked }) => locked).map(({ id, name }) => ({ id, name })), number)
+  expect(locked.map(({ name }) => name)).toEqual(['Bank'])
+  expect(await codeOf(page.eval((number, id) => vaults.run(number, 'secret', id, 'password'), number, locked[0]!.id))).toBe('Locked')
 }
 
 /** One with everything that an entry can have. */
@@ -246,26 +274,61 @@ async function make(browser: Browser): Promise<Released> {
       entries: await entriesOf(page, number),
     })
   }
-  const draft = 'Unsaved form'
-  await page.eval((name, secret) => vaults.run(1, 'putDraft', {
+  const draft = { name: 'Unsaved form', secret: 'invented unsaved value' }
+  await page.eval(changes => vaults.run(1, 'putDraft', {
     draft: 'open',
     entry: null,
     kind: 'password',
-    changes: { name, secret },
+    changes,
     start: null,
-  }), draft, 'invented unsaved value')
-  return {
-    password: PASSWORD,
-    storage: await takeStorage(page),
-    vaults: made,
-    draft,
+  }), draft)
+  const passkey = await page.eval(async (password) => {
+    const secrets = {
+      key: crypto.getRandomValues(new Uint8Array(32)),
+      lock: crypto.getRandomValues(new Uint8Array(32)),
+    }
+    const kept = {
+      key: secrets.key.toBase64(),
+      lock: secrets.lock.toBase64(),
+    }
+    await vaults.run(1, 'addPasskey', {
+      password: modules.toUtf8(password),
+    }, { id: 'AAAA', salt: 'AAAA', lockSalt: 'AAAA' }, secrets)
+    return kept
+  }, PASSWORD)
+  const server = await startServer()
+  try {
+    expect(await page.eval((address, invite, password) => vaults.connect(1, {
+      type: 'server',
+      address,
+      invite,
+    }, 'first', {
+      password: modules.toUtf8(password),
+    }), server.address, await server.invite(), PASSWORD)).toMatchObject({ type: 'synced', isUploaded: true })
+    return {
+      password: PASSWORD,
+      storage: await takeStorage(page),
+      vaults: made,
+      draft,
+      server: server.address,
+      passkey,
+    }
+  }
+  finally {
+    await page.close()
+    await server.stop()
   }
 }
 
 const version = process.env.Y3P_RELEASED
 it.runIf(version)('makes the file of a release', async () => {
-  const browser = await launch({ extension: 'test', chrome: 'current' })
+  const browser = await launch({
+    extension: 'test',
+    chrome: 'current',
+    hosts: ['http://127.0.0.1/*'],
+  })
   try {
+    mkdirSync(FOLDER, { recursive: true })
     // Never one that is there already.
     writeFileSync(path.join(FOLDER, `${version}.json`), `${JSON.stringify(await make(browser), null, 2)}\n`, { flag: 'wx' })
   }
@@ -274,14 +337,16 @@ it.runIf(version)('makes the file of a release', async () => {
   }
 })
 
-const files = readdirSync(FOLDER).filter(name => name.endsWith('.json'))
+const files = existsSync(FOLDER)
+  ? readdirSync(FOLDER).filter(name => name.endsWith('.json'))
+  : []
 
 describe.each(version
   ? []
   : files)('of %s', (file) => {
   const released: Released = JSON.parse(readFileSync(path.join(FOLDER, file), 'utf8'))
   let browsers: Browser[]
-  beforeAll(async () => void (browsers = await Promise.all([1, 2].map(() => launch({ extension: 'test', chrome: 'current' })))))
+  beforeAll(async () => void (browsers = await Promise.all([1, 2, 3].map(() => launch({ extension: 'test', chrome: 'current' })))))
   afterAll(() => Promise.all(browsers?.map(browser => browser.close()) ?? []))
 
   it('opens the vaults that the browser has, with everything in them', async () => {
@@ -291,12 +356,48 @@ describe.each(version
     const page = await openApp(browsers[0]!)
     for (const [at, { kit, entries }] of released.vaults.entries()) {
       expect(await unlock(page, at + 1, released.password)).toEqual({ type: 'open' })
+      await hasLock(page, at + 1)
       expect(await entriesOf(page, at + 1, released.password)).toEqual(entries)
       expect(await page.eval(number => vaults.kit(number).value?.kind, at + 1)).toBe(kit.kind)
     }
     expect(await page.eval(async () => (await vaults.run(1, 'listDrafts')).map(({ name, opens }) => ({ name, opens })))).toEqual([
-      { name: released.draft, opens: true },
+      { name: released.draft.name, opens: true },
     ])
+    expect(await page.eval(async () => (await vaults.run(1, 'openDraft', 'open')).changes)).toEqual(released.draft)
+    // Without the permission for the address, nothing is sent.
+    expect(await page.eval(() => vaults.sync(1).value)).toMatchObject({ type: 'server', address: released.server })
+    await lock(page, 1)
+    expect(await page.eval(async key => await vaults.unlock(1, {
+      passkey: Uint8Array.fromBase64(key),
+    }, 30), released.passkey.key)).toEqual({ type: 'open' })
+    expect(await page.eval(async (lock) => {
+      const { id } = vaults.entries(1).value.find(({ name }) => name === 'Bank')!
+      await vaults.openEntry(1, id, {
+        passkey: Uint8Array.fromBase64(lock),
+      })
+      const found = await vaults.run(1, 'secret', id, 'password')
+      await vaults.closeEntry(1, id)
+      return found
+    }, released.passkey.lock)).toEqual({ text: 'invented locked value' })
+  })
+
+  it('opens the second copies when the database has lost the vaults', async () => {
+    const before = await browsers[2]!.page('test.html')
+    await putStorage(before, released.storage, false)
+    await before.close()
+    const page = await openApp(browsers[2]!)
+    expect(await problems(page)).toHaveLength(released.vaults.length)
+    for (const [at, { entries }] of released.vaults.entries()) {
+      expect(await page.eval(async (number, password) => {
+        const { state, choice } = await vaults.storeProblem(number)
+        const { type } = await vaults.takeSecondCopy(choice, {
+          password: modules.toUtf8(password),
+        })
+        return { state, type }
+      }, at + 1, released.password)).toEqual({ state: 'missing', type: 'open' })
+      await hasLock(page, at + 1)
+      expect(await entriesOf(page, at + 1, released.password)).toEqual(entries)
+    }
   })
 
   it('restores the backups with their kits', async () => {
@@ -316,6 +417,7 @@ describe.each(version
         const made = await preview.restore('Phone', modules.toUtf8(password))
         return made.number
       }, backup, kit, released.password)
+      await hasLock(page, number)
       expect(await entriesOf(page, number, released.password)).toEqual(entries)
     }
   })

@@ -109,6 +109,8 @@ export default antfu(
     ignores: [
       'target',
       'vectors',
+      // What a release wrote is never changed.
+      'apps/extension/test/released',
       '**/pkg',
     ],
   },
