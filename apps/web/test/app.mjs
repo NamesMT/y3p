@@ -70,16 +70,23 @@ async function run() {
     const open = (profile, options) => playwright[name].launchPersistentContext(path.join(folder, profile), { acceptDownloads: true, ...options })
     let context = await open('first')
     const errors = []
+    let step = 'start'
     function listen(context) {
       context.setDefaultTimeout(8000)
-      context.on('weberror', error => errors.push(error.error().message))
       // WebKit says of every page that it is not isolated from other origins, which only `SharedArrayBuffer` needs,
       // and that it does not know what Chrome and Firefox do when the keyboard of a phone opens.
-      // Playwright's own part of Firefox complains if a worker ends while it still loads.
-      const expected = /cross-origin isolated|"interactive-widget" not recognized|"NS_BINDING_ABORTED: " \{file: "chrome:\/\/juggler\//
-      context.on('console', message => ['error', 'warning'].includes(message.type()) && !expected.test(message.text()) && errors.push(message.text()))
+      // Playwright's own part of Firefox complains if a worker ends while it still loads, and Firefox itself if a page
+      // is loaded again while it still loads a module. If one is really missing, the next step fails.
+      const expected = name === 'firefox'
+        ? /cross-origin isolated|"interactive-widget" not recognized|"NS_BINDING_ABORTED: " \{file: "chrome:\/\/juggler\/|Loading failed for the module|error loading dynamically imported module/
+        : /cross-origin isolated|"interactive-widget" not recognized/
+      function note(text) {
+        if (!expected.test(text))
+          errors.push(`${step}: ${text}`)
+      }
+      context.on('weberror', error => note(error.error().message))
+      context.on('console', message => ['error', 'warning'].includes(message.type()) && note(message.text()))
     }
-    let step = 'start'
     let page
     try {
       listen(context)
