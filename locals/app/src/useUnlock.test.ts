@@ -1,10 +1,14 @@
 import type { VaultView } from '@local/ui'
 import type { Vaults } from './vault/client'
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { askForBoth, askPasskey } from './passkey'
 import { useUnlock } from './useUnlock'
 
+const { waits } = vi.hoisted(() => ({
+  waits: { password: 0 },
+}))
+vi.mock('@local/ui', () => ({ waits }))
 vi.mock('./passkey', () => ({
   hasPasskeys: () => true,
   askPasskey: vi.fn(),
@@ -13,6 +17,9 @@ vi.mock('./passkey', () => ({
 
 const week = 7 * 24 * 3_600_000
 const typedAt = Date.UTC(2026, 0, 1)
+beforeEach(() => {
+  waits.password = week
+})
 afterEach(() => {
   vi.unstubAllGlobals()
   vi.restoreAllMocks()
@@ -65,5 +72,20 @@ it('drops both secrets if the week ends during the passkey prompt', async () => 
     ...key,
     ...lock,
   ]).toEqual([0, 0])
+  scope.stop()
+})
+
+it('asks for the password only after the time that the user chose', async () => {
+  const { screen, scope } = await setup()
+  vi.mocked(askPasskey).mockResolvedValue('none')
+  waits.password = Infinity
+  vi.mocked(Date.now).mockReturnValue(typedAt + 100 * week)
+  await screen.withPasskey()
+  expect(askPasskey).toHaveBeenCalledOnce()
+  expect(screen.state.passkey).toBe('ready')
+  waits.password = week / 7
+  await screen.withPasskey()
+  expect(askPasskey).toHaveBeenCalledOnce()
+  expect(screen.state.passkey).toBe('due')
   scope.stop()
 })

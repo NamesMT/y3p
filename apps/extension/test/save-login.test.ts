@@ -30,6 +30,10 @@ const routes: Record<string, Route> = {
     pass.value = ''
   }</script>`,
   '/code': form('<input id=code type=password autocomplete=one-time-code>', '/home'),
+  '/adds-code': `${form(USER + PASS, '/home')}<script>document.forms[0].addEventListener('submit', (event) => {
+    event.preventDefault()
+    document.forms[0].insertAdjacentHTML('beforeend', '<input autocomplete=one-time-code>')
+  }, { once: true })</script>`,
   '/to-code': form(USER + PASS, '/code'),
   '/inner': form(USER + PASS, '/home'),
 }
@@ -315,6 +319,18 @@ describe('with an open vault', () => {
     await type(page, { user: 'alex', pass: 'invented' })
     await page.click('#go')
     await at(page, '/code')
+    await offers(page)
+  })
+
+  it('keeps it while the same form also asks for a code', async () => {
+    const page = await visit('adds-code.example', '/adds-code')
+    await type(page, { user: 'alex', pass: 'invented' })
+    await page.click('#go')
+    await new Promise(resolve => setTimeout(resolve, 6000))
+    await page.send('Page.navigate', {
+      url: site.url('/home', 'adds-code.example'),
+    })
+    await at(page, '/home')
     await offers(page)
   })
 

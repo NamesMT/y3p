@@ -5,7 +5,11 @@ import { computed } from 'vue'
 import { Field, Select } from '../parts'
 
 /** How long copied secrets stay on the clipboard. */
-defineProps<{ hasOpenVault: boolean }>()
+const { isWeb = false } = defineProps<{
+  hasOpenVault: boolean
+  /** In the web app, only the tab itself can clear. */
+  isWeb?: boolean
+}>()
 const model = defineModel<DeviceSettings['clearAfter']>({ required: true })
 
 const values = ['15', '30', '60', 'never'] as const
@@ -21,7 +25,9 @@ const chosen = computed({
 })
 const limits = computed(() => t(model.value === null
   ? 'settings.clearNever'
-  : 'settings.clearLimits'))
+  : isWeb
+    ? 'settings.clearLimitsWeb'
+    : 'settings.clearLimits'))
 </script>
 
 <template>

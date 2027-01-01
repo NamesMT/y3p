@@ -53,7 +53,7 @@ Esta llave de acceso solo abre y3p. Las [llaves de acceso para sitios web](./pas
 2. Escribe tu contraseña maestra y pulsa **Activar**. Tu navegador te preguntará dónde guardar la llave de acceso, y te pedirá tu huella, tu rostro o tu PIN.
 
 - **Quien pueda desbloquear tu dispositivo podrá entonces abrir la bóveda,** también las entradas con el [bloqueo adicional](./extra-lock.md). Déjalo desactivado si otras personas conocen su PIN o el de la llave de acceso, o tienen su huella guardada en él.
-- y3p te sigue pidiendo la contraseña maestra cada 7 días para que no la olvides.
+- y3p te sigue pidiendo la contraseña maestra de vez en cuando para que no la olvides.
 - Vale para una sola bóveda en un solo dispositivo. Una nueva contraseña maestra lo desactiva.
 - Si lo desactivas, puede que una llave de acceso llamada “y3p” se quede en tu gestor de contraseñas. Ya no abre nada y puedes eliminarla allí.
 
@@ -93,7 +93,8 @@ En **Configuración → Avanzado** está lo que la mayoría nunca necesita cambi
 
 - **Espera hasta que funcionen los botones de llaves de acceso:** medio segundo al principio. Evita que un clic destinado al sitio web responda a y3p por accidente. Solo en la extensión.
 - **Ocultar las contraseñas mostradas tras:** 30 segundos al principio. También vale para los códigos, tokens y notas que muestres.
-- **Quitar lo copiado del portapapeles tras:** en la aplicación web. En la extensión está en **Rellenar**.
+- **Recordarme mi contraseña maestra:** cada 7 días al principio. Vale si desbloqueas con biometría/llave de acceso.
+- **Quitar lo copiado del portapapeles tras:** en la app web. En la extensión está en **Rellenar**.
 
 ## Actualizar la extensión {#update}
 

@@ -53,7 +53,7 @@ This passkey only opens y3p. [Passkeys for websites](./passkeys.md) are others: 
 2. Type your master password, and press **Turn on**. Your browser asks where to keep the passkey, and for your fingerprint, face or PIN.
 
 - **Whoever can unlock your device may then open the vault,** also entries with the [extra lock](./extra-lock.md). Leave this off if others know its PIN or that of the passkey, or have a fingerprint on it.
-- y3p still asks for your master password every 7 days, so that you don’t forget it.
+- y3p still asks for your master password from time to time, so that you don’t forget it.
 - It counts for one vault on one device. A new master password turns it off.
 - If you turn it off, a passkey named “y3p” can stay in your password manager. It opens nothing any more, and you can delete it there.
 
@@ -93,6 +93,7 @@ Next, you can [set up sync](./sync.md).
 
 - **Delay before passkey buttons work:** half a second at first. It keeps a click meant for the website from answering y3p by accident. Only in the extension.
 - **Hide shown passwords after:** 30 seconds at first. It also counts for codes, tokens and notes that you show.
+- **Remind me of my master password:** every 7 days at first. It counts if you unlock with biometrics/passkey.
 - **Clear copied items after:** in the web app. The extension has it under **Filling**.
 
 ## Update the extension {#update}

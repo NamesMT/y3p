@@ -286,6 +286,10 @@ const inPage: Step[] = [
     section('Filling'),
   ],
   [
+    'advanced',
+    section('Advanced'),
+  ],
+  [
     'the vaults',
     section('Manage vaults'),
   ],
@@ -602,6 +606,7 @@ describe('the daily path', () => {
         "textbox "Website"",
         "combobox "Match"",
         "button "Change icon and colour"",
+        "button "Add recovery codes"",
         "button "Show notes"",
         "button "View earlier versions"",
         "button "Move to trash"",

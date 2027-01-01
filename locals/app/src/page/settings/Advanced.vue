@@ -3,6 +3,7 @@ import type { Vaults } from '../../vault/client'
 import { t } from '@local/locales'
 import { AdvancedSettings, SpokenProblem } from '@local/ui'
 import { computed } from 'vue'
+import { platform } from '../../platform'
 import { useDeviceSettings } from '../../useDeviceSettings'
 import { changesOf, useSaving } from './change'
 
@@ -19,5 +20,5 @@ const hasOpenVault = computed(() => vaults.views.value.some(({ open }) => open))
 
 <template>
   <SpokenProblem :title="t('settings.notChanged')" :text="problem" />
-  <AdvancedSettings v-model:settings="settings" :has-open-vault="hasOpenVault" :fills="fills" />
+  <AdvancedSettings v-model:settings="settings" :has-open-vault="hasOpenVault" :fills="fills" :has-passkeys="platform.canUsePasskeys" />
 </template>

@@ -1492,6 +1492,7 @@ export function openVaults(): Vaults {
         'clearAfter',
         'buttonDelay',
         'hideAfter',
+        'passwordReminder',
       ].some(name => name in changes)) {
         throw new VaultError('NotOpen')
       }

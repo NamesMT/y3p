@@ -42,6 +42,8 @@ export function saveLogins(): void {
   const { signal } = controller
   let isWanted: boolean | null = null
   let looking: ReturnType<typeof setInterval> | undefined
+  /** Another one after each login and each end: an answer to an earlier one is late. */
+  let turn = 0
   let hide = () => {}
 
   const ask = (message: FromPage): Promise<boolean> => chrome.runtime.sendMessage(message).then(answer => answer === true, () => false)
@@ -60,16 +62,16 @@ export function saveLogins(): void {
     if (!login)
       return
     hide()
-    endLook()
     // Before the answer: until then an offer can come for this page, which is not the next one.
     look(login.isNew)
-    const mine = looking
+    const mine = turn
     void ask({ saveLogin: 'typed', login }).then((isKept) => {
-      if (!isKept && looking === mine)
+      if (!isKept && turn === mine)
         endLook()
     })
   }
   function endLook(): void {
+    turn++
     clearInterval(looking)
     looking = undefined
   }
@@ -79,14 +81,14 @@ export function saveLogins(): void {
     let empty = 0
     endLook()
     looking = setInterval(() => {
-      const { hasField, isTyped } = readLogin(true)
+      const { hasField, isEmpty } = readLogin(true)
       // After a failed try the old password is often taken out of its field. A new one is, when it was taken.
       const isDone = isNew
-        ? !isTyped
+        ? !hasField || isEmpty
         : !hasField
-      empty = isTyped
-        ? 0
-        : empty + 1
+      empty = isEmpty
+        ? empty + 1
+        : 0
       const hasFailed = !isDone && empty === EMPTY
       if (!isDone && !hasFailed && ++looks < LOOKS)
         return
@@ -94,8 +96,9 @@ export function saveLogins(): void {
       if (hasFailed)
         void ask({ saveLogin: 'failed' })
       if (isDone) {
+        const mine = turn
         void ask({ saveLogin: 'done' }).then((isOffered) => {
-          if (isOffered && !signal.aborted)
+          if (isOffered && turn === mine && !signal.aborted)
             show()
         })
       }

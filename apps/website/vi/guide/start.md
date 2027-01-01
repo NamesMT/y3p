@@ -53,7 +53,7 @@ Khóa truy cập này chỉ dùng để mở y3p. [Khóa truy cập cho trang we
 2. Nhập mật khẩu chính của bạn, rồi nhấn **Bật**. Trình duyệt sẽ hỏi nơi lưu khóa truy cập, và yêu cầu vân tay, khuôn mặt hoặc mã PIN của bạn.
 
 - **Bất kỳ ai mở khóa được thiết bị của bạn đều có thể mở kho,** kể cả các mục có [lớp khóa bổ sung](./extra-lock.md). Hãy để tùy chọn này tắt nếu người khác biết mã PIN của thiết bị hoặc của khóa truy cập, hoặc có vân tay lưu trên thiết bị.
-- y3p vẫn hỏi mật khẩu chính 7 ngày một lần để bạn không quên.
+- y3p thỉnh thoảng vẫn hỏi mật khẩu chính để bạn không quên.
 - Tùy chọn này chỉ áp dụng cho một kho trên một thiết bị. Mật khẩu chính mới sẽ tắt nó đi.
 - Nếu bạn tắt đi, một khóa truy cập tên “y3p” có thể vẫn nằm trong trình quản lý mật khẩu của bạn. Khóa đó không còn mở được gì nữa, và bạn có thể xóa nó ở đó.
 
@@ -91,8 +91,9 @@ Tiếp theo, bạn có thể [thiết lập đồng bộ](./sync.md).
 
 **Cài đặt → Nâng cao** có những cài đặt mà hầu hết mọi người không cần thay đổi:
 
-- **Thời gian chờ trước khi các nút passkey hoạt động:** ban đầu là nửa giây. Nhờ vậy, cú nhấp dành cho trang web không vô tình trả lời y3p. Chỉ có trong tiện ích.
+- **Thời gian chờ trước khi các nút khóa truy cập hoạt động:** ban đầu là nửa giây. Nhờ vậy, cú nhấp dành cho trang web không vô tình trả lời y3p. Chỉ có trong tiện ích.
 - **Ẩn mật khẩu đang hiện sau:** ban đầu là 30 giây. Cũng áp dụng cho mã, token và ghi chú mà bạn cho hiện.
+- **Nhắc tôi nhớ mật khẩu chính:** ban đầu là 7 ngày một lần. Áp dụng khi bạn mở khóa bằng sinh trắc học/khóa truy cập.
 - **Xóa nội dung đã sao chép sau:** trong ứng dụng web. Trong tiện ích, cài đặt này nằm ở **Điền vào trang web**.
 
 ## Cập nhật tiện ích {#update}

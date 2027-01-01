@@ -16,7 +16,7 @@ beforeEach(() => {
       request: async () => granted,
       contains: async () => granted,
       getAll: async () => ({}),
-      remove: async () => true,
+      remove: async () => !(granted = false),
     },
     storage: {
       local: {
@@ -91,6 +91,7 @@ it('offers to save logins only after a click that showed the switch', async () =
 
   // Off from the start
   await setEverywhere(false)
+  granted = true
   saved = {}
   expect(await wouldSaveLogins()).toBe(true)
   await setSavesLogins(false)
@@ -110,4 +111,12 @@ it('leaves nothing behind when turning the access on fails', async () => {
   await expect(setEverywhere(true)).rejects.toThrow('full')
   expect(saved.passkeysEverywhere).toBeUndefined()
   expect(scripts).toEqual([])
+  expect(granted).toBe(false)
+
+  granted = true
+  chrome.storage.local.remove = async () => {
+    throw new Error('full')
+  }
+  await expect(setEverywhere(false)).rejects.toThrow('full')
+  expect(granted).toBe(false)
 })

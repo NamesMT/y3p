@@ -1073,6 +1073,7 @@ describe('the settings', () => {
     expect(await controls(advanced)).toEqual([
       'combobox Delay before passkey buttons work: 0.5 seconds',
       'combobox Hide shown passwords after: 30 seconds',
+      'combobox Remind me of my master password: Every 7 days',
     ])
     expect(await textOf(advanced)).toContain('doesn’t answer by accident')
     await tabTo(advanced, 'Delay before passkey buttons work')
@@ -1083,13 +1084,22 @@ describe('the settings', () => {
     await advanced.key('Enter')
     await expect.poll(() => controls(advanced)).toContain('combobox Delay before passkey buttons work: No delay')
     expect(await textOf(advanced)).toContain('A website could try to cause that')
+    await tabTo(advanced, 'Remind me of my master password')
+    await advanced.key('Enter')
+    await expect.poll(() => focused(advanced)).toBe('Every 7 days')
+    await advanced.key('End')
+    await expect.poll(() => focused(advanced)).toBe('Never')
+    await advanced.key('Enter')
+    await expect.poll(() => textOf(advanced)).toContain('Keep your recovery kit safe')
     await advanced.close()
 
     const web = await settings('advanced', 'web')
     expect(await controls(web)).toEqual([
       'combobox Clear copied items after: 30 seconds',
       'combobox Hide shown passwords after: 30 seconds',
+      'combobox Remind me of my master password: Every 7 days',
     ])
+    expect(await textOf(web)).toContain('only while this tab is open')
     await web.close()
 
     const unlocking = await settings('unlocking')
@@ -1113,7 +1123,11 @@ describe('the settings', () => {
     expect(await controls(filling)).toContain('combobox Clear copied items after: 30 seconds, disabled')
     await filling.close()
     const advanced = await settings('advanced', 'locked')
-    expect((await controls(advanced)).every(control => control.endsWith(', disabled'))).toBe(true)
+    expect(await controls(advanced)).toEqual([
+      'combobox Delay before passkey buttons work: 0.5 seconds, disabled',
+      'combobox Hide shown passwords after: 30 seconds, disabled',
+      'combobox Remind me of my master password: Every 7 days, disabled',
+    ])
     await advanced.close()
     const looks = await settings('look', 'locked')
     expect(await controls(looks)).toContain('switch Show all codes: false, disabled')

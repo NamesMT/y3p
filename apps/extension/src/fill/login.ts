@@ -11,6 +11,8 @@ export interface Typed {
   origin: string
   /** Whether there is a field for a password */
   hasField: boolean
+  /** Whether there are such fields, and nothing is in them */
+  isEmpty: boolean
   /** Whether `login` is there, also if nobody asked for it */
   isTyped: boolean
   login: Login | null
@@ -102,6 +104,7 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
   return {
     origin: location.origin,
     hasField: fields.length > 0,
+    isEmpty: fields.length > 0 && !passwords.length,
     isTyped,
     login: isTyped && !onlyWhether
       ? {

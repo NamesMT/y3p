@@ -134,9 +134,9 @@ it('unlocks in the popup', async () => {
   await shows(page, 'GitHub')
 })
 
-it('asks for the master password after one week', async () => {
-  await lockIt()
-  const age = (days: number) => page.eval(async (days) => {
+/** How long ago the master password was typed last */
+function age(days: number) {
+  return page.eval(async (days) => {
     const { 'settings-1': settings } = await chrome.storage.local.get<Record<string, object>>('settings-1')
     await chrome.storage.local.set({
       'settings-1': {
@@ -146,6 +146,10 @@ it('asks for the master password after one week', async () => {
     })
     location.reload()
   }, days)
+}
+
+it('asks for the master password after one week', async () => {
+  await lockIt()
   await age(7)
   await shows(page, 'Type your master password this time')
   expect(await text(page)).not.toContain(BUTTON)
@@ -153,6 +157,22 @@ it('asks for the master password after one week', async () => {
   await shows(page, 'GitHub')
   await lockIt()
   await shows(page, BUTTON)
+  await unlockWith(page, PASSWORD)
+  await shows(page, 'GitHub')
+})
+
+it('asks as often as the user wants', async () => {
+  await goToSettings(page, 'Advanced')
+  await shows(page, 'Every 7 days')
+  // The last one
+  await page.eval(() => Array.from(document.querySelectorAll('main [role=combobox]')).at(-1)!.setAttribute('data-last', ''))
+  await page.click('[data-last]')
+  await press(page, 'Never')
+  await shows(page, 'Keep your recovery kit safe')
+  await lockIt()
+  await age(400)
+  await shows(page, BUTTON)
+  expect(await text(page)).not.toContain('Type your master password this time')
   await unlockWith(page, PASSWORD)
   await shows(page, 'GitHub')
 })

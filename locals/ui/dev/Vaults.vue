@@ -244,6 +244,7 @@ const device = ref<DeviceSettings>({
   clearAfter: 30,
   buttonDelay: 500,
   hideAfter: 30,
+  passwordReminder: 7,
 })
 const settings = ref<VaultSettings>({ lockAfter: 30, lockWithComputer: true, showName: false })
 const isOpen = computed(() => state !== 'locked')
@@ -463,7 +464,7 @@ function openTheme() {
           @save-theme="did('save theme')"
         />
         <FillingSettings v-else-if="section === 'filling'" v-model:settings="device" :has-open-vault="isOpen" shortcut="Alt+Shift+F" />
-        <AdvancedSettings v-else-if="section === 'advanced'" v-model:settings="device" :has-open-vault="isOpen" :fills="state !== 'web'" />
+        <AdvancedSettings v-else-if="section === 'advanced'" v-model:settings="device" :has-open-vault="isOpen" :fills="state !== 'web'" :has-passkeys="state !== 'firefox'" />
         <ManageVaults
           v-else-if="section === 'vaults'"
           :vaults="vaults"

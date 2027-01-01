@@ -53,7 +53,7 @@ Dieser Passkey öffnet nur y3p. [Passkeys für Websites](./passkeys.md) sind and
 2. Gib dein Master-Passwort ein und klicke auf **Einschalten**. Dein Browser fragt, wo der Passkey gespeichert werden soll, und nach deinem Fingerabdruck, deinem Gesicht oder deiner PIN.
 
 - **Wer dein Gerät entsperren kann, kann dann auch den Tresor öffnen,** auch Einträge mit der [Zusatzsperre](./extra-lock.md). Lass das ausgeschaltet, wenn andere die PIN des Geräts oder des Passkeys kennen oder ihren Fingerabdruck darauf gespeichert haben.
-- y3p fragt weiterhin alle 7 Tage nach deinem Master-Passwort, damit du es nicht vergisst.
+- y3p fragt weiterhin von Zeit zu Zeit nach deinem Master-Passwort, damit du es nicht vergisst.
 - Das gilt für einen Tresor auf einem Gerät. Ein neues Master-Passwort schaltet es wieder aus.
 - Wenn du es ausschaltest, kann ein Passkey namens „y3p“ in deinem Passwortmanager bleiben. Er öffnet nichts mehr, und du kannst ihn dort löschen.
 
@@ -93,6 +93,7 @@ Unter **Einstellungen → Erweitert** steht, was die meisten nie ändern müssen
 
 - **Wartezeit, bis Passkey-Schaltflächen reagieren:** zuerst eine halbe Sekunde. So beantwortet kein Klick y3p aus Versehen, der für die Website gedacht war. Nur in der Erweiterung.
 - **Angezeigte Passwörter verbergen nach:** zuerst 30 Sekunden. Das gilt auch für Codes, Tokens und Notizen, die du anzeigst.
+- **An mein Master-Passwort erinnern:** zuerst alle 7 Tage. Das gilt, wenn du mit Biometrie/Passkey entsperrst.
 - **Kopiertes löschen nach:** in der Web-App. In der Erweiterung steht das unter **Ausfüllen**.
 
 ## Die Erweiterung aktualisieren {#update}

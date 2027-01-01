@@ -53,7 +53,7 @@ Cette clé d’accès ouvre uniquement y3p. Les [clés d’accès pour les sites
 2. Saisissez votre mot de passe maître, et cliquez sur **Activer**. Votre navigateur vous demande où enregistrer la clé d’accès, ainsi que votre empreinte, votre visage ou votre code PIN.
 
 - **Toute personne pouvant déverrouiller votre appareil peut alors ouvrir le coffre,** y compris les entrées qui ont le [verrou supplémentaire](./extra-lock.md). Laissez cette option désactivée si d’autres personnes connaissent son code PIN ou celui de la clé d’accès, ou y ont enregistré leur empreinte.
-- y3p continue de vous demander votre mot de passe maître tous les 7 jours pour que vous ne l’oubliiez pas.
+- y3p continue de vous demander votre mot de passe maître de temps en temps pour que vous ne l’oubliiez pas.
 - Cela vaut pour un seul coffre sur un seul appareil. Un nouveau mot de passe maître désactive cette option.
 - Si vous la désactivez, une clé d’accès nommée « y3p » peut rester dans votre gestionnaire de mots de passe. Elle n’ouvre plus rien, et vous pouvez l’y supprimer.
 
@@ -93,6 +93,7 @@ Ensuite, vous pouvez [configurer la synchronisation](./sync.md).
 
 - **Délai avant que les boutons de clé d’accès fonctionnent :** une demi-seconde au départ. Ainsi, un clic destiné au site web ne répond pas à y3p par accident. Seulement dans l’extension.
 - **Masquer les mots de passe affichés après :** 30 secondes au départ. Cela vaut aussi pour les codes, jetons et notes que vous affichez.
+- **Me rappeler mon mot de passe maître :** tous les 7 jours au départ. Cela vaut si vous déverrouillez avec la biométrie/clé d’accès.
 - **Effacer les éléments copiés après :** dans l’application web. Dans l’extension, ce réglage est sous **Remplissage**.
 
 ## Mettre à jour l’extension {#update}

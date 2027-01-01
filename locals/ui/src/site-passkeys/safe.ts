@@ -4,17 +4,17 @@ import { waits } from '../lib/waits'
 
 /** A click intended for the website must not accept its request when this window appears over it. */
 export function activationGuard() {
-  let since = Infinity
+  let until = Infinity
   let heldSpace = false
   function focus() {
-    since = performance.now()
+    until = performance.now() + waits.buttons
   }
   function capture(event: MouseEvent | KeyboardEvent | SubmitEvent) {
     if ('key' in event && !['Enter', ' ', 'Escape'].includes(event.key))
       return
     if ('key' in event && event.key === ' ' && event.target instanceof HTMLInputElement)
       return
-    const blocked = performance.now() - since < waits.buttons || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
+    const blocked = performance.now() < until || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
     // Space activates a button on release.
     if ('key' in event && event.key === ' ' && event.type === 'keydown')
       heldSpace = blocked
@@ -35,7 +35,7 @@ export function useSafeButtons() {
   let timer: ReturnType<typeof setTimeout> | undefined
   function begin() {
     focus()
-    isEarly.value = true
+    isEarly.value = waits.buttons > 0
     clearTimeout(timer)
     timer = setTimeout(() => void (isEarly.value = false), waits.buttons)
   }

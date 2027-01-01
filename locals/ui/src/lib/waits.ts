@@ -6,4 +6,6 @@ export const waits = reactive({
   buttons: 500,
   /** How long a secret stays on the screen */
   shown: 30_000,
+  /** Until a passkey alone no longer unlocks: see `isPasswordDue`. `Infinity` for never */
+  password: 7 * 24 * 3_600_000,
 })

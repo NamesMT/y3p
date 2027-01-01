@@ -111,6 +111,7 @@ const device = ref<DeviceSettings>({
   clearAfter: 30,
   buttonDelay: 500,
   hideAfter: 30,
+  passwordReminder: 7,
 })
 const everywhere = ref(state === 'enabled')
 const lockTogether = ref(true)

@@ -121,25 +121,23 @@ export async function setEverywhere(isOn: boolean): Promise<boolean> {
   // The permission event can arrive before the click finishes. Serialize both writes with the event's read.
   if (isOn) {
     return askEverywhere(() => alone(async () => {
-      const isChosen = await wouldSaveLogins()
       try {
-        await chrome.storage.local.set({ [SAVE]: isChosen })
+        await chrome.storage.local.set({ [SAVE]: await wouldSaveLogins() })
         await rememberEverywhere()
         await reconcile()
       }
       catch (error) {
-        await forgetEverywhere()
-        // What was registered before it failed
-        await reconcile().catch(() => {})
-        await leaveEverywhere().catch(() => {})
+        // All that was done before it failed. Each step alone: another one can fail too.
+        for (const undo of [forgetEverywhere, reconcile, leaveEverywhere])
+          await undo().catch(() => {})
         throw error
       }
       return canWorkEverywhere()
     }))
   }
   return alone(async () => {
-    await forgetEverywhere()
     try {
+      await forgetEverywhere()
       await reconcile()
     }
     finally {

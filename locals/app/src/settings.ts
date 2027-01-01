@@ -33,6 +33,7 @@ const DEVICE_SETTINGS: DeviceSettings = {
   clearAfter: 30,
   buttonDelay: 500,
   hideAfter: 30,
+  passwordReminder: 7,
 }
 const keptSettings = localValue<Partial<DeviceSettings>>('settings', {})
 /** What was saved by an earlier version lacks the newer ones. */
@@ -49,10 +50,8 @@ export const deviceSettings = {
   watch: (changed: (value: DeviceSettings) => void) => keptSettings.watch(kept => changed(whole(kept))),
 }
 
-const DAY = 24 * 3_600_000
-
-/** Whoever never types the master password forgets it. So a passkey does not take its place for ever. */
-export const isPasswordDue = (typedAt: number): boolean => !typedAt || Math.abs(Date.now() - typedAt) >= 7 * DAY
+/** Whoever never types the master password forgets it. So a passkey takes its place only for the time that the user chose: `limit` of `waits`. */
+export const isPasswordDue = (typedAt: number, limit: number): boolean => !typedAt || Math.abs(Date.now() - typedAt) >= limit
 
 const keyOf = (number: number) => `settings-${number}`
 

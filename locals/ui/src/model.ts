@@ -532,6 +532,8 @@ export interface DeviceSettings {
   buttonDelay: 0 | 250 | 500 | 1000 | 2000
   /** In seconds: how long a secret stays on the screen */
   hideAfter: 10 | 30 | 60 | 120
+  /** In days: when whoever unlocks with a passkey has to type the master password again. `null` for never */
+  passwordReminder: 1 | 7 | 30 | 90 | null
 }
 
 /** How everything looks. `themeOf` makes the theme of it. */

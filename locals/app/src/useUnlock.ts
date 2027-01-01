@@ -2,6 +2,7 @@ import type { LockAfter, VaultView } from '@local/ui'
 import type { Ref } from 'vue'
 import type { UnlockResult, Vaults } from './vault/client'
 import type { FromPasskey, Typed } from './vault/protocol'
+import { waits } from '@local/ui'
 import { toUtf8 } from '@y3p/core'
 import { computed, onScopeDispose, reactive, ref, shallowRef, watch } from 'vue'
 import { askForBoth, askPasskey, hasPasskeys } from './passkey'
@@ -70,7 +71,7 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
     if (look !== looks)
       return
     passkey = found
-    state.passkey = found && (isPasswordDue(found.typedAt)
+    state.passkey = found && (isPasswordDue(found.typedAt, waits.password)
       ? 'due'
       : 'ready')
   }
@@ -263,7 +264,7 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
         if (!key || state.passkey !== 'ready')
           return null
         // A page can stay on this screen for days. The browser needs the click without an intervening await.
-        if (isPasswordDue(key.typedAt)) {
+        if (isPasswordDue(key.typedAt, waits.password)) {
           state.passkey = 'due'
           return null
         }
@@ -274,7 +275,7 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
           : askPasskey(key, both))
         if (question === asking)
           question = null
-        if (both.aborted || key !== passkey || isPasswordDue(key.typedAt)) {
+        if (both.aborted || key !== passkey || isPasswordDue(key.typedAt, waits.password)) {
           wipe(secret)
           if (!both.aborted && key === passkey)
             state.passkey = 'due'

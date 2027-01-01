@@ -1,10 +1,10 @@
 <script setup lang="ts">
 import type { Shown } from '../model'
 import { t } from '@local/locales'
-import { computed, onBeforeUnmount, watch } from 'vue'
-import { waits } from '../lib/waits'
+import { computed } from 'vue'
 import LockedValue from '../locked/LockedValue.vue'
 import { Button } from '../parts'
+import { useHiding } from '../vault/hiding'
 
 /** A secret that is fetched only when the user asks for it, and goes away again after a while. */
 const { shown } = defineProps<{ name: string, shown?: Shown, locked?: boolean }>()
@@ -26,18 +26,8 @@ const value = computed(() => {
     : text
 })
 
-let timer: ReturnType<typeof setTimeout> | undefined
-watch(() => !!shown, (isShown) => {
-  clearTimeout(timer)
-  if (isShown)
-    timer = setTimeout(emit, waits.shown, 'hide')
-}, { immediate: true })
 // Also when the choice around it goes away, so that the app drops the secret.
-onBeforeUnmount(() => {
-  clearTimeout(timer)
-  if (shown)
-    emit('hide')
-})
+useHiding(() => !!shown, () => emit('hide'))
 </script>
 
 <template>
