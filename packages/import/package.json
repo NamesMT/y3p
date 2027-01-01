@@ -1,7 +1,7 @@
 {
   "name": "@y3p/import",
   "type": "module",
-  "version": "0.1.0",
+  "version": "0.3.0",
   "description": "Reads QR codes, setup links and other apps' backups for a y3p vault, in WebAssembly",
   "license": "MIT",
   "homepage": "https://y3p.app",
