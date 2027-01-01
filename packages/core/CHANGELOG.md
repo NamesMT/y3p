@@ -1,6 +1,19 @@
 # Changelog
 
 
+## @y3p/core@0.3.0
+
+[compare changes](https://github.com/NamesMT/y3p/compare/@y3p/core@0.1.0...@y3p/core@0.3.0)
+
+### 📖 Documentation
+
+- Clearer texts about the web app, several devices and the roadmap ([c377a0d](https://github.com/NamesMT/y3p/commit/c377a0d))
+- **packages:** Keep the changelog of 0.1.0, which was never on npm ([e92d0b8](https://github.com/NamesMT/y3p/commit/e92d0b8))
+
+### ❤️ Contributors
+
+- NamesMT ([@NamesMT](https://github.com/NamesMT))
+
 ## @y3p/core@0.1.0
 
 Never published on npm: the first version there is 0.3.0.
