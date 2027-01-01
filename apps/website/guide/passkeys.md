@@ -24,6 +24,8 @@ If you turn it off, y3p gives the access back. If you [sync](./sync.md) through 
 3. On the website, choose to add a passkey.
 4. A small y3p window asks **Create a passkey?** Check the website and account, choose a vault if you have several, and press **Create passkey**.
 
+If the website requires identity verification, Chrome can ask for your [device passkey](./start.md#passkey) directly when you press **Create passkey**. Cancel the device prompt to use your master password or a normal recovery kit. If you just unlocked y3p for this request, that verification also counts.
+
 The passkey is an entry of its own, under **Passwords**. If you also have a password for this account, each of the two entries shows the other under **Same account**.
 
 **Keep another way to sign in,** at least until you have signed in with the passkey once. And [export a new backup](./backup.md#export): older ones don’t have the passkey.

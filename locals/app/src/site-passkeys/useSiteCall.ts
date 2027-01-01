@@ -105,7 +105,6 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
       })))
       .sort((a, b) => b.entry.sitePasskey!.createdAt - a.entry.sitePasskey!.createdAt)
   })
-  // Load only the public parameters before the click. The device verifies this request on Sign in.
   function canUseDevice(number: number) {
     return hasPasskeys() && vaults.views.value.some(view => view.number === number && view.open && view.hasPasskey)
   }
@@ -113,15 +112,17 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     return verification !== 'confirmed' && (verification === 'required' || entry.locked || entry.sealed.includes('sitePasskey')) && canUseDevice(vault)
   }
   const devices = new Map<number, Passkey>()
-  watch(passkeys, (keys, _, onCleanup) => {
+  // Only public parameters are needed ahead of the Sign in or Create passkey click.
+  const candidates = computed(() => (call.type === 'get'
+    ? passkeys.value.map(key => key.vault)
+    : open.value.filter(({ vault }) => !vault.readOnly).map(({ vault }) => vault.number)).filter(canUseDevice))
+  watch(candidates, (numbers, _, onCleanup) => {
     devices.clear()
     let stale = false
     onCleanup(() => {
       stale = true
     })
-    for (const number of new Set(keys.map(key => key.vault))) {
-      if (!canUseDevice(number))
-        continue
+    for (const number of new Set(numbers)) {
       void vaults.passkey(number).then((device) => {
         if (!stale && device)
           devices.set(number, device)
@@ -275,7 +276,8 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
       await pending
     if (verified.has(number) && vaults.holdsAll(number))
       return await run(true)
-    if (!wants && call.verification !== 'required' && !prfOf(call, about.credentialId)) {
+    const needsProof = wants || call.verification === 'required' || !!prfOf(call, about.credentialId)
+    if (!needsProof) {
       try {
         return await run(false)
       }
@@ -288,7 +290,10 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     const { entry, name, account } = about
     return await confirmed(number, {
       website: website.value,
-      device: pending ? undefined : about.device,
+      // An asynchronous retry no longer has the click that a device prompt needs.
+      device: needsProof && !pending
+        ? about.device
+        : undefined,
       entry,
       name,
       account,
@@ -389,7 +394,12 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
         hue: companion?.hue ?? null,
         locks,
       }
-      await withUser(vault, locks || verify, { entry: null, name, account: userName }, async (isVerified) => {
+      await withUser(vault, locks || verify, {
+        device: devices.get(vault),
+        entry: null,
+        name,
+        account: userName,
+      }, async (isVerified) => {
         if (!await isStillThere())
           return
         const isNew = isNewIn(vaults.entries(vault).value)

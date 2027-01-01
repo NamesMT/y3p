@@ -518,3 +518,39 @@ it('starts required device verification in the click, with no verification durin
   })
   await done
 })
+
+it.each(['preferred', 'discouraged'] as const)('a click signs in without a second check for %s, even with a device enrolled', async (verification) => {
+  const { request, views, vaults, confirmed } = setUp({ ...GET, verification }, {
+    entries: [
+      entryOf(),
+    ],
+  })
+  views.value[0]!.hasPasskey = true
+  await isAt(request, 'signIn')
+  await request.signIn(request.passkeys.value[0]!, false)
+  expect(confirmed).not.toHaveBeenCalled()
+  expect(vaults.run.mock.calls[0]!.at(-1)).toMatchObject({ isVerified: false })
+})
+
+it.each([
+  { verification: 'required' as const },
+  {
+    prf: {
+      eval: { first: 'AA', second: null },
+    },
+  },
+])('starts the device check directly from Create passkey when needed for %j', async (options) => {
+  const { request, views, confirmed, vaults } = setUp({
+    ...CREATE,
+    ...options,
+  })
+  views.value[0]!.hasPasskey = true
+  await isAt(request, 'create')
+  expect(confirmed).not.toHaveBeenCalled()
+  const done = request.create({ vault: 1, name: 'Shop', locks: false })
+  expect(confirmed.mock.calls[0]?.[1]).toMatchObject({
+    device: { id: 'aa', lockSalt: 'cc' },
+  })
+  await done
+  expect(vaults.run.mock.calls[0]!.at(-1)).toBe(true)
+})
