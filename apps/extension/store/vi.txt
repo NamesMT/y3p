@@ -10,7 +10,7 @@ NƠI LƯU TRỮ DO BẠN CHỌN
 
 NHANH GỌN MỖI NGÀY
 • Sao chép mã hoặc mật khẩu bằng một cú nhấp
-• Điền vào trang, chỉ khi bạn yêu cầu
+• Điền bằng phím tắt hoặc biểu tượng nhỏ cạnh ô nhập, chỉ khi bạn yêu cầu
 • Tạo khóa truy cập cho trang web và đăng nhập bằng chúng
 • Thêm mã từ mã QR trên trang, từ ảnh hoặc bằng camera
 • Nhập từ Google Authenticator, 2FAS, authenticator.cc, Bitwarden (cả khóa truy cập) và tệp CSV chứa mật khẩu

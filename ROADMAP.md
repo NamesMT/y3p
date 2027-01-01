@@ -8,15 +8,12 @@ The first release uses **vault format 2, reader 1**. See [how the roadmap fits t
 
 ## 1. Before the first release
 
-- **Check older apps with a future vault.** Use an encrypted sample containing unfamiliar secrets. Lock, sync and restore it, then try a plaintext export and a move to another vault. Verify the warnings and reopen the original with the newer reader to check every secret.
-- **Make upgrades safe.** Keep sample vaults, backups and kits from the first release. Test each update with them, including when one device stays on the old version.
-- **Help people choose a strong master password.** Offer five random words and raise the minimum length for new passwords.
 - **Practise recovering a lost vault.** Ask people new to y3p to import test accounts and check their codes. Can they sign in again on another device with only what they saved? Try both kinds of [recovery kit](https://y3p.app/guide/backup), including the strict kit that also needs the master password from the time of the backup.
-- **Check the release on real devices.** [Try it by hand](./docs/hand-checks.md), including offline use, sync, locking, passkeys on real websites, updates and a screen reader. Publish checksums and signed build records for the extension, web app and server. Show how to verify them.
+- **Check the release on real devices.** [Try it by hand](./docs/hand-checks.md), including offline use, sync, locking, passkeys on real websites, updates and a screen reader.
 
 ## 2. Make it easy to switch
 
-- **Publish the first release,** and the extension in the Chrome Web Store, where it is waiting for its review. Test the switch from a manually installed release and show when to back up and restore.
+- **Publish the first release,** and the extension in the Chrome Web Store. Test the switch from a manually installed release and show when to back up and restore.
 - **Finish [Firefox](./docs/firefox.md) for computers.** It is ready to submit to Mozilla, after a check by hand. Unlocking the vault with a passkey is already an option in Chrome and the web app. The Firefox extension still needs [support from Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1693562) for that.
 - **Bring your codes.** Test and document the plain text exports from Ente Auth and Aegis. Show which accounts came over and which to keep in the old app. Add encrypted imports from these apps and Proton Authenticator in order of demand.
 - **Keep a working backup.** Offer a practice restore that leaves your vault alone. Check that your kit opens a backup you choose. Warn before a vault grows too large to sync.
@@ -50,6 +47,7 @@ Smaller improvements can ship while we work on the phone apps.
 
 ## Throughout
 
+- **Keep upgrades safe.** From the first release on, each new version has to open the vaults, backups and kits that earlier ones wrote. Test syncing with a device that stays on the old version, too.
 - Seek funding for an **independent security audit**, starting with the format and core. Ask for a public report covering what was checked and what was fixed. Then cover the extension, web app, sync and server.
 - Find more testers, reviewers for each language and a second maintainer. [Here’s how to help](./CONTRIBUTING.md#try-to-break-it).
 - Publish [`@y3p/core`](./packages/core/README.md) and [`@y3p/import`](./packages/import/README.md) on npm for other apps to use.

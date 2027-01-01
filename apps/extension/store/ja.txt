@@ -10,7 +10,7 @@ y3p = yep, another authenticator, cross-platform
 
 【毎日、すばやく】
 • コードやパスワードをクリック 1 回でコピー
-• 頼んだときだけページに入力
+• ショートカットや入力欄の横の小さなアイコンで入力。頼んだときだけ動作
 • ウェブサイト用のパスキーを作成してログイン
 • ページ上の QR コード、画像、カメラからコードを追加
 • Google Authenticator、2FAS、authenticator.cc、Bitwarden（パスキーも対応）、パスワードの CSV ファイルからインポート

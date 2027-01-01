@@ -10,7 +10,7 @@ TRAGA SEU PRÓPRIO ARMAZENAMENTO
 
 RÁPIDO NO DIA A DIA
 • Copie um código ou uma senha com um clique
-• Preencha na página, só quando você pedir
+• Preencha com um atalho ou com o pequeno ícone ao lado do campo, só quando você pedir
 • Crie chaves de acesso para sites e faça login com elas
 • Adicione códigos a partir de um QR code na página, de uma imagem ou da sua câmera
 • Importe do Google Authenticator, do 2FAS, do authenticator.cc, do Bitwarden (também chaves de acesso) e de arquivos CSV com senhas

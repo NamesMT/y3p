@@ -10,7 +10,7 @@ APPORTEZ VOTRE PROPRE STOCKAGE
 
 RAPIDE AU QUOTIDIEN
 • Copiez un code ou un mot de passe en un clic
-• Remplissez-le dans la page, uniquement à votre demande
+• Remplissez-les avec un raccourci ou la petite icône à côté du champ, uniquement quand vous le demandez
 • Créez des clés d’accès pour les sites web et connectez-vous avec elles
 • Ajoutez des codes depuis un code QR sur la page, une image ou votre caméra
 • Importez depuis Google Authenticator, 2FAS, authenticator.cc, Bitwarden (aussi les clés d’accès) et des fichiers CSV de mots de passe

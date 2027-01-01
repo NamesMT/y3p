@@ -33,7 +33,7 @@ BRING YOUR OWN STORAGE
 
 QUICK EVERY DAY
 • Copy a code or password with one click
-• Fill it into the page, only when you ask
+• Fill it in with a shortcut or the small icon beside the field, only when you ask
 • Show an optional button beside password and code fields to choose an entry or generate a password
 • Create passkeys for websites and sign in with them, even across domains that share passkeys
 • Review reports from websites about renamed accounts or passkeys they no longer accept

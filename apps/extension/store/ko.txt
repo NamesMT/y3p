@@ -10,7 +10,7 @@ y3p = yep, another authenticator, cross-platform
 
 매일 빠르게
 • 클릭 한 번으로 코드나 비밀번호 복사
-• 요청할 때만 페이지에 입력
+• 단축키나 입력란 옆의 작은 아이콘으로 입력. 요청할 때만 작동
 • 웹사이트용 패스키를 만들고 로그인
 • 페이지의 QR 코드, 이미지, 카메라로 코드 추가
 • Google OTP, 2FAS, authenticator.cc, Bitwarden(패스키 포함), 비밀번호 CSV 파일에서 가져오기

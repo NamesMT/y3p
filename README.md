@@ -50,7 +50,7 @@ y3p keeps your sign-in codes, passwords and passkeys on your own devices, and sy
 | **Sync server** | Optional. One small program with one SQLite database, for you and the people you trust. [Run it](./crates/y3p-server/README.md#install) with home-hosted, Docker or by itself |
 | **Desktop and mobile apps** | [Planned](./ROADMAP.md), on the same core |
 
-Every [release](https://github.com/NamesMT/y3p/releases) has the extension, the web app and the server as files, with their SHA-256 sums.
+Every [release](https://github.com/NamesMT/y3p/releases) has the extension, the web app and the server as files. [Check a download](./docs/verify.md) with its SHA-256 sum and its signed build record.
 
 Then [bring your codes](https://y3p.app/guide/import), [print your recovery kit](https://y3p.app/guide/backup) and [set up sync](https://y3p.app/guide/sync).
 

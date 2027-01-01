@@ -10,7 +10,7 @@ y3p = yep, another authenticator, cross-platform
 
 日常使用，快捷省事
 • 点击一下即可复制验证码或密码
-• 填充到页面，仅在你要求时
+• 用快捷键或输入框旁的小图标填写，仅在你要求时进行
 • 为网站创建通行密钥并用它们登录
 • 通过页面上的二维码、图片或摄像头添加验证码
 • 从 Google Authenticator、2FAS、authenticator.cc、Bitwarden（含通行密钥）和密码 CSV 文件导入
