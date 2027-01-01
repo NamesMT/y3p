@@ -30,11 +30,13 @@ jobs:
           - {name: interface light, run: 'pnpm -F @local/ui exec vitest run --project "browser * light"'}
           - {name: interface dark, run: 'pnpm -F @local/ui exec vitest run --project "browser * dark"'}
           - {name: interface rest, run: 'pnpm -F @local/ui run test:browser --project "!browser * light" --project "!browser * dark"'}
-          - {name: extension 1, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=1/5'}
-          - {name: extension 2, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=2/5'}
-          - {name: extension 3, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=3/5'}
-          - {name: extension 4, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=4/5'}
-          - {name: extension 5, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=5/5'}
+          # A file always stays in one job. With six, the slow ones are spread best
+          - {name: extension 1, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=1/6'}
+          - {name: extension 2, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=2/6'}
+          - {name: extension 3, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=3/6'}
+          - {name: extension 4, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=4/6'}
+          - {name: extension 5, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=5/6'}
+          - {name: extension 6, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=6/6'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
