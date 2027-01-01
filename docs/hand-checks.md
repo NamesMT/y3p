@@ -172,6 +172,8 @@ Use invented entries, a test account at each provider and an iPhone with Safari 
 
 ## 18. Passkeys on real websites
 
+The pages under [Tests](https://y3p.app/tests/) have our own demo and one of another website, to begin with.
+
 Tests use a website of our own and no real window of a system. Do this on Windows, on a Mac, also with Chrome in full screen, and on Linux with Wayland. Use a test account at each website, with a password as a second way in. Use an invented vault, and close all other password managers.
 
 **The window, once on each system**

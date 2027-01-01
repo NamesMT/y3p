@@ -12,6 +12,7 @@
   },
   "devDependencies": {
     "@local/locales": "workspace:*",
+    "uqr": "catalog:",
     "vitepress": "catalog:",
     "vue": "catalog:"
   }

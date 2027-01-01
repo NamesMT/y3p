@@ -13,6 +13,22 @@ const t = (key: string): string => frontmatter.value.texts[key]
 const scenes = {
   copy: [700, 800, 1100, 900, 1300, 2000],
   fill: [900, 350, 350, 700, 2600],
+  // From the icon beside the field: make a password, save it, and fill it in.
+  generate: [
+    800,
+    800,
+    350,
+    900,
+    500,
+    500,
+    900,
+    350,
+    1100,
+    350,
+    1000,
+    350,
+    2400,
+  ],
   // Unlock y3p with the device, then approve a sign-in to a website in y3p.
   passwordless: [
     750,
@@ -186,6 +202,8 @@ const entries = [
 ]
 const phrases = ['tulip-gravel-anchor-violin-acorn', 'cactus-velvet-canyon-breeze-pebble', 'harvest-lantern-saddle-unicorn-cobweb']
 const phrase = computed(() => phrases[Math.min(Math.max(step.value - 1, 0), 2)])
+const made = ['mV7#qRt2!xLp9Wz4', 'Kd5?hNw8$bYc3Fj6', 'Tg9!sXe4&uPa7Mr2']
+const password = computed(() => made[Math.min(Math.max(step.value - 3, 0), 2)])
 const logins = [
   {
     name: 'Shop',
@@ -250,6 +268,9 @@ const way = computed(() => {
 const listed = computed(() => ({
   copy: entries.slice(0, 4),
   fill: [],
+  generate: step.value >= 10
+    ? logins.slice(0, 1)
+    : [],
   passwordless: step.value >= 4
     ? entries.slice(0, 3)
     : [],
@@ -284,6 +305,21 @@ const mouse = computed(() => ({
     [54, 34],
   ],
   fill: null,
+  generate: [
+    [46, 37],
+    [29, 24.8],
+    [29, 24.8],
+    [40, 34],
+    [40, 34],
+    [40, 34],
+    [47, 23.4],
+    [47, 23.4],
+    [47, 31.7],
+    [47, 31.7],
+    [46, 16],
+    [46, 16],
+    [52, 36],
+  ],
   passwordless: [
     [50, 36],
     [35, 29],
@@ -321,6 +357,7 @@ const mouse = computed(() => ({
   restored: null,
 }[chosen.value]?.[step.value]))
 const isPressed = computed(() => (chosen.value === 'copy' && step.value === 2)
+  || (chosen.value === 'generate' && [2, 7, 9, 11].includes(step.value))
   || (chosen.value === 'passwordless' && [2, 7, 10].includes(step.value))
   || (chosen.value === 'scan' && [2, 4].includes(step.value))
   || (chosen.value === 'strong' && step.value === 4))
@@ -353,6 +390,8 @@ const current = computed(() => {
     return 'GitHub'
   if (chosen.value === 'passwordless' && step.value >= 8)
     return 'GitHub'
+  if (chosen.value === 'generate' && step.value >= 11)
+    return 'Shop'
   if (chosen.value === 'keyboard' && step.value >= 5) {
     return step.value === 5
       ? 'GitHub'
@@ -391,9 +430,9 @@ const corners = [
     <div id="day-scene" ref="stage" class="stage" role="tabpanel" :aria-labelledby="`day-${chosen}`">
       <div :key="chosen" class="scene" :class="chosen" aria-hidden="true">
         <!-- A website -->
-        <div v-if="chosen === 'fill' || chosen === 'scan' || chosen === 'keyboard'" class="window site">
+        <div v-if="['fill', 'generate', 'scan', 'keyboard'].includes(chosen)" class="window site">
           <p class="bar">
-            <i /><i /><i /><span>{{ chosen === 'keyboard' ? 'accounts.google.com' : 'github.com' }}</span>
+            <i /><i /><i /><span>{{ { keyboard: 'accounts.google.com', generate: 'shop.example' }[chosen as string] ?? 'github.com' }}</span>
           </p>
           <div v-if="chosen === 'keyboard'" class="digits">
             <span v-for="digit, index in '731046'" :key="index" :class="{ full: step >= 9 }">{{ step >= 9 ? digit : '' }}</span>
@@ -404,16 +443,23 @@ const corners = [
             <label>{{ t('demo.password') }}<span :class="{ full: step >= 4 }">{{ step >= 4 ? '••••••••••••••' : '' }}</span></label>
             <strong>{{ t('demo.signIn') }}</strong>
           </div>
+          <div v-else-if="chosen === 'generate'" class="form">
+            <em class="tile" :style="{ background: logins[0]!.colour }">S</em>
+            <label>{{ t('demo.account') }}<span :class="{ full: step >= 12 }">{{ step >= 12 ? 'alex@example.com' : '' }}</span></label>
+            <label>{{ t('demo.password') }}<span :class="{ full: step >= 12, focused: step < 12 }">{{ step >= 12 ? '••••••••••••••••' : '' }}</span></label>
+            <svg class="quick" :class="{ hit: step === 2 }" viewBox="0 0 100 100"><path d="M29 28 50 56M73 20 37 80" /></svg>
+            <strong>{{ t('demo.signIn') }}</strong>
+          </div>
           <div v-else class="qr" :class="{ scanning: step === 2, found: step > 2 }">
             <svg viewBox="-1.5 -1.5 24 24"><path fill-rule="evenodd" :d="dots + corners" /></svg>
           </div>
         </div>
 
         <!-- y3p -->
-        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= 4, swapped: chosen === 'restored' && way.isStrict, beside: chosen === 'passwordless' && step >= 5 }">
+        <div v-if="chosen !== 'fill'" class="window vault" :class="{ shown: step >= (chosen === 'generate' ? 3 : 4), swapped: chosen === 'restored' && way.isStrict, beside: chosen === 'passwordless' && step >= 5 }">
           <p class="head">
             <b v-if="chosen === 'passwordless'">y3p · {{ t('demo.vault') }}</b>
-            <b v-else>{{ t(chosen === 'strong' ? 'demo.passwords' : 'demo.vault') }}</b>
+            <b v-else>{{ t(chosen === 'strong' || chosen === 'generate' ? 'demo.passwords' : 'demo.vault') }}</b>
             <svg v-if="chosen === 'scan'" class="icon" :class="{ hit: step === 2 }" viewBox="0 0 24 24"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M8 12h8" /></svg>
             <span v-else-if="chosen === 'devices'" class="state" :class="{ on: step !== 1 }">{{ t('demo.synced') }}</span>
             <span v-else-if="chosen === 'offline' && (step === 0 || step >= 5)" class="state on">{{ t('demo.synced') }}</span>
@@ -427,6 +473,16 @@ const corners = [
           <div v-if="chosen === 'strong'" class="generator">
             <b>{{ phrase }}</b>
             <strong :class="{ hit: step === 4 }">{{ t('demo.use') }}</strong>
+          </div>
+          <div v-if="chosen === 'generate' && step < 8" class="generator">
+            <span>{{ t('demo.generate') }}</span>
+            <b>{{ password }}</b>
+            <strong :class="{ hit: step === 7 }">{{ t('demo.use') }}</strong>
+          </div>
+          <div v-if="chosen === 'generate' && (step === 8 || step === 9)" class="form new">
+            <label>{{ t('demo.account') }}<span>alex@example.com</span></label>
+            <label>{{ t('demo.password') }}<span>••••••••••••••••</span></label>
+            <strong>{{ t('demo.save') }}</strong>
           </div>
           <p v-if="chosen === 'restored' && !way.isBack" class="shut">
             <svg class="icon" viewBox="0 0 24 24"><path :d="way.isOpen ? 'M6 11h12v9H6zM8.5 11V7a3.5 3.5 0 0 1 6.8-1.2' : 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3'" /></svg>
@@ -648,6 +704,17 @@ button:focus-visible { outline: 3px solid var(--vp-c-text-1); outline-offset: 2p
 kbd { padding: 0.35em 0.9em; border: 1px solid var(--vp-c-border); border-bottom-width: 0.25em; border-radius: 0.5em; background: var(--vp-c-bg-elv); font: 650 1.6em var(--vp-font-family-base); transition: transform 0.12s, background 0.12s, color 0.12s; }
 kbd.down { transform: translateY(0.15em); border-bottom-width: 1px; background: var(--rust); color: var(--vp-button-brand-text); }
 kbd.next { margin-inline-start: 1.2em; }
+
+.generate .site { inset: 4em auto auto 3em; width: 30em; height: 32em; }
+.generate .form { position: relative; padding: 2em 5.4em 2em 2.4em; }
+.generate .new { padding: 2em 1.8em; }
+.generate .focused { border-color: var(--rust); }
+.quick { position: absolute; top: 16em; right: 2em; width: 2.6em; height: 2.6em; border-radius: 0.7em; background: #b9572f; fill: none; stroke: #fff1e8; stroke-width: 14; stroke-linecap: round; transition: transform 0.15s; }
+.quick.hit { transform: scale(0.88); }
+.generate .vault { inset: 7em 3em auto auto; width: 27em; height: 30em; opacity: 0; translate: 0 -1.2em; transition: opacity 0.2s, translate 0.2s; }
+.generate .shown { opacity: 1; translate: 0; }
+.generate .generator { padding: 2em 1.2em; gap: 1.6em; }
+.generator span { font-size: 1.4em; font-weight: 650; }
 
 .passwordless .vault { inset: 5em auto auto 17em; width: 30em; height: 32em; transition: translate 0.6s ease-in-out; }
 .passwordless .beside { translate: -14em; }

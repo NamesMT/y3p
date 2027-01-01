@@ -73,6 +73,10 @@
     "test:browser": {
       "dependsOn": ["transit", "build", "build:test"]
     },
+    // `test/website.test.ts` uses the website as it is built.
+    "@local/extension#test:browser": {
+      "dependsOn": ["transit", "build", "build:test", "@local/website#build"]
+    },
     // Its pages have the policy of the extension.
     "@local/ui#test:browser": {
       "dependsOn": ["transit"],

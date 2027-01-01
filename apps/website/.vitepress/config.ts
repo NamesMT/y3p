@@ -48,6 +48,7 @@ function demoTexts(code: string): Record<`demo.${string}`, string> {
       offline: 'sync.offline',
       passwords: 'start.passwords',
       use: 'generator.use',
+      generate: 'generator.title',
       kit: 'common.recoveryKit',
       masterPassword: 'common.masterPassword',
       allowAndFill: 'popup.allowAndFill',
@@ -84,6 +85,11 @@ function localeOf(code: Language): LocaleConfig<DefaultTheme.Config>[string] {
           text: t('guide'),
           link: `${at}guide/start`,
           activeMatch: `^${at}guide/`,
+        },
+        {
+          text: t('tests'),
+          link: `${at}tests/`,
+          activeMatch: `^${at}tests/`,
         },
         {
           text: t('security'),
@@ -138,6 +144,31 @@ function localeOf(code: Language): LocaleConfig<DefaultTheme.Config>[string] {
             {
               text: appTexts(code)['locked.name']!,
               link: `${at}guide/extra-lock`,
+            },
+          ],
+        },
+        {
+          text: t('tests'),
+          items: [
+            {
+              text: t('testsAll'),
+              link: `${at}tests/`,
+            },
+            {
+              text: t('testsCode'),
+              link: `${at}tests/code`,
+            },
+            {
+              text: t('testsPassword'),
+              link: `${at}tests/password`,
+            },
+            {
+              text: t('testsPasskey'),
+              link: `${at}tests/passkey`,
+            },
+            {
+              text: t('testsOther'),
+              link: `${at}tests/other-site`,
             },
           ],
         },
@@ -349,6 +380,17 @@ export default defineConfig({
       page.frontmatter.texts = {
         ...textsOf(code),
         ...demoTexts(code),
+      }
+    }
+    if (page.relativePath.includes('tests/')) {
+      const app = appTexts(code)
+      page.frontmatter.texts = {
+        ...Object.fromEntries(Object.entries(textsOf(code)).filter(([key]) => key.startsWith('site.test'))),
+        // Fields of the app that somebody types into
+        'site.appName': app['field.name'],
+        'site.appAccount': app['field.account'],
+        'site.appWebsite': app['form.website'],
+        'site.appKey': app['field.otp'],
       }
     }
   },

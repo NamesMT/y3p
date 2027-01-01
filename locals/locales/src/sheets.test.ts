@@ -136,7 +136,13 @@ it('are all used', () => {
   const scenes = Array.from(code.matchAll(/^ {2}(\w+): \[\d/gm), ([, name]) => `site.${name}`)
   // Such as `import.${problem}Title`, or `${title}Text`
   const made = Array.from(code.matchAll(/\bt\(`([^`]+)`/g), ([, key]) => new RegExp(`^${key!.replace('.', '\\.').replace(/\$\{[^}]+\}/g, '(.+)')}$`))
-  const site = ['config.ts', 'theme/Landing.vue'].map(file => readFileSync(path.join(root, 'apps/website/.vitepress', file), 'utf8')).join('\n')
+  const site = [
+    'config.ts',
+    'theme/Landing.vue',
+    ...globSync('theme/tests/*.vue', {
+      cwd: path.join(root, 'apps/website/.vitepress'),
+    }),
+  ].map(file => readFileSync(path.join(root, 'apps/website/.vitepress', file), 'utf8')).join('\n')
   const isUsed = (key: string): boolean => whole.has(key) || scenes.includes(key.replace(/About$/, '')) || (key.startsWith('site.') && site.includes(`'${key.slice(5).replace(/(?<=.)About$/, '')}'`)) || made.some((form) => {
     const [, part] = form.exec(key) ?? []
     return part !== undefined && (!part.includes('.') || whole.has(part))
