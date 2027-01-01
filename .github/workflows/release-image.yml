@@ -1,17 +1,14 @@
 name: Publish the server image
 
 # Runs when a person publishes the draft of `release-apps.yml`: `ghcr.io/namesmt/y3p-server` gets the
-# version and `latest`, for Intel, AMD and ARM. By hand, it does the same again for a tag that exists.
+# version and `latest`, for Intel, AMD and ARM. By hand, it does the same again when it is
+# started from a tag: `gh workflow run release-image.yml --ref v0.3.0`. The signed build record names the commit that the
+# workflow was started from, so that has to be the one of the release.
 
 on:
   release:
     types: [published]
   workflow_dispatch:
-    inputs:
-      tag:
-        description: Tag of the release, such as v0.1.0
-        required: true
-        type: string
 
 permissions:
   contents: read
@@ -22,12 +19,12 @@ concurrency:
 
 env:
   IMAGE: ghcr.io/namesmt/y3p-server
-  TAG: ${{ inputs.tag || github.event.release.tag_name }}
+  TAG: ${{ github.ref_name }}
 
 jobs:
   build:
     # The packages have releases too, with tags such as `@y3p/core@0.1.0`
-    if: startsWith(inputs.tag || github.event.release.tag_name, 'v')
+    if: startsWith(github.ref, 'refs/tags/v')
     strategy:
       matrix:
         include:
@@ -38,13 +35,16 @@ jobs:
     permissions:
       contents: read
       packages: write
+    outputs:
+      # Each job of the matrix fills in its own
+      amd64: ${{ steps.push.outputs.amd64 }}
+      arm64: ${{ steps.push.outputs.arm64 }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: refs/tags/${{ env.TAG }}
           persist-credentials: false
       - run: |
-          docker build -f crates/y3p-server/Dockerfile -t "$IMAGE:${TAG#v}-${{ matrix.arch }}" \
+          docker build --provenance=false -f crates/y3p-server/Dockerfile -t "$IMAGE:${TAG#v}-${{ matrix.arch }}" \
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label org.opencontainers.image.licenses=MIT .
       - name: Check its version, and that it answers
@@ -64,7 +64,13 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
-      - run: docker push "$IMAGE:${TAG#v}-${{ matrix.arch }}"
+      - id: push
+        run: |
+          image="$IMAGE:${TAG#v}-${{ matrix.arch }}"
+          docker push "$image"
+          digest=$(docker inspect --format '{{index .RepoDigests 0}}' "$image")
+          [[ "$digest" == "$IMAGE@sha256:"* ]]
+          echo "${{ matrix.arch }}=${digest#*@}" >> "$GITHUB_OUTPUT"
 
   publish:
     needs: build
@@ -80,17 +86,22 @@ jobs:
           registry: ghcr.io
           username: ${{ github.actor }}
           password: ${{ github.token }}
+      # By digest and not by tag, so that it is exactly what was built above
       - id: image
+        env:
+          AMD64: ${{ needs.build.outputs.amd64 }}
+          ARM64: ${{ needs.build.outputs.arm64 }}
         run: |
+          [[ "$AMD64" == sha256:* && "$ARM64" == sha256:* ]]
           version=${TAG#v}
           names=(--tag "$IMAGE:$version")
           # One such as 0.2.0-rc.1 is not for everybody
           if [[ "$version" != *-* ]]; then names+=(--tag "$IMAGE:latest"); fi
-          docker buildx imagetools create "${names[@]}" "$IMAGE:$version-amd64" "$IMAGE:$version-arm64"
+          docker buildx imagetools create "${names[@]}" "$IMAGE@$AMD64" "$IMAGE@$ARM64"
           docker buildx imagetools inspect "$IMAGE:$version" >> "$GITHUB_STEP_SUMMARY"
-          digest=$(docker buildx imagetools inspect "$IMAGE:$version" --format '{{json .Manifest}}' | jq -r .digest)
-          [[ "$digest" == sha256:* ]]
-          echo "digest=$digest" >> "$GITHUB_OUTPUT"
+          docker buildx imagetools inspect --raw "$IMAGE:$version" > index.json
+          jq -e --arg a "$AMD64" --arg b "$ARM64" '[.manifests[].digest] | sort == ([$a, $b] | sort)' index.json
+          echo "digest=sha256:$(sha256sum index.json | cut -d ' ' -f 1)" >> "$GITHUB_OUTPUT"
       # A public, signed record that this workflow made the image, and from which commit
       - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

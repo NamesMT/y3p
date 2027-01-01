@@ -39,6 +39,14 @@ jobs:
           echo "VERSION=$version" >> "$GITHUB_ENV"
       - run: pnpm install --frozen-lockfile
       - run: pnpm run check
+      # What this version writes has to stay readable for every later one: see packages/README.md.
+      - name: Open what each release wrote
+        run: |
+          [[ -f "apps/extension/test/released/$VERSION.json" ]] ||
+            { echo "::error::apps/extension/test/released has no file of $VERSION"; exit 1; }
+          pnpm -F @y3p/core exec playwright install --with-deps chromium
+          pnpm exec turbo run build:test --filter=@local/extension
+          pnpm -F @local/extension exec vitest run --project browser released
       - run: mkdir assets
       - name: Extension
         env:
@@ -58,7 +66,9 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: assets-apps
-          path: assets
+          path: |
+            assets/y3p-extension-${{ steps.version.outputs.version }}.zip
+            assets/y3p-web-${{ steps.version.outputs.version }}.zip
           if-no-files-found: error
           retention-days: 7
 
@@ -108,8 +118,14 @@ jobs:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           pattern: assets-*
-          path: assets
-          merge-multiple: true
+          path: made
+      # Each file only from the job that makes it: what one job builds with can't replace what another one made.
+      - env:
+          VERSION: ${{ needs.apps.outputs.version }}
+        run: |
+          mkdir assets
+          cp "made/assets-apps/y3p-extension-$VERSION.zip" "made/assets-apps/y3p-web-$VERSION.zip" assets
+          for arch in x64 arm64; do cp "made/assets-server-$arch/y3p-server-$VERSION-linux-$arch.tar.gz" assets; done
       - working-directory: assets
         run: |
           sha256sum -- * > ../SHA256SUMS

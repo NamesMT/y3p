@@ -63,6 +63,13 @@ jobs:
           # repo-release derives the changelog from the tags and the full history
           fetch-depth: 0
 
+      # npm takes the commit of the dispatch into the build record of the package.
+      - name: Check that main has not moved since the dispatch
+        if: inputs.publish
+        run: |
+          [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] ||
+            { echo "::error::main has moved since this was started. Start it again"; exit 1; }
+
       - name: Setup pnpm
         uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
 
