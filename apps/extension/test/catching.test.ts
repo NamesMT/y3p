@@ -1015,7 +1015,12 @@ describe('on every website', () => {
     await own()
     expect(await arm(page)).toBe('armed')
     expect(await page.eval(() => (globalThis as any).own === navigator.credentials.get)).toBe(true)
-    expect(await app.eval(async () => (await chrome.scripting.getRegisteredContentScripts()).map(({ id }) => id).sort())).toEqual(['every-bridge', 'every-page', 'quick-field'])
+    expect(await app.eval(async () => (await chrome.scripting.getRegisteredContentScripts()).map(({ id }) => id).sort())).toEqual([
+      'every-bridge',
+      'every-page',
+      'quick-field',
+      'save-login',
+    ])
   })
 
   it('leaves passkeys of the browser as they are', async () => {

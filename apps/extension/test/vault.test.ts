@@ -66,6 +66,7 @@ describe('one browser', () => {
         sealed: [],
         sitePasskey: null,
         hasPassword: false,
+        hasRecoveryCodes: false,
         period: 30,
         codeBeside: false,
         changed: {

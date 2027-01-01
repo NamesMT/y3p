@@ -38,7 +38,7 @@ watch(() => error, (text) => {
     <p v-if="error" :id="`${id}-error`" class="mt-1.25 text-small text-warning font-semibold wrap-anywhere">
       {{ error }}
     </p>
-    <p v-if="hint" :id="`${id}-hint`" class="mt-1.25 text-small text-muted-foreground">
+    <p v-if="hint" :id="`${id}-hint`" class="mt-1.25 hyphens-auto text-small text-muted-foreground wrap-break-word">
       {{ hint }}
     </p>
   </div>
