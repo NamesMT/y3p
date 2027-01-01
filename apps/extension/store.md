@@ -34,6 +34,7 @@ BRING YOUR OWN STORAGE
 QUICK EVERY DAY
 • Copy a code or password with one click
 • Fill it into the page, only when you ask
+• Show an optional button beside password and code fields to choose an entry or generate a password
 • Create passkeys for websites and sign in with them, even across domains that share passkeys
 • Review reports from websites about renamed accounts or passkeys they no longer accept
 • Add codes from a QR code on the page, a picture or your camera
@@ -72,7 +73,7 @@ No independent security expert has audited y3p yet.
 | `clipboardWrite` | Copies a password or code when the user clicks it, and clears it later. |
 | `contextMenus` (optional) | The right-click item “Fill with y3p”, which is off until the user turns it on in the settings. |
 | `identity` (optional) | Only if the user chooses Google Drive or OneDrive for sync: opens the sign-in page of Google or Microsoft, so that y3p can keep the encrypted vault in a folder of its own there. It is given back when no vault is there any more. |
-| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Enable always-on site access”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It also receives passkey reports for local review. For a passkey on another domain it first checks that domain’s public /.well-known/webauthn list without cookies or a referrer. Sending a credential requires confirmation in y3p. Off by default, and given back when it is turned off. |
+| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Enable always-on site access”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It also receives passkey reports for local review. If the quick button is enabled (the default), quick-field.js checks focused input attributes and labels to show a button. Without always-on access, this happens only after invoking y3p on the page using activeTab. The button opens the popup for the user to choose an entry or generate a password. It never reads typed values. For a passkey on another domain it first checks that domain’s public /.well-known/webauthn list without cookies or a referrer. Sending a credential requires confirmation in y3p. Off by default, and given back when it is turned off. |
 
 **Remote code:** No. All code, also the WebAssembly, is in the package.
 

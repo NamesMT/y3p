@@ -32,7 +32,7 @@ type Span = [start: number, end: number]
  * function as text, so it uses nothing from outside. It runs beside the scripts of the page, which cannot
  * change what it calls here, but it reads what they wrote.
  */
-export function page(name: string): void {
+export function page(name: string, target = ''): void {
   const port = chrome.runtime.connect({ name })
   // Asked for, or Chrome warns in the console of the page.
   port.onDisconnect.addListener(() => void chrome.runtime.lastError)
@@ -143,6 +143,25 @@ export function page(name: string): void {
     // A code can be typed into a password field too.
     const passwords = inputs.filter(field => isType(field, 'password') && !says(field, 'one-time-code'))
     const password = passwordOf(passwords)
+    const code = codeOf(inputs)
+    // A quick action belongs to the exact document and input that opened the popup.
+    if (target) {
+      const chosen = globalThis.y3pQuickTarget
+      const field = chosen?.token === target
+        ? chosen.field.deref()
+        : undefined
+      const login = field && field === password
+      return {
+        password: login ? password : undefined,
+        account: login
+          ? accountBeside(field, inputs)
+          : undefined,
+        code: field && code.includes(field)
+          ? code
+          : [],
+        foreign: [],
+      }
+    }
     return {
       password,
       account: password
@@ -150,7 +169,7 @@ export function page(name: string): void {
         : passwords.length === 0
           ? accountAlone(inputs)
           : undefined,
-      code: codeOf(inputs),
+      code,
       foreign: [...foreign],
     }
   }

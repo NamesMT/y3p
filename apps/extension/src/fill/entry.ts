@@ -59,7 +59,7 @@ function textOf(shown: Shown): string {
  * For the buttons of the popup, which name `website`. `once`: the user has just chosen to fill it there although it is
  * no website of the entry. Throws the errors of `vaults.run`.
  */
-export async function fillEntry(tabId: number, vaults: Pick<Vaults, 'run'>, number: number, entry: EntryView, website: string, once = false): Promise<FillResult> {
+export async function fillEntry(tabId: number, vaults: Pick<Vaults, 'run'>, number: number, entry: EntryView, website: string, once = false, target = ''): Promise<FillResult> {
   return await fill(tabId, async (origin, fields) => {
     // The button stood there for another page. Another address of the same entry is one too.
     const canFill = once
@@ -71,5 +71,5 @@ export async function fillEntry(tabId: number, vaults: Pick<Vaults, 'run'>, numb
       code: () => vaults.run(number, 'code', entry.id),
       password: () => vaults.run(number, 'secret', entry.id, 'password'),
     })
-  })
+  }, target)
 }

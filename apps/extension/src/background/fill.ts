@@ -15,7 +15,8 @@ import { fillable, valuesOf } from '../fill/entry'
 import { keepProblem, problemOf, takeProblem } from '../fill/problem'
 import { fill } from '../fill/start'
 import { openFullPage } from '../open'
-import { armTab } from '../site-passkeys/arming'
+import { canWorkEverywhere } from '../permissions'
+import { armTab, quickEnabled } from '../site-passkeys/arming'
 import { readKeys, readPlace } from './read'
 
 // The shortcut and the right-click item. The shortcut fills by itself if it is clear what to fill, and otherwise opens
@@ -33,6 +34,23 @@ interface MenuSetting {
 
 /** Listens at once, as Chrome demands of a background worker that it starts for an event. */
 export function startFilling(setting: MenuSetting): void {
+  chrome.runtime.onMessage.addListener((message, sender, reply) => {
+    if (sender.id !== chrome.runtime.id || sender.frameId !== 0)
+      return
+    if (message === 'resumeQuickField') {
+      void Promise.all([
+        quickEnabled(),
+        canWorkEverywhere(),
+      ]).then(([enabled, automatic]) => reply(enabled && automatic), () => reply(false))
+      return true
+    }
+    const kind = message?.quickField
+    if (kind !== 'password' && kind !== 'code')
+      return
+    if (typeof message.token !== 'string' || !/^[0-9a-f-]{36}$/.test(message.token))
+      return
+    void fromField(sender, kind, message.token, message.generateOnly === true).catch(() => {})
+  })
   const update = () => updateMenu(setting)
   chrome.commands.onCommand.addListener((command, tab) => {
     if (command === ID)
@@ -46,6 +64,21 @@ export function startFilling(setting: MenuSetting): void {
   chrome.runtime.onInstalled.addListener(update)
   chrome.runtime.onStartup.addListener(update)
   setting.onChange(update)
+}
+
+// A page can move the button under a click. Only the user's choice in the extension can release a secret.
+async function fromField({ tab, url }: chrome.runtime.MessageSender, kind: 'password' | 'code', token: string, generateOnly: boolean) {
+  if (!url || tab?.id === undefined || !await quickEnabled())
+    return
+  const active = await chrome.tabs.get(tab.id)
+  if (!active.active || active.url !== url || !(await chrome.windows.get(active.windowId)).focused)
+    return
+  await openPopup(active.windowId, {
+    kind,
+    picks: !generateOnly,
+    problem: null,
+    quick: { tab: tab.id, origin: new URL(url).origin, token },
+  })
 }
 
 // The right-click item.

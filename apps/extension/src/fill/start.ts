@@ -21,10 +21,11 @@ export type FillResult
 export async function fill(
   tabId: number,
   choose: (origin: string, fields: Fields) => Values | null | Promise<Values | null>,
+  target = '',
 ): Promise<FillResult> {
   let line
   try {
-    line = await openLine(tabId)
+    line = await openLine(tabId, target)
     const { origin, fields } = line
     if (websiteAddress(origin) !== origin) {
       return {

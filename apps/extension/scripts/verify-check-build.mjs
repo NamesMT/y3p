@@ -120,7 +120,7 @@ console.log(wholeUi)
   refuses('test.html', () => '', /^test\.html: the page of the tests/)
   refuses(worker, line('e?.(`between both files`)'), /^assets\/worker-.*\.js: a stop for tests, "between both files"/)
 
-  for (const file of ['passkey-page.js', 'passkey-bridge.js']) {
+  for (const file of ['passkey-page.js', 'passkey-bridge.js', 'quick-field.js']) {
     refuses(file, line('import"./other.js"'), /: loads something else/)
     refuses(file, line(`a="${'x'.repeat(8000)}"`), /: larger than 8000 bytes/)
     fs.rmSync(path.join(planted, file))

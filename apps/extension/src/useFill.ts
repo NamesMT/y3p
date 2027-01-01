@@ -33,6 +33,7 @@ const SAID = 5000
  * user is asked each time, and sees which website gets the secret.
  */
 export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, { withKey, tell }: Pick<Locked, 'withKey' | 'tell'>, current: Readonly<Ref<VaultView | null>>) {
+  let target = ''
   const tab = shallowRef<chrome.tabs.Tab>()
   /** Its address, if Chrome gives it and something may be filled there */
   const website = computed(() => (tab.value?.url && websiteAddress(tab.value.url)) || null)
@@ -125,7 +126,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, { wit
     try {
       const tabId = tab.value.id
       // After the question, it looks at the page again: that can be another one by now.
-      const result = await withKey(number, { entry: id, host: address }, () => fillEntry(tabId, vaults, number, entry, address, once))
+      const result = await withKey(number, { entry: id, host: address }, () => fillEntry(tabId, vaults, number, entry, address, once, target))
       if (result.state !== 'filled')
         problem.value = problemOf(result)
       else
@@ -273,9 +274,17 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, { wit
   }, { flush: 'sync' })
   onScopeDispose(() => clearTimeout(timer))
 
-  void look()
+  const quickPassword = ref(false)
+  const ready = look()
   // The background worker opened the popup, and says why.
-  takeProblem().then((kept) => {
+  takeProblem().then(async (kept) => {
+    if (kept?.quick) {
+      await ready
+      if (tab.value?.id !== kept.quick.tab || !tab.value.url || new URL(tab.value.url).origin !== kept.quick.origin)
+        return
+      target = kept.quick.token
+      quickPassword.value = kept.kind === 'password'
+    }
     problem.value ??= kept?.problem ?? null
     askedFor.value = kept?.kind ?? null
     picks.value = kept?.picks ?? false
@@ -283,6 +292,7 @@ export function useFill(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, { wit
 
   return {
     website,
+    quickPassword,
     matching,
     firstKind,
     other,

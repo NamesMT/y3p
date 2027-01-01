@@ -46,7 +46,7 @@ const notices = [
 ]
 
 /** Web pages get these, by names that `src/site-passkeys/arming.ts` has. In bytes: every page loads them once the user wants that. */
-const IN_PAGES = { 'passkey-page.js': 8000, 'passkey-bridge.js': 8000 }
+const IN_PAGES = { 'passkey-page.js': 8000, 'passkey-bridge.js': 8000, 'quick-field.js': 8000 }
 
 const LEFT_BY_WXT = 'globalThis.browser?.runtime?.id?globalThis.browser:globalThis.chrome;'
 
@@ -54,7 +54,7 @@ function ofPages(out) {
   return Object.entries(IN_PAGES).flatMap(([file, limit]) => {
     const place = path.join(out, file)
     if (!fs.existsSync(place))
-      return [`${file} is not there, so no website reaches the passkeys`]
+      return [`${file} is not there`]
     const text = fs.readFileSync(place, 'utf8')
     return [
       ...(text.length > limit

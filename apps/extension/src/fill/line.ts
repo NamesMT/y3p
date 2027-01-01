@@ -42,7 +42,7 @@ export interface Line {
  * Chrome shows every new port to all parts of the extension that listen. Those have to leave ports alone whose
  * names they do not know, as this does.
  */
-export async function openLine(tabId: number): Promise<Line> {
+export async function openLine(tabId: number, target = ''): Promise<Line> {
   const name = `fill-${crypto.randomUUID()}`
   const messages: unknown[] = []
   let port: chrome.runtime.Port | undefined
@@ -104,7 +104,7 @@ export async function openLine(tabId: number): Promise<Line> {
   }
 
   chrome.runtime.onConnect.addListener(connect)
-  const injected = putInto(tabId, name).catch(async error => close(await reasonFor(tabId, error)))
+  const injected = putInto(tabId, name, target).catch(async error => close(await reasonFor(tabId, error)))
 
   try {
     const fields = readFields(await next(Date.now() + CHECK_LIMIT))
@@ -146,13 +146,13 @@ export async function openLine(tabId: number): Promise<Line> {
   }
 }
 
-async function putInto(tabId: number, name: string): Promise<string | undefined> {
+async function putInto(tabId: number, name: string, target: string): Promise<string | undefined> {
   for (let tries = 1; ; tries++) {
     try {
       const result = await chrome.scripting.executeScript({
         target: { tabId },
         func: page,
-        args: [name],
+        args: [name, target],
         // Otherwise it waits for a page that never finishes loading.
         injectImmediately: true,
       })

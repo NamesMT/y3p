@@ -17,7 +17,7 @@ import { useUnlock } from '@local/app/useUnlock'
 import { useVaults } from '@local/app/useVaults'
 import { entryGone } from '@local/app/vault/texts'
 import { t } from '@local/locales'
-import { AddEntry, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PasskeySignal, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
+import { AddEntry, Button, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PasskeySignal, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { goToFullPage, openFullPage } from '../open'
 import { useHere } from '../site-passkeys/useHere'
@@ -40,7 +40,7 @@ const { ofDevice, isStopped, listed } = problems
 const { state: unlocking, withPassword, withPasskey } = useUnlock(vaults, current, problems.isOnlyHere)
 const kind = ref<EntryType>('code')
 const allCodes = useAllCodes(vaults, current, entries)
-const { website, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, locked, current)
+const { website, quickPassword, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, locked, current)
 /** Passkeys for the page */
 const { website: passkeyWebsite, state: passkeyState, matching: passkeysHere, answering, ...here } = useHere(vaults)
 const { notice, dismiss: dismissSignal } = useSignals(here.origin, entries)
@@ -61,6 +61,21 @@ function choose(chosen: EntryType) {
 const { shown, unreadable, outcome, copy, show, hide } = useEntries(vaults, locked, current, entries)
 const forms = openForms(vaults, POPUP_DELAY)
 const { editing, drafts, add, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, locked, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
+
+const generateFor = ref<string>()
+async function generatePassword() {
+  if (!website.value || editing.value)
+    return
+  generateFor.value = website.value
+  await add('password')
+  if (!editing.value)
+    generateFor.value = undefined
+}
+watch(editing, (now, before) => {
+  if (now && !before)
+    return
+  generateFor.value = undefined
+}, { flush: 'sync' })
 
 const companions = useCompanions(entries, computed(() => editing.value?.entry))
 
@@ -231,7 +246,7 @@ function settle() {
       />
     </PopupBox>
     <PopupBox v-else-if="editing">
-      <EntryEditor ref="editor" :key="editing.key" :locked="locked" :own="own" :editing="editing" :companions="companions" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
+      <EntryEditor ref="editor" :key="editing.key" :generate-for="generateFor" :locked="locked" :own="own" :editing="editing" :companions="companions" in-popup :saved="onSaved" @vault="toVault" @close="discard" @act="act" @camera="toCamera" />
     </PopupBox>
     <PopupFrame
       v-else
@@ -277,6 +292,9 @@ function settle() {
             @dismiss="dismissSignal(notice.signal.id)"
           />
           <PasskeyHere v-if="passkeyState && passkeyWebsite" :website="passkeyWebsite" :state="passkeyState" @sign-in="here.signIn" @reload="here.reload" />
+          <Button v-if="quickPassword && kind === 'password' && website && !current.readOnly" kind="quiet" @click="generatePassword">
+            {{ t('generator.title') }}
+          </Button>
           <ChooseToFill v-if="filler.picksKind(kind)" :website="website!" :no-match="filler.hasNoMatch(kind)" />
           <DraftFound v-if="drafts.length" :drafts="drafts" @open="openDraft" @discard="discardDraft" />
           <OtherVault v-if="other && website" :vault="other" :website="website" @switch="use" />

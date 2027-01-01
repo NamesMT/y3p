@@ -32,10 +32,13 @@ it('keeps the new switch when the permission event reads the old value', async (
         get: async () => ({}),
       },
     },
+    tabs: {
+      query: async () => [],
+    },
     scripting: {
       getRegisteredContentScripts: async () => scripts,
-      registerContentScripts: async (values: typeof scripts) => { scripts = values },
-      unregisterContentScripts: async () => { scripts = [] },
+      registerContentScripts: async (values: typeof scripts) => { scripts.push(...values) },
+      unregisterContentScripts: async ({ ids }: { ids: string[] }) => { scripts = scripts.filter(script => !ids.includes(script.id)) },
     },
   })
   const { setEverywhere, updateScripts } = await import('./arming')
@@ -52,7 +55,7 @@ it('keeps the new switch when the permission event reads the old value', async (
   await event
   expect(await click).toBe(true)
   expect(saved).toBe(true)
-  expect(scripts.map(script => script.id)).toEqual(['every-bridge', 'every-page'])
+  expect(scripts.map(script => script.id)).toEqual(['every-bridge', 'every-page', 'quick-field'])
 
   granted = false
   await updateScripts()

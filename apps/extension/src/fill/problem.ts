@@ -37,6 +37,7 @@ export interface ForPopup {
   problem: PopupProblem | null
   kind: EntryType | null
   picks?: boolean
+  quick?: { tab: number, origin: string, token: string }
 }
 
 export async function keepProblem(given: ForPopup): Promise<void> {
@@ -53,6 +54,11 @@ export async function takeProblem(): Promise<ForPopup | null> {
   const { [NAME]: kept } = await chrome.storage.session.get<Record<string, ForPopup & { at: number }>>(NAME)
   await chrome.storage.session.remove(NAME)
   return kept && Math.abs(Date.now() - kept.at) < LIMIT
-    ? { problem: kept.problem, kind: kept.kind, picks: kept.picks }
+    ? {
+        problem: kept.problem,
+        kind: kept.kind,
+        picks: kept.picks,
+        quick: kept.quick,
+      }
     : null
 }

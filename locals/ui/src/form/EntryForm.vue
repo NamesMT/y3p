@@ -37,6 +37,7 @@ import WebsiteList from './WebsiteList.vue'
 const {
   kind,
   entry = null,
+  generate = false,
   values,
   changes: before = {},
   vaults,
@@ -48,6 +49,7 @@ const {
   kind: EntryType
   /** `null` for a new entry. */
   entry?: EntryView | null
+  generate?: boolean
   companions?: readonly EntryView[]
   /** As they are saved, or `newValues()`. For an entry that exists, `secret` and `notes` are empty. */
   values: FormValues
@@ -288,7 +290,7 @@ useHiding(() => !isNew && hasNotes.value && !('notes' in changes.value), () => {
   saved.notes = null
 })
 
-const generating = ref(false)
+const generating = ref(generate && isNew && kind === 'password')
 function use(password: string) {
   generated.value = form.secret = password
   shown.value = true

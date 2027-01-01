@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import type { Vaults } from '@local/app/vault/client'
 import { platform } from '@local/app/platform'
-import { SitePasskeysSwitch } from '@local/ui'
+import { t } from '@local/locales'
+import { SitePasskeysSwitch, SpokenProblem, Switch } from '@local/ui'
 import { onScopeDispose, ref } from 'vue'
 import { isEverywhere } from '../../permissions'
-import { setEverywhere } from '../../site-passkeys/arming'
+import { quickEnabled, setEverywhere, setQuick } from '../../site-passkeys/arming'
 
 const { vaults } = defineProps<{ vaults: Vaults }>()
 
@@ -12,7 +13,24 @@ const { vaults } = defineProps<{ vaults: Vaults }>()
 const everywhere = ref<boolean | null>(null)
 const isRequesting = ref(false)
 const isPermissionRefused = ref(false)
+const quick = ref(true)
+const failed = ref(false)
+async function changeQuick(enabled: boolean) {
+  isRequesting.value = true
+  failed.value = false
+  try {
+    await setQuick(enabled)
+    await readEverywhere()
+  }
+  catch {
+    failed.value = true
+  }
+  finally {
+    isRequesting.value = false
+  }
+}
 async function readEverywhere() {
+  quick.value = await quickEnabled()
   everywhere.value = await isEverywhere()
 }
 void readEverywhere()
@@ -42,4 +60,8 @@ async function changeEverywhere(isWanted: boolean) {
 
 <template>
   <SitePasskeysSwitch v-if="everywhere !== null" :everywhere="everywhere" :permission-refused="isPermissionRefused" :requesting="isRequesting" @update:everywhere="changeEverywhere" />
+  <div v-if="everywhere !== null" class="mt-3">
+    <Switch :model-value="quick" :disabled="isRequesting" :label="t('sitePasskeys.quickField')" :hint="t('sitePasskeys.quickHint')" @update:model-value="changeQuick" />
+    <SpokenProblem v-if="failed" :title="t('settings.notChanged')" :text="t('common.somethingWrong')" />
+  </div>
 </template>

@@ -14,13 +14,14 @@ import { codeOf } from './vault/protocol'
 import { errorText, notKept, secretText } from './vault/texts'
 
 /** The form of the popup and of the full page. Give it `editing.key` as `key`. */
-const { locked, editing, saved } = defineProps<{
+const { locked, editing, saved, generateFor } = defineProps<{
   locked: Locked
   own: VaultView[]
   editing: Editing
   /** The other entries of the same account */
   companions?: readonly EntryView[]
   inPopup?: boolean
+  generateFor?: string
   /** Not an event: when this is called, the form is gone already. */
   saved: (id: string | null, form: OpenForm) => void
 }>()
@@ -33,7 +34,17 @@ defineEmits<{
   camera: [number: number]
 }>()
 
-const { form, entry, owner, changes: before } = editing
+const { form, entry, owner, changes } = editing
+const generating = !!generateFor && form.entry === null && form.kind === 'password'
+const before = generating
+  ? {
+      ...changes,
+      name: new URL(generateFor).hostname,
+      websites: [
+        { address: generateFor, subdomains: false },
+      ],
+    }
+  : changes
 const { values } = form.begin.value!
 const { isSaving, isKept } = form
 
@@ -181,6 +192,7 @@ async function copy(password: string, done: () => void) {
       :companions="companions"
       :values="values"
       :changes="before"
+      :generate="generating"
       :vaults="own"
       :vault="form.vault"
       :errors="errors"

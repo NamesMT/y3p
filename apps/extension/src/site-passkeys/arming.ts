@@ -2,12 +2,13 @@ import { websiteAddress } from '@y3p/core'
 import { askEverywhere, canWorkEverywhere, EVERYWHERE, forgetEverywhere, isEverywhere, leaveEverywhere, rememberEverywhere } from '../permissions'
 import { allCalls, leaveFrame } from './waiting'
 
-// Puts the two scripts into pages: into the one on which the user opened y3p, or into all of them if they turned that on.
+// The passkey scripts and optional field button run on demand or with always-on access.
 
 const BRIDGE = 'passkey-bridge.js'
 const PAGE = 'passkey-page.js'
 const EVERY = 'every'
 const CLICK = 'click'
+const QUICK = 'quick-field'
 
 type Script = chrome.scripting.RegisteredContentScript
 
@@ -62,6 +63,13 @@ export async function armTab(tab: chrome.tabs.Tab): Promise<'armed' | 'needsClic
   if (!url)
     return 'needsClick'
   const address = websiteAddress(url)
+  // activeTab is enough for this document, independently of automatic passkey detection.
+  if (address) {
+    await alone(async () => {
+      if (await quickEnabled())
+        await run(tab.id!, `${QUICK}.js`)
+    }).catch(() => {})
+  }
   const { protocol, hostname, origin } = new URL(url)
   // An IP address can have no passkeys.
   if (!address || /^[\d.]+$|:/.test(hostname))
@@ -88,7 +96,7 @@ async function run(tabId: number, file: string): Promise<void> {
   for (let tries = 1; ; tries++) {
     try {
       await chrome.scripting.executeScript({
-        target: { tabId, allFrames: !import.meta.env.FIREFOX },
+        target: { tabId, allFrames: file !== `${QUICK}.js` && !import.meta.env.FIREFOX },
         files: [file],
         world: file === PAGE
           ? 'MAIN'
@@ -140,6 +148,7 @@ async function reconcile(): Promise<void> {
     // Otherwise a page would get both.
     await unregister(`${CLICK}-`)
     await register(EVERY, EVERYWHERE, true)
+    await changeQuick(await quickEnabled())
   }
   else {
     // Turned off, or without the permission: then the switch must not look as if it was on.
@@ -148,6 +157,62 @@ async function reconcile(): Promise<void> {
       if (waiting.asker.topOrigin || waiting.related)
         await leaveFrame(waiting)
     }
+    await changeQuick(false)
     await unregister(`${EVERY}-`)
   }
+}
+
+export async function quickEnabled(): Promise<boolean> {
+  return (await chrome.storage.local.get(QUICK))[QUICK] !== false
+}
+
+export function setQuick(enabled: boolean): Promise<void> {
+  return alone(async () => {
+    const everywhere = await canWorkEverywhere()
+    const before = await quickEnabled()
+    await chrome.storage.local.set({ [QUICK]: enabled })
+    try {
+      await changeQuick(enabled && everywhere, !enabled)
+    }
+    catch (error) {
+      await chrome.storage.local.set({ [QUICK]: before })
+      await changeQuick(before && everywhere)
+      throw error
+    }
+  })
+}
+
+async function changeQuick(enabled: boolean, stopManual = false) {
+  const installed = (await registered(QUICK)).includes(QUICK)
+  if (installed === enabled && !stopManual)
+    return
+  if (enabled) {
+    await chrome.scripting.registerContentScripts([
+      {
+        id: QUICK,
+        js: [`${QUICK}.js`],
+        matches: EVERYWHERE,
+        runAt: 'document_idle',
+        persistAcrossSessions: true,
+      },
+    ])
+  }
+  else {
+    await unregister(QUICK)
+  }
+  // Registration only affects future documents.
+  const tabs = await chrome.tabs.query({})
+  await Promise.all(tabs.map(async ({ id, url }) => {
+    if (id === undefined)
+      return
+    if (!enabled) {
+      await chrome.tabs.sendMessage(id, 'stopQuickField', { frameId: 0 }).catch(() => {})
+    }
+    else if (url && /^(?:https:\/\/|http:\/\/localhost[:/])/.test(url)) {
+      await chrome.scripting.executeScript({
+        target: { tabId: id },
+        files: [`${QUICK}.js`],
+      }).catch(() => {})
+    }
+  }))
 }

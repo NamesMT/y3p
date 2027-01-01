@@ -13,7 +13,7 @@ A website can ask for a passkey at any moment. y3p notices that in one of two wa
 | **One click** | Open y3p on the page, before you press the website’s passkey button | Chrome: in this tab, as long as you stay on the same website. Firefox: only until the page loads again |
 | **Automatic** | Select **Enable always-on site access** during setup or later in **Settings → Filling** | On all websites. Reload pages that are already open |
 
-Always-on site access is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that access for passkey requests, domain checks and reports about your passkeys. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
+Always-on site access is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that access for passkey requests, domain checks and reports about your passkeys. This also lets the [input field quick button](./fill.md#quick-button) appear automatically if it’s enabled. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
 
 If you turn it off, y3p gives the access back. If you [sync](./sync.md) through a server or S3, your browser may then ask for its address again. Allow it, or sync pauses.
 
