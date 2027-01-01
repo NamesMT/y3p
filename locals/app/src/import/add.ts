@@ -1,5 +1,5 @@
 import type { ImportRow } from '@local/ui'
-import type { Edit, ErrorCode, HistoryField, NewEntry, OtpInfo, Vault } from '@y3p/core'
+import type { Edit, ErrorCode, HistoryField, NewEntry, OtpInfo, RevealedVersion, Vault } from '@y3p/core'
 import type { Saving } from '../vault/operations'
 
 import { revealSome } from '../vault/locks'
@@ -27,6 +27,9 @@ export interface Looked extends Pick<ImportRow, 'already' | 'withEntry' | 'diffe
   error: ErrorCode | null
 }
 
+/** In their order, with whether they were used */
+type Codes = { text: string, used: boolean }[]
+
 export interface Values {
   name: string
   account: string | null
@@ -34,14 +37,24 @@ export interface Values {
   notes: Uint8Array | null
   websites: string[]
   expiry: bigint | null
-  /** As the vault gives them */
-  recoveryCodes: string
+  recoveryCodes: Codes
 }
 
 // A mark at the start of a text belongs to it, as in the core.
 const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
 const textOf = (notes: Uint8Array | null) => notes && decoder.decode(notes)
-const textsOf = ({ codes }: Extract<Edit, { type: 'siteRecoveryCodes' }>) => codes.map(({ text }) => textOf(text)).join('\n')
+function codesIn({ codes }: Extract<Edit, { type: 'siteRecoveryCodes' }>): Codes {
+  return codes.map(({ text, used }) => ({
+    text: textOf(text)!,
+    used,
+  }))
+}
+
+/** Whether one of these, or a mark of one, would be lost. */
+function lacks(held: Codes | null | undefined, codes: Codes): boolean {
+  return codes.length > 0
+    && (held?.length !== codes.length || codes.some(({ text, used }, at) => text !== held[at]!.text || (used && !held[at]!.used)))
+}
 
 export function valuesOf({ edits }: NewEntry): Values {
   const values: Values = {
@@ -50,7 +63,7 @@ export function valuesOf({ edits }: NewEntry): Values {
     notes: null,
     websites: [],
     expiry: null,
-    recoveryCodes: '',
+    recoveryCodes: [],
   }
   for (const edit of edits) {
     switch (edit.type) {
@@ -65,7 +78,7 @@ export function valuesOf({ edits }: NewEntry): Values {
         values.expiry = edit.value
         break
       case 'siteRecoveryCodes':
-        values.recoveryCodes = textsOf(edit)
+        values.recoveryCodes = codesIn(edit)
         break
       case 'addWebsite':
         values.websites.push(edit.address)
@@ -81,7 +94,7 @@ function lacksEarlier(vault: Vault, id: string, earlier: readonly Edit[]): boole
     revealSome(vault, id, field).forEach(({ value, otp }) => held.add(versionKey(field, value, otp)))
   return earlier.some((edit) => {
     if (edit.type === 'siteRecoveryCodes')
-      return edit.codes.length > 0 && !held.has(versionKey(edit.type, textsOf(edit), null))
+      return edit.codes.length > 0 && revealSome(vault, id, edit.type).every(({ recoveryCodes }) => lacks(recoveryCodes, codesIn(edit)))
     if (edit.type === 'otp')
       return !held.has(versionKey('otp', toBase32(edit.secret), edit))
     const { type, value } = edit as { type: HistoryField, value: Uint8Array }
@@ -96,9 +109,9 @@ function versionKey(field: HistoryField, value: string, otp: OtpInfo | null): st
   ])
 }
 
-/** What is in use, or `null` if it needs a key that is not there. */
-function readable(vault: Vault, id: string, field: HistoryField): string | null {
-  return revealSome(vault, id, field).find(({ current, locked }) => current && !locked)?.value ?? null
+/** What is in use. Not if it needs a key that is not there. */
+function readable(vault: Vault, id: string, field: HistoryField): RevealedVersion | undefined {
+  return revealSome(vault, id, field).find(({ current, locked }) => current && !locked)
 }
 
 /** What would stay behind if only the other one is kept. The list says the name in any case. */
@@ -113,7 +126,7 @@ function differences(entry: NewEntry, other: Omit<Values, 'notes'> & { notes: st
     differs.push('websites')
   if (expiry !== null && expiry !== other.expiry)
     differs.push('expiry')
-  if (recoveryCodes && recoveryCodes !== other.recoveryCodes)
+  if (lacks(other.recoveryCodes, recoveryCodes))
     differs.push('recoveryCodes')
   return differs
 }
@@ -170,10 +183,10 @@ export function lookFor(vault: Vault, entries: ImportEntry[]): Looked[] {
                 ...differences(entries[index]!, {
                   name,
                   account,
-                  notes: readable(vault, id, 'notes'),
+                  notes: readable(vault, id, 'notes')?.value ?? null,
                   websites: websites.map(({ address }) => address),
                   expiry: tokenExpiry,
-                  recoveryCodes: readable(vault, id, 'siteRecoveryCodes') ?? '',
+                  recoveryCodes: readable(vault, id, 'siteRecoveryCodes')?.recoveryCodes ?? [],
                 }),
                 ...lacksEarlier(vault, id, earlier)
                   ? ['earlier' as const]

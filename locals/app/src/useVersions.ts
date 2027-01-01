@@ -1,4 +1,4 @@
-import type { EntryView, Problem, VaultView, VersionsView } from '@local/ui'
+import type { EntryView, Problem, ShownVersion, VaultView, VersionsView } from '@local/ui'
 import type { HistoryField } from '@y3p/core'
 import type { ComputedRef, Ref } from 'vue'
 import type { Locked } from './useLocked'
@@ -9,8 +9,6 @@ import { computed, ref, shallowRef, watch } from 'vue'
 import { copy as copyText } from './clipboard'
 import { codeOf } from './vault/protocol'
 import { errorText } from './vault/texts'
-
-interface ShownVersion { field: HistoryField, id: string, text: string }
 
 interface VersionsOfPage {
   /** Whose versions are on the screen. `null` if none are. */
@@ -117,18 +115,18 @@ export function useVersions(vaults: Vaults, { withKey, letGo, tell }: Pick<Locke
       void read(false)
   })
 
-  async function textOf(field: HistoryField, version: string): Promise<string> {
+  async function valueOf(field: HistoryField, version: string): Promise<Omit<ShownVersion, 'field' | 'id'>> {
     const found = await withLock((vault, entry) => vaults.run(vault, 'version', entry, field, version))
     if (fields.value?.some(group => group.field === field && group.versions.some(({ id, locked }) => id === version && locked)))
       void read(false)
-    return found.text
+    return found
   }
 
   async function copy(field: HistoryField, version: string): Promise<void> {
     const turn = ++copies
     let isCopied = false
     try {
-      isCopied = await copyText(textOf(field, version).then((text) => {
+      isCopied = await copyText(valueOf(field, version).then(({ text }) => {
         // The last click counts, and nothing of a vault that was locked since is copied.
         if (turn !== copies)
           throw new Error('Late')
@@ -205,9 +203,9 @@ export function useVersions(vaults: Vaults, { withKey, letGo, tell }: Pick<Locke
       hide()
       const mine = wanted = {}
       try {
-        const text = await textOf(field, version)
+        const found = await valueOf(field, version)
         if (wanted === mine)
-          shown.value = { field, id: version, text }
+          shown.value = { field, id: version, ...found }
       }
       catch (error) {
         const code = codeOf(error)

@@ -67,15 +67,9 @@ export function useEntries(vaults: Vaults, { withKey }: Pick<Locked, 'withKey'>,
         return secretFields[find(id)?.kind ?? 'password']
     }
   }
-  /** A mark of a recovery code changes only the date, and the list stays on the screen. */
-  function stateOf(id: string, what: What): string {
-    return JSON.stringify(what === 'recoveryCodes'
-      ? {
-          ...find(id),
-          changed: null,
-        }
-      : find(id))
-  }
+  const stateOf = (id: string) => JSON.stringify(find(id))
+  /** The entry of which this page is marking a recovery code now. That changes only the date, and the list stays on the screen. */
+  let marking: string | null = null
   /** Asks the user if it has the extra lock. */
   function withLock<T>(id: string, what: What, run: () => Promise<T>): Promise<T> {
     const field = fieldOf(id, what)
@@ -125,7 +119,7 @@ export function useEntries(vaults: Vaults, { withKey }: Pick<Locked, 'withKey'>,
         return
       want.isNew = false
       want.entry = find(id)?.sealed.includes(fieldOf(id, what))
-        ? stateOf(id, what)
+        ? stateOf(id)
         : undefined
       if (what === 'notes') {
         if ('text' in found)
@@ -175,14 +169,17 @@ export function useEntries(vaults: Vaults, { withKey }: Pick<Locked, 'withKey'>,
 
   // Somebody may have changed what is on the screen.
   watch(entries, () => {
-    for (const [key, { what, id, isNew, entry }] of [...wanted]) {
+    for (const [key, want] of [...wanted]) {
+      const { what, id, isNew, entry } = want
       // The user is perhaps being asked.
       if (isNew)
         continue
       if (entry === undefined)
         void fetchFor(key)
       // Nobody has the key any more.
-      else if (entry !== stateOf(id, what))
+      else if (what === 'recoveryCodes' && marking === id)
+        want.entry = stateOf(id)
+      else if (entry !== stateOf(id))
         hide(what, id)
     }
   })
@@ -254,9 +251,18 @@ export function useEntries(vaults: Vaults, { withKey }: Pick<Locked, 'withKey'>,
 
     async mark(id, code, used) {
       const run = () => vaults.run(current.value!.number, 'markRecoveryCode', id, code, used)
-      await (used
-        ? run()
-        : withLock(id, 'recoveryCodes', run))
+      if (used) {
+        marking = id
+        try {
+          await run()
+        }
+        finally {
+          marking = null
+        }
+      }
+      else {
+        await withLock(id, 'recoveryCodes', run)
+      }
       // With the extra lock, nobody can fetch them again.
       const held = recoveryCodes.value[id]
       if (held && used) {

@@ -186,6 +186,9 @@ pub fn editing(cases: &mut Cases) {
     let name = "recovery codes, check 5: the same mark twice in one edit";
     let twice = does(&here, 10, change(json!([mark(2), mark(2)])));
     cases.stops(EDIT, name, twice, InvalidValue);
+    let name = "recovery codes, check 5: the same mark twice, and it is there already";
+    let twice = does(&here, 10, change(json!([mark(1), mark(1)])));
+    cases.stops(EDIT, name, twice, InvalidValue);
 }
 
 /// What the client shows, and the extra lock.
@@ -352,7 +355,30 @@ pub fn comparing(cases: &mut Cases) {
     cases.runs(COMPARE, name, some, hand.clone());
     let name = "recovery codes: the whole entry";
     let all = json!({ "picks": [{ "id": plain(&e()) }] });
-    cases.runs(COMPARE, name, with(input(&mine, &theirs), all), hand);
+    cases.runs(
+        COMPARE,
+        name,
+        with(input(&mine, &theirs), all),
+        hand.clone(),
+    );
+    let name =
+        "recovery codes: a list from an entry in the trash of the copy takes its marks along";
+    let gone = trashed(theirs.clone(), 9, "A:9 B:9 D:9");
+    for picks in [
+        pick(json!([{ "field": 18, "version": stamp("D:5") }])),
+        json!({ "picks": [{ "id": plain(&e()) }] }),
+    ] {
+        let name = match picks.pointer("/picks/0/fields") {
+            Some(_) => name.to_owned(),
+            None => format!("{name}, the whole entry"),
+        };
+        cases.runs(
+            COMPARE,
+            name,
+            with(input(&mine, &gone), picks),
+            hand.clone(),
+        );
+    }
     let name = "recovery codes: picking only the marks";
     let hand = json!({
         (format!("{CODES}/2/1")): null,

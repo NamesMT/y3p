@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HistoryField } from '@y3p/core'
-import type { EntryView, Problem, VersionsView, VersionView } from '../model'
+import type { EntryView, Problem, ShownVersion, VersionsView, VersionView } from '../model'
 import { t } from '@local/locales'
 import { computed, ref, watch } from 'vue'
 import { dateText, isolated } from '../lib/texts'
@@ -18,7 +18,7 @@ import { algorithmNames, secretName } from '../vault/texts'
 const { entry, fields, shown = null } = defineProps<{
   entry: EntryView
   fields: VersionsView[]
-  shown?: { field: HistoryField, id: string, text: string } | null
+  shown?: ShownVersion | null
   readOnly?: boolean
   /** `fields` are not known yet. */
   loading?: boolean
@@ -157,7 +157,12 @@ watch(cleared, (left) => {
           <div class="min-w-0 flex-1 basis-45">
             <b class="font-650">{{ whenOf(version) }}</b>
             <span v-if="version.current" class="text-small text-muted-foreground"> · {{ t('versions.inUse') }}</span>
-            <p v-if="field !== 'sitePasskey' && isShown(field, version.id)" class="whitespace-pre-wrap wrap-anywhere">
+            <ul v-if="isShown(field, version.id) && shown!.codes?.length">
+              <li v-for="code in shown!.codes" :key="code.id" class="whitespace-pre-wrap wrap-anywhere">
+                {{ code.text }}<span v-if="code.used" class="text-small text-muted-foreground"> · {{ t('entry.codeUsed') }}</span>
+              </li>
+            </ul>
+            <p v-else-if="field !== 'sitePasskey' && isShown(field, version.id)" class="whitespace-pre-wrap wrap-anywhere">
               {{ shown!.text || t('field.empty') }}
             </p>
             <p v-else-if="version.unreadable" class="text-small text-warning">

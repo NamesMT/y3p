@@ -2,7 +2,7 @@
 //! the codes). Every edit makes its checks in the order of the spec, takes the
 //! ticks it needs only after that, and changes nothing if it fails.
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::BTreeMap;
 use std::fmt;
 use std::mem::take;
 
@@ -447,9 +447,9 @@ impl Entry {
     /// What these edits write, in the order of [`Entry::put_all`], if all checks allow it.
     fn checked(&self, edits: Vec<Edit>, is_new: bool) -> Result<Vec<Write>, Error> {
         let mut writes: Vec<_> = edits.into_iter().flat_map(Edit::into_writes).collect();
-        writes.retain(|write| !self.has_mark(write));
         writes.sort_by(|a, b| a.place().cmp(&b.place()));
         self.check(&writes, is_new)?;
+        writes.retain(|write| !self.has_mark(write));
         Ok(writes)
     }
 
@@ -457,7 +457,7 @@ impl Entry {
     fn has_mark(&self, write: &Write) -> bool {
         let id = write.address.as_ref();
         let id = id.filter(|_| write.field == USED_RECOVERY_CODES);
-        id.is_some_and(|id| self.used_codes().any(|used| used == id))
+        id.is_some_and(|id| self.is_used(id))
     }
 
     /// The keys of the recovery codes that were used.
@@ -467,6 +467,11 @@ impl Entry {
             _ => None,
         };
         items.into_iter().flat_map(|items| items.keys())
+    }
+
+    /// Whether the recovery code with this key was used.
+    pub(crate) fn is_used(&self, code: &ItemKey) -> bool {
+        matches!(self.fields.get(&USED_RECOVERY_CODES), Some(Field::Items(items)) if items.contains_key(code))
     }
 
     /// The versions that nothing replaced, of each secret that these write.
@@ -720,12 +725,11 @@ impl Entry {
 
     /// What a version of its recovery codes has. `None` if that is something else.
     fn recovery_codes(&self, value: &Value) -> Option<Vec<SiteRecoveryCode>> {
-        let used: BTreeSet<_> = self.used_codes().collect();
         let codes = site_recovery_codes::from_value(value)?.into_iter();
         let codes = codes.map(|(id, text)| SiteRecoveryCode {
             id,
             text: text.to_owned().into(),
-            used: used.contains(&site_recovery_codes::mark_key(id)),
+            used: self.is_used(&site_recovery_codes::mark_key(id)),
         });
         Some(codes.collect())
     }

@@ -288,6 +288,10 @@ describe('lookFor', () => {
     ])
     expect(look(login(['c', 'd'], ['a', 'b']))).toMatchObject({ already: 'same', differs: [] })
     expect(look(login([]))!.differs).toEqual([])
+    // The first code is not marked as used here.
+    const marked = login(['c', 'd'])
+    marked.edits.forEach(edit => edit.type === 'siteRecoveryCodes' && edit.codes.forEach(code => code.used = true))
+    expect(look(marked)!.differs).toEqual(['recoveryCodes'])
     expect(look(login(['c'], ['b']))!.differs).toEqual(['recoveryCodes', 'earlier'])
     // Without any in use, the earlier ones do not come into use.
     const { earlier, ...forum } = login([], ['a', 'b'])
@@ -356,7 +360,7 @@ it('reads the values of an entry that is not in the vault yet', () => {
     notes: null,
     websites: [],
     expiry: null,
-    recoveryCodes: '',
+    recoveryCodes: [],
   })
   expect(valuesOf(code('Forum', 1, [
     account('alex'),
@@ -369,6 +373,6 @@ it('reads the values of an entry that is not in the vault yet', () => {
     notes: toUtf8('\uFEFFa'),
     websites: ['https://a.example'],
     expiry: null,
-    recoveryCodes: '',
+    recoveryCodes: [],
   })
 })

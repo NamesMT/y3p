@@ -76,16 +76,32 @@ function codes(id: string) {
 }
 const marks = (id: string) => codes(id)?.map(({ text, used }) => [text, used])
 
-it('are one per line in a form, without what is there twice', async () => {
+it('are one per line in a form', async () => {
   const id = await add(' a1 b2 \r\n\n c3\na1 b2\n')
-  expect(marks(id)).toEqual([
-    ['a1 b2', false],
-    ['c3', false],
-  ])
+  const names = () => codes(id)?.map(({ text }) => text)
+  expect(names()).toEqual(['a1 b2', 'c3', 'a1 b2'])
   expect(vault.list()[0]).toMatchObject({ hasRecoveryCodes: true })
   await save(id, { recoveryCodes: '\n ' })
   expect(codes(id)).toEqual([])
   expect(vault.list()[0]).toMatchObject({ hasRecoveryCodes: false })
+})
+
+it('stay two if they have the same text, and keep the spaces that another program wrote', async () => {
+  const id = await add('a1\nb2')
+  vault.edit(Uint8Array.fromHex(id), [
+    {
+      type: 'siteRecoveryCodes',
+      codes: [' a1', 'b2', 'b2'].map((text, at) => ({
+        id: new Uint8Array(16).fill(at),
+        text: toUtf8(text),
+        used: at === 2,
+      })),
+    },
+  ])
+  const before = codes(id)!
+  await save(id, { recoveryCodes: ' a1\nb2\nb2\nc3' })
+  expect(codes(id)!.slice(0, 3)).toEqual(before)
+  expect(codes(id)![3]).toMatchObject({ text: 'c3', used: false })
 })
 
 it('keep their marks as long as their text stays', async () => {
@@ -112,6 +128,11 @@ it('can lose a mark again', async () => {
     ['a1', false],
     ['b2', true],
   ])
+  // Another page has done it, or has written other codes.
+  const count = () => vault.reveal(Uint8Array.fromHex(id), 'siteRecoveryCodes').length
+  const versions = count()
+  expect(await codeOfAsync(() => markRecoveryCode(saving(), id, first!.id, false))).toBe('Changed')
+  expect(count()).toBe(versions)
   await save(id, { recoveryCodes: '' })
   expect(await codeOfAsync(() => markRecoveryCode(saving(), id, second!.id, false))).toBe('Changed')
 })
@@ -152,7 +173,9 @@ it('are new too before an entry of a vault with new keys is done', async () => {
   })
   const done = async (changes: FormChanges) => (await save(id, changes, found)).changes.row?.fresh?.done ?? []
   expect(await done({ secret: 'second' })).toEqual([])
-  expect(await done({ secret: 'third', recoveryCodes: 'b2' })).toEqual([id])
+  expect(await done({ secret: 'third', recoveryCodes: 'a1\n' })).toEqual([])
+  expect(await done({ secret: 'fourth', recoveryCodes: 'b2\na1' })).toEqual([])
+  expect(await done({ secret: 'fifth', recoveryCodes: 'c3' })).toEqual([id])
 })
 
 async function codeOfAsync(run: () => unknown): Promise<string | undefined> {

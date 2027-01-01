@@ -10,7 +10,7 @@ import { tickFresh } from '../keys/fresh'
 import { sealAfter } from '../keys/lock'
 import { editEntry, isLocked, keyOf, lockOf, neededKey, revealSome } from './locks'
 import { codeOf, VaultError, wipe } from './protocol'
-import { currentCodes, recoveryCodesOf, tidyCodes } from './recovery-codes'
+import { currentCodes, keepsCodes, linesOf, recoveryCodesOf } from './recovery-codes'
 import { idOf } from './versions'
 
 // Forms in the vault worker: their drafts, and saving them.
@@ -659,7 +659,7 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
     ? valuesOf(vault, old)
     : EMPTY
   if (changes.recoveryCodes !== undefined)
-    changes.recoveryCodes = tidyCodes(changes.recoveryCodes)
+    changes.recoveryCodes = linesOf(changes.recoveryCodes).join('\n')
   let wanted: FormChanges = changes
   if (gone === 'new') {
     // An erased secret does not come back, only what was in the form.
@@ -715,7 +715,7 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
     if (isNew && hasLock)
       vault.lockEntry(neededKey(vault, id.toHex()))
     // A password change cannot replace a passkey registered on the website, or its recovery codes.
-    const hasOld = old?.sitePasskey || (old?.hasRecoveryCodes && wanted.recoveryCodes === undefined)
+    const hasOld = old?.sitePasskey || (old?.hasRecoveryCodes && (wanted.recoveryCodes === undefined || keepsCodes(wanted.recoveryCodes, codesBefore)))
     if (!isNew && !hasOld && isNewSecret(core, kind, wanted, now)) {
       tickFresh({ found, changes: saved }, [
         id.toHex(),

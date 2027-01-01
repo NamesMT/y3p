@@ -822,7 +822,7 @@ Then, all or nothing:
 1. Notes 3 becomes the greatest of itself and every tick in the shared contents of the copy, as after merging it (section 2). Otherwise the values of the device that made the copy could win over later edits here.
 2. An entry in the trash is restored (section 6).
 3. Each field is written with the value of the copy, and a new tick: a single value also if it is `null`, or as `null` if it is missing. A website that the copy does not have gets `null`.
-   Field 258 gets every id that is missing here. So it does if the user picks only a version of field 18: a list never comes back without what is known about its codes.
+   Field 258 gets every id that is missing here. So it does whenever a version of field 18 is written, also if field 258 was not picked or not listed: a list never comes back without what is known about its codes.
 4. A version is written with `write` (section 6). Then the stamp that it has in the copy is added to the seen list of the new version, because the user has seen that one too. Without this, the value would show as "Changed on two devices" when the device that made the copy syncs. The stamp is not added to the included list: the user has not seen what else that device changed. A value that is written once more (below) names the current version of the copy as seen, if the value is from there. If it is from here, there is nothing to add.
 
 Each pick is done as a whole before the next one, in the order in which they were given. All of them are compared with the vault as it was before the call. In a pick, fields are written in ascending order of field number, then address, then stamp in the copy.

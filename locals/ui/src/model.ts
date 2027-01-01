@@ -595,6 +595,15 @@ export interface VersionView {
   locked: boolean
 }
 
+/** The one on the screen */
+export interface ShownVersion {
+  field: HistoryField
+  id: string
+  text: string
+  /** Of recovery codes, in place of `text` */
+  codes?: RecoveryCodeView[]
+}
+
 /** Those of one field, the newest first */
 export interface VersionsView {
   field: HistoryField

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EntryView, RecoveryCodeView, Shown, VersionsView } from '@local/ui'
+import type { EntryView, RecoveryCodeView, Shown, ShownVersion, VersionsView } from '@local/ui'
 import type { EntryType, HistoryField } from '@y3p/core'
 import type { ReadOnlyPreview } from '../../useBackup'
 import type { Locked } from '../../useLocked'
@@ -75,7 +75,7 @@ function failed(error?: unknown, field?: HistoryField) {
 }
 
 const versions = ref<VersionsView[] | null>(null)
-const version = ref<{ field: HistoryField, id: string, text: string } | null>(null)
+const version = ref<ShownVersion | null>(null)
 function closeVersions() {
   versions.value = null
   version.value = null
@@ -95,9 +95,9 @@ async function openVersions() {
 async function showVersion(field: HistoryField, one: string) {
   const now = id.value!
   try {
-    const { text } = await withLock(() => preview.version(now, field, one))
+    const found = await withLock(() => preview.version(now, field, one))
     if (id.value === now && versions.value && !preview.signal.aborted)
-      version.value = { field, id: one, text }
+      version.value = { field, id: one, ...found }
   }
   catch (error) {
     failed(error)

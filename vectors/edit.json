@@ -12199,6 +12199,60 @@
         "clock_wrong": true
       },
       "expect": { "error": "InvalidValue" }
+    },
+    {
+      "name": "recovery codes, check 5: the same mark twice, and it is there already",
+      "input": {
+        "time_ms": "1000",
+        "do": {
+          "change": {
+            "id": "0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+            "changes": [
+              { "used_code": "h:01010101010101010101010101010101" },
+              { "used_code": "h:01010101010101010101010101010101" }
+            ]
+          }
+        },
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "4",
+          "salt": "01",
+          "shared": {
+            "1": {},
+            "2": [],
+            "3": [
+              [
+                "h:0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e0e",
+                {
+                  "1": "2",
+                  "2": [["h:a1a1a1a1a1a1a1a1", "6"]],
+                  "3": {
+                    "18": [
+                      "1",
+                      [],
+                      [
+                        [
+                          ["5", "h:a1a1a1a1a1a1a1a1"],
+                          [
+                            ["h:01010101010101010101010101010101", "t:red"],
+                            ["h:02020202020202020202020202020202", "t:blue"]
+                          ],
+                          []
+                        ]
+                      ]
+                    ],
+                    "258": ["3", [["h:01010101010101010101010101010101", ["6", "h:a1a1a1a1a1a1a1a1"], "1"]]]
+                  }
+                }
+              ]
+            ],
+            "4": []
+          },
+          "notes": { "1": [], "2": [], "3": "10", "4": "0" }
+        },
+        "clock_wrong": true
+      },
+      "expect": { "error": "InvalidValue" }
     }
   ]
 }

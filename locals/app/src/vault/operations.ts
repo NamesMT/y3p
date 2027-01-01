@@ -24,7 +24,7 @@ import { entriesOf } from './entries'
 import { saveForm } from './forms'
 import { editEntry, keyOf, revealSome, valueOf } from './locks'
 import { codeOf, VaultError } from './protocol'
-import { markRecoveryCode } from './recovery-codes'
+import { codeViews, markRecoveryCode } from './recovery-codes'
 import { chooseVersion, versionsOf, versionText } from './versions'
 
 // What pages can do with an open vault. Each function runs in the vault worker, and gets and gives plain data. What needs
@@ -88,10 +88,7 @@ export const shows = {
     return {
       text: valueOf(version),
       ...version.recoveryCodes && {
-        codes: version.recoveryCodes.map(code => ({
-          ...code,
-          id: code.id.toHex(),
-        })),
+        codes: codeViews(version.recoveryCodes),
       },
     }
   },

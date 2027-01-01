@@ -13,8 +13,8 @@ use super::{Credential, VAULT_NAME, Vault, name_in};
 use crate::body::{READER_VERSION, has_unknown_outside_entries};
 use crate::cbor::{Value, compare};
 use crate::edit::{
-    ACCOUNT, ICON, ICON_HUE, NAME, TOKEN_EXPIRY, USED_RECOVERY_CODES, WEBSITES, Write, fits,
-    is_known, is_secret,
+    ACCOUNT, ICON, ICON_HUE, NAME, SITE_RECOVERY_CODES, TOKEN_EXPIRY, USED_RECOVERY_CODES,
+    WEBSITES, Write, fits, is_known, is_secret,
 };
 use crate::field::REPLACED_VERSIONS;
 use crate::{
@@ -498,9 +498,8 @@ fn different_fields(there: &Entry, here: &Entry) -> Vec<DifferentField> {
 }
 
 /// The recovery codes that were used there, and that nobody has marked here.
-fn missing_marks<'a>(there: &'a Entry, here: &Entry) -> impl Iterator<Item = &'a ItemKey> {
-    let held: BTreeSet<_> = here.used_codes().cloned().collect();
-    there.used_codes().filter(move |id| !held.contains(id))
+fn missing_marks<'a>(there: &'a Entry, here: &'a Entry) -> impl Iterator<Item = &'a ItemKey> {
+    there.used_codes().filter(|id| !here.is_used(id))
 }
 
 /// Leaves only the secrets with a value that is in no version here.
@@ -595,16 +594,13 @@ fn writes_of(
     };
     let mut picked = places(fields);
     let mut writes = vec![];
-    let codes = FieldName::Secret(HistoryField::SiteRecoveryCodes);
-    let with_codes = fields.iter().any(|(field, _)| *field == codes);
     // In the order of the comparison.
     for field in &difference.fields {
-        let is_picked = picked.remove(&place(&field.field, field.version));
-        // A list of codes never comes back without what is known about them.
-        if is_picked || with_codes && field.field == FieldName::UsedRecoveryCodes {
+        if picked.remove(&place(&field.field, field.version)) {
             writes.extend(copied(there, here, field));
         }
     }
+    add_marks(&mut writes, there, here);
     if picked.is_empty() {
         Ok(writes)
     } else {
@@ -626,6 +622,26 @@ impl Plan<'_> {
     }
 }
 
+/// A list of recovery codes never comes back without what is known about them, also if that is no
+/// difference of its own, as for an entry in the trash of the copy.
+fn add_marks(writes: &mut Vec<Write>, there: &Entry, here: Option<&Entry>) {
+    let has = |field| writes.iter().any(|write| write.field == field);
+    if has(SITE_RECOVERY_CODES) && !has(USED_RECOVERY_CODES) {
+        writes.extend(marks(there, here));
+    }
+}
+
+/// The marks of used recovery codes that are only there.
+fn marks(there: &Entry, here: Option<&Entry>) -> Vec<Write> {
+    let empty = empty_entry(there.kind);
+    let missing = missing_marks(there, here.unwrap_or(&empty));
+    let mark = |id: &ItemKey| Write {
+        address: Some(id.clone()),
+        ..Write::new(USED_RECOVERY_CODES, Value::Uint(1))
+    };
+    missing.map(mark).collect()
+}
+
 /// What takes over the value of the copy that this difference is about.
 fn copied(there: &Entry, here: Option<&Entry>, difference: &DifferentField) -> Vec<Write> {
     let single = |field| (field, None, there.single(field));
@@ -640,15 +656,7 @@ fn copied(there: &Entry, here: Option<&Entry>, difference: &DifferentField) -> V
             let value = website(there, &address);
             (WEBSITES, Some(address), value)
         }
-        FieldName::UsedRecoveryCodes => {
-            let empty = empty_entry(there.kind);
-            let marks = missing_marks(there, here.unwrap_or(&empty));
-            let mark = |id: &ItemKey| Write {
-                address: Some(id.clone()),
-                ..Write::new(USED_RECOVERY_CODES, Value::Uint(1))
-            };
-            return marks.map(mark).collect();
-        }
+        FieldName::UsedRecoveryCodes => return marks(there, here),
         FieldName::Secret(field) => {
             let versions = there.history(*field).map(|history| &history.versions);
             let version = versions.zip(difference.version);
@@ -697,6 +705,7 @@ fn whole_difference(difference: &Difference, there: &Entry, here: &Entry) -> Vec
             copied,
         });
     }
+    add_marks(&mut writes, there, Some(here));
     writes
 }
 

@@ -1,9 +1,10 @@
-import type { VersionsView } from '@local/ui'
+import type { RecoveryCodeView, VersionsView } from '@local/ui'
 import type { EntrySummary, EntryType, HistoryField, RevealedVersion, Vault } from '@y3p/core'
 import type { Source } from './entries'
 import { deviceNames } from './entries'
 import { isLocked, keyOf, reveal, revealSome, valueOf } from './locks'
 import { VaultError } from './protocol'
+import { codeViews } from './recovery-codes'
 
 // The versions of the secrets of an entry. The list has no secret: a page asks for one at a time.
 
@@ -80,9 +81,13 @@ export function versionsOf(vault: Source, id: string): VersionsView[] {
   })).filter(({ versions }) => versions.length)
 }
 
-export function versionText(vault: Source, id: string, field: HistoryField, version: string): { text: string } {
+export function versionText(vault: Source, id: string, field: HistoryField, version: string): { text: string, codes?: RecoveryCodeView[] } {
+  const found = find(vault, id, field, version)
   return {
-    text: valueOf(find(vault, id, field, version)),
+    text: valueOf(found),
+    ...found.recoveryCodes && {
+      codes: codeViews(found.recoveryCodes),
+    },
   }
 }
 
