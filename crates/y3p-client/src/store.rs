@@ -6,7 +6,8 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use rusqlite::{
-    Connection, OpenFlags, OptionalExtension, Row, Transaction, TransactionBehavior, params,
+    Connection, ErrorCode, OpenFlags, OptionalExtension, Row, Transaction, TransactionBehavior,
+    params,
 };
 use y3p_core::crypto::SecretKey;
 use y3p_core::{DeviceId, FinishedUpload, Saved, SavedState, UploadMark, VaultId};
@@ -21,6 +22,9 @@ const VERSION: i64 = 1;
 /// How long a change waits for another process that writes.
 const PATIENCE: Duration = Duration::from_secs(5);
 
+/// Never makes a file.
+const FLAGS: OpenFlags = OpenFlags::SQLITE_OPEN_READ_WRITE.union(OpenFlags::SQLITE_OPEN_NO_MUTEX);
+
 /// The vaults of this device, in one database.
 pub struct Store {
     pub(crate) connection: Connection,
@@ -34,35 +38,46 @@ pub(crate) struct Kept {
     pub saved: Saved,
 }
 
+pub(crate) type SealedDraft = (DraftId, DeviceId, Vec<u8>);
+
 impl Store {
     /// Makes a new database, for the first start. It is complete or not there at all, also if the
-    /// device stops meanwhile. Only one process may do this at a time.
+    /// device stops meanwhile.
     ///
     /// # Errors
     ///
     /// `HasDatabase` if there is one, or what is left of one, whatever is in it.
     pub fn create(path: &Path) -> Result<Self, Error> {
-        // The last changes can be in the second file, and SQLite would put them into a new database.
-        if fs::exists(path)? || fs::exists(beside(path, "-wal"))? {
+        // Of two processes, the second one would put its empty database in place of the first one.
+        let lock = new_file().create(true).open(beside(path, ".lock"))?;
+        lock.lock()?;
+        if fs::exists(path)? {
             return Err(Error::HasDatabase);
         }
         let new = beside(path, ".new");
-        // Left by a start that did not get to its end.
-        for name in [&new, &beside(&new, "-journal")] {
-            match fs::remove_file(name) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(error.into());
-                }
-                _ => {}
+        // One that is complete may have been in use already: the power was cut before the disk had
+        // its name.
+        let is_complete = fs::exists(&new)?
+            && match connect(&new) {
+                Ok(_) => true,
+                Err(Error::DamagedDatabase) => false,
+                Err(error) => return Err(error),
+            };
+        if !is_complete {
+            // The last changes can be in there, and SQLite would put them into a new database.
+            if fs::exists(beside(path, "-wal"))? {
+                return Err(Error::HasDatabase);
             }
-        }
-        {
-            let mut options = fs::OpenOptions::new();
-            options.write(true).create_new(true);
-            #[cfg(unix)]
-            std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
-            options.open(&new)?;
-            let mut connection = Connection::open(&new)?;
+            for name in [&new, &beside(&new, "-journal")] {
+                match fs::remove_file(name) {
+                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
+                        return Err(error.into());
+                    }
+                    _ => {}
+                }
+            }
+            new_file().create_new(true).open(&new)?;
+            let mut connection = Connection::open_with_flags(&new, FLAGS)?;
             let start = connection.transaction()?;
             start.execute_batch(include_str!("schema.sql"))?;
             start.pragma_update(None, "application_id", OURS)?;
@@ -70,7 +85,6 @@ impl Store {
             start.commit()?;
         }
         fs::rename(&new, path)?;
-        // Otherwise it can have its old name again after the power was cut.
         #[cfg(unix)]
         if let Some(folder) = path.parent() {
             fs::File::open(folder)?.sync_all()?;
@@ -88,20 +102,11 @@ impl Store {
         if !fs::exists(path)? {
             return Err(Error::NoDatabase);
         }
-        let flags = OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX;
-        let connection = Connection::open_with_flags(path, flags)?;
-        connection.busy_timeout(PATIENCE)?;
-        let number = |name| connection.query_row(name, [], |row| row.get::<_, i64>(0));
-        if number("PRAGMA application_id")? != OURS {
-            return Err(Error::DamagedDatabase);
-        }
-        if number("PRAGMA user_version")? > VERSION {
-            return Err(Error::NewerDatabase);
-        }
-        // FULL: what was saved is still there after the power was cut.
+        let connection = connect(path)?;
+        // What was saved is still there after the power was cut. Apple needs the two with `fullfsync`.
         connection.execute_batch(
-            "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA foreign_keys = ON;
-             PRAGMA temp_store = MEMORY;",
+            "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA fullfsync = ON;
+             PRAGMA checkpoint_fullfsync = ON; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
         )?;
         Ok(Self { connection })
     }
@@ -135,11 +140,14 @@ impl Store {
         read(&self.connection, vault)
     }
 
-    pub(crate) fn drafts(&self, vault: VaultId) -> Result<Vec<(DraftId, Vec<u8>)>, Error> {
+    /// Each with the device id for which it was sealed.
+    pub(crate) fn drafts(&self, vault: VaultId) -> Result<Vec<SealedDraft>, Error> {
         let mut found = self
             .connection
-            .prepare("SELECT id, sealed FROM draft WHERE vault = ? ORDER BY rowid")?;
-        let drafts = found.query_map([vault.0], |row| Ok((DraftId(row.get(0)?), row.get(1)?)))?;
+            .prepare("SELECT id, device, sealed FROM draft WHERE vault = ? ORDER BY rowid")?;
+        let drafts = found.query_map([vault.0], |row| {
+            Ok((DraftId(row.get(0)?), DeviceId(row.get(1)?), row.get(2)?))
+        })?;
         Ok(drafts.collect::<Result<_, _>>()?)
     }
 }
@@ -200,13 +208,37 @@ impl Change<'_> {
         revision.optional()?.ok_or(Error::NoVault)
     }
 
-    pub fn save_draft(&self, vault: VaultId, draft: DraftId, sealed: &[u8]) -> Result<(), Error> {
+    pub fn add_draft(
+        &self,
+        vault: VaultId,
+        draft: DraftId,
+        device: DeviceId,
+        sealed: &[u8],
+    ) -> Result<(), Error> {
         self.0.execute(
-            "INSERT INTO draft (vault, id, sealed) VALUES (?, ?, ?)
-             ON CONFLICT DO UPDATE SET sealed = excluded.sealed",
-            params![vault.0, draft.0, sealed],
+            "INSERT INTO draft (vault, id, device, sealed) VALUES (?, ?, ?, ?)",
+            params![vault.0, draft.0, device.0, sealed],
         )?;
         Ok(())
+    }
+
+    /// `NoDraft` if it is not there any more.
+    pub fn save_draft(
+        &self,
+        vault: VaultId,
+        draft: DraftId,
+        device: DeviceId,
+        sealed: &[u8],
+    ) -> Result<(), Error> {
+        let saved = self.0.execute(
+            "UPDATE draft SET device = ?, sealed = ? WHERE vault = ? AND id = ?",
+            params![device.0, sealed, vault.0, draft.0],
+        )?;
+        if saved == 1 {
+            Ok(())
+        } else {
+            Err(Error::NoDraft)
+        }
     }
 
     /// `NoDraft` if it is not there any more.
@@ -222,8 +254,15 @@ impl Change<'_> {
         }
     }
 
+    /// `MaybeSaved` if the disk failed at the end: after the next start it can be there.
     pub fn commit(self) -> Result<(), Error> {
-        Ok(self.0.commit()?)
+        self.0.commit().map_err(|error| {
+            if error.sqlite_error_code() == Some(ErrorCode::SystemIoFailure) {
+                Error::MaybeSaved
+            } else {
+                error.into()
+            }
+        })
     }
 }
 
@@ -268,6 +307,29 @@ fn kept(row: &Row<'_>) -> Result<Kept, Error> {
             },
         },
     })
+}
+
+/// Opens a complete database of ours, and changes nothing in it.
+fn connect(path: &Path) -> Result<Connection, Error> {
+    let connection = Connection::open_with_flags(path, FLAGS)?;
+    connection.busy_timeout(PATIENCE)?;
+    let number = |name| connection.query_row(name, [], |row| row.get::<_, i64>(0));
+    if number("PRAGMA application_id")? != OURS {
+        return Err(Error::DamagedDatabase);
+    }
+    if number("PRAGMA user_version")? > VERSION {
+        return Err(Error::NewerDatabase);
+    }
+    Ok(connection)
+}
+
+/// Only this user can read it.
+fn new_file() -> fs::OpenOptions {
+    let mut options = fs::OpenOptions::new();
+    options.write(true);
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
+    options
 }
 
 fn beside(path: &Path, end: &str) -> PathBuf {

@@ -12,10 +12,9 @@ use y3p_core::{
     Vault, VaultId, open_file, read_kit, seal_file,
 };
 
-use crate::{Client, DraftId, Error, Restored, Store, System, Typed};
+use crate::{Client, Error, Restored, Store, System, Typed};
 
 const PASSWORD: &str = "invented words for a test";
-const DRAFT: DraftId = DraftId([7; 16]);
 
 /// A folder that is gone after the test.
 struct Folder(PathBuf);
@@ -182,8 +181,8 @@ fn restores_what_was_released_and_changes_it() {
 fn a_draft_goes_with_the_change_that_saves_it() {
     let (folder, mut client, id) = device();
     let entry = add(&mut client, id, "Shop").unwrap();
-    client.save_draft(id, DRAFT, b"typed").unwrap();
-    client.save_draft(id, DRAFT, b"typed more").unwrap();
+    let draft = client.add_draft(id, b"typed").unwrap();
+    client.save_draft(id, draft, b"typed more").unwrap();
     drop(client);
 
     // The process died before anything was saved.
@@ -192,14 +191,14 @@ fn a_draft_goes_with_the_change_that_saves_it() {
     let drafts = client.drafts(id).unwrap();
     assert_eq!(drafts.len(), 1);
     assert_eq!(**drafts[0].contents.as_ref().unwrap(), b"typed more"[..]);
-    let refused = client.change(id, Some(DRAFT), |_, _| {
+    let refused = client.change(id, Some(draft), |_, _| {
         Err::<(), _>(y3p_core::Error::InvalidValue)
     });
     assert_eq!(refused, Err(Error::Core(y3p_core::Error::InvalidValue)));
     assert_eq!(client.drafts(id).unwrap().len(), 1);
 
     let save = |client: &mut Client<System>| {
-        client.change(id, Some(DRAFT), |vault, env| {
+        client.change(id, Some(draft), |vault, env| {
             vault.edit(env, entry, login("Shop", "two"))
         })
     };
@@ -211,6 +210,10 @@ fn a_draft_goes_with_the_change_that_saves_it() {
     client.unlock(id, Typed::Password(PASSWORD)).unwrap();
     assert!(client.drafts(id).unwrap().is_empty());
     assert_eq!(save(&mut client), Err(Error::NoDraft));
+    // One that comes late does not offer the form again.
+    let late = client.save_draft(id, draft, b"typed more");
+    assert_eq!(late, Err(Error::NoDraft));
+    assert!(client.drafts(id).unwrap().is_empty());
     assert_eq!(password(&mut client, id, entry), "two");
     let versions = client.read(id, |vault, _| vault.reveal(entry, HistoryField::Password));
     assert_eq!(versions.unwrap().len(), 2);
@@ -219,15 +222,15 @@ fn a_draft_goes_with_the_change_that_saves_it() {
 #[test]
 fn a_draft_that_cannot_be_read_stays() {
     let (_folder, mut client, id) = device();
-    client.save_draft(id, DRAFT, b"typed").unwrap();
+    let draft = client.add_draft(id, b"typed").unwrap();
     client
         .store
         .connection
         .execute("UPDATE draft SET sealed = x'00'", [])
         .unwrap();
     assert!(client.drafts(id).unwrap()[0].contents.is_none());
-    client.drop_draft(id, DRAFT).unwrap();
-    assert_eq!(client.drop_draft(id, DRAFT), Err(Error::NoDraft));
+    client.drop_draft(id, draft).unwrap();
+    assert_eq!(client.drop_draft(id, draft), Err(Error::NoDraft));
 }
 
 #[test]
@@ -278,7 +281,7 @@ fn a_change_that_fails_leaves_nothing() {
     assert_eq!(names(&mut client, id), ["a"]);
 
     // No space is left.
-    client.save_draft(id, DRAFT, b"typed").unwrap();
+    let draft = client.add_draft(id, b"typed").unwrap();
     let pages: i64 = client
         .store
         .connection
@@ -293,7 +296,7 @@ fn a_change_that_fails_leaves_nothing() {
         set.unwrap();
     };
     limit(&client, pages);
-    let long = client.change(id, Some(DRAFT), |vault, env| {
+    let long = client.change(id, Some(draft), |vault, env| {
         let notes = Edit::Notes("x".repeat(60_000).into());
         vault.add_entry(
             env,
@@ -414,4 +417,75 @@ fn nothing_is_made_without_random_bytes() {
     }
     assert!(tries > 3);
     assert_eq!(client.vaults().unwrap().len(), 1);
+}
+
+#[test]
+fn a_commit_that_fails_leaves_nothing() {
+    let (_folder, mut client, id) = device();
+    let draft = client.add_draft(id, b"typed").unwrap();
+    let hook = |client: &mut Client<System>, fails: bool| {
+        client
+            .store
+            .connection
+            .commit_hook(Some(move || fails))
+            .unwrap();
+    };
+    hook(&mut client, true);
+    let save = |client: &mut Client<System>| {
+        client.change(id, Some(draft), |vault, env| {
+            vault.add_entry(env, EntryType::Password, login("a", "one"))
+        })
+    };
+    assert_eq!(save(&mut client), Err(Error::Unavailable));
+    assert_eq!(names(&mut client, id), [""; 0]);
+    assert_eq!(client.drafts(id).unwrap().len(), 1);
+    hook(&mut client, false);
+    save(&mut client).unwrap();
+    assert_eq!(names(&mut client, id), ["a"]);
+    assert!(client.drafts(id).unwrap().is_empty());
+}
+
+/// Two starts of an app at the same time, for example
+#[test]
+fn only_one_process_makes_the_database() {
+    for _ in 0..20 {
+        let folder = Folder::new();
+        let file = folder.file();
+        let made = std::thread::scope(|scope| {
+            let starts: Vec<_> = (0..8)
+                .map(|_| scope.spawn(|| Store::create(&file)))
+                .collect();
+            starts
+                .into_iter()
+                .map(|start| start.join().unwrap())
+                .collect::<Vec<_>>()
+        });
+        assert_eq!(made.iter().filter(|made| made.is_ok()).count(), 1);
+        for made in made {
+            assert!(matches!(made, Ok(_) | Err(Error::HasDatabase)));
+        }
+    }
+}
+
+#[test]
+fn finds_a_database_whose_name_was_lost() {
+    let (folder, client, id) = device();
+    drop(client);
+    fs::rename(folder.file(), folder.0.join("vaults.db.new")).unwrap();
+    let client = Client::new(Store::create(&folder.file()).unwrap(), System);
+    assert_eq!(client.vaults(), Ok(vec![id]));
+}
+
+#[test]
+fn says_when_the_inside_is_damaged() {
+    let (folder, client, id) = device();
+    drop(client);
+    let mut bytes = fs::read(folder.file()).unwrap();
+    // All but the first page
+    bytes[4096..].fill(0xa5);
+    fs::write(folder.file(), bytes).unwrap();
+    let mut client = folder.open();
+    assert_eq!(client.vaults(), Err(Error::DamagedDatabase));
+    let opened = client.unlock(id, Typed::Password(PASSWORD));
+    assert_eq!(opened, Err(Error::DamagedDatabase));
 }

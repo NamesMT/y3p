@@ -24,6 +24,9 @@ pub enum Error {
     NotOpen,
     /// This draft is gone, because what was in it is saved, or because the user dropped it.
     NoDraft,
+    /// The disk failed while this was saved, and it can be there after the next start. So the app says
+    /// that it does not know, and shows what is saved.
+    MaybeSaved,
     /// No space is left.
     Full,
     /// Another process has been writing for too long.
@@ -44,6 +47,7 @@ impl fmt::Display for Error {
             Self::HasVault(_) => "the vault is here already",
             Self::NotOpen => "the vault is locked",
             Self::NoDraft => "no such draft",
+            Self::MaybeSaved => "nobody knows whether it was saved",
             Self::Full => "no space left",
             Self::Busy => "the database is in use",
             Self::Unavailable => "the database cannot be used",
@@ -66,8 +70,12 @@ impl From<rusqlite::Error> for Error {
             Some(ErrorCode::DiskFull) => Self::Full,
             Some(ErrorCode::DatabaseBusy | ErrorCode::DatabaseLocked) => Self::Busy,
             Some(_) => Self::Unavailable,
-            // A value has another type than ours.
-            None => Self::DamagedDatabase,
+            None => match error {
+                // A value has another type than ours.
+                rusqlite::Error::FromSqlConversionFailure(..)
+                | rusqlite::Error::InvalidColumnType(..) => Self::DamagedDatabase,
+                _ => Self::Unavailable,
+            },
         }
     }
 }

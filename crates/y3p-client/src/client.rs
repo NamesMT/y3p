@@ -55,10 +55,9 @@ pub enum Restored {
 
 struct Open {
     vault: Vault,
-    /// What was saved when the vault was read or saved last.
-    revision: i64,
-    /// Nobody knows whether what is in memory is what is saved.
-    unsure: bool,
+    /// Of what was saved when the vault was read or saved last. `None` while nobody knows whether
+    /// that is what is in memory.
+    revision: Option<i64>,
 }
 
 /// The vaults of this device. The app and its services share one in a process, so that locking
@@ -91,7 +90,8 @@ impl<E: Env> Client<E> {
     ///
     /// # Errors
     ///
-    /// Those of [`Vault::create`] and of the database. Then there is no vault.
+    /// Those of [`Vault::create`] and of the database. Then there is no vault, except after
+    /// `MaybeSaved`: one that is there then needs a new kit, because nobody has seen this one.
     pub fn create(&mut self, new: &NewVault<'_>) -> Result<(VaultId, Option<NewKit>), Error> {
         let (vault, kit) = Vault::create(&mut self.env, new, ClockReport::default())?;
         Ok((self.keep(vault)?, kit))
@@ -146,8 +146,7 @@ impl<E: Env> Client<E> {
         vault.confirm_saved(&saved)?;
         let open = Open {
             vault,
-            revision,
-            unsure: false,
+            revision: Some(revision),
         };
         self.open.insert(id, open);
         Ok(id)
@@ -196,7 +195,7 @@ impl<E: Env> Client<E> {
         look: impl FnOnce(&Vault, &E) -> Result<T, y3p_core::Error>,
     ) -> Result<T, Error> {
         let open = self.open.get_mut(&id).ok_or(Error::NotOpen)?;
-        if open.unsure || self.store.revision(id)? != open.revision {
+        if open.revision != Some(self.store.revision(id)?) {
             open.follow(&self.env, id, &self.store.read(id)?)?;
         }
         Ok(look(&open.vault, &self.env)?)
@@ -208,7 +207,8 @@ impl<E: Env> Client<E> {
     ///
     /// `draft`: the form that this saves. It goes in the same step. So if nobody knows whether a
     /// change was saved, for example because the process died, the draft says it: it is still
-    /// there if not, and otherwise a second try gives `NoDraft`.
+    /// there if not, and otherwise a second try gives `NoDraft`. Without one, the app looks at what
+    /// is saved after `MaybeSaved`.
     ///
     /// # Errors
     ///
@@ -223,11 +223,11 @@ impl<E: Env> Client<E> {
         let open = self.open.get_mut(&id).ok_or(Error::NotOpen)?;
         let change = self.store.change()?;
         let kept = change.read(id)?;
-        if open.unsure || kept.revision != open.revision {
+        if open.revision != Some(kept.revision) {
             open.follow(&self.env, id, &kept)?;
         }
         // Until the end of this.
-        open.unsure = true;
+        open.revision = None;
         if let Some(draft) = draft {
             change.drop_draft(id, draft)?;
         }
@@ -237,32 +237,54 @@ impl<E: Env> Client<E> {
             let revision = change.save(id, &sealed)?;
             change.commit()?;
             open.vault.confirm_saved(&sealed)?;
-            open.revision = revision;
+            open.revision = Some(revision);
         } else {
             change.commit()?;
+            open.revision = Some(kept.revision);
         }
-        open.unsure = false;
         Ok(given)
     }
 
-    /// Keeps what is in a form, in place of what was there before.
+    /// Keeps what is in a new form. The app does this before it shows something that was generated
+    /// or scanned, or saves the form.
     ///
     /// # Errors
     ///
     /// `NotOpen`, and those of the core and the database.
+    pub fn add_draft(&mut self, id: VaultId, contents: &[u8]) -> Result<DraftId, Error> {
+        let mut draft = [0; 16];
+        self.env.fill_random(&mut draft)?;
+        let draft = DraftId(draft);
+        let (device, sealed) = self.seal_draft(id, contents)?;
+        let change = self.store.change()?;
+        change.add_draft(id, draft, device, &sealed)?;
+        change.commit()?;
+        Ok(draft)
+    }
+
+    /// Keeps what is in a form now, in place of what was there before.
+    ///
+    /// # Errors
+    ///
+    /// `NoDraft` once the form is saved or dropped: one that comes late must not bring it back, or
+    /// the user saves it twice. `NotOpen`, and those of the core and the database.
     pub fn save_draft(
         &mut self,
         id: VaultId,
         draft: DraftId,
         contents: &[u8],
     ) -> Result<(), Error> {
-        let open = self.open.get(&id).ok_or(Error::NotOpen)?;
-        let (key, device) = (open.vault.key(), open.vault.device());
-        let purpose = LocalPurpose::Draft;
-        let sealed = seal_local(&mut self.env, key, id, device, purpose, contents)?;
+        let (device, sealed) = self.seal_draft(id, contents)?;
         let change = self.store.change()?;
-        change.save_draft(id, draft, &sealed)?;
+        change.save_draft(id, draft, device, &sealed)?;
         change.commit()
+    }
+
+    fn seal_draft(&mut self, id: VaultId, contents: &[u8]) -> Result<(DeviceId, Vec<u8>), Error> {
+        let vault = &self.open.get(&id).ok_or(Error::NotOpen)?.vault;
+        let (device, purpose) = (vault.device(), LocalPurpose::Draft);
+        let sealed = seal_local(&mut self.env, vault.key(), id, device, purpose, contents)?;
+        Ok((device, sealed))
     }
 
     /// The forms of an open vault that are not saved.
@@ -271,15 +293,15 @@ impl<E: Env> Client<E> {
     ///
     /// `NotOpen`, and those of the database.
     pub fn drafts(&self, id: VaultId) -> Result<Vec<Draft>, Error> {
-        let open = self.open.get(&id).ok_or(Error::NotOpen)?;
-        let (key, device) = (open.vault.key(), open.vault.device());
+        let key = self.open.get(&id).ok_or(Error::NotOpen)?.vault.key();
         let drafts = self.store.drafts(id)?;
-        let read = |sealed: &[u8]| open_local(key, id, device, LocalPurpose::Draft, sealed).ok();
+        let read =
+            |device, sealed: &[u8]| open_local(key, id, device, LocalPurpose::Draft, sealed).ok();
         Ok(drafts
             .iter()
-            .map(|(id, sealed)| Draft {
-                id: *id,
-                contents: read(sealed),
+            .map(|(draft, device, sealed)| Draft {
+                id: *draft,
+                contents: read(*device, sealed),
             })
             .collect())
     }
@@ -314,7 +336,6 @@ fn opened(
     let vault = Vault::unlock(env, &kept.saved, place, credential, ClockReport::default())?;
     Ok(Open {
         vault,
-        revision: kept.revision,
-        unsure: false,
+        revision: Some(kept.revision),
     })
 }

@@ -27,6 +27,8 @@ zeroize.workspace = true
 [dev-dependencies]
 base64ct.workspace = true
 
+rusqlite = { workspace = true, features = [ "hooks" ] }
+
 serde_json.workspace = true
 
 y3p-core = { workspace = true, features = [ "test-tools" ] }
