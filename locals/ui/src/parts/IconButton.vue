@@ -14,10 +14,9 @@ const early = useEarly()
 <template>
   <Tooltip :text="label" :disabled="!tooltip" is-label>
     <button
-      v-bind="$attrs"
+      v-bind="early ? { ...$attrs, 'aria-disabled': true } : $attrs"
       type="button"
       :aria-label="label"
-      :aria-disabled="early || undefined"
       class="grid size-ctl look-compact:size-6.5 pointer-coarse:size-ctl! shrink-0 cursor-pointer place-items-center rounded-ctl hover:bg-card disabled:(cursor-default opacity-50) aria-disabled:(cursor-default opacity-50) [&_svg]:size-5"
     >
       <slot />

@@ -99,7 +99,7 @@ function open() {
       <AskAgain v-model="lockAfter" :disabled="working" />
       <Problem :title="t('lock.notOpened')" :text="problem" />
       <div class="mt-0.5 flex flex-wrap items-center gap-2.5">
-        <Button type="submit" :kind="wait ? 'quiet' : 'main'" :loading="working" :aria-disabled="wait || working ? true : undefined">
+        <Button type="submit" :kind="wait ? 'quiet' : 'main'" :loading="working" v-bind="(wait || working) && { 'aria-disabled': true }">
           {{ wait ? t('lock.wait', { number: wait }) : t('lock.openVault') }}
         </Button>
         <Button kind="quiet" data-back @click="$emit('cancel')">
