@@ -21,7 +21,7 @@ Another package here uses it with `"<name>": "workspace:*"` in its dependencies.
 
 ## Release the apps
 
-**Actions → Release the apps → Run workflow** ([`release-apps.yml`](../.github/workflows/release-apps.yml)) runs the checks and makes a draft release `v<version>` with the extension, the web app, the server for Linux, their SHA-256 sums and a [signed build record](../docs/verify.md). If the checks passed on the same commit, turn **checks** off. The version is in `apps/extension/package.json` and must be that of the server too. Look at the draft, then publish it: that also puts the server on GitHub’s registry, as `ghcr.io/namesmt/y3p-server` ([`release-image.yml`](../.github/workflows/release-image.yml)). GitHub makes a new image private: after the first time, change that in the settings of the package, and try `docker pull` without being signed in. The packages below and the Chrome Web Store are separate steps.
+**Actions → Release the apps → Run workflow** ([`release-apps.yml`](../.github/workflows/release-apps.yml)) runs the checks and makes a draft release `v<version>` with the extension, the web app, the server for Linux, their SHA-256 sums and a [signed build record](../docs/verify.md). If the checks passed on the same commit, turn **checks** off. The version is in `apps/extension/package.json` and must be that of the server too. Look at the draft, then publish it: that also puts the server on GitHub’s registry, as `ghcr.io/namesmt/y3p-server` ([`release-image.yml`](../.github/workflows/release-image.yml)). Then try `docker pull` without being signed in. The packages below and the Chrome Web Store are separate steps.
 
 Before that, keep what this version writes, so that every later one is tested with it. On the commit of the release:
 

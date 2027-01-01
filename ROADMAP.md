@@ -6,14 +6,14 @@ We also want y3p to replace your password manager. The extension already [signs 
 
 From the first release on, every later version opens your vaults and backups. For developers: [how these plans fit the vault format](./docs/vault-compatibility.md).
 
-## 1. Before the first release
+## 1. Make sure of the basics
 
 - **Practise recovering a lost vault.** Ask people new to y3p to import test accounts and check their codes. Can they sign in again on another device with only what they saved? Try both kinds of [recovery kit](https://y3p.app/guide/backup), including the strict kit that also needs the master password from the time of the backup.
 - **Check the release on real devices.** [Try it by hand](./docs/hand-checks.md), including offline use, sync, locking, passkeys on real websites, updates and a screen reader.
 
 ## 2. Make it easy to switch
 
-- **Publish the first release,** and the extension in the Chrome Web Store. Test the switch from a manually installed release and show when to back up and restore.
+- **Publish the extension in the Chrome Web Store.** The [first release](https://github.com/NamesMT/y3p/releases) is out. Test the switch from a manually installed release and show when to back up and restore.
 - **Finish [Firefox](./docs/firefox.md) for computers.** It is ready to submit to Mozilla, after a check by hand. Unlocking the vault with a passkey is already an option in Chrome and the web app. The Firefox extension still needs [support from Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1693562) for that.
 - **Bring your codes.** Test and document the plain text exports from Ente Auth and Aegis. Show which accounts came over and which to keep in the old app. Add encrypted imports from these apps and Proton Authenticator in order of demand.
 - **Keep a working backup.** Offer a practice restore that leaves your vault alone. Check that your kit opens a backup you choose. Warn before a vault grows too large to sync.
