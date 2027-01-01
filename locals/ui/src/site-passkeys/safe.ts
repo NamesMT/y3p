@@ -1,4 +1,7 @@
-import { onBeforeUnmount, onMounted } from 'vue'
+import { onBeforeUnmount, onMounted, provide, readonly, ref } from 'vue'
+import { earlyKey } from '../lib/early'
+
+const WAIT = 500
 
 /** A click intended for the website must not accept its request when this window appears over it. */
 export function activationGuard() {
@@ -12,7 +15,7 @@ export function activationGuard() {
       return
     if ('key' in event && event.key === ' ' && event.target instanceof HTMLInputElement)
       return
-    const blocked = performance.now() - since < 500 || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
+    const blocked = performance.now() - since < WAIT || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
     // Space activates a button on release.
     if ('key' in event && event.key === ' ' && event.type === 'keydown')
       heldSpace = blocked
@@ -27,11 +30,24 @@ export function activationGuard() {
 /** The request has the whole window, including dialogs and menus. In the popup, protect only its own controls. */
 export function useSafeButtons() {
   const { focus, capture } = activationGuard()
-  onMounted(() => {
+  // So that nobody wonders why a click does nothing. The guard itself never looks at this.
+  const isEarly = ref(true)
+  provide(earlyKey, readonly(isEarly))
+  let timer: ReturnType<typeof setTimeout> | undefined
+  function begin() {
     focus()
-    window.addEventListener('focus', focus)
+    isEarly.value = true
+    clearTimeout(timer)
+    timer = setTimeout(() => void (isEarly.value = false), WAIT)
+  }
+  onMounted(() => {
+    begin()
+    window.addEventListener('focus', begin)
   })
-  onBeforeUnmount(() => window.removeEventListener('focus', focus))
+  onBeforeUnmount(() => {
+    clearTimeout(timer)
+    window.removeEventListener('focus', begin)
+  })
   return capture
 }
 

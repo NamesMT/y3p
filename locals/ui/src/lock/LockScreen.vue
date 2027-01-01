@@ -158,7 +158,7 @@ function submit() {
         type="submit"
         :kind="wait || passkey === 'ready' ? 'quiet' : 'main'"
         :loading="unlocking"
-        :aria-disabled="wait || unlocking ? true : undefined"
+        v-bind="(wait || unlocking) && { 'aria-disabled': true }"
         class="mt-1"
       >
         {{ unlocking ? t('lock.unlocking') : wait ? waiting : t('common.unlock') }}

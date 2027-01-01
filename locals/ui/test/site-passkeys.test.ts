@@ -76,6 +76,24 @@ it.each([
     expect(await page.eval(() => document.querySelector('input')!.value)).toBe('example.com')
 })
 
+it.each([
+  ['signIn', 'main'],
+  ['locked', 'main'],
+  ['popup-signIn', 'section'],
+  ['signal-missing', 'section'],
+])('shows in %s that its buttons do nothing yet, whenever the window gets the focus', async (state, part) => {
+  await open(state)
+  await ready()
+  const look = () => page.eval(part => Array.from(document.querySelectorAll<HTMLButtonElement>(`${part} button.inline-flex`), button => [button.ariaDisabled, getComputedStyle(button).opacity].join()), part)
+  await expect.poll(async () => new Set(await look())).toEqual(new Set([',1']))
+  await page.eval(async () => {
+    window.dispatchEvent(new Event('focus'))
+    await new Promise(requestAnimationFrame)
+  })
+  expect(new Set(await look())).toEqual(new Set(['true,0.5']))
+  await expect.poll(async () => new Set(await look())).toEqual(new Set([',1']))
+})
+
 it('dismisses a missing passkey report without opening the entry', async () => {
   await open('signal-missing')
   expect(await text()).toContain('This site says it no longer accepts this passkey.')

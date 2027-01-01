@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import { useEarly } from '../lib/early'
+
 const { kind = 'main', type = 'button', loading = false } = defineProps<{
   /** `main` once in a place, `quiet` for the others, `danger` for what cannot be undone. */
   kind?: 'main' | 'quiet' | 'danger' | 'link'
@@ -14,6 +16,8 @@ const kinds = {
   link: 'min-h-8 pointer-coarse:min-h-11 rounded border-transparent text-small font-560 underline underline-offset-3',
 }
 
+const early = useEarly()
+
 function stopWhileLoading(event: MouseEvent) {
   if (loading) {
     event.preventDefault()
@@ -25,9 +29,9 @@ function stopWhileLoading(event: MouseEvent) {
 <template>
   <button
     :type="type"
-    :aria-disabled="loading || undefined"
+    :aria-disabled="loading || early || undefined"
     class="inline-flex max-w-full cursor-pointer items-center justify-center gap-2 border py-1.75 look-compact:py-0.75 text-center leading-tight wrap-anywhere disabled:(cursor-default opacity-50) aria-disabled:cursor-default"
-    :class="kinds[kind]"
+    :class="[kinds[kind], early && 'opacity-50']"
     @click.capture="stopWhileLoading"
   >
     <span
