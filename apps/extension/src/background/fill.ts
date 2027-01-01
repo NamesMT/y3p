@@ -153,7 +153,8 @@ async function start(tab?: chrome.tabs.Tab, picks = false): Promise<void> {
   }
 }
 
-async function openPopup(windowId: number, given: ForPopup): Promise<void> {
+/** With what it has to say, or as it is. */
+export async function openPopup(windowId: number, given: ForPopup): Promise<void> {
   if (given.problem || given.kind || given.picks)
     await keepProblem(given)
   try {

@@ -17,12 +17,13 @@ import { useUnlock } from '@local/app/useUnlock'
 import { useVaults } from '@local/app/useVaults'
 import { entryGone } from '@local/app/vault/texts'
 import { t } from '@local/locales'
-import { AddEntry, Button, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PasskeySignal, PopupBox, PopupFrame, Problems, RememberSite, toast, vaultName, VaultSwitcher } from '@local/ui'
+import { AddEntry, Button, ChooseToFill, EmptyVault, EntryList, isSealed, LockScreen, NoVault, OtherVault, PageParts, PasskeyHere, PasskeySignal, PopupBox, PopupFrame, Problems, RememberSite, SaveLogin, toast, vaultName, VaultSwitcher } from '@local/ui'
 import { computed, defineAsyncComponent, ref, useTemplateRef, watch } from 'vue'
 import { goToFullPage, openFullPage } from '../open'
 import { useHere } from '../site-passkeys/useHere'
 import { useSignals } from '../site-passkeys/useSignals'
 import { useFill } from '../useFill'
+import { useLogin } from '../useLogin'
 
 const { vaults } = defineProps<{ vaults: Vaults }>()
 
@@ -60,7 +61,7 @@ function choose(chosen: EntryType) {
 }
 const { shown, unreadable, outcome, copy, show, hide } = useEntries(vaults, locked, current, entries)
 const forms = openForms(vaults, POPUP_DELAY)
-const { editing, drafts, add, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, locked, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
+const { editing, drafts, add, edit, openDraft, discardDraft, discard, leave, toVault, onSaved } = useForm(forms, locked, { current, entries, use }, useTemplateRef<{ leave: () => Promise<boolean> }>('editor'), ({ id, vault, kind }) => showSaved({ id, vault }, kind))
 
 const generateFor = ref<string>()
 async function generatePassword() {
@@ -76,6 +77,26 @@ watch(editing, (now, before) => {
     return
   generateFor.value = undefined
 }, { flush: 'sync' })
+
+/** A login that was typed on the page */
+const login = useLogin(vaults, current, {
+  async add(changes) {
+    await add('password', changes)
+    if (editing.value)
+      login.forget()
+  },
+  async edit(number, id, changes) {
+    use(number)
+    await edit(id, changes)
+    if (editing.value)
+      login.forget()
+  },
+})
+const { found: typedLogin, state: loginState, isTyped: hasTyped, entries: loginEntries } = login
+async function readLogin() {
+  if (!await login.read())
+    toast(t('popup.loginUnread'))
+}
 
 const companions = useCompanions(entries, computed(() => editing.value?.entry))
 
@@ -229,6 +250,7 @@ function settle() {
     <Scan v-else-if="scansFor !== null" :key="scansFor" :vaults="vaults" :forms="forms" :number="scansFor" @saved="showSaved" @camera="toCamera(scansFor)" @close="scansFor = null" />
     <PopupBox v-else-if="!current.open">
       <PasskeyHere v-if="passkeyState === 'missed' && passkeyWebsite" :website="passkeyWebsite" state="missed" />
+      <SaveLogin v-if="typedLogin && loginState === 'unlock'" :website="typedLogin.origin" :account="typedLogin.login.account" state="unlock" />
       <LockScreen
         :key="unlocking.lastLock"
         v-model:lock-after="unlocking.lockAfter"
@@ -292,6 +314,20 @@ function settle() {
             @dismiss="dismissSignal(notice.signal.id)"
           />
           <PasskeyHere v-if="passkeyState && passkeyWebsite" :key="passkeyKey" :website="passkeyWebsite" :state="passkeyState" @sign-in="here.signIn" @reload="here.reload" />
+          <SaveLogin
+            v-if="typedLogin && (loginState === 'known' || loginState === 'choose')"
+            :website="typedLogin.origin"
+            :account="typedLogin.login.account"
+            :state="loginState"
+            :entries="loginEntries"
+            :read-only="!!current.readOnly"
+            @update="login.update"
+            @add="login.save"
+            @dismiss="login.forget"
+          />
+          <Button v-else-if="hasTyped" kind="quiet" @click="readLogin">
+            {{ t('popup.loginHere') }}
+          </Button>
           <Button v-if="quickPassword && kind === 'password' && website && !current.readOnly" kind="quiet" @click="generatePassword">
             {{ t('generator.title') }}
           </Button>

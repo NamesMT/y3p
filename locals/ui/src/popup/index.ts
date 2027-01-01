@@ -8,6 +8,7 @@ export { default as OtherVault } from './OtherVault.vue'
 export { default as PopupFrame } from './PopupFrame.vue'
 export { default as Problems } from './Problems.vue'
 export { default as RememberSite } from './RememberSite.vue'
+export { default as SaveLogin } from './SaveLogin.vue'
 export { type ProblemText, problemText } from './texts'
 export { PopupBox }
 

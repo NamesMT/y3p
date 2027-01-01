@@ -104,6 +104,24 @@ describe('with the list', () => {
     expect(await match.canCoverSubdomains(address)).toBe(expected)
   })
 
+  it.each([
+    ['https://a.b.github.com', 'github.com'],
+    ['https://github.com:8443', 'github.com'],
+    ['https://shop.example.co.uk', 'example.co.uk'],
+    ['https://a.someone.github.io', 'someone.github.io'],
+    ['https://github.io', 'https://github.io'],
+    ['https://127.0.0.1:8443', 'https://127.0.0.1:8443'],
+    ['http://localhost:3000', 'http://localhost:3000'],
+  ])('gives the site of %s: %s', async (origin, expected) => {
+    expect(await match.siteOf(origin)).toBe(expected)
+  })
+
+  it('compares accounts as merging does', () => {
+    expect(match.isSameAccount(' Alex@Example.com', 'alex@example.com ')).toBe(true)
+    expect(match.isSameAccount('ａlex', 'alex')).toBe(true)
+    expect(match.isSameAccount('alex', 'alex2')).toBe(false)
+  })
+
   it('finds the entries whose websites cover an origin', async () => {
     const entries = [
       entry('https://github.com'),

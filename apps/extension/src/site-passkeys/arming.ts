@@ -2,13 +2,15 @@ import { websiteAddress } from '@y3p/core'
 import { askEverywhere, canWorkEverywhere, EVERYWHERE, forgetEverywhere, isEverywhere, leaveEverywhere, rememberEverywhere } from '../permissions'
 import { allCalls, leaveFrame } from './waiting'
 
-// The passkey scripts and optional field button run on demand or with always-on access.
+// The passkey scripts and the optional field button run on demand or with always-on access. The offer to save logins runs only
+// with that.
 
 const BRIDGE = 'passkey-bridge.js'
 const PAGE = 'passkey-page.js'
 const EVERY = 'every'
 const CLICK = 'click'
 const QUICK = 'quick-field'
+const SAVE = 'save-login'
 
 type Script = chrome.scripting.RegisteredContentScript
 
@@ -119,7 +121,9 @@ export async function setEverywhere(isOn: boolean): Promise<boolean> {
   // The permission event can arrive before the click finishes. Serialize both writes with the event's read.
   if (isOn) {
     return askEverywhere(() => alone(async () => {
+      const isChosen = await wouldSaveLogins()
       await rememberEverywhere()
+      await chrome.storage.local.set({ [SAVE]: isChosen })
       try {
         await reconcile()
       }
@@ -148,7 +152,8 @@ async function reconcile(): Promise<void> {
     // Otherwise a page would get both.
     await unregister(`${CLICK}-`)
     await register(EVERY, EVERYWHERE, true)
-    await changeQuick(await quickEnabled())
+    await change(QUICK, await quickEnabled())
+    await change(SAVE, await savesLogins())
   }
   else {
     // Turned off, or without the permission: then the switch must not look as if it was on.
@@ -157,7 +162,8 @@ async function reconcile(): Promise<void> {
       if (waiting.asker.topOrigin || waiting.related)
         await leaveFrame(waiting)
     }
-    await changeQuick(false)
+    await change(QUICK, false)
+    await change(SAVE, false)
     await unregister(`${EVERY}-`)
   }
 }
@@ -165,32 +171,52 @@ async function reconcile(): Promise<void> {
 export async function quickEnabled(): Promise<boolean> {
   return (await chrome.storage.local.get(QUICK))[QUICK] !== false
 }
+/**
+ * The switch "Offer to save logins". Turning on the access to all websites turns it on, if the user has not chosen
+ * before: only then did the switch stand beside that.
+ */
+export async function savesLogins(): Promise<boolean> {
+  return (await chrome.storage.local.get(SAVE))[SAVE] === true
+}
+/** What the switch shows: before the access is there, what would come with it */
+export async function wouldSaveLogins(): Promise<boolean> {
+  return (await chrome.storage.local.get<Record<string, boolean>>(SAVE))[SAVE] ?? !await isEverywhere()
+}
 
-export function setQuick(enabled: boolean): Promise<void> {
+const isOn = { [QUICK]: quickEnabled, [SAVE]: savesLogins }
+/** What ends each of them in the pages where it runs */
+const ends = { [QUICK]: 'stopQuickField', [SAVE]: 'stopSaveLogin' }
+
+function set(name: keyof typeof isOn, enabled: boolean): Promise<void> {
   return alone(async () => {
     const everywhere = await canWorkEverywhere()
-    const before = await quickEnabled()
-    await chrome.storage.local.set({ [QUICK]: enabled })
+    const { [name]: before } = await chrome.storage.local.get<Record<string, boolean>>(name)
+    await chrome.storage.local.set({ [name]: enabled })
     try {
-      await changeQuick(enabled && everywhere, !enabled)
+      await change(name, enabled && everywhere, !enabled)
     }
     catch (error) {
-      await chrome.storage.local.set({ [QUICK]: before })
-      await changeQuick(before && everywhere)
+      await (before === undefined
+        ? chrome.storage.local.remove(name)
+        : chrome.storage.local.set({ [name]: before }))
+      await change(name, await isOn[name]() && everywhere)
       throw error
     }
   })
 }
+export const setQuick = (enabled: boolean): Promise<void> => set(QUICK, enabled)
+export const setSavesLogins = (enabled: boolean): Promise<void> => set(SAVE, enabled)
 
-async function changeQuick(enabled: boolean, stopManual = false) {
-  const installed = (await registered(QUICK)).includes(QUICK)
+/** `stopManual`: also where a click has started it */
+async function change(name: keyof typeof isOn, enabled: boolean, stopManual = false) {
+  const installed = (await registered(name)).includes(name)
   if (installed === enabled && !stopManual)
     return
   if (enabled) {
     await chrome.scripting.registerContentScripts([
       {
-        id: QUICK,
-        js: [`${QUICK}.js`],
+        id: name,
+        js: [`${name}.js`],
         matches: EVERYWHERE,
         runAt: 'document_idle',
         persistAcrossSessions: true,
@@ -198,7 +224,7 @@ async function changeQuick(enabled: boolean, stopManual = false) {
     ])
   }
   else {
-    await unregister(QUICK)
+    await unregister(name)
   }
   // Registration only affects future documents.
   const tabs = await chrome.tabs.query({})
@@ -206,12 +232,12 @@ async function changeQuick(enabled: boolean, stopManual = false) {
     if (id === undefined)
       return
     if (!enabled) {
-      await chrome.tabs.sendMessage(id, 'stopQuickField', { frameId: 0 }).catch(() => {})
+      await chrome.tabs.sendMessage(id, ends[name], { frameId: 0 }).catch(() => {})
     }
     else if (url && /^(?:https:\/\/|http:\/\/localhost[:/])/.test(url)) {
       await chrome.scripting.executeScript({
         target: { tabId: id },
-        files: [`${QUICK}.js`],
+        files: [`${name}.js`],
       }).catch(() => {})
     }
   }))

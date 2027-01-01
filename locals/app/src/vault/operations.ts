@@ -93,6 +93,14 @@ export const shows = {
     }
   },
 
+  /** Whether this is the password in use. `null` if that needs a key that is not there, or does not open. */
+  hasPassword(vault: Source, id: string, password: string): boolean | null {
+    const version = revealSome(vault, id, 'password').find(({ current }) => current)
+    return version?.locked || version?.unreadable
+      ? null
+      : version?.value === password
+  },
+
   /**
    * What the vault has now that it lacked at `sealed`, a mark of this device, without the trash. `others` have smaller
    * changes.

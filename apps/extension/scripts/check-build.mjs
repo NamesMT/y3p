@@ -46,7 +46,12 @@ const notices = [
 ]
 
 /** Web pages get these, by names that `src/site-passkeys/arming.ts` has. In bytes: every page loads them once the user wants that. */
-const IN_PAGES = { 'passkey-page.js': 8000, 'passkey-bridge.js': 8000, 'quick-field.js': 8000 }
+const IN_PAGES = {
+  'passkey-page.js': 8000,
+  'passkey-bridge.js': 8000,
+  'quick-field.js': 8000,
+  'save-login.js': 8000,
+}
 
 const LEFT_BY_WXT = 'globalThis.browser?.runtime?.id?globalThis.browser:globalThis.chrome;'
 

@@ -29,6 +29,7 @@ const SHOWS = [
   'code',
   'codes',
   'secret',
+  'hasPassword',
   'changedSince',
   'versions',
   'version',

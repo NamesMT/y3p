@@ -10,6 +10,10 @@ const texts = {
   description: ['chrome.description', 132],
   fill: ['chrome.fill', Infinity],
   shortcut: ['chrome.shortcut', Infinity],
+  // For the bar in a page: see `src/fill/save.ts`.
+  saveLogin: ['chrome.saveLogin', Infinity],
+  save: ['common.save', Infinity],
+  notNow: ['common.notNow', Infinity],
 }
 
 export function chromeTexts() {

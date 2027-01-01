@@ -1204,10 +1204,12 @@ describe('another copy', () => {
       { locked: true, partlyLocked: false },
     ])
     expect(await codeWith(() => shows.secret(vault, id, 'password'))).toBe('Locked')
+    expect(shows.hasPassword(vault, id, 'new pineapple')).toBeNull()
     const there = new Keys()
     there.holdAll(vault.openLock(ownerOf(vault, 'the next words')))
     giveKeys(vault, there)
     expect(shows.secret(vault, id, 'password')).toEqual({ text: 'new pineapple' })
+    expect(shows.hasPassword(vault, id, 'new pineapple')).toBe(true)
   })
 })
 

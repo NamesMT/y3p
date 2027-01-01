@@ -5,7 +5,7 @@ import { t } from '@local/locales'
 import { SitePasskeysSwitch, SpokenProblem, Switch } from '@local/ui'
 import { onScopeDispose, ref } from 'vue'
 import { isEverywhere } from '../../permissions'
-import { quickEnabled, setEverywhere, setQuick } from '../../site-passkeys/arming'
+import { quickEnabled, setEverywhere, setQuick, setSavesLogins, wouldSaveLogins } from '../../site-passkeys/arming'
 
 const { vaults } = defineProps<{ vaults: Vaults }>()
 
@@ -14,12 +14,13 @@ const everywhere = ref<boolean | null>(null)
 const isRequesting = ref(false)
 const isPermissionRefused = ref(false)
 const quick = ref(true)
+const saves = ref(true)
 const failed = ref(false)
-async function changeQuick(enabled: boolean) {
+async function change(set: (enabled: boolean) => Promise<void>, enabled: boolean) {
   isRequesting.value = true
   failed.value = false
   try {
-    await setQuick(enabled)
+    await set(enabled)
     await readEverywhere()
   }
   catch {
@@ -31,6 +32,7 @@ async function changeQuick(enabled: boolean) {
 }
 async function readEverywhere() {
   quick.value = await quickEnabled()
+  saves.value = await wouldSaveLogins()
   everywhere.value = await isEverywhere()
 }
 void readEverywhere()
@@ -60,8 +62,9 @@ async function changeEverywhere(isWanted: boolean) {
 
 <template>
   <SitePasskeysSwitch v-if="everywhere !== null" :everywhere="everywhere" :permission-refused="isPermissionRefused" :requesting="isRequesting" @update:everywhere="changeEverywhere" />
-  <div v-if="everywhere !== null" class="mt-3">
-    <Switch :model-value="quick" :disabled="isRequesting" :label="t('sitePasskeys.quickField')" :hint="t('sitePasskeys.quickHint')" @update:model-value="changeQuick" />
+  <div v-if="everywhere !== null" class="grid mt-3 gap-3">
+    <Switch :model-value="quick" :disabled="isRequesting" :label="t('sitePasskeys.quickField')" :hint="t('sitePasskeys.quickHint')" @update:model-value="enabled => change(setQuick, enabled)" />
+    <Switch :model-value="saves" :disabled="isRequesting" :label="t('sitePasskeys.saveLogins')" :hint="t('sitePasskeys.saveLoginsHint')" @update:model-value="enabled => change(setSavesLogins, enabled)" />
     <SpokenProblem v-if="failed" :title="t('settings.notChanged')" :text="t('common.somethingWrong')" />
   </div>
 </template>

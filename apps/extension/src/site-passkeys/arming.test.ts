@@ -1,32 +1,32 @@
-import { afterEach, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 
-afterEach(() => vi.unstubAllGlobals())
+/** What `chrome.storage.local` has, whether the browser gave the permission, and the scripts for new pages */
+let saved: Record<string, unknown>
+let granted: boolean
+let scripts: string[]
+let onRead: () => Promise<void>
 
-it('keeps the new switch when the permission event reads the old value', async () => {
-  const reading = Promise.withResolvers<void>()
-  const resume = Promise.withResolvers<void>()
-  let first = true
-  let saved = false
-  let granted = true
-  let scripts: chrome.scripting.RegisteredContentScript[] = []
+beforeEach(() => {
+  saved = {}
+  granted = true
+  scripts = []
+  onRead = async () => {}
   vi.stubGlobal('chrome', {
     permissions: {
       request: async () => granted,
       contains: async () => granted,
+      getAll: async () => ({}),
+      remove: async () => true,
     },
     storage: {
       local: {
         async get() {
-          const passkeysEverywhere = saved
-          if (first) {
-            first = false
-            reading.resolve()
-            await resume.promise
-          }
-          return { passkeysEverywhere }
+          const values = { ...saved }
+          await onRead()
+          return values
         },
-        async set(value: { passkeysEverywhere: boolean }) { saved = value.passkeysEverywhere },
-        async remove() { saved = false },
+        set: async (values: object) => void Object.assign(saved, values),
+        remove: async (name: string) => void delete saved[name],
       },
       session: {
         get: async () => ({}),
@@ -36,11 +36,22 @@ it('keeps the new switch when the permission event reads the old value', async (
       query: async () => [],
     },
     scripting: {
-      getRegisteredContentScripts: async () => scripts,
-      registerContentScripts: async (values: typeof scripts) => { scripts.push(...values) },
-      unregisterContentScripts: async ({ ids }: { ids: string[] }) => { scripts = scripts.filter(script => !ids.includes(script.id)) },
+      getRegisteredContentScripts: async () => scripts.map(id => ({ id })),
+      registerContentScripts: async (values: { id: string }[]) => void scripts.push(...values.map(({ id }) => id)),
+      unregisterContentScripts: async ({ ids }: { ids: string[] }) => void (scripts = scripts.filter(id => !ids.includes(id))),
     },
   })
+})
+afterEach(() => vi.unstubAllGlobals())
+
+it('keeps the new switch when the permission event reads the old value', async () => {
+  const reading = Promise.withResolvers<void>()
+  const resume = Promise.withResolvers<void>()
+  onRead = async () => {
+    onRead = async () => {}
+    reading.resolve()
+    await resume.promise
+  }
   const { setEverywhere, updateScripts } = await import('./arming')
   const event = updateScripts()
   await reading.promise
@@ -54,11 +65,36 @@ it('keeps the new switch when the permission event reads the old value', async (
   }
   await event
   expect(await click).toBe(true)
-  expect(saved).toBe(true)
-  expect(scripts.map(script => script.id)).toEqual(['every-bridge', 'every-page', 'quick-field'])
+  expect(saved.passkeysEverywhere).toBe(true)
+  expect(scripts).toEqual([
+    'every-bridge',
+    'every-page',
+    'quick-field',
+    'save-login',
+  ])
 
   granted = false
   await updateScripts()
-  expect(saved).toBe(false)
+  expect(saved.passkeysEverywhere).toBeUndefined()
   expect(scripts).toEqual([])
+})
+
+it('offers to save logins only after a click that showed the switch', async () => {
+  const { savesLogins, setEverywhere, setSavesLogins, updateScripts, wouldSaveLogins } = await import('./arming')
+  // Turned on before y3p could do that
+  saved.passkeysEverywhere = true
+  await updateScripts()
+  expect(await wouldSaveLogins()).toBe(false)
+  expect(scripts).not.toContain('save-login')
+  await setSavesLogins(true)
+  expect(scripts).toContain('save-login')
+
+  // Off from the start
+  await setEverywhere(false)
+  saved = {}
+  expect(await wouldSaveLogins()).toBe(true)
+  await setSavesLogins(false)
+  await setEverywhere(true)
+  expect(await savesLogins()).toBe(false)
+  expect(scripts).toEqual(['every-bridge', 'every-page', 'quick-field'])
 })

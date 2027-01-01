@@ -52,6 +52,22 @@ export async function matching<T extends { websites: Website[] }>(entries: T[], 
     : covering(await publicSuffixes())
 }
 
+/** The registrable domain of an origin, such as `example.com`, or the origin itself if it has none. */
+export async function siteOf(origin: string): Promise<string> {
+  const isPublicSuffix = await publicSuffixes()
+  const parts = new URL(origin).hostname.split('.')
+  for (let length = 2; length <= parts.length; length++) {
+    const [name, above] = [length, length - 1].map(length => parts.slice(-length).join('.')) as [string, string]
+    if (isPublicSuffix(above) && !isPublicSuffix(name))
+      return name
+  }
+  return origin
+}
+
+const plain = (account: string) => account.trim().normalize('NFKC').toLowerCase()
+/** As `spec/merging.md`, section 6, compares them */
+export const isSameAccount = (one: string, other: string): boolean => plain(one) === plain(other)
+
 /** Whether a form may offer "and subdomains" for an address in its written form. */
 export async function canCoverSubdomains(address: string): Promise<boolean> {
   const url = URL.parse(address)

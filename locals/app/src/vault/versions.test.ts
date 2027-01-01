@@ -128,6 +128,15 @@ it('lists the versions with their date and device, and without a secret', () => 
   expect(texts(vault)).toEqual(['secret two', 'secret one'])
 })
 
+it('says whether a password is the one in use', () => {
+  setPassword(vault, 'secret two')
+  expect(shows.hasPassword(vault, id, 'secret two')).toBe(true)
+  expect(shows.hasPassword(vault, id, 'secret one')).toBe(false)
+  expect(shows.hasPassword(vault, vault.addEntry('password', [
+    { type: 'name', value: 'Empty' },
+  ]).toHex(), 'secret one')).toBe(false)
+})
+
 it('lists the settings of a setup key, and the notes', () => {
   id = vault.addEntry('code', [
     {

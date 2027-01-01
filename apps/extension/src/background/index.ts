@@ -5,6 +5,7 @@ import { values } from '../values'
 import { clearClipboard } from './clipboard'
 import { startFilling } from './fill'
 import { watchLocks } from './locking'
+import { startLogins } from './logins'
 import { startSitePasskeys } from './passkeys'
 import { startUploads } from './upload'
 
@@ -23,6 +24,7 @@ export function startBackground(): void {
     isWanted: async () => (await deviceSettings.getValue()).fillFromMenu,
     onChange: changed => deviceSettings.watch(changed),
   })
+  startLogins()
   clearClipboard()
   startUploads()
   startSitePasskeys()

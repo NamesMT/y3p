@@ -38,8 +38,9 @@ interface FormOfPage {
   editing: ComputedRef<Editing | null>
   /** To offer: those of the current vault that are in no open form. */
   drafts: Readonly<Ref<DraftView[]>>
-  add: (kind: EntryType) => Promise<void>
-  edit: (entry: string) => Promise<void>
+  /** `changes`: what nobody typed into a form, such as a login from a page. They are in a draft first. */
+  add: (kind: EntryType, changes?: FormChanges) => Promise<void>
+  edit: (entry: string, changes?: FormChanges) => Promise<void>
   openDraft: (id: string) => Promise<void>
   discardDraft: (id: string) => Promise<void>
   /** Looks for them again. */
@@ -173,8 +174,10 @@ export function useForm(forms: Forms, { withKey, letGo }: Pick<Locked, 'withKey'
     leave,
     discard,
 
-    add: kind => start(vault => forms.add(vault, kind)),
-    edit: entry => start(vault => forms.edit(vault, entry)),
+    add: (kind, changes) => start(vault => forms.add(vault, kind, changes)),
+    edit: (entry, changes) => start((vault, owner) => changes
+      ? withKey(vault, { entry, keeps: owner }, () => forms.edit(vault, entry, changes))
+      : forms.edit(vault, entry)),
     async openDraft(id) {
       const entry = drafts.value.find(draft => draft.id === id)?.entry
       await start((vault, owner) => entry

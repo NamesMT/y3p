@@ -64,7 +64,8 @@ export interface Forms {
    * resolves, and the page shows it only then.
    */
   add: (vault: number, kind: EntryType, changes?: FormChanges) => Promise<OpenForm>
-  edit: (vault: number, entry: string) => Promise<OpenForm>
+  /** `changes`: as for `add`. `Locked` without the key of an entry with the extra lock. */
+  edit: (vault: number, entry: string, changes?: FormChanges) => Promise<OpenForm>
   /** What to offer to the user: all drafts of an open vault that are in no open form of any page. */
   drafts: (vault: number) => Promise<DraftView[]>
   /** `DraftOpen` if another form has it, and `NoDraft` if it is gone. */
@@ -404,8 +405,19 @@ export function openForms(vaults: Vaults, delay = DELAY): Forms {
       })
     },
 
-    async edit(vault, entry) {
-      return await open(vault, newDraft(), () => vaults.run(vault, 'startForm', entry))
+    async edit(vault, entry, changes) {
+      const draft = newDraft()
+      return await open(vault, draft, async () => {
+        const started = await vaults.run(vault, 'startForm', entry)
+        if (!changes)
+          return started
+        const { kind, start } = started
+        return {
+          ...started,
+          changes,
+          start: await vaults.run(vault, 'putDraft', { draft, entry, kind, changes, start }),
+        }
+      })
     },
 
     async drafts(vault) {
