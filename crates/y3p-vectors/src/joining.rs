@@ -434,6 +434,46 @@ fn later_secrets(all: &mut Cases) {
     }
 }
 
+// Illustrative future fields, not assignments. Usage is independent of the secret's history.
+pub fn recovery_codes() -> (Json, Json, Json) {
+    let id = bytes(0x0e, 16);
+    let codes = json!([[bytes(1, 16), text("red")], [bytes(2, 16), text("blue")]]);
+    let sealed = crate::lock::sealed(18, 1, &codes);
+    let first = || (bytes(1, 16), "A:7", uint(1));
+    let second = || (bytes(2, 16), "B:8", uint(1));
+    let sample = |seen, value, used, locked| {
+        let mut fields = record([(18, history("", [("A:5", value, "")])), (258, used)]);
+        if locked {
+            fields["16"] = crate::lock::locked("A:6");
+        }
+        shared([(&id, entry(2, seen, fields))], [])
+    };
+    let a = sample("A:7", sealed.clone(), items([first()]), true);
+    let b = sample("A:5 B:8", codes, items([second()]), false);
+    let both = sample("A:7 B:8", sealed, items([first(), second()]), true);
+    (a, b, both)
+}
+
+fn merge_recovery_codes(all: &mut Cases) {
+    let (a, b, both) = recovery_codes();
+    let name = "future recovery codes: retain the seal and both offline uses";
+    merging(all, name, &a, &b, Some(both.clone()));
+    merging(
+        all,
+        &format!("{name}, reversed"),
+        &b,
+        &a,
+        Some(both.clone()),
+    );
+    merging(
+        all,
+        &format!("{name}, stale replay"),
+        &both,
+        &b,
+        Some(both.clone()),
+    );
+}
+
 pub fn merge() -> Cases {
     let mut cases = Cases::default();
     let all = &mut cases;
@@ -485,6 +525,7 @@ pub fn merge() -> Cases {
     let name_ = "lock.md 3: in an unknown field, bytes are like every other value";
     merging(all, name_, &a, &b, Some(b.clone()));
     later_secrets(all);
+    merge_recovery_codes(all);
     for (name, a, b, expect) in crate::site_passkeys::merging() {
         merging(all, &name, &a, &b, Some(expect));
     }

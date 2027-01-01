@@ -11,7 +11,7 @@ import { seal } from '../src/crypto.ts'
 import { writeFile } from '../src/file.ts'
 import { fromJson, joinParts, mapFromJson, readCases, toJson } from '../src/json.ts'
 import { entryLock, isLocked, openValue, sealCopy, sealValue } from '../src/lock.ts'
-import { joinEntries } from '../src/merge.ts'
+import { joinEntries, mergeShared } from '../src/merge.ts'
 import { writeSlots } from '../src/slots.ts'
 import { readVaultFile } from '../src/vault.ts'
 
@@ -594,4 +594,23 @@ it('seals the entry in an earlier copy', () => {
   expect(() => run(copy(Uint8Array.of(0xFF), 2))).toThrow('NeedsNewerVersion')
   expect(() => run(copy(Uint8Array.of(0xFF)))).toThrow('Damaged')
   expect(() => run(copy(contentsOf(record)), [id], new Uint8Array(16))).toThrow('WrongPlace')
+})
+
+it('recovers both codes and their independent usage marks from a merged backup', () => {
+  const sample = readCases('merge').find(c => c.name.startsWith('future recovery codes:'))!
+  const shared = mergeShared(mapFromJson(sample.input.a), mapFromJson(sample.input.b))
+  const backup = readCases('restore').find(c => c.name === 'restore future recovery codes with the kit')!
+  expect(backup.input.backup.shared[3]).toEqual((toJson(shared) as Fields)[3])
+  const restored = vaultAreas.restore!(backup.input)
+  expect(restored.shared[3]).toEqual(sample.expect.merged[3])
+  const record = restored.shared[3][0][1][3]
+  const secret = fromJson(record[18][2][0][1])
+  expect(() => openValue(undefined, 18n, secret)).toThrow('Locked')
+  const codes = openValue(key, 18n, secret)
+  const used = record[258][1].map(([item]: Json[]) => item)
+  expect(toJson(codes)).toEqual([
+    [used[0], 't:red'],
+    [used[1], 't:blue'],
+  ])
+  expect(used).toHaveLength(2)
 })

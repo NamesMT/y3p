@@ -573,6 +573,15 @@ fn backups(cases: &mut Cases) {
         by(1),
         json!({ "/reports": [], "/slots": hex(&kit.concat()) }),
     );
+    let (_, _, merged) = crate::joining::recovery_codes();
+    let mut future = by(1);
+    future["backup"]["shared"]["3"] = merged["3"].clone();
+    cases.runs(
+        RESTORE,
+        "restore future recovery codes with the kit",
+        future,
+        json!({ "/shared/3": merged["3"] }),
+    );
     cases.stops(RESTORE, "restore with a wrong kit", by(2), WrongCredential);
     let later = [later_password("A", 1, &[3; 200]), kit[1].clone()];
     let with_later = json!({ "backup": with_slots(backup.clone(), &later) });

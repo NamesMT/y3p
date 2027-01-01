@@ -4,9 +4,10 @@ Our first goal is an open-source authenticator you can rely on even if you lose 
 
 We also want y3p to replace your password manager. The extension already [signs in to websites with passkeys](https://y3p.app/guide/passkeys). These are priorities, with no fixed dates.
 
+The first release uses **vault format 2, reader 1**. See [how the roadmap fits the vault format](./docs/vault-compatibility.md) and the checks for future changes.
+
 ## 1. Before the first release
 
-- **Settle the [vault format](./spec/format.md#10-room-for-later-versions).** Use sample files with new kinds of secrets, such as a website’s recovery codes. Check what an older app does when you lock an entry, sync, restore a backup, export or move entries between vaults. It should tell you what it can’t do and leave those secrets intact.
 - **Make upgrades safe.** Keep sample vaults, backups and kits from the first release. Test each update with them, including when one device stays on the old version.
 - **Help people choose a strong master password.** Offer five random words and raise the minimum length for new passwords.
 - **Practise recovering a lost vault.** Ask people new to y3p to import test accounts and check their codes. Can they sign in again on another device with only what they saved? Try both kinds of [recovery kit](https://y3p.app/guide/backup), including the strict kit that also needs the master password from the time of the backup.
