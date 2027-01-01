@@ -2,7 +2,7 @@ name: Release
 
 # Manual release of one package of this monorepo, for npm or crates.io. Dispatch it with the package:
 #   * resolves the package and checks the requested version against the one on disk
-#   * runs `check` across the workspace
+#   * runs `check` across the workspace, unless `checks` is off
 #   * hands the package to repo-release, which writes its changelog, bumps its package.json (and its
 #     Cargo.toml), commits, tags `<package>@<version>`, pushes, creates the GitHub release and
 #     publishes: to npm unless the package.json is `"private"`, to crates.io if there is a Cargo.toml
@@ -24,6 +24,11 @@ on:
         type: string
       publish:
         description: Publish to npm or crates.io, whichever the package is for
+        required: false
+        type: boolean
+        default: true
+      checks:
+        description: Lint, types and tests (about 20 minutes). Turn off only if they just passed on the same code, as for the package before
         required: false
         type: boolean
         default: true
@@ -116,7 +121,13 @@ jobs:
           fi
 
       - name: Lint, types and tests
+        if: inputs.checks
         run: pnpm run check
+
+      # `check` does it too
+      - name: Only build the package
+        if: ${{ !inputs.checks && steps.target.outputs.npm == 'true' }}
+        run: pnpm exec turbo run build --filter="$PACKAGE"
 
       - name: Build and validate the npm tarball
         if: steps.target.outputs.npm == 'true' && (inputs.publish || inputs.dry-run)
@@ -191,4 +202,5 @@ jobs:
             echo "### $PACKAGE$( [ "${{ inputs.dry-run }}" = "true" ] && echo ' (dry run)')"
             echo
             echo "\`${{ steps.target.outputs.path }}\` — version \`${VERSION:-auto}\`"
+            [ "${{ inputs.checks }}" = "true" ] || echo "Released without lint, types and tests"
           } >> "$GITHUB_STEP_SUMMARY"

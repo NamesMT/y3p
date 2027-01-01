@@ -42,6 +42,8 @@ gh workflow run release.yml -f package=@y3p/core -f version=0.3.0 -f dry-run=tru
 
 The workflow runs `check`, then [`repo-release`](https://github.com/NamesMT/repo-release) writes the package's `CHANGELOG.md`, bumps its version, commits, tags `<package>@<version>`, pushes, creates the GitHub release and publishes to npm. A push to `main` publishes nothing.
 
+The checks take about 20 minutes. When you release several packages in a row, turn **checks** off (`-f checks=false`) for all but the first: the workflow then only builds the package.
+
 Leave the version empty to bump it from the commits, or give a higher one without a leading `v`. **dry-run** prints the changelog and every step, and changes nothing. `pnpm run release:check <package> [version]` checks a version beforehand. A package with `"private": true` gets a changelog, tag and GitHub release, but is never published. Release a package before the ones that depend on it. Start the next release only when the one before it is done: a release publishes nothing if `main` has moved since it was started.
 
 ### The first time
