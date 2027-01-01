@@ -2,13 +2,12 @@ import type { Vaults } from '@local/app/vault/client'
 import type { EntryView, FormChanges, VaultView } from '@local/ui'
 import type { Ref } from 'vue'
 import type { Login } from './fill/login'
-import { codeOf } from '@local/app/vault/protocol'
 import { vaultName } from '@local/ui'
 import { websiteAddress } from '@y3p/core'
 import { computed, ref, shallowRef, watch } from 'vue'
 import { entriesFor } from './fill/known'
 import { readLogin } from './fill/login'
-import { forgetLogin, takeLogin } from './fill/waiting-login'
+import { forgetLogin, LIMIT, takeLogin } from './fill/waiting-login'
 
 /** Runs in the page, so it says nothing that is not in `readLogin`. */
 async function readFrom(tab: number, onlyWhether: boolean) {
@@ -26,13 +25,13 @@ async function readFrom(tab: number, onlyWhether: boolean) {
 }
 
 /** A login that somebody typed on the page behind the popup, or a moment ago on the one before it. */
-export function useLogin(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, current: Readonly<Ref<VaultView | null>>, { add, edit }: {
+export function useLogin(vaults: Pick<Vaults, 'run' | 'entries' | 'views' | 'isReady'>, current: Readonly<Ref<VaultView | null>>, { add, edit }: {
   /** Opens a form that begins with these. */
   add: (changes: FormChanges) => Promise<void>
   edit: (number: number, id: string, changes: FormChanges) => Promise<void>
 }) {
   const tab = ref<number>()
-  const found = shallowRef<{ origin: string, login: Login } | null>(null)
+  const found = shallowRef<{ origin: string, login: Login, until: number } | null>(null)
   /** There is one in the fields of the page, and nobody has read it. */
   const isTyped = ref(false)
   /** The user has asked for it, so nothing more is asked than it needs. */
@@ -60,10 +59,19 @@ export function useLogin(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curr
     .filter(({ open, removed }) => open && !removed)
     .map(vault => ({ vault, entries: vaults.entries(vault.number).value })))
   const fitting = shallowRef<{ isKnown: boolean, entries: { entry: EntryView, number: number, vault: string | null }[] } | null>(null)
-  watch([found, open], async ([found, open], _, onCleanup) => {
+  // As in the background worker: nothing stays longer, or after a vault was locked.
+  watch(found, (now, _, onCleanup) => {
+    const timer = now && setTimeout(() => found.value = null, now.until - Date.now())
+    onCleanup(() => clearTimeout(timer ?? undefined))
+  })
+  watch(() => open.value.length, (now, before) => {
+    if (now < before)
+      found.value = null
+  })
+  watch([found, open, vaults.isReady], async ([found, open, isReady], _, onCleanup) => {
     let isLate = false
     onCleanup(() => isLate = true)
-    if (!found || !open.length) {
+    if (!found || !open.length || !isReady) {
       fitting.value = null
       return
     }
@@ -72,8 +80,8 @@ export function useLogin(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curr
     const entries = (await Promise.all(open.map(async ({ vault, entries }) => {
       const fits = await entriesFor(entries, origin, login)
       for (const { id } of fits) {
-        // With the extra lock, nobody knows it. An entry that cannot be read is none that is known.
-        if (await vaults.run(vault.number, 'hasPassword', id, login.password).catch(error => codeOf(error) === 'NotOpen'))
+        // With the extra lock, or if it cannot be read, nobody knows it.
+        if (await vaults.run(vault.number, 'hasPassword', id, login.password).catch(() => false))
           isKnown = true
       }
       return vault.readOnly
@@ -133,7 +141,7 @@ export function useLogin(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curr
     save,
     forget,
     async update(number: number, id: string): Promise<void> {
-      const chosen = fitting.value?.entries.find(({ entry }) => entry.id === id)
+      const chosen = fitting.value?.entries.find(fits => fits.number === number && fits.entry.id === id)
       if (!found.value || !chosen)
         return
       const { account, password } = found.value.login
@@ -151,7 +159,7 @@ export function useLogin(vaults: Pick<Vaults, 'run' | 'entries' | 'views'>, curr
       if (!typed?.login)
         return false
       isAsked = true
-      found.value = { origin: typed.origin, login: typed.login }
+      found.value = { origin: typed.origin, login: typed.login, until: Date.now() + LIMIT }
       return true
     },
   }

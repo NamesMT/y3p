@@ -17,17 +17,19 @@ import {
   PasskeyHere,
   PasskeyLocked,
   PasskeySignal,
+  SaveLogin,
   SignInWithPasskey,
   SitePasskeysSwitch,
   Trash,
 } from '../src/index'
 import { bank } from './locked-data'
-import { creations, endings, passkeyStates, popup, requests } from './site-passkeys.data'
+import { creations, endings, logins, passkeyStates, popup, requests } from './site-passkeys.data'
 import { vaults } from './vaults-data'
 
 const chosen = new URLSearchParams(location.search).get('state')
 const state = chosen?.replace(/^related-/, '')
 const inPopup = popup.find(name => state === `popup-${name}`)
+const typed = logins.find(name => state === `login-${name}`)
 const ended = endings.find(name => name === state)
 const topWebsite = { host: 'shop.example.org', domain: 'example.org' }
 const website = chosen?.startsWith('related-')
@@ -167,6 +169,11 @@ function note(...event: unknown[]) {
         v-else-if="state === 'signal-missing' || state === 'signal-details'" :website="website" :entries="reported"
         :details="state === 'signal-details' ? { name: 'new-alex@example.com', displayName: 'Alex Q' } : undefined"
         @review="note('review', $event)" @dismiss="note('dismiss')"
+      />
+      <SaveLogin
+        v-else-if="typed" :website="`https://${website.host}`" :account="account" :state="typed === 'new' ? 'choose' : typed"
+        :entries="typed === 'choose' ? [{ entry: login, number: 1, vault: 'Personal' }] : []"
+        @update="(...chosen) => note('update', chosen)" @add="note('add')" @dismiss="note('dismiss')"
       />
       <template v-else-if="inPopup">
         <PasskeyHere :website="website" :state="inPopup" @sign-in="note('signIn')" @reload="note('reload')" />

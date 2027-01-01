@@ -43,6 +43,19 @@ Você abriu o pop-up com o botão de acesso rápido, o teclado ou o botão direi
 
 **Se o item já é de outro site, olhe bem o endereço:** este pode ser falso. Nesse caso, o y3p só preenche com um destes dois botões.
 
+## Salve um login {#save}
+
+Digite sua conta e sua senha no site. Antes de enviá-las, abra o y3p pela barra de ferramentas e clique em **Salvar o login desta página**. Confira o formulário e clique em **Salvar**.
+
+**Para o y3p perguntar sozinho,** ative o [acesso permanente aos sites](./passkeys.md#before) e **Oferecer para salvar logins**, durante a configuração ou em **Configurações → Preenchimento**. Depois que você entra, se cadastra ou muda uma senha, uma pequena barra na página pergunta se deve salvar o login. Clique em **Salvar**, e o y3p abre. Atualize um item que você já tem ou escolha **Salvar como novo**.
+
+- **Enquanto o y3p está bloqueado,** ele também pergunta, porque não tem como saber se o login já está salvo. Desbloqueie-o para salvar.
+- Com **Agora não**, o y3p não pergunta mais nesse site até você fechar o navegador.
+- Se você não responder em 5 minutos, ou se um cofre for bloqueado, o y3p esquece o login.
+- O y3p não pergunta em janelas privadas nem para uma caixa de login que pertence a outro site.
+
+**O navegador também pergunta?** Desative o salvamento nas configurações do gerenciador de senhas dele.
+
 ## Por que não preencheu? {#why-not}
 
 - **O endereço não é um dos sites do item.** Compare letra por letra. Se você não conhecer o endereço, pode ser um site falso: não o permita.

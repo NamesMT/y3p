@@ -43,6 +43,19 @@ Du hast das Popup mit dem Schnellzugriff, der Tastatur oder der rechten Maustast
 
 **Wenn der Eintrag schon zu einer anderen Website gehört, sieh dir die Adresse genau an:** Diese hier kann gefälscht sein. y3p füllt dann nur mit einer dieser beiden Schaltflächen aus.
 
+## Anmeldedaten speichern {#save}
+
+Gib Konto und Passwort auf der Website ein. Öffne y3p über die Symbolleiste, bevor du sie abschickst, und klicke auf **Anmeldedaten von dieser Seite speichern**. Prüfe das Formular und klicke auf **Speichern**.
+
+**Damit y3p von selbst fragt,** schalte den [dauerhaften Websitezugriff](./passkeys.md#before) und **Anbieten, Anmeldedaten zu speichern** ein, während der Einrichtung oder unter **Einstellungen → Ausfüllen**. Wenn du dich anmeldest, registrierst oder ein Passwort änderst, fragt danach eine kleine Leiste auf der Seite, ob die Anmeldedaten gespeichert werden sollen. Klicke auf **Speichern**, und y3p öffnet sich. Aktualisiere einen vorhandenen Eintrag oder wähle **Als neuen Eintrag speichern**.
+
+- **Solange y3p gesperrt ist,** fragt es auch, denn dann kann es nicht wissen, ob die Anmeldedaten schon gespeichert sind. Entsperre es zum Speichern.
+- Nach **Jetzt nicht** fragt y3p auf dieser Website nicht mehr, bis du den Browser schließt.
+- Wenn du 5 Minuten nicht antwortest oder ein Tresor gesperrt wird, vergisst y3p die Anmeldedaten.
+- In privaten Fenstern und bei einem Anmeldefeld einer anderen Website fragt y3p nicht.
+
+**Fragt der Browser auch?** Schalte das Speichern in den Einstellungen seines eigenen Passwortmanagers aus.
+
 ## Warum hat es nicht ausgefüllt? {#why-not}
 
 - **Die Adresse gehört nicht zu den Websites des Eintrags.** Vergleiche sie Buchstabe für Buchstabe. Wenn du die Adresse nicht kennst, ist es vielleicht eine gefälschte Website: Erlaube sie nicht.

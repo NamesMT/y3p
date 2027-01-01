@@ -16,6 +16,12 @@ y3p peut créer un mot de passe fort là où vous en avez besoin, et le remplir 
 
 <TestPassword />
 
+## 3. Enregistrer un identifiant que vous avez saisi {#save}
+
+1. Cliquez sur **Vider les champs**, puis saisissez un autre compte et un autre mot de passe inventés.
+2. Ouvrez y3p depuis la barre d’outils et cliquez sur **Enregistrer l’identifiant de cette page**.
+3. Cliquez sur **Enregistrer**.
+
 ## Sur un vrai site web {#real}
 
 - **Pour créer un compte :** y3p ne remplit pas les champs prévus pour un nouveau mot de passe. Générez et enregistrez le mot de passe, copiez-le depuis l’entrée, et collez-le.

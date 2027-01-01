@@ -16,7 +16,8 @@ vi.mock('../passkey', () => ({
 vi.mock('./known', () => ({
   withSitePasskeys: async () => withPasskeys.numbers,
 }))
-vi.mock('../fill/match', () => ({
+vi.mock('../fill/match', async original => ({
+  ...await original<typeof import('../fill/match')>(),
   publicSuffixes: async () => () => false,
 }))
 vi.mock('./names', () => ({

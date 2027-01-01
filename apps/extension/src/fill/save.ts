@@ -7,7 +7,7 @@ import { readLogin } from './login'
 
 /** From the page to the background worker, which answers each with a boolean. */
 export type FromPage
-  /** Whether it wants a login of this page at all. Asked before anything is read. */
+  /** Whether it wants a login of this page at all. Asked when a field for a password gets the focus. */
   = | { saveLogin: 'wanted' }
     | { saveLogin: 'typed', login: Login }
   /** The fields are gone without a new page: whether to offer it now. */
@@ -16,6 +16,8 @@ export type FromPage
 export interface Offer { saveLogin: 'offer', isNew: boolean }
 /** The line of the bar. While it is open, the worker keeps the login, for some minutes. */
 export const BAR = 'save-login'
+/** The web app. Its master password is for no vault. */
+export const OURS = 'https://web.y3p.app'
 export type FromBar = 'save' | 'no' | 'still'
 
 /** In milliseconds */
@@ -30,7 +32,7 @@ declare global {
 }
 
 export function saveLogins(): void {
-  if (globalThis.stopY3pSave || window !== window.top || !isSecureContext)
+  if (globalThis.stopY3pSave || window !== window.top || !isSecureContext || location.origin === OURS)
     return
   const controller = new AbortController()
   const { signal } = controller
@@ -54,16 +56,20 @@ export function saveLogins(): void {
     if (!login)
       return
     hide()
-    clearInterval(looking)
+    endLook()
     void ask({ saveLogin: 'typed', login }).then((isKept) => {
       if (isKept && !signal.aborted)
         look(login.isNew)
     })
   }
+  function endLook(): void {
+    clearInterval(looking)
+    looking = undefined
+  }
   /** Many pages sign in without loading another one. */
   function look(isNew: boolean): void {
     let looks = 0
-    clearInterval(looking)
+    endLook()
     looking = setInterval(() => {
       const { hasField, isTyped } = readLogin(true)
       // After a failed try the old password is often taken out of its field. A new one is, when it was taken.
@@ -72,7 +78,7 @@ export function saveLogins(): void {
         : !hasField
       if (!isDone && ++looks < LOOKS)
         return
-      clearInterval(looking)
+      endLook()
       if (isDone) {
         void ask({ saveLogin: 'done' }).then((isOffered) => {
           if (isOffered && !signal.aborted)
@@ -160,14 +166,15 @@ export function saveLogins(): void {
   // The next page shows it again. This one can come back with the back button.
   window.addEventListener('pagehide', () => {
     hide()
-    clearInterval(looking)
+    endLook()
   }, { signal })
 
   function receive(message: unknown, _: unknown, reply: (isShown: boolean) => void): void {
     if (message === 'stopSaveLogin')
       return stop()
     const { saveLogin, isNew } = new Object(message) as Partial<Offer>
-    if (saveLogin !== 'offer')
+    // Only the address has changed, and `look` says what comes of it.
+    if (saveLogin !== 'offer' || looking)
       return
     // Still a login page: it has probably failed.
     const isShown = isNew === true || !readLogin(true).hasField
@@ -178,7 +185,7 @@ export function saveLogins(): void {
   function stop(): void {
     globalThis.stopY3pSave = undefined
     controller.abort()
-    clearInterval(looking)
+    endLook()
     hide()
     chrome.runtime.onMessage.removeListener(receive)
   }

@@ -21,6 +21,13 @@ export const popup = [
   'missed',
   'other',
 ] as const
+/** What the popup says about a login that was typed */
+export const logins = [
+  'unlock',
+  'known',
+  'new',
+  'choose',
+] as const
 export const dialogs = [
   'lockPasskey',
   'lockLogin',
@@ -40,6 +47,7 @@ export const passkeyStates = [
   'related-create',
   'signal-missing',
   'signal-details',
+  ...logins.map(state => `login-${state}`),
   ...popup.map(state => `popup-${state}`),
   ...dialogs,
   'entry',

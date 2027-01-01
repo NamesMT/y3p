@@ -43,6 +43,19 @@ You opened the popup with the quick button, the keyboard or the right mouse butt
 
 **If the entry already belongs to another website, look closely at the address:** this one may be false. y3p then fills only with one of these two buttons.
 
+## Save a login {#save}
+
+Type your account and password on the website. Before you send them, open y3p from the toolbar and press **Save the login on this page**. Check the form and press **Save**.
+
+**To be asked automatically,** turn on [always-on site access](./passkeys.md#before) and **Offer to save logins**, during setup or in **Settings → Filling**. After you sign in, sign up or change a password, a small bar on the page asks whether to save the login. Press **Save**, and y3p opens. Update an entry that you have, or choose **Save as new**.
+
+- **While y3p is locked,** it asks too, as it can’t know then whether the login is saved already. Unlock it to save.
+- **Not now** stops the question on this website until you close the browser.
+- If you don’t answer within 5 minutes, or a vault gets locked, y3p forgets the login.
+- y3p doesn’t ask in private windows, or for a login box that belongs to another website.
+
+**Does the browser ask too?** Turn off saving in the settings of its own password manager.
+
 ## Why didn’t it fill? {#why-not}
 
 - **The address is not one of the entry’s websites.** Compare them letter by letter. If you don’t know the address, it may be a false website: don’t allow it.

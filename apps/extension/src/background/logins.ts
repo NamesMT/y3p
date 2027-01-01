@@ -8,7 +8,8 @@ import { markedNumbers } from '@local/app/vault/marks'
 import { shows, viewOf } from '@local/app/vault/operations'
 import { websiteAddress } from '@y3p/core'
 import { entriesFor } from '../fill/known'
-import { BAR } from '../fill/save'
+import { BAR, OURS } from '../fill/save'
+import { LIMIT } from '../fill/waiting-login'
 import { canWorkEverywhere } from '../permissions'
 import { savesLogins } from '../site-passkeys/arming'
 import { openAll, openPopup } from './fill'
@@ -16,18 +17,16 @@ import { openAll, openPopup } from './fill'
 // A login that somebody typed waits here until the user has answered. It is only in a variable, never in a storage: if the
 // browser stops this worker, the offer is gone. The bar in the page keeps the worker alive: see `fill/save.ts`.
 
-/** In milliseconds */
-const LIMIT = 5 * 60_000
 /** The registrable domains where the user said "Not now", until the browser closes. In its memory only. */
 const MUTED = 'login-muted'
-/** The web app. Its master password is for no vault. */
-const OURS = 'https://web.y3p.app'
 
 interface Waiting extends WaitingLogin {
   tab: number
   site: string
   timer: ReturnType<typeof setTimeout>
   bar?: chrome.runtime.Port
+  /** The bar was there once, so the website has probably taken it. */
+  wasShown: boolean
   /** Whether to offer it. Not if it is saved already. */
   isOffered: Promise<boolean>
 }
@@ -43,6 +42,11 @@ function forget(tab: number): void {
   listen()
 }
 
+function forgetAll(): void {
+  for (const tab of Array.from(waiting.keys()))
+    forget(tab)
+}
+
 /** Only while something waits: each of these starts the worker. */
 function listen(): void {
   const how = waiting.size
@@ -52,16 +56,19 @@ function listen(): void {
   chrome.tabs.onRemoved[how](forget)
 }
 
-function onUpdated(id: number, { status }: chrome.tabs.OnUpdatedInfo, { url }: chrome.tabs.Tab): void {
+function onUpdated(id: number, { status }: chrome.tabs.OnUpdatedInfo): void {
   const held = waiting.get(id)
-  if (held && status === 'complete' && url)
-    void offer(held, url).catch(() => {})
+  if (held && status === 'complete')
+    void offer(held).catch(() => {})
 }
-/** In the page after the login. On another website, such as one that only asked who the user is, it waits. */
-async function offer(held: Waiting, url: string): Promise<void> {
-  if (await siteOf(new URL(url).origin) !== held.site || !await held.isOffered || waiting.get(held.tab) !== held || held.bar)
+/** In the page after the login, also of another website: many sign in at one that only says who the user is. */
+async function offer(held: Waiting): Promise<void> {
+  if (!await held.isOffered || waiting.get(held.tab) !== held || held.bar)
     return
-  await chrome.tabs.sendMessage(held.tab, { saveLogin: 'offer', isNew: held.login.isNew } satisfies Offer, { frameId: 0 })
+  const isShown = await chrome.tabs.sendMessage(held.tab, { saveLogin: 'offer', isNew: held.login.isNew } satisfies Offer, { frameId: 0 })
+  // The page asks for the password again: it was wrong.
+  if (isShown === false && waiting.get(held.tab) === held)
+    forget(held.tab)
 }
 
 /** The origin of a page that may send a login: the main frame of a tab, with our script in it */
@@ -99,6 +106,8 @@ async function keep(tab: number, origin: string, login: Login): Promise<boolean>
     site: '',
     login,
     isAsked: false,
+    wasShown: false,
+    until: Date.now() + LIMIT,
     timer: setTimeout(forget, LIMIT, tab),
     isOffered: isOffered.promise,
   }
@@ -116,7 +125,7 @@ async function keep(tab: number, origin: string, login: Login): Promise<boolean>
 
 /**
  * Whether an open vault has it already, or has an entry for it that nobody can compare without the extra lock: y3p would
- * offer that after every login. Nobody knows what a locked vault has.
+ * offer that after every login, so only for a new password. Nobody knows what a locked vault has.
  */
 async function isKnown(origin: string, login: Login): Promise<boolean> {
   const opened: Opened[] = []
@@ -124,7 +133,7 @@ async function isKnown(origin: string, login: Login): Promise<boolean> {
     await openAll(opened)
     for (const { vault, row } of opened) {
       const found = await entriesFor(viewOf(vault, row).entries, origin, login)
-      if (found.some(({ id }) => shows.hasPassword(vault, id, login.password) !== false))
+      if (found.some(({ id }) => shows.hasPassword(vault, id, login.password) ?? !login.isNew))
         return true
     }
   }
@@ -157,6 +166,10 @@ async function onBar(held: Waiting, windowId: number, said: FromBar): Promise<vo
 
 /** Listens at once, as Chrome demands of a background worker that it starts for an event. */
 export function startLogins(): void {
+  // The browser may remember these of a worker that it stopped, and would start this one for every tab.
+  chrome.tabs.onUpdated.addListener(onUpdated)
+  chrome.tabs.onRemoved.addListener(forget)
+  listen()
   chrome.runtime.onMessage.addListener((message: FromPage | FromPopup, sender, reply) => {
     if (!message?.saveLogin)
       return
@@ -194,6 +207,7 @@ export function startLogins(): void {
       return port.disconnect()
     held.bar?.disconnect()
     held.bar = port
+    held.wasShown = true
     port.onDisconnect.addListener(() => {
       void chrome.runtime.lastError
       if (held.bar === port)
@@ -207,19 +221,21 @@ export function startLogins(): void {
   // Whoever locks a vault wants nothing secret left. A vault that was locked before changes nothing here.
   chrome.storage.session.onChanged.addListener((changes) => {
     if (waiting.size && Object.entries(changes).some(([name, { newValue }]) => numberOf(name) !== null && newValue === undefined)) {
-      [
-        ...waiting.keys(),
-      ].forEach(forget)
+      forgetAll()
     }
+  })
+  // The user turned it off, or the access to all websites.
+  chrome.storage.local.onChanged.addListener((changes) => {
+    if (waiting.size && ['save-login', 'passkeysEverywhere'].some(name => changes[name] && changes[name].newValue !== true))
+      forgetAll()
   })
 }
 
-/** For the popup, while the tab is still on that website. */
+/** For the popup */
 async function take(tab: number): Promise<WaitingLogin | null> {
   const held = waiting.get(tab)
-  const { url } = await chrome.tabs.get(tab)
-  if (!held || !url || !await held.isOffered || await siteOf(new URL(url).origin) !== held.site)
+  if (!held?.wasShown || !await held.isOffered)
     return null
-  const { origin, login, isAsked } = held
-  return { origin, login, isAsked }
+  const { origin, login, until, isAsked } = held
+  return { origin, login, until, isAsked }
 }

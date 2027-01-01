@@ -119,6 +119,7 @@ describe('with the list', () => {
   it('compares accounts as merging does', () => {
     expect(match.isSameAccount(' Alex@Example.com', 'alex@example.com ')).toBe(true)
     expect(match.isSameAccount('ａlex', 'alex')).toBe(true)
+    expect(match.isSameAccount('ΑΛΕΞΗΣ', 'αλεξησ')).toBe(true)
     expect(match.isSameAccount('alex', 'alex2')).toBe(false)
   })
 

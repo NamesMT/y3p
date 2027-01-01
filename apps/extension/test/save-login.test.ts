@@ -21,7 +21,10 @@ const routes: Record<string, Route> = {
   '/second': form(`<input hidden name=who autocomplete=username value="alex@example.com">${PASS}`, '/home'),
   '/sign-up': form(USER + NEW, '/home'),
   '/change': form(PASS + NEW, '/home'),
-  '/alone': `<div id=all>${USER + PASS}<button id=go>Go</button></div><script>go.onclick = () => setTimeout(() => all.replaceWith('Welcome'), 300)</script>`,
+  '/alone': `<div id=all>${USER + PASS}<button id=go>Go</button></div><script>go.onclick = () => history.pushState(null, '', '/home') || setTimeout(() => all.replaceWith('Welcome'), 300)</script>`,
+  '/inside': `${form('<my-password></my-password>', '/home')}<script>customElements.define('my-password', class extends HTMLElement {
+    connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<input type=password>' }
+  })</script>`,
   '/inner': form(USER + PASS, '/home'),
 }
 
@@ -139,6 +142,26 @@ describe('readLogin', () => {
       { account: 'a@b.example', password: 'one', isNew: false },
     ],
     [
+      'an email among names',
+      of('email', 'a@b.example') + of('text', 'Alex') + of('text', 'Smith') + of('password', 'one'),
+      { account: 'a@b.example', password: 'one', isNew: false },
+    ],
+    [
+      'no account from several',
+      of('text', 'Alex') + of('text', 'Smith') + of('password', 'one'),
+      { account: null, password: 'one', isNew: false },
+    ],
+    [
+      'a hidden account',
+      of('hidden', 'alex', 'username') + of('hidden', 'x') + of('password', 'one'),
+      { account: 'alex', password: 'one', isNew: false },
+    ],
+    [
+      'no shown password as the account',
+      of('email', '') + of('text', 'one') + of('password', 'one'),
+      { account: null, password: 'one', isNew: false },
+    ],
+    [
       'no account',
       of('password', 'one'),
       { account: null, password: 'one', isNew: false },
@@ -246,6 +269,15 @@ describe('with an open vault', () => {
     await page.click('#go')
     await at(page, '/login')
     await offersNothing(page)
+    await page.send('Page.navigate', {
+      url: site.url('/home', 'failed.example'),
+    })
+    await at(page, '/home')
+    await offersNothing(page)
+    await page.send('Page.navigate', {
+      url: site.url('/login', 'failed.example'),
+    })
+    await at(page, '/login')
     await type(page, { user: 'alex', pass: 'right' })
     await page.click('#go')
     await offers(page)
@@ -297,7 +329,7 @@ describe('with an open vault', () => {
     await offersNothing(page)
   })
 
-  it('leaves it when Chrome stops the background worker, or the tab goes to another website', async () => {
+  it('offers it on another website that the sign-in leads to, and leaves it when the browser stops the background worker', async () => {
     const page = await visit('left.example', '/login')
     await type(page, { user: 'alex', pass: 'invented' })
     await page.click('#go')
@@ -306,18 +338,27 @@ describe('with an open vault', () => {
       url: site.url('/home', 'elsewhere.example'),
     })
     await at(page, '/home')
-    await offersNothing(page)
-    const popup = await openPopup(browser, page)
-    await shows(popup, 'Home')
-    await rest(popup)
-    expect(await text(popup)).not.toContain('Save this login?')
-    await closePopup(popup)
-    await page.send('Page.navigate', {
-      url: site.url('/home', 'left.example'),
-    })
     await offers(page)
+    await inBar(page, 'save')
+    const popup = await browser.popup()
+    await expect.poll(() => values(popup), { timeout: 15_000 }).toEqual(['left.example', 'alex', 'invented'])
+    await closePopup(popup)
+    await page.close()
+
+    const stopped = await visit('stopped.example', '/login')
+    await type(stopped, { user: 'alex', pass: 'invented' })
+    await stopped.click('#go')
+    await offers(stopped)
     await stopBackground(browser)
-    await expect.poll(() => hasBar(page)).toBe(false)
+    await expect.poll(() => hasBar(stopped)).toBe(false)
+  })
+
+  it('reads fields inside of an element of the page', async () => {
+    const page = await visit('inside.example', '/inside')
+    await page.click('my-password')
+    await page.type('invented')
+    await page.click('#go')
+    await offers(page)
   })
 
   it('reads what is typed on the page after a click in the popup', async () => {
@@ -363,4 +404,9 @@ it('ends in every page when the user turns it off', async () => {
   await press(settings, 'Offer to save logins')
   await expect.poll(runs).toBe(false)
   await expect.poll(() => hasBar(page)).toBe(false)
+  const popup = await openPopup(browser, page)
+  await shows(popup, 'Home')
+  await rest(popup)
+  expect(await text(popup)).not.toContain('Save this login?')
+  await closePopup(popup)
 })

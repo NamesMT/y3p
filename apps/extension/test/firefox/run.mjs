@@ -109,20 +109,7 @@ async function lockAfterStop({ evaluate }) {
   await until(() => evaluate('document.body.innerText.includes(\'Master password\')'))
 }
 
-/** Firefox requires a real click to request a permission, even one it has granted. */
-async function click(browser, name) {
-  const { send, context } = browser
-  const [x, y] = JSON.parse(await until(() => page(browser).run((name) => {
-    const button = Array.from(document.querySelectorAll('button')).find(b => b.checkVisibility() && !b.disabled && b.textContent.trim() === name)
-    if (!button)
-      return null
-    button.scrollIntoView({ block: 'center' })
-    const rect = button.getBoundingClientRect()
-    return JSON.stringify([
-      Math.round(rect.x + rect.width / 2),
-      Math.round(rect.y + rect.height / 2),
-    ])
-  }, name)))
+async function clickAt(send, context, x, y) {
   await send('input.performActions', {
     context,
     actions: [
@@ -137,6 +124,24 @@ async function click(browser, name) {
       },
     ],
   })
+}
+
+/** Firefox requires a real click to request a permission, even one it has granted. */
+async function click(browser, name) {
+  const { send, context } = browser
+  const [x, y] = JSON.parse(await until(() => page(browser).run((name) => {
+    const button = Array.from(document.querySelectorAll('button')).find(b => b.checkVisibility() && !b.disabled
+      && (document.getElementById(b.getAttribute('aria-labelledby')) ?? b).textContent.trim() === name)
+    if (!button)
+      return null
+    button.scrollIntoView({ block: 'center' })
+    const rect = button.getBoundingClientRect()
+    return JSON.stringify([
+      Math.round(rect.x + rect.width / 2),
+      Math.round(rect.y + rect.height / 2),
+    ])
+  }, name)))
+  await clickAt(send, context, x, y)
 }
 
 // As in `about:addons`, where each kind of data has its own switch. Firefox itself would let y3p go on.
@@ -318,6 +323,55 @@ async function usePasskey(browser, context, run, lab) {
   ])
 }
 
+/** With access to all websites: a bar in the page asks, and its button opens the popup with what was typed. */
+async function saveLogin(browser, address) {
+  const { send, evaluate } = browser
+  const everywhere = 'Enable always-on site access'
+  const runs = () => evaluate(`chrome.scripting.getRegisteredContentScripts().then(all => all.some(({ id }) => id === 'save-login'))`)
+  await click(browser, everywhere)
+  await until(runs)
+  const { context } = await send('browsingContext.create', { type: 'tab' })
+  await send('browsingContext.navigate', { context, url: `${address}login`, wait: 'complete' })
+  const site = {
+    ...browser,
+    context,
+    evaluate: expression => evaluate(expression, context),
+  }
+  const type = text => send('input.performActions', {
+    context,
+    actions: [
+      {
+        type: 'key',
+        id: 'keys',
+        actions: Array.from(text).flatMap(value => [
+          { type: 'keyDown', value },
+          { type: 'keyUp', value },
+        ]),
+      },
+    ],
+  })
+  await until(() => site.evaluate('document.hasFocus()'))
+  await site.evaluate(`document.querySelector('input').focus()`)
+  // Tab and Enter
+  await type('sam\uE004invented second\uE007')
+  // Its text comes last and moves the buttons.
+  const bar = await until(() => site.evaluate(`(() => {
+    const box = location.pathname === '/in' && document.querySelector('html > div')?.getBoundingClientRect()
+    return box && box.height > 90 && JSON.stringify([Math.round(box.left) + 36, Math.round(box.bottom) - 32])
+  })()`))
+  await clickAt(send, context, ...JSON.parse(bar))
+  const popup = expression => evaluate(`(() => {
+    const doc = chrome.extension.getViews({type:'popup'})[0]?.document
+    return doc && (${expression})
+  })()`)
+  await until(() => popup(`doc.querySelector('#entry-secret')?.value === 'invented second' && doc.querySelector('#entry-account').value === 'sam'`))
+  await evaluate('chrome.extension.getViews({type:\'popup\'})[0]?.close()')
+  await send('browsingContext.close', { context })
+  await evaluate('chrome.tabs.getCurrent().then(({ id }) => chrome.tabs.update(id, { active: true })).then(() => 1)')
+  await click(browser, everywhere)
+  await until(async () => !await runs())
+}
+
 /** Our server, and in front of it what counts the requests of one browser. */
 async function counted({ address, invite }) {
   let requests = 0
@@ -391,6 +445,7 @@ async function check(number, host, ownServer, passkeySite) {
       await fillLogin(browser, host)
       await catchRequests(browser, passkeySite)
       await addMenuItem(browser)
+      await saveLogin(browser, passkeySite)
       await press('Back up now')
       await press('Export a backup')
       await press('Export encrypted backup')
@@ -469,8 +524,12 @@ async function main() {
   await once(site, 'listening')
   const host = `127.0.0.1:${site.address().port}`
   // Passkeys need a name, and `localhost` needs no certificate.
-  const passkeys = createProxy((_, answer) => {
+  const passkeys = createProxy(({ url }, answer) => {
     answer.setHeader('Content-Type', 'text/html')
+    if (url === '/login')
+      return answer.end('<form action="/in" method="post"><input autocomplete="username"><input type="password"><button>Sign in</button></form>')
+    if (url === '/in')
+      return answer.end('Welcome')
     answer.end(`<title>Passkeys</title><iframe></iframe><script>
       const isNative = () => navigator.credentials.get.toString().includes('get()')
       const bytes = length => new Uint8Array(length).fill(7)

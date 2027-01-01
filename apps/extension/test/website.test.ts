@@ -168,6 +168,17 @@ it('generates a password and fills in both fields', async () => {
   await press(page, 'Empty the fields')
   await press(page, 'Check')
   await says('Fill in both fields first.')
+
+  await page.click('#test-account')
+  await page.type('alex.second')
+  await page.click('#test-password')
+  await page.type('another invented one')
+  const saving = await openPopup(browser, page)
+  await press(saving, 'Save the login on this page')
+  await expect.poll(() => saving.eval(() => document.querySelector<HTMLInputElement>('#entry-secret')?.value)).toBe('another invented one')
+  await press(saving, 'Save')
+  await shows(saving, 'alex.second', '[role=row]')
+  await closePopup(saving)
   expect(await wrong()).toEqual([])
 })
 

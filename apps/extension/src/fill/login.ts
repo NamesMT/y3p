@@ -34,7 +34,9 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
   const words = (field: HTMLInputElement) => (field.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/)
   const says = (field: HTMLInputElement, word: string) => words(field).includes(word)
 
-  const inputs = inputsIn(document).filter(field => !form || field.form === form)
+  /** One inside of an element of the page does not know its form. */
+  const isInForm = (field: HTMLInputElement) => field.form === form || !!form?.contains((field.getRootNode() as ShadowRoot).host ?? null)
+  const inputs = inputsIn(document).filter(field => !form || isInForm(field))
   // A button of the page may show what is in it: then it is an ordinary one.
   const isPassword = (field: HTMLInputElement) => field.type === 'password'
     || (field.type === 'text' && (says(field, 'current-password') || says(field, 'new-password')))
@@ -68,16 +70,22 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
   }
 
   function accountOf(): string | null {
-    const named = beside.filter(field => ['text', 'email', 'tel'].includes(field.type) && field.value.trim())
+    const named = beside.filter(field => ['text', 'email', 'tel', 'hidden'].includes(field.type) && field.value.trim()
+      // The page can show a password that it does not mark.
+      && passwords.every(({ value }) => value !== field.value))
     // Websites hide this one when they ask for the password alone.
     const marked = ['username', 'email'].map(word => named.filter(field => says(field, word))).find(({ length }) => length)
-    const account = marked
-      ? marked.length === 1
-        ? marked[0]
-        : undefined
-      : named.findLast(field => isVisible(field)
-        && ['', 'on', 'off'].includes(words(field).join(' '))
-        && beside.indexOf(field) < beside.indexOf(passwords[0]!))
+    const others = named.filter(field => isVisible(field)
+      && !isPassword(field)
+      && ['', 'on', 'off'].includes(words(field).join(' '))
+      && beside.indexOf(field) < beside.indexOf(passwords[0]!))
+    const emails = others.filter(({ type }) => type === 'email')
+    // With several, one can be a name or a company.
+    const [account, another] = marked ?? (emails.length
+      ? emails
+      : others)
+    if (another)
+      return null
     return account?.value.trim() ?? null
   }
 

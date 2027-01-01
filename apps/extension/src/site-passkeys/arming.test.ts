@@ -98,3 +98,16 @@ it('offers to save logins only after a click that showed the switch', async () =
   expect(await savesLogins()).toBe(false)
   expect(scripts).toEqual(['every-bridge', 'every-page', 'quick-field'])
 })
+
+it('leaves nothing behind when turning the access on fails', async () => {
+  const { setEverywhere } = await import('./arming')
+  const { registerContentScripts } = chrome.scripting
+  chrome.scripting.registerContentScripts = async (values: chrome.scripting.RegisteredContentScript[]) => {
+    if (values[0]!.id === 'save-login')
+      throw new Error('full')
+    await registerContentScripts(values)
+  }
+  await expect(setEverywhere(true)).rejects.toThrow('full')
+  expect(saved.passkeysEverywhere).toBeUndefined()
+  expect(scripts).toEqual([])
+})

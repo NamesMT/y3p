@@ -185,7 +185,8 @@ Tests use a website of our own and no real window of a system. Do this on Window
 5. Without opening y3p, load the website in a new tab and press **Authenticate**. The browser asks. While its question is open, press the y3p button, and write down what happens. Close the question, open y3p once and press **Authenticate**: now y3p asks.
 6. Turn on **Enable always-on site access** on the welcome page of a fresh installation. Also try it later under **Settings**, **Filling**. The browser asks for access to all websites. Refuse once: y3p says so, and the switch stays off. Then allow it, load the website again, and sign in without opening y3p first.
 7. Lock y3p, and press **Authenticate**. The window asks to unlock, and goes on after that.
-8. Turn the switch off, with sync through a server set up. The browser no longer lists access to all websites, and y3p still syncs.
+8. With **Offer to save logins** on, sign in to a few real websites with invented or spare accounts, also one that asks for the account and the password on two pages, and change a password. The bar asks after each, its **Save** opens y3p with the right values, and nothing asks after a wrong password. Do one with y3p locked.
+9. Turn the switch for always-on access off, with sync through a server set up. The browser no longer lists access to all websites, and y3p still syncs.
 
 **The websites**
 

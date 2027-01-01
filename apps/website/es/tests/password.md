@@ -16,6 +16,12 @@ y3p puede crear una contraseña segura justo donde la necesitas y rellenarla jun
 
 <TestPassword />
 
+## 3. Guarda unos datos de acceso que escribiste {#save}
+
+1. Pulsa **Vaciar los campos** y escribe otra cuenta y otra contraseña inventadas.
+2. Abre y3p desde la barra de herramientas y pulsa **Guardar los datos de acceso de esta página**.
+3. Pulsa **Guardar**.
+
 ## En un sitio web real {#real}
 
 - **Al crear una cuenta:** y3p no rellena los campos para una contraseña nueva. Genera y guarda la contraseña, cópiala desde la entrada y pégala.

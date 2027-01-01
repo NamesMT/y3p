@@ -43,6 +43,19 @@ Bạn mở cửa sổ bật lên bằng nút thao tác nhanh, bàn phím hoặc 
 
 **Nếu mục đã thuộc về một trang web khác, hãy xem kỹ địa chỉ:** trang này có thể là giả mạo. Khi đó y3p chỉ điền khi bạn nhấn một trong hai nút này.
 
+## Lưu thông tin đăng nhập {#save}
+
+Nhập tài khoản và mật khẩu trên trang web. Trước khi gửi, hãy mở y3p từ thanh công cụ và nhấn **Lưu thông tin đăng nhập trên trang này**. Kiểm tra biểu mẫu rồi nhấn **Lưu**.
+
+**Để y3p tự động hỏi,** hãy bật [quyền luôn truy cập các trang web](./passkeys.md#before) và **Đề nghị lưu thông tin đăng nhập** khi thiết lập hoặc trong **Cài đặt → Điền vào trang web**. Sau khi bạn đăng nhập, đăng ký hoặc đổi mật khẩu, một thanh nhỏ trên trang sẽ hỏi có lưu thông tin đăng nhập không. Nhấn **Lưu** và y3p sẽ mở ra. Hãy cập nhật mục đã có hoặc chọn **Lưu thành mục mới**.
+
+- **Khi y3p đang bị khóa,** nó vẫn hỏi, vì lúc đó không thể biết thông tin đã được lưu chưa. Hãy mở khóa để lưu.
+- Sau khi bạn nhấn **Để sau**, y3p không hỏi nữa trên trang web đó cho đến khi bạn đóng trình duyệt.
+- Nếu bạn không trả lời trong 5 phút hoặc một kho bị khóa, y3p sẽ quên thông tin đăng nhập.
+- y3p không hỏi trong cửa sổ riêng tư hoặc với khung đăng nhập thuộc về trang web khác.
+
+**Trình duyệt cũng hỏi?** Hãy tắt tính năng lưu trong cài đặt trình quản lý mật khẩu của trình duyệt.
+
 ## Tại sao không điền được? {#why-not}
 
 - **Địa chỉ không nằm trong danh sách trang web của mục.** Hãy so từng ký tự. Nếu bạn không biết địa chỉ đó, có thể đó là trang web giả mạo: đừng cho phép.

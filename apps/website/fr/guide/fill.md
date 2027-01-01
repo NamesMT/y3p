@@ -43,6 +43,19 @@ Vous avez ouvert le pop-up avec le bouton d’accès rapide, le clavier ou le bo
 
 **Si l’entrée est déjà pour un autre site web, regardez bien l’adresse :** celui-ci est peut-être faux. y3p ne remplit alors qu’avec l’un de ces deux boutons.
 
+## Enregistrer un identifiant {#save}
+
+Saisissez votre compte et votre mot de passe sur le site web. Avant de les envoyer, ouvrez y3p depuis la barre d’outils et cliquez sur **Enregistrer l’identifiant de cette page**. Vérifiez le formulaire et cliquez sur **Enregistrer**.
+
+**Pour que y3p le propose de lui-même,** activez l’[accès permanent aux sites](./passkeys.md#before) et **Proposer d’enregistrer les identifiants**, lors de la configuration ou dans **Paramètres → Remplissage**. Quand vous vous êtes connecté, inscrit ou avez changé un mot de passe, une petite barre sur la page demande s’il faut enregistrer l’identifiant. Cliquez sur **Enregistrer** : y3p s’ouvre. Mettez à jour une entrée existante ou choisissez **Enregistrer comme nouvelle entrée**.
+
+- **Quand y3p est verrouillé,** il le demande aussi, car il ne peut pas savoir si l’identifiant est déjà enregistré. Déverrouillez-le pour l’enregistrer.
+- Après **Pas maintenant**, y3p ne demande plus rien sur ce site web jusqu’à la fermeture du navigateur.
+- Si vous ne répondez pas dans les 5 minutes ou si un coffre est verrouillé, y3p oublie l’identifiant.
+- y3p ne demande rien dans les fenêtres privées, ni pour un cadre de connexion qui appartient à un autre site web.
+
+**Le navigateur demande aussi ?** Désactivez l’enregistrement dans les paramètres de son propre gestionnaire de mots de passe.
+
 ## Pourquoi rien n’a-t-il été rempli ? {#why-not}
 
 - **L’adresse n’est pas l’un des sites web de l’entrée.** Comparez-les lettre par lettre. Si vous ne connaissez pas l’adresse, c’est peut-être un faux site web : ne l’autorisez pas.

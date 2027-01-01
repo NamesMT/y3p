@@ -34,6 +34,7 @@ BRING YOUR OWN STORAGE
 QUICK EVERY DAY
 • Copy a code or password with one click
 • Fill it in with a shortcut or the small icon beside the field, only when you ask
+• Save a login that you typed, or update its password. If you like, y3p asks by itself
 • Show an optional button beside password and code fields to choose an entry or generate a password
 • Create passkeys for websites and sign in with them, even across domains that share passkeys
 • Review reports from websites about renamed accounts or passkeys they no longer accept
@@ -72,11 +73,11 @@ Passkeys don't work on every website. y3p leaves what it can't do to your browse
 | `clipboardWrite` | Copies a password or code when the user clicks it, and clears it later. |
 | `contextMenus` (optional) | The right-click item “Fill with y3p”, which is off until the user turns it on in the settings. |
 | `identity` (optional) | Only if the user chooses Google Drive or OneDrive for sync: opens the sign-in page of Google or Microsoft, so that y3p can keep the encrypted vault in a folder of its own there. It is given back when no vault is there any more. |
-| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Enable always-on site access”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It also receives passkey reports for local review. If the quick button is on (the default), quick-field.js checks the attributes and labels of the focused field to show a button that opens the popup. It never reads typed values. Without always-on access, it runs only after the user opens y3p on the page. For a passkey on another domain it first checks that domain’s public /.well-known/webauthn list without cookies or a referrer. Sending a credential requires confirmation in y3p. Off by default, and given back when it is turned off. |
+| Host permissions (optional) | None is asked for at installation. If the user sets up sync, y3p asks for the one address of the server or storage that the user typed, to send the encrypted vault there. The address can be anything, because people run their own servers. If the user turns on “Enable always-on site access”, y3p asks for all https websites and `http://localhost`, to notice when one asks for a passkey (`navigator.credentials`). It also receives passkey reports for local review. If the quick button is on (the default), quick-field.js checks the attributes and labels of the focused field to show a button that opens the popup. It never reads typed values. Without always-on access, it runs only after the user opens y3p on the page. If “Offer to save logins” is on (the switch stands beside that access and can be turned off first), save-login.js reads the account and password when the user signs in, signs up or changes a password. y3p keeps them in memory for at most 5 minutes, and asks whether to save them in the encrypted vault. They are sent nowhere. For a passkey on another domain y3p first checks that domain’s public /.well-known/webauthn list without cookies or a referrer. Sending a credential requires confirmation in y3p. Off by default, and given back when it is turned off. |
 
 **Remote code:** No. All code, also the WebAssembly, is in the package.
 
-**Data usage:** tick **Authentication information** and **Personally identifiable information**, because account names can be email addresses, and **Website content**, because y3p reads the login fields of a page when asked, and its requests for passkeys. Then tick all three certifications.
+**Data usage:** tick **Authentication information** and **Personally identifiable information**, because account names can be email addresses, and **Website content**, because y3p reads the login fields of a page when asked or, if the user turned that on, to offer to save a login, and its requests for passkeys. Then tick all three certifications.
 
 **Privacy policy:** `https://y3p.app/privacy`, which is [`PRIVACY.md`](./PRIVACY.md).
 

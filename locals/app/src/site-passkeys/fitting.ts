@@ -1,7 +1,7 @@
 import type { EntryView } from '@local/ui'
 import type { PrfAsked, SiteCall, SiteCreate, SiteGet, WaitingCall } from './types'
 import { coversRpId, coversWebsite } from '@y3p/core'
-import { publicSuffixes } from '../fill/match'
+import { comparable, publicSuffixes } from '../fill/match'
 
 // Which passkeys fit what a website asks for. The origin has to come from the browser.
 
@@ -53,7 +53,6 @@ export function excluded(entries: readonly EntryView[], { exclude }: SiteCreate,
 }
 
 /** As the core compares accounts in an import */
-const comparable = (account: string | null) => (account ?? '').trim().normalize('NFKC').toLowerCase()
 
 /** The other entries of the same account: the passwords of a passkey, or the passkeys of a password. */
 type Account = Pick<EntryView, 'account' | 'websites' | 'sitePasskey' | 'hasPassword'> & { id?: string, kind?: EntryView['kind'] }

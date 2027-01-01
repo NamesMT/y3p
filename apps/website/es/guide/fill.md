@@ -43,6 +43,19 @@ Abriste la ventana emergente con el botón de acceso rápido, el teclado o el bo
 
 **Si la entrada ya es de otro sitio web, fíjate bien en la dirección:** este puede ser falso. En ese caso, y3p solo rellena con uno de estos dos botones.
 
+## Guarda los datos de acceso {#save}
+
+Escribe tu cuenta y tu contraseña en el sitio web. Antes de enviarlas, abre y3p desde la barra de herramientas y pulsa **Guardar los datos de acceso de esta página**. Revisa el formulario y pulsa **Guardar**.
+
+**Para que y3p pregunte solo,** activa el [acceso permanente a sitios web](./passkeys.md#before) y **Ofrecer guardar los datos de acceso**, durante la configuración o en **Configuración → Rellenar**. Después de iniciar sesión, registrarte o cambiar una contraseña, una pequeña barra en la página pregunta si quieres guardar los datos. Pulsa **Guardar** y se abrirá y3p. Actualiza una entrada que ya tengas o elige **Guardar como nueva**.
+
+- **Mientras y3p está bloqueado,** también pregunta, porque entonces no puede saber si los datos ya están guardados. Desbloquéalo para guardarlos.
+- Con **Ahora no**, y3p no vuelve a preguntar en ese sitio web hasta que cierres el navegador.
+- Si no respondes en 5 minutos o se bloquea una bóveda, y3p olvida los datos.
+- y3p no pregunta en ventanas privadas ni por un cuadro de inicio de sesión que pertenece a otro sitio web.
+
+**¿También pregunta el navegador?** Desactiva el guardado en la configuración de su propio gestor de contraseñas.
+
 ## ¿Por qué no se rellenó? {#why-not}
 
 - **La dirección no es uno de los sitios web de la entrada.** Compáralas letra por letra. Si no conoces la dirección, puede ser un sitio web falso: no lo permitas.

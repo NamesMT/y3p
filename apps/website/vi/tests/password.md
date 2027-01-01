@@ -16,6 +16,12 @@ y3p có thể tạo mật khẩu mạnh ngay tại chỗ bạn cần, và điề
 
 <TestPassword />
 
+## 3. Lưu thông tin đăng nhập bạn đã nhập {#save}
+
+1. Nhấn **Xóa nội dung các ô** rồi nhập một tài khoản và mật khẩu bịa khác.
+2. Mở y3p từ thanh công cụ và nhấn **Lưu thông tin đăng nhập trên trang này**.
+3. Nhấn **Lưu**.
+
 ## Trên trang web thật {#real}
 
 - **Khi tạo tài khoản:** y3p không điền vào ô dành cho mật khẩu mới. Hãy tạo và lưu mật khẩu, sao chép từ mục đó rồi dán vào.

@@ -122,13 +122,15 @@ export async function setEverywhere(isOn: boolean): Promise<boolean> {
   if (isOn) {
     return askEverywhere(() => alone(async () => {
       const isChosen = await wouldSaveLogins()
-      await rememberEverywhere()
-      await chrome.storage.local.set({ [SAVE]: isChosen })
       try {
+        await chrome.storage.local.set({ [SAVE]: isChosen })
+        await rememberEverywhere()
         await reconcile()
       }
       catch (error) {
         await forgetEverywhere()
+        // What was registered before it failed
+        await reconcile().catch(() => {})
         throw error
       }
       return canWorkEverywhere()
@@ -218,7 +220,8 @@ async function change(name: keyof typeof isOn, enabled: boolean, stopManual = fa
         id: name,
         js: [`${name}.js`],
         matches: EVERYWHERE,
-        runAt: 'document_idle',
+        // Before the page is complete: then the background worker may have a login for it.
+        runAt: 'document_end',
         persistAcrossSessions: true,
       },
     ])

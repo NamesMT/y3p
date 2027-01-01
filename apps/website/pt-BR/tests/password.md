@@ -16,6 +16,12 @@ O y3p pode criar uma senha forte bem onde você precisa dela e preenchê-la junt
 
 <TestPassword />
 
+## 3. Salve um login que você digitou {#save}
+
+1. Clique em **Limpar os campos** e digite outra conta e outra senha inventadas.
+2. Abra o y3p pela barra de ferramentas e clique em **Salvar o login desta página**.
+3. Clique em **Salvar**.
+
 ## Em um site de verdade {#real}
 
 - **Ao criar uma conta:** o y3p não preenche campos de senha nova. Gere e salve a senha, copie-a do item e cole-a.

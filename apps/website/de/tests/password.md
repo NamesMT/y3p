@@ -16,6 +16,12 @@ y3p kann ein starkes Passwort genau dort erstellen, wo du es brauchst, und es zu
 
 <TestPassword />
 
+## 3. Eingegebene Anmeldedaten speichern {#save}
+
+1. Klicke auf **Felder leeren** und gib ein anderes erfundenes Konto und Passwort ein.
+2. Öffne y3p über die Symbolleiste und klicke auf **Anmeldedaten von dieser Seite speichern**.
+3. Klicke auf **Speichern**.
+
 ## Auf einer echten Website {#real}
 
 - **Ein Konto erstellen:** y3p füllt Felder für ein neues Passwort nicht aus. Generiere und speichere das Passwort, kopiere es aus dem Eintrag und füge es ein.
