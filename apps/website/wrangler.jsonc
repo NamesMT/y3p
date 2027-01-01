@@ -9,7 +9,8 @@
   // Only files: no code of ours runs there.
   "assets": {
     "directory": "dist",
-    "html_handling": "drop-trailing-slash",
+    // `/tests/` keeps its slash: the links on such a page are relative to it.
+    "html_handling": "auto-trailing-slash",
     "not_found_handling": "404-page"
   }
 }

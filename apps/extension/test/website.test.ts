@@ -65,13 +65,16 @@ async function open(name: string): Promise<void> {
   const site = await browser.site(routes(), { secure: true })
   page = await browser.page(site.url('/', 'y3p.app'))
   // As a visitor does. So nothing of these pages comes from the server with its HTML: what is there also works.
-  for (const address of ['/tests/', `/tests/${name}`]) {
-    await expect.poll(() => page.eval((address) => {
+  for (const [address, link] of [
+    ['/tests/', 'header a[href="/tests/"]'],
+    [`/tests/${name}`, `main .tests a[href="./${name}"]`],
+  ] as const) {
+    await expect.poll(() => page.eval((address, link) => {
       if (location.pathname === address)
         return true
-      document.querySelector<HTMLAnchorElement>(`:is(nav, main) a[href="${address}"]`)?.click()
+      document.querySelector<HTMLAnchorElement>(link)?.click()
       return false
-    }, address), { timeout: 15_000 }).toBe(true)
+    }, address, link), { timeout: 15_000 }).toBe(true)
   }
   await expect.poll(() => page.eval(() => !!document.querySelector('.test button:not(:disabled)')), { timeout: 15_000 }).toBe(true)
 }
