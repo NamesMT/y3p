@@ -27,7 +27,7 @@ Wenn du die Erweiterung aus Firefox entfernst, löscht das deine Tresore und all
 
 - **Beim Installieren** sagt Firefox, dass y3p die Zwischenablage ändern kann, was es zum Kopieren braucht, und dass es keine Datenerhebung benötigt.
 - **Wenn du die [Synchronisierung](./sync.md) einrichtest,** fragt Firefox, ob y3p auf die Adresse deines Speichers zugreifen darf und ob es Authentifizierungs-Informationen und personenbezogene Daten sammeln darf. Bei Google Drive und OneDrive stellt es nur die zweite Frage.
-- **Wenn du [Auf jeder Website aktiv](./passkeys.md#before) einschaltest,** fragt Firefox nach Zugriff auf alle Websites.
+- **Wenn du [Dauerhaften Websitezugriff aktivieren](./passkeys.md#before) einschaltest,** fragt Firefox nach Zugriff auf alle Websites.
 - **Wenn du mit der Kamera scannst,** fragt Firefox, ob y3p sie benutzen darf.
 
 So nennt Firefox es immer, wenn Daten den Browser verlassen, auch wenn sie an deinen eigenen Server gehen. **Wir bekommen nichts davon.** y3p sendet deinen verschlüsselten Tresor, und nur an den Speicher, den du gewählt hast. Klicke auf **Erlauben**, sonst kann y3p nicht synchronisieren.
@@ -37,7 +37,7 @@ Um etwas zurückzunehmen, öffne `about:addons`, wähle y3p und dann **Berechtig
 ## Was anders ist als in Chrome {#differences}
 
 - **Kein Entsperren mit Biometrie oder Passkey.** Firefox bietet das Erweiterungen noch nicht an, deshalb gibst du dein Master-Passwort ein. Die [Web-App kann es](./start.md#passkey).
-- **[Passkeys für Websites](./passkeys.md) brauchen mehr Klicks.** Ohne **Auf jeder Website aktiv** öffne y3p nach jedem Laden der Seite erneut. Anfragen, die eine Website schon beim Laden stellt, brauchen diese Einstellung, und Anmeldefelder einer anderen Website innerhalb einer Seite funktionieren gar nicht.
+- **[Passkeys für Websites](./passkeys.md) brauchen mehr Klicks.** Ohne diese Einstellung öffne y3p nach jedem Laden der Seite erneut. Anfragen, die eine Website schon beim Laden stellt, brauchen diese Einstellung, und Anmeldefelder einer anderen Website innerhalb einer Seite funktionieren gar nicht.
 - **Keine privaten Fenster.** Dort funktioniert y3p nicht, und auch dann nicht, wenn Firefox so eingestellt ist, dass es nie eine Chronik anlegt.
 - **Backups landen in deinen Downloads.** Wähle die Datei danach noch einmal aus, damit y3p sie prüfen kann. Erst dann zählt sie.
 - **Andere Tasten zum Ausfüllen:** Öffne `about:addons`, klicke auf das Zahnrad und wähle **Tastenkombinationen von Erweiterungen verwalten**.

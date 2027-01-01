@@ -14,6 +14,7 @@ Mỗi mục có các trang web riêng, và y3p điền ở đó. Trên trang web
 | Bằng | Làm thế này |
 |---|---|
 | **Cửa sổ bật lên** | Nhấn **Điền trên** kèm tên trang web. |
+| **Biểu tượng y3p** | Nhấp vào ô mật khẩu hoặc ô mã, nhấn biểu tượng bên cạnh rồi chọn một mục trong cửa sổ bật lên. |
 | **Bàn phím** | Nhấn <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Nếu có đúng một mục phù hợp và mục đó không có [lớp khóa bổ sung](./extra-lock.md), y3p điền ngay. Nếu không, cửa sổ bật lên sẽ mở: gõ để tìm, chọn bằng phím mũi tên rồi nhấn Enter. |
 | **Nút chuột phải** | Nhấp vào ô rồi chọn **Điền bằng y3p**. Cửa sổ bật lên sẽ mở: nhấp vào một mục. |
 
@@ -23,9 +24,19 @@ y3p không bao giờ gửi biểu mẫu: hãy tự nhấn nút trên trang web.
 
 **Trên Windows**, Alt+Shift cũng có thể đổi ngôn ngữ bàn phím. Hãy chọn phím khác tại `chrome://extensions/shortcuts`. Với Firefox, hãy xem [tại đây](./firefox.md#differences).
 
+### Nút thao tác nhanh {#quick-button}
+
+**Hiện nút thao tác nhanh bên cạnh ô nhập** được bật sẵn. Trước tiên, hãy mở y3p trên trang từ thanh công cụ hoặc nhấn <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd>. Phím tắt này cũng có thể điền ngay một mục phù hợp. Để tạo mật khẩu mà không điền gì, hãy mở y3p từ thanh công cụ.
+
+Khi có [quyền luôn truy cập các trang web](./passkeys.md#before), nút này tự động hiện ra. Bạn có thể thay đổi riêng từng cài đặt khi thiết lập hoặc trong **Cài đặt → Điền vào trang web**.
+
+Biểu tượng hiện trên trang chính, bên cạnh ô mật khẩu hoặc ô mã mà bạn đã nhấp vào. Nhấn Esc để ẩn. Hãy chọn tài khoản trong cửa sổ bật lên của y3p, kể cả khi chỉ có một tài khoản phù hợp. Nếu chỉ có một mục phù hợp, phím tắt ở trên có thể điền trong một bước.
+
+Để tạo mật khẩu, nhấn biểu tượng bên cạnh ô mật khẩu, rồi chọn **Tạo mật khẩu → Dùng mật khẩu này**. Hãy xem kỹ trang web, nhập tên tài khoản và nhấn **Lưu**. Một mục sẽ được tạo trong kho đã chọn. Tài khoản của bạn trên trang web không thay đổi. Nếu ô đó dành cho mật khẩu mới, hãy sao chép mật khẩu vừa tạo rồi dán vào biểu mẫu.
+
 ### Trên trang web mới {#new-website}
 
-Bạn mở cửa sổ bật lên bằng bàn phím hoặc nút chuột phải, rồi chọn một mục chưa dành cho trang web này. Khi đó y3p sao chép mục đó và hỏi:
+Bạn mở cửa sổ bật lên bằng nút thao tác nhanh, bàn phím hoặc nút chuột phải, rồi chọn một mục chưa dành cho trang web này. Khi đó y3p sao chép mục đó và hỏi:
 
 - **Cho phép và điền** thêm trang web vào mục. Nhấn Enter, hoặc nhấp vào mục lần nữa, cũng vậy.
 - **Chỉ điền lần này** không thêm trang web. <kbd>Ctrl</kbd>+nhấp vào mục, hoặc <kbd>Ctrl</kbd>+<kbd>Enter</kbd>, sẽ làm việc này ngay.

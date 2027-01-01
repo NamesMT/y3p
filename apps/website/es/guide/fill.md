@@ -14,6 +14,7 @@ Cada entrada tiene sus propios sitios web, y ahí la rellena y3p. En cualquier o
 | Con | Haz esto |
 |---|---|
 | **La ventana emergente** | Pulsa **Rellenar en** con el nombre del sitio web. |
+| **El icono de y3p** | Haz clic en un campo de contraseña o de código, pulsa el icono que aparece al lado y elige una entrada en la ventana emergente. |
 | **El teclado** | Pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. Si encaja exactamente una entrada y no tiene el [bloqueo adicional](./extra-lock.md), se rellena enseguida. Si no, se abre la ventana emergente: escribe para buscar, elige con las flechas y pulsa Intro. |
 | **El botón derecho del ratón** | Haz clic en el campo y elige **Rellenar con y3p**. Se abre la ventana emergente: haz clic en una entrada. |
 
@@ -23,9 +24,19 @@ y3p nunca envía un formulario: pulsa tú el botón del sitio web.
 
 **En Windows**, Alt+Mayús también puede cambiar el idioma del teclado. Elige otras teclas en `chrome://extensions/shortcuts`. En Firefox, mira [aquí](./firefox.md#differences).
 
+### El botón de acceso rápido {#quick-button}
+
+**Mostrar botón de acceso rápido en los campos** está activado desde el principio. Primero abre y3p en la página desde la barra de herramientas o pulsa <kbd>Alt</kbd>+<kbd>Mayús</kbd>+<kbd>F</kbd>. El atajo también puede rellenar enseguida una entrada que encaje. Para generar una contraseña sin rellenar nada, abre y3p desde la barra de herramientas.
+
+Con el [acceso permanente a sitios web](./passkeys.md#before), el botón aparece automáticamente. Puedes cambiar cada opción por separado durante la configuración o en **Configuración → Rellenar**.
+
+El icono aparece en la página principal, junto al campo de contraseña o de código en el que hiciste clic. Pulsa Escape para ocultarlo. Elige la cuenta en la ventana emergente de y3p, aunque solo encaje una. Si encaja una sola entrada, el atajo de teclado de arriba puede rellenarla en un paso.
+
+Para crear una contraseña, pulsa el icono junto a un campo de contraseña y luego **Generar una contraseña → Usar esta contraseña**. Mira el sitio web, escribe el nombre de tu cuenta y pulsa **Guardar**. Esto crea una entrada en la bóveda elegida. No cambia tu cuenta en el sitio web. Si el campo es para una contraseña nueva, copia la contraseña generada y pégala en el formulario.
+
 ### En un sitio web nuevo {#new-website}
 
-Abriste la ventana emergente con el teclado o el botón derecho y eliges una entrada que todavía no es para este sitio web. Entonces y3p la copia y pregunta:
+Abriste la ventana emergente con el botón de acceso rápido, el teclado o el botón derecho y eliges una entrada que todavía no es para este sitio web. Entonces y3p la copia y pregunta:
 
 - **Permitir y rellenar** añade el sitio web a la entrada. Intro, o un segundo clic en la entrada, hace lo mismo.
 - **Rellenar una vez** no lo añade. <kbd>Ctrl</kbd>+clic en la entrada, o <kbd>Ctrl</kbd>+<kbd>Intro</kbd>, lo hace enseguida.

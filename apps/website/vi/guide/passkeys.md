@@ -11,16 +11,16 @@ Trang web có thể yêu cầu khóa truy cập bất cứ lúc nào. y3p nhận
 | | Việc bạn làm | Nơi hoạt động |
 |---|---|---|
 | **Một cú nhấp** | Mở y3p trên trang, trước khi nhấn nút khóa truy cập của trang web | Chrome: trong thẻ này, chừng nào bạn còn ở cùng trang web. Firefox: chỉ cho đến khi trang được tải lại |
-| **Mọi trang web** | Bật **Hoạt động trên mọi trang web** khi thiết lập hoặc sau đó trong **Cài đặt → Điền vào trang web** | Trên mọi trang web. Hãy tải lại những trang đang mở |
+| **Tự động** | Chọn **Cho phép luôn truy cập các trang web** khi thiết lập hoặc sau đó trong **Cài đặt → Điền vào trang web** | Trên mọi trang web. Hãy tải lại những trang đang mở |
 
-Ban đầu, **Hoạt động trên mọi trang web** đang tắt. Khi bạn bật, trình duyệt sẽ hỏi quyền truy cập vào mọi trang web. y3p dùng quyền đó cho các yêu cầu khóa truy cập, kiểm tra tên miền và các thông báo về khóa truy cập của bạn. [Những gì y3p đọc](../privacy.md#websites-screen-and-camera) được ghi trong chính sách quyền riêng tư (tiếng Anh).
+Ban đầu, quyền luôn truy cập các trang web đang tắt. Khi bạn bật, trình duyệt sẽ hỏi quyền truy cập vào mọi trang web. y3p dùng quyền đó cho các yêu cầu khóa truy cập, kiểm tra tên miền và các thông báo về khóa truy cập của bạn. Nhờ đó, [nút thao tác nhanh](./fill.md#quick-button) cũng tự động hiện ra nếu đang được bật. [Những gì y3p đọc](../privacy.md#websites-screen-and-camera) được ghi trong chính sách quyền riêng tư (tiếng Anh).
 
 Nếu bạn tắt đi, y3p trả lại quyền này. Nếu bạn [đồng bộ](./sync.md) qua máy chủ hoặc S3, trình duyệt có thể hỏi lại về địa chỉ của nơi đó. Hãy cho phép, nếu không việc đồng bộ sẽ tạm dừng.
 
 ## Tạo khóa truy cập {#create}
 
 1. Đăng nhập vào trang web và tìm mục khóa truy cập trong phần cài đặt tài khoản, thường ở mục “Bảo mật”.
-2. Trên trang đó, mở y3p từ thanh công cụ và mở khóa kho của bạn. Nếu **Hoạt động trên mọi trang web** đang bật và kho của bạn đang mở, bạn có thể bỏ qua bước này.
+2. Trên trang đó, mở y3p từ thanh công cụ và mở khóa kho của bạn. Nếu quyền luôn truy cập đang bật và kho của bạn đang mở, bạn có thể bỏ qua bước này.
 3. Trên trang web, chọn thêm khóa truy cập.
 4. Một cửa sổ nhỏ của y3p sẽ hỏi **Tạo khóa truy cập?** Hãy xem kỹ trang web và tài khoản, chọn một kho nếu bạn có nhiều kho, rồi nhấn **Tạo khóa truy cập**.
 
@@ -30,14 +30,14 @@ Khóa truy cập là một mục riêng, nằm trong **Mật khẩu**. Nếu b�
 
 ## Đăng nhập {#sign-in}
 
-1. Nếu chưa bật **Hoạt động trên mọi trang web**, trước tiên hãy nhấn nút y3p trên thanh công cụ.
+1. Nếu chưa bật quyền luôn truy cập các trang web, trước tiên hãy nhấn nút y3p trên thanh công cụ.
 2. Nhấn nút khóa truy cập trên trang web.
 3. Cửa sổ của y3p mở ra. Hãy xem kỹ trang web, chọn tài khoản nếu có nhiều, rồi nhấn **Đăng nhập**.
 
 - **Kho của bạn đang mở?** Chỉ cần nhấn **Đăng nhập**, kể cả khi trang web bắt buộc xác minh danh tính. y3p báo cho trang web rằng bạn đã được xác minh, vì bạn đã mở khóa kho. Vì vậy, khi kho đang mở, bất kỳ ai dùng máy tính của bạn đều có thể đăng nhập vào đó. Hãy thêm [lớp khóa bổ sung](#extra-lock) cho khóa truy cập nếu bạn muốn y3p hỏi mỗi lần.
 - **y3p đang khóa?** Cửa sổ sẽ yêu cầu bạn mở khóa, nếu một trong các kho của bạn có khóa truy cập. Nếu không, trình duyệt sẽ xử lý.
 - **Bạn muốn dùng khóa truy cập khác,** chẳng hạn khóa trên điện thoại hoặc trên khóa bảo mật? Nhấn **Dùng trình duyệt hoặc khóa bảo mật**.
-- **Một số trang web yêu cầu ngay khi trang đang tải,** để gợi ý khóa truy cập trong ô đăng nhập. Nếu y3p đang mở khóa và có khóa phù hợp, một con số sẽ hiện trên nút của y3p: hãy mở y3p và nhấn **Đăng nhập bằng khóa truy cập**. Nếu chưa bật **Hoạt động trên mọi trang web**, hãy mở y3p một lần trên trang này, sau đó mở lại và nhấn **Tải lại trang**. Trong Firefox, bạn phải bật cài đặt này.
+- **Một số trang web yêu cầu ngay khi trang đang tải,** để gợi ý khóa truy cập trong ô đăng nhập. Nếu y3p đang mở khóa và có khóa phù hợp, một con số sẽ hiện trên nút của y3p: hãy mở y3p và nhấn **Đăng nhập bằng khóa truy cập**. Nếu chưa bật quyền luôn truy cập các trang web, hãy mở y3p một lần trên trang này, sau đó mở lại và nhấn **Tải lại trang**. Trong Firefox, bạn phải bật cài đặt này.
 
 ::: warning y3p không bao giờ hỏi mật khẩu chính bên trong một trang web
 y3p chỉ hỏi trong cửa sổ riêng, cửa sổ bật lên và trang đầy đủ của chính nó. Nếu một trang web hiện ô trông giống y3p, đừng nhập gì vào đó.
@@ -45,7 +45,7 @@ y3p chỉ hỏi trong cửa sổ riêng, cửa sổ bật lên và trang đầy 
 
 ## Với lớp khóa bổ sung {#extra-lock}
 
-Khóa truy cập cũng có thể có [lớp khóa bổ sung](./extra-lock.md). Khi đó y3p sẽ hỏi mỗi lần bạn đăng nhập bằng khóa đó.
+Khóa truy cập cũng có thể có [lớp khóa bổ sung](./extra-lock.md). Khi đó y3p sẽ hỏi mỗi lần bạn đăng nhập bằng khóa đó. Trong Chrome, nếu bạn đã thiết lập [sinh trắc học hoặc khóa truy cập để mở khóa y3p](./start.md#passkey), nút **Đăng nhập** sẽ bắt đầu ngay bước xác minh đó. Hãy hủy bước này nếu bạn muốn dùng mật khẩu chính hoặc bộ khôi phục thông thường. Trong Firefox, hãy dùng một trong hai cách này.
 
 **Hãy kiểm tra cả mật khẩu lẫn khóa truy cập.** Nếu nằm chung trong một mục đã nhập, một lớp khóa sẽ bảo vệ cả hai. Nếu là hai mục riêng, hãy khóa từng mục. y3p gợi ý các mục tương ứng khi tài khoản và trang web trùng khớp, nhưng có thể bỏ sót nếu phần đăng nhập dùng một địa chỉ khác.
 
@@ -64,7 +64,7 @@ Chỉ chuyển vào thùng rác thì chưa đủ: trang web vẫn chấp nhận 
 
 ## Một khóa truy cập cho nhiều tên miền {#related-origins}
 
-Một công ty có thể cho phép bạn dùng khóa truy cập của `example.com` trên `https://shop.example.org`. Khi bật **Hoạt động trên mọi trang web**, y3p sẽ kiểm tra danh sách công khai tại `https://example.com/.well-known/webauthn` trước khi đề nghị tạo hoặc dùng khóa truy cập đó. Danh sách phải có đúng địa chỉ của trang yêu cầu, kể cả cổng đặc biệt nếu có.
+Một công ty có thể cho phép bạn dùng khóa truy cập của `example.com` trên `https://shop.example.org`. Khi bật quyền luôn truy cập các trang web, y3p sẽ kiểm tra danh sách công khai tại `https://example.com/.well-known/webauthn` trước khi đề nghị tạo hoặc dùng khóa truy cập đó. Danh sách phải có đúng địa chỉ của trang yêu cầu, kể cả cổng đặc biệt nếu có.
 
 Hãy kiểm tra cả hai tên trong cửa sổ y3p trước khi đồng ý. Nếu bạn không nhận ra tên nào, hãy hủy.
 
@@ -79,8 +79,8 @@ Hãy kiểm tra tài khoản trên trang web trước khi xóa khóa truy cập.
 ## Những gì không dùng được {#limits}
 
 - **Yêu cầu bắt đầu trước khi bạn mở y3p.** Hãy đóng cửa sổ khóa truy cập của trình duyệt, mở y3p một lần, rồi nhấn lại nút trên trang web.
-- **Địa chỉ khác của cùng trang web.** Nếu chưa bật **Hoạt động trên mọi trang web**, khi chuyển từ `example.com` sang `login.example.com` bạn phải nhấn y3p thêm một lần.
-- **Ô đăng nhập của trang web khác nằm bên trong một trang.** Chỉ dùng được trong Chrome, chỉ khi bật **Hoạt động trên mọi trang web**, và chỉ để đăng nhập.
+- **Địa chỉ khác của cùng trang web.** Nếu chưa bật quyền luôn truy cập các trang web, khi chuyển từ `example.com` sang `login.example.com` bạn phải nhấn y3p thêm một lần.
+- **Ô đăng nhập của trang web khác nằm bên trong một trang.** Chỉ dùng được trong Chrome, chỉ khi bật quyền luôn truy cập các trang web, và chỉ để đăng nhập.
 - **Trình quản lý mật khẩu thứ hai.** Trên một trang chỉ có một trình trả lời được. Nếu y3p báo **Tiện ích khác đang xử lý khóa truy cập ở đây**, hãy tắt khóa truy cập ở tiện ích đó.
 - **Trang web đòi một thiết bị nhất định.** Một số ngân hàng và công ty từ chối khóa truy cập có thể sao chép, và khóa trong y3p thuộc loại này.
 - **Ứng dụng ngoài trình duyệt,** và những trang mà tiện ích không được phép chạy, như Chrome Web Store.

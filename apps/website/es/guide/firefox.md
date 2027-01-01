@@ -27,7 +27,7 @@ Si eliminas la extensión de Firefox, se borran tus bóvedas y todo lo demás qu
 
 - **Al instalarla,** Firefox dice que y3p puede introducir datos en el portapapeles, algo que necesita para copiar, y que no requiere recopilación de datos.
 - **Al configurar la [sincronización](./sync.md),** Firefox pregunta si y3p puede acceder a la dirección de tu almacenamiento, y si puede recopilar información de autenticación e información de identificación personal. Con Google Drive y OneDrive solo hace la segunda pregunta.
-- **Al activar [Funcionar en todos los sitios](./passkeys.md#before),** Firefox pide acceso a todos los sitios web.
+- **Al activar [Activar el acceso permanente a sitios web](./passkeys.md#before),** Firefox pide acceso a todos los sitios web.
 - **Al escanear con la cámara,** Firefox pregunta si y3p puede usarla.
 
 Firefox lo llama así siempre que salen datos del navegador, aunque vayan a tu propio servidor. **Nosotros no recibimos nada.** y3p envía tu bóveda cifrada, y solo al almacenamiento que elegiste. Pulsa **Permitir**; si no, y3p no puede sincronizar.
@@ -37,7 +37,7 @@ Para retirar un permiso, abre `about:addons`, elige y3p y después **Permisos y 
 ## Qué cambia respecto a Chrome {#differences}
 
 - **No se desbloquea con biometría ni con una llave de acceso.** Firefox todavía no ofrece eso a las extensiones, así que escribes tu contraseña maestra. La [app web sí puede](./start.md#passkey).
-- **Las [llaves de acceso para sitios web](./passkeys.md) requieren más clics.** Sin **Funcionar en todos los sitios**, vuelve a abrir y3p cada vez que se haya cargado la página. Las solicitudes que un sitio web hace mientras se carga necesitan esa opción, y los recuadros de inicio de sesión de otro sitio web dentro de una página no funcionan.
+- **Las [llaves de acceso para sitios web](./passkeys.md) requieren más clics.** Sin esa opción, vuelve a abrir y3p cada vez que se haya cargado la página. Las solicitudes que un sitio web hace mientras se carga la necesitan, y los recuadros de inicio de sesión de otro sitio web dentro de una página no funcionan.
 - **Sin ventanas privadas.** y3p no funciona en ellas, ni tampoco si Firefox está configurado para no recordar nunca el historial.
 - **Las copias de seguridad van a tus descargas.** Después, elige el archivo otra vez para que y3p pueda comprobarlo. Solo entonces cuenta.
 - **Otras teclas para rellenar:** abre `about:addons`, pulsa el engranaje y elige **Administrar atajos de extensiones**.

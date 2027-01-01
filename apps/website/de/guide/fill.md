@@ -14,6 +14,7 @@ Zu einem Eintrag gehören Websites, und dort füllt y3p ihn aus. Auf jeder ander
 | Womit | Tu dies |
 |---|---|
 | **Mit dem Popup** | Klicke auf **Auf … ausfüllen** mit dem Namen der Website. |
+| **Mit dem y3p-Symbol** | Klicke in ein Passwort- oder Codefeld, dann auf das Symbol daneben, und wähle im Popup einen Eintrag. |
 | **Mit der Tastatur** | Drücke <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>. Das füllt sofort aus, wenn genau ein Eintrag passt und er keine [Zusatzsperre](./extra-lock.md) hat. Sonst öffnet sich das Popup: Tippe, um zu suchen, wähle mit den Pfeiltasten und drücke die Eingabetaste. |
 | **Mit der rechten Maustaste** | Klicke in das Feld und wähle **Mit y3p ausfüllen**. Das Popup öffnet sich: Klicke auf einen Eintrag. |
 
@@ -23,9 +24,19 @@ y3p sendet nie ein Formular ab: Klicke selbst auf die Schaltfläche der Website.
 
 **Unter Windows** kann Alt+Umschalt auch die Tastatursprache wechseln. Wähle unter `chrome://extensions/shortcuts` andere Tasten. Für Firefox steht es [hier](./firefox.md#differences).
 
+### Der Schnellzugriff {#quick-button}
+
+**Schnellzugriff neben Eingabefeldern anzeigen** ist von Anfang an eingeschaltet. Öffne zuerst y3p auf der Seite über die Symbolleiste oder drücke <kbd>Alt</kbd>+<kbd>Umschalt</kbd>+<kbd>F</kbd>. Das Tastenkürzel kann auch sofort einen passenden Eintrag ausfüllen. Um ein Passwort zu generieren, ohne etwas auszufüllen, öffne y3p über die Symbolleiste.
+
+Mit [dauerhaftem Websitezugriff](./passkeys.md#before) erscheint das Symbol automatisch. Du kannst beide Einstellungen unabhängig voneinander ändern, während der Einrichtung oder unter **Einstellungen → Ausfüllen**.
+
+Das Symbol erscheint auf der Hauptseite neben dem Passwort- oder Codefeld, in das du geklickt hast. Mit Escape blendest du es aus. Wähle das Konto im Popup von y3p, auch wenn nur eines passt. Passt genau ein Eintrag, füllt ihn das Tastenkürzel oben in einem Schritt aus.
+
+Um ein Passwort zu erstellen, klicke auf das Symbol neben einem Passwortfeld und dann auf **Passwort generieren → Dieses Passwort verwenden**. Prüfe die Website, gib deinen Kontonamen ein und klicke auf **Speichern**. Das legt einen Eintrag im gewählten Tresor an. Dein Konto auf der Website ändert sich dadurch nicht. Ist ein Feld für ein neues Passwort bestimmt, kopiere das generierte Passwort und füge es in das Formular ein.
+
 ### Auf einer neuen Website {#new-website}
 
-Du hast das Popup mit der Tastatur oder der rechten Maustaste geöffnet und wählst einen Eintrag, der noch nicht für diese Website ist. Dann kopiert y3p ihn und fragt:
+Du hast das Popup mit dem Schnellzugriff, der Tastatur oder der rechten Maustaste geöffnet und wählst einen Eintrag, der noch nicht für diese Website ist. Dann kopiert y3p ihn und fragt:
 
 - **Erlauben und ausfüllen** fügt die Website zum Eintrag hinzu. Die Eingabetaste oder ein zweiter Klick auf den Eintrag tut dasselbe.
 - **Einmal ausfüllen** fügt sie nicht hinzu. <kbd>Strg</kbd>+Klick auf den Eintrag oder <kbd>Strg</kbd>+<kbd>Eingabe</kbd> tut das sofort.

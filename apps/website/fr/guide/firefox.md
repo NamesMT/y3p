@@ -27,7 +27,7 @@ Si vous supprimez l’extension de Firefox, cela efface vos coffres et tout ce q
 
 - **À l’installation,** Firefox indique que y3p peut ajouter des données dans le presse-papiers, ce qu’il lui faut pour copier, et qu’il n’a pas besoin de collecter de données.
 - **Quand vous configurez la [synchronisation](./sync.md),** Firefox demande si y3p peut accéder à l’adresse de votre stockage, et s’il peut collecter des informations d’authentification et des données personnelles. Pour Google Drive et OneDrive, il ne pose que la seconde question.
-- **Quand vous activez [Fonctionner sur tous les sites](./passkeys.md#before),** Firefox demande l’accès à tous les sites web.
+- **Quand vous activez [Activer l’accès permanent aux sites](./passkeys.md#before),** Firefox demande l’accès à tous les sites web.
 - **Quand vous scannez avec la caméra,** Firefox demande si y3p peut l’utiliser.
 
 Firefox emploie ces mots dès que des données quittent le navigateur, même si elles vont sur votre propre serveur. **Nous n’en recevons rien.** y3p envoie votre coffre chiffré, et seulement au stockage que vous avez choisi. Cliquez sur **Autoriser**, sinon y3p ne peut pas synchroniser.
@@ -37,7 +37,7 @@ Pour retirer une autorisation, ouvrez `about:addons`, choisissez y3p, puis **Aut
 ## Ce qui change par rapport à Chrome {#differences}
 
 - **Pas de déverrouillage par biométrie ou clé d’accès.** Firefox ne le propose pas encore aux extensions : vous saisissez donc votre mot de passe maître. L’[application web le peut](./start.md#passkey).
-- **Les [clés d’accès pour les sites web](./passkeys.md) demandent plus de clics.** Sans **Fonctionner sur tous les sites**, rouvrez y3p à chaque chargement de la page. Les demandes qu’un site web fait pendant le chargement nécessitent ce réglage, et les cadres de connexion d’un autre site web dans une page ne fonctionnent pas du tout.
+- **Les [clés d’accès pour les sites web](./passkeys.md) demandent plus de clics.** Sans ce réglage, rouvrez y3p à chaque chargement de la page. Les demandes qu’un site web fait pendant le chargement le nécessitent, et les cadres de connexion d’un autre site web dans une page ne fonctionnent pas du tout.
 - **Pas de fenêtres privées.** y3p n’y fonctionne pas, ni si Firefox est réglé pour ne jamais conserver l’historique.
 - **Les sauvegardes vont dans vos téléchargements.** Choisissez ensuite le fichier une nouvelle fois, pour que y3p puisse le vérifier. Il ne compte qu’à ce moment-là.
 - **D’autres touches pour remplir :** ouvrez `about:addons`, cliquez sur la roue dentée et choisissez **Gérer les raccourcis d’extensions**.

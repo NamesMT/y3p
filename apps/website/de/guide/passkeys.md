@@ -11,16 +11,16 @@ Eine Website kann jederzeit nach einem Passkey fragen. y3p bemerkt das auf einem
 | | Was du tust | Wo es funktioniert |
 |---|---|---|
 | **Ein Klick** | Öffne y3p auf der Seite, bevor du auf die Passkey-Schaltfläche der Website klickst | Chrome: in diesem Tab, solange du auf derselben Website bleibst. Firefox: nur, bis die Seite neu lädt |
-| **Jede Website** | Schalte **Auf jeder Website aktiv** während der Einrichtung oder später unter **Einstellungen → Ausfüllen** ein | Auf allen Websites. Lade bereits geöffnete Seiten neu |
+| **Automatisch** | Wähle **Dauerhaften Websitezugriff aktivieren** während der Einrichtung oder später unter **Einstellungen → Ausfüllen** | Auf allen Websites. Lade bereits geöffnete Seiten neu |
 
-**Auf jeder Website aktiv** ist zunächst ausgeschaltet. Wenn du es einschaltest, fragt dein Browser nach Zugriff auf alle Websites. y3p nutzt diesen Zugriff für Passkey-Anfragen, Domain-Prüfungen und Meldungen zu deinen Passkeys. [Was es dabei liest](../privacy.md#websites-screen-and-camera), steht in der Datenschutzerklärung (auf Englisch).
+Der dauerhafte Websitezugriff ist zunächst ausgeschaltet. Wenn du ihn einschaltest, fragt dein Browser nach Zugriff auf alle Websites. y3p nutzt diesen Zugriff für Passkey-Anfragen, Domain-Prüfungen und Meldungen zu deinen Passkeys. Damit erscheint auch der [Schnellzugriff neben Eingabefeldern](./fill.md#quick-button) automatisch, wenn er eingeschaltet ist. [Was es dabei liest](../privacy.md#websites-screen-and-camera), steht in der Datenschutzerklärung (auf Englisch).
 
-Wenn du es ausschaltest, gibt y3p den Zugriff zurück. Wenn du über einen Server oder S3 [synchronisierst](./sync.md), fragt dein Browser danach vielleicht noch einmal nach dessen Adresse. Erlaube sie, sonst pausiert der Sync.
+Wenn du ihn ausschaltest, gibt y3p den Zugriff zurück. Wenn du über einen Server oder S3 [synchronisierst](./sync.md), fragt dein Browser danach vielleicht noch einmal nach dessen Adresse. Erlaube sie, sonst pausiert der Sync.
 
 ## Einen Passkey erstellen {#create}
 
 1. Melde dich bei der Website an und suche in den Einstellungen deines Kontos nach dem Bereich für Passkeys, oft unter „Sicherheit“.
-2. Öffne auf dieser Seite y3p über die Symbolleiste und entsperre deinen Tresor. Wenn **Auf jeder Website aktiv** eingeschaltet und dein Tresor offen ist, kannst du diesen Schritt überspringen.
+2. Öffne auf dieser Seite y3p über die Symbolleiste und entsperre deinen Tresor. Wenn der dauerhafte Websitezugriff eingeschaltet und dein Tresor offen ist, kannst du diesen Schritt überspringen.
 3. Wähle auf der Website die Option zum Hinzufügen eines Passkeys.
 4. Ein kleines Fenster von y3p fragt **Passkey erstellen?** Prüfe die Website und das Konto, wähle einen Tresor, wenn du mehrere hast, und klicke auf **Passkey erstellen**.
 
@@ -30,14 +30,14 @@ Der Passkey ist ein eigener Eintrag unter **Passwörter**. Wenn du für dieses K
 
 ## Anmelden {#sign-in}
 
-1. Ohne **Auf jeder Website aktiv** klicke zuerst in der Symbolleiste auf die Schaltfläche von y3p.
+1. Ohne dauerhaften Websitezugriff klicke zuerst in der Symbolleiste auf die Schaltfläche von y3p.
 2. Klicke auf die Passkey-Schaltfläche der Website.
 3. Das Fenster von y3p öffnet sich. Sieh dir die Website an, wähle das Konto, wenn es mehrere gibt, und klicke auf **Anmelden**.
 
 - **Ist dein Tresor schon offen?** Dann genügt ein Klick auf **Anmelden**, auch wenn die Website eine Bestätigung deiner Identität verlangt. y3p teilt ihr mit, dass deine Identität bestätigt wurde, weil du den Tresor entsperrt hast. Solange er offen ist, kann sich also jeder an deinem Computer dort anmelden. Gib einem Passkey die [Zusatzsperre](#extra-lock), wenn y3p jedes Mal fragen soll.
 - **Ist y3p gesperrt?** Das Fenster bittet dich, es zu entsperren, wenn einer deiner Tresore Passkeys hat. Sonst übernimmt der Browser.
 - **Willst du einen anderen Passkey verwenden,** etwa einen auf deinem Smartphone oder einem Sicherheitsschlüssel? Klicke auf **Browser oder Sicherheitsschlüssel verwenden**.
-- **Manche Websites fragen schon beim Laden der Seite,** um Passkeys im Anmeldefeld anzubieten. Wenn y3p entsperrt ist und einen hat, erscheint eine Zahl auf seiner Schaltfläche: Öffne y3p und klicke auf **Mit Passkey anmelden**. Ohne **Auf jeder Website aktiv** öffne y3p einmal auf dieser Seite, öffne es dann erneut und klicke auf **Seite neu laden**. In Firefox geht es nur mit dieser Einstellung.
+- **Manche Websites fragen schon beim Laden der Seite,** um Passkeys im Anmeldefeld anzubieten. Wenn y3p entsperrt ist und einen hat, erscheint eine Zahl auf seiner Schaltfläche: Öffne y3p und klicke auf **Mit Passkey anmelden**. Ohne dauerhaften Websitezugriff öffne y3p einmal auf dieser Seite, öffne es dann erneut und klicke auf **Seite neu laden**. In Firefox geht es nur mit dieser Einstellung.
 
 ::: warning y3p fragt nie in einer Webseite nach deinem Master-Passwort
 Es fragt nur in seinem eigenen Fenster, in seinem Popup und in seiner Vollansicht. Wenn eine Website ein Feld zeigt, das wie y3p aussieht, gib dort nichts ein.
@@ -45,7 +45,7 @@ Es fragt nur in seinem eigenen Fenster, in seinem Popup und in seiner Vollansich
 
 ## Mit der Zusatzsperre {#extra-lock}
 
-Auch ein Passkey kann die [Zusatzsperre](./extra-lock.md) haben. y3p fragt dann jedes Mal, wenn du dich damit anmeldest.
+Auch ein Passkey kann die [Zusatzsperre](./extra-lock.md) haben. y3p fragt dann jedes Mal, wenn du dich damit anmeldest. Wenn du in Chrome [Biometrie oder einen Passkey zum Entsperren von y3p](./start.md#passkey) eingerichtet hast, startet **Anmelden** diese Prüfung direkt. Brich sie ab, um stattdessen dein Master-Passwort oder ein normales Wiederherstellungs-Kit zu verwenden. In Firefox brauchst du eines von diesen beiden.
 
 **Prüfe sowohl das Passwort als auch den Passkey.** Wenn sie sich einen importierten Eintrag teilen, schützt eine Sperre beide. Wenn es getrennte Einträge sind, sperre jeden einzeln. y3p schlägt passende Einträge vor, wenn Konto und Website übereinstimmen, kann aber einen übersehen, wenn die Anmeldung eine andere Adresse nutzt.
 
@@ -64,7 +64,7 @@ Der Papierkorb allein reicht nicht: Die Website nimmt diesen Passkey weiterhin a
 
 ## Ein Passkey für mehrere Domains {#related-origins}
 
-Manche Firmen lassen dich einen Passkey für `example.com` auf `https://shop.example.org` verwenden. Ist **Auf jeder Website aktiv** eingeschaltet, prüft y3p die öffentliche Liste unter `https://example.com/.well-known/webauthn`, bevor es dir anbietet, diesen Passkey zu erstellen oder zu verwenden. Die Liste muss die genaue Adresse der anfragenden Website enthalten, einschließlich eines etwaigen besonderen Ports.
+Manche Firmen lassen dich einen Passkey für `example.com` auf `https://shop.example.org` verwenden. Ist der dauerhafte Websitezugriff eingeschaltet, prüft y3p die öffentliche Liste unter `https://example.com/.well-known/webauthn`, bevor es dir anbietet, diesen Passkey zu erstellen oder zu verwenden. Die Liste muss die genaue Adresse der anfragenden Website enthalten, einschließlich eines etwaigen besonderen Ports.
 
 Prüfe beide Namen im Fenster von y3p, bevor du bestätigst. Wenn dir einer davon nicht bekannt vorkommt, brich ab.
 
@@ -79,8 +79,8 @@ Prüfe das Konto auf der Website, bevor du einen Passkey entfernst. Stelle siche
 ## Was nicht geht {#limits}
 
 - **Eine Anfrage, die begann, bevor du y3p geöffnet hast.** Schließe das Passkey-Fenster des Browsers, öffne y3p einmal und klicke noch einmal auf die Schaltfläche der Website.
-- **Eine andere Adresse derselben Website.** Ohne **Auf jeder Website aktiv** brauchst du beim Wechsel von `example.com` zu `login.example.com` einen weiteren Klick auf y3p.
-- **Ein Anmeldefeld einer anderen Website innerhalb einer Seite.** Das geht nur in Chrome, nur mit **Auf jeder Website aktiv** und nur zum Anmelden.
+- **Eine andere Adresse derselben Website.** Ohne dauerhaften Websitezugriff brauchst du beim Wechsel von `example.com` zu `login.example.com` einen weiteren Klick auf y3p.
+- **Ein Anmeldefeld einer anderen Website innerhalb einer Seite.** Das geht nur in Chrome, nur mit dauerhaftem Websitezugriff und nur zum Anmelden.
 - **Ein zweiter Passwortmanager.** Auf einer Seite kann nur einer antworten. Wenn y3p sagt **Hier verwaltet eine andere Erweiterung Passkeys**, schalte Passkeys in der anderen aus.
 - **Websites, die ein bestimmtes Gerät verlangen.** Manche Banken und Arbeitgeber lehnen Passkeys ab, die sich kopieren lassen, und das gilt für die in y3p.
 - **Apps außerhalb des Browsers** und Seiten, auf denen keine Erweiterungen laufen dürfen, etwa der Chrome Web Store.

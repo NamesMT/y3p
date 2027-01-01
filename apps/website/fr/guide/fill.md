@@ -14,6 +14,7 @@ Une entrée a ses propres sites web, et y3p la remplit là. Sur tout autre site,
 | Avec | Faites ceci |
 |---|---|
 | **Le pop-up** | Cliquez sur **Remplir sur** suivi du nom du site web. |
+| **L’icône y3p** | Cliquez dans un champ de mot de passe ou de code, puis sur l’icône à côté, et choisissez une entrée dans le pop-up. |
 | **Le clavier** | Appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>. La page est remplie aussitôt si une seule entrée convient et qu’elle n’a pas le [verrou supplémentaire](./extra-lock.md). Sinon, le pop-up s’ouvre : tapez pour rechercher, choisissez avec les flèches et appuyez sur Entrée. |
 | **Le bouton droit de la souris** | Cliquez dans le champ et choisissez **Remplir avec y3p**. Le pop-up s’ouvre : cliquez sur une entrée. |
 
@@ -23,9 +24,19 @@ y3p n’envoie jamais de formulaire : cliquez vous-même sur le bouton du site 
 
 **Sous Windows**, Alt+Maj peut aussi changer la langue du clavier. Choisissez d’autres touches sur `chrome://extensions/shortcuts`. Dans Firefox, voyez [ici](./firefox.md#differences).
 
+### Le bouton d’accès rapide {#quick-button}
+
+**Afficher le bouton d’accès rapide près des champs** est activé dès le départ. Ouvrez d’abord y3p sur la page depuis la barre d’outils ou appuyez sur <kbd>Alt</kbd>+<kbd>Maj</kbd>+<kbd>F</kbd>. Le raccourci peut aussi remplir aussitôt une entrée qui convient. Pour générer un mot de passe sans rien remplir, ouvrez y3p depuis la barre d’outils.
+
+Avec l’[accès permanent aux sites](./passkeys.md#before), le bouton apparaît automatiquement. Vous pouvez modifier chaque réglage indépendamment lors de la configuration ou dans **Paramètres → Remplissage**.
+
+L’icône apparaît sur la page principale, à côté du champ de mot de passe ou de code dans lequel vous avez cliqué. Appuyez sur Échap pour la masquer. Choisissez le compte dans le pop-up de y3p, même si un seul convient. Si une seule entrée convient, le raccourci clavier ci-dessus peut la remplir en une étape.
+
+Pour créer un mot de passe, cliquez sur l’icône à côté d’un champ de mot de passe, puis sur **Générer un mot de passe → Utiliser ce mot de passe**. Vérifiez le site web, saisissez le nom de votre compte et cliquez sur **Enregistrer**. Cela crée une entrée dans le coffre choisi. Votre compte sur le site web n’est pas modifié. Si le champ est prévu pour un nouveau mot de passe, copiez le mot de passe généré et collez-le dans le formulaire.
+
 ### Sur un nouveau site web {#new-website}
 
-Vous avez ouvert le pop-up avec le clavier ou le bouton droit, et vous choisissez une entrée qui n’est pas encore pour ce site web. y3p la copie alors et demande :
+Vous avez ouvert le pop-up avec le bouton d’accès rapide, le clavier ou le bouton droit, et vous choisissez une entrée qui n’est pas encore pour ce site web. y3p la copie alors et demande :
 
 - **Autoriser et remplir** ajoute le site web à l’entrée. Entrée, ou un second clic sur l’entrée, fait de même.
 - **Remplir une fois** ne l’ajoute pas. <kbd>Ctrl</kbd>+clic sur l’entrée, ou <kbd>Ctrl</kbd>+<kbd>Entrée</kbd>, le fait aussitôt.

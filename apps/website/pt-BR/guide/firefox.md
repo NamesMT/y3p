@@ -27,7 +27,7 @@ Remover a extensão do Firefox exclui seus cofres e tudo o mais que o y3p tem ne
 
 - **Ao instalar,** o Firefox diz que o y3p pode inserir dados na área de transferência, o que é necessário para copiar, e que ele não requer coleta de dados.
 - **Ao configurar a [sincronização](./sync.md),** o Firefox pergunta se o y3p pode acessar o endereço do seu armazenamento e se pode coletar informações de autenticação e informações de identificação pessoal. Com o Google Drive e o OneDrive, ele faz só a segunda pergunta.
-- **Ao ativar [Funcionar em todos os sites](./passkeys.md#before),** o Firefox pede acesso a todos os sites.
+- **Ao ativar [Ativar acesso permanente aos sites](./passkeys.md#before),** o Firefox pede acesso a todos os sites.
 - **Ao escanear com a câmera,** o Firefox pergunta se o y3p pode usá-la.
 
 O Firefox usa essas palavras sempre que dados saem do navegador, mesmo que vão para o seu próprio servidor. **Nós não recebemos nada.** O y3p envia seu cofre criptografado, e só para o armazenamento que você escolheu. Clique em **Permitir**; sem isso, o y3p não consegue sincronizar.
@@ -37,7 +37,7 @@ Para retirar uma permissão, abra `about:addons`, escolha o y3p e depois **Permi
 ## O que muda em relação ao Chrome {#differences}
 
 - **Sem desbloqueio com biometria ou chave de acesso.** O Firefox ainda não oferece isso às extensões, então você digita sua senha mestra. O [app web consegue](./start.md#passkey).
-- **As [chaves de acesso para sites](./passkeys.md) exigem mais cliques.** Sem **Funcionar em todos os sites**, abra o y3p de novo toda vez que a página carregar. Os pedidos que um site faz enquanto carrega exigem essa opção, e caixas de login de outro site dentro de uma página não funcionam.
+- **As [chaves de acesso para sites](./passkeys.md) exigem mais cliques.** Sem essa opção, abra o y3p de novo toda vez que a página carregar. Os pedidos que um site faz enquanto carrega dependem dela, e caixas de login de outro site dentro de uma página não funcionam.
 - **Sem janelas privativas.** O y3p não funciona nelas, nem se o Firefox estiver configurado para nunca memorizar o histórico.
 - **Os backups vão para seus downloads.** Depois, escolha o arquivo novamente para o y3p poder verificá-lo. Só então ele conta.
 - **Outras teclas para preencher:** abra `about:addons`, clique na engrenagem e escolha **Gerenciar atalhos de extensões**.
