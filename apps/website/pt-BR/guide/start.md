@@ -31,7 +31,7 @@ Daqui em diante, a extensão e o app web são iguais.
 
 1. Escolha uma aparência e clique em **Criar um cofre**.
 2. Dê um nome ao cofre e a este dispositivo.
-3. Digite uma senha mestra duas vezes. 5 palavras aleatórias são uma boa senha. **Ninguém pode redefini-la.**
+3. Clique em **Sugerir 5 palavras aleatórias**, anote as palavras e digite-as mais uma vez. Ou digite duas vezes uma senha mestra sua, com pelo menos 8 caracteres. **Ninguém pode redefini-la.**
 4. Para manter códigos e senhas separados, ative **Criar em seguida um cofre separado para senhas**. Esse cofre precisa de outra senha e do próprio kit e backup.
 5. Clique em **Criar cofre**.
 

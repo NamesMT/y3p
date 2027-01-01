@@ -31,7 +31,7 @@ From here, the extension and the web app are the same.
 
 1. Choose a look, and press **Create a vault**.
 2. Give the vault and this device a name.
-3. Type a master password twice. 5 random words are a good one. **Nobody can reset it.**
+3. Press **Suggest 5 random words**, write them down, and type them once more. Or type a master password of your own twice, with at least 8 characters. **Nobody can reset it.**
 4. To keep codes and passwords apart, turn on **Set up a separate passwords vault next**. That vault needs another password, and its own kit and backup.
 5. Press **Create vault**.
 

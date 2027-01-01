@@ -1,17 +1,18 @@
 import { expect, it } from 'vitest'
 import { commonPasswords, isCommon } from './common'
-import { passwordStrength } from './password'
+import { passwordStrength, suggestPassword } from './password'
 
 it.each([
   ['', 'refused'],
-  ['abc', 'refused'],
+  ['sevench', 'refused'],
+  ['a bc def', 'weak'],
   // One character each for the user, two in JavaScript
-  ['🐙🐙🐙', 'refused'],
-  ['🐙🐙🐙🐙', 'weak'],
+  ['🐙🐙🐙🐙🐙🐙🐙', 'refused'],
+  ['🐙🐙🐙🐙🐙🐙🐙🐙', 'weak'],
   // Counted as the core does it, after NFKC: an e and its accent are one character, and the ligature is three.
-  ['abe\u0301', 'refused'],
-  ['\uFB03a', 'weak'],
-  ['1234', 'weak'],
+  ['sevence\u0301', 'refused'],
+  ['\uFB03abcde', 'weak'],
+  ['12345678', 'weak'],
   ['ninechars', 'weak'],
   ['k7Wq2ZpR9x', 'fine'],
   // Common ones, however they are written
@@ -44,4 +45,11 @@ it('has a list that only holds what the rule needs', () => {
     expect([...password].length, password).toBeGreaterThanOrEqual(10)
     expect(password).toBe(password.normalize('NFKC').toLowerCase().trim())
   }
+})
+
+it('suggests five random words that count as strong', () => {
+  const made = new Set(Array.from({ length: 200 }, suggestPassword))
+  expect(made.size).toBe(200)
+  for (const password of made)
+    expect(passwordStrength(password, isCommon), password).toBe('fine')
 })

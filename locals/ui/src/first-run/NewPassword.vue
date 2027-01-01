@@ -3,7 +3,7 @@ import { t } from '@local/locales'
 import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { Button, Field, SecretInput } from '../parts'
 import { isCommon } from './common'
-import { passwordStrength } from './password'
+import { passwordStrength, suggestPassword } from './password'
 import WeakPassword from './WeakPassword.vue'
 
 /**
@@ -28,6 +28,8 @@ const isDifferent = ref(false)
 const isWeak = ref(false)
 const isRefused = ref(false)
 const shown = ref(false)
+/** The last one that y3p made here */
+const suggested = ref('')
 
 watch([password, again], () => {
   isTooShort.value = false
@@ -67,6 +69,14 @@ function send(isSure = false) {
   emit('submit', password.value)
 }
 
+/** The second field stays empty: who types the words once remembers them better, and has read them. */
+function suggest() {
+  password.value = suggested.value = suggestPassword()
+  again.value = ''
+  shown.value = true
+  focus('[data-new-password]')
+}
+
 function change() {
   password.value = ''
   again.value = ''
@@ -77,13 +87,19 @@ function change() {
 <template>
   <form ref="form" class="grid gap-4" novalidate @submit.prevent="send()">
     <slot name="before" />
-    <Field
-      :label="t('common.masterPassword')"
-      :hint="t('start.passwordHint')"
-      :error="isTooShort ? t('start.tooShort') : isRefused ? refused : undefined"
-    >
-      <SecretInput v-model="password" v-model:shown="shown" data-new-password />
-    </Field>
+    <div class="grid justify-items-start gap-2">
+      <Field
+        class="w-full"
+        :label="t('common.masterPassword')"
+        :hint="password && password === suggested ? t('start.suggested') : t('start.passwordHint')"
+        :error="isTooShort ? t('start.tooShort') : isRefused ? refused : undefined"
+      >
+        <SecretInput v-model="password" v-model:shown="shown" data-new-password />
+      </Field>
+      <Button kind="quiet" :disabled="working" data-suggest @click="suggest">
+        {{ t('start.suggest') }}
+      </Button>
+    </div>
     <Field :label="t('start.confirmPassword')" :error="isDifferent ? t('start.different') : undefined">
       <SecretInput v-model="again" v-model:shown="shown" />
     </Field>

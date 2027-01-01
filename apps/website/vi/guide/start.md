@@ -31,7 +31,7 @@ Từ đây, tiện ích và ứng dụng web giống nhau.
 
 1. Chọn giao diện, rồi nhấn **Tạo kho**.
 2. Đặt tên cho kho và cho thiết bị này.
-3. Nhập mật khẩu chính hai lần. 5 từ ngẫu nhiên là một mật khẩu tốt. **Không ai đặt lại được mật khẩu này.**
+3. Nhấn **Gợi ý 5 từ ngẫu nhiên**, ghi lại các từ, rồi nhập chúng thêm một lần nữa. Hoặc nhập hai lần mật khẩu chính của riêng bạn, với ít nhất 8 ký tự. **Không ai đặt lại được mật khẩu này.**
 4. Để tách riêng mã và mật khẩu, hãy bật **Tiếp theo, thiết lập một kho riêng cho mật khẩu**. Kho đó cần một mật khẩu khác, cùng bộ khôi phục và bản sao lưu riêng.
 5. Nhấn **Tạo kho**.
 

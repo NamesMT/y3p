@@ -31,7 +31,7 @@ L’extension n’est pas encore dans le Chrome Web Store. Téléchargez `y3p-ex
 
 1. Choisissez une apparence, et cliquez sur **Créer un coffre**.
 2. Donnez un nom au coffre et à cet appareil.
-3. Saisissez deux fois un mot de passe maître. 5 mots au hasard en font un bon. **Personne ne peut le réinitialiser.**
+3. Cliquez sur **Proposer 5 mots au hasard**, notez les mots et saisissez-les encore une fois. Ou saisissez deux fois votre propre mot de passe maître, d’au moins 8 caractères. **Personne ne peut le réinitialiser.**
 4. Pour séparer les codes et les mots de passe, activez **Configurer ensuite un coffre séparé pour les mots de passe**. Ce coffre a besoin d’un autre mot de passe, ainsi que de son propre kit et de sa propre sauvegarde.
 5. Cliquez sur **Créer le coffre**.
 

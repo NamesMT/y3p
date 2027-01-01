@@ -31,7 +31,7 @@ A partir de aquí, la extensión y la app web son iguales.
 
 1. Elige un aspecto y pulsa **Crear una bóveda**.
 2. Ponles nombre a la bóveda y a este dispositivo.
-3. Escribe dos veces una contraseña maestra. 5 palabras al azar son una buena opción. **Nadie puede restablecerla.**
+3. Pulsa **Sugerir 5 palabras al azar**, anota las palabras y escríbelas una vez más. O escribe dos veces una contraseña maestra propia, de al menos 8 caracteres. **Nadie puede restablecerla.**
 4. Para mantener separados los códigos y las contraseñas, activa **Configurar después una bóveda aparte para contraseñas**. Esa bóveda necesita otra contraseña, y su propio kit y copia de seguridad.
 5. Pulsa **Crear bóveda**.
 

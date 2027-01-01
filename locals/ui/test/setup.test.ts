@@ -110,17 +110,17 @@ describe('a new master password', () => {
     }
     const values = () => page.eval(() => Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'), field => field.value))
 
-    await fill('abc')
-    await expect.poll(() => textOf(page)).toContain('Use at least 4 characters.')
+    await fill('abcdefg')
+    await expect.poll(() => textOf(page)).toContain('Use at least 8 characters.')
     expect(await nameOfFocus(page)).toBe('Master password')
 
     // Another one at the end
-    await page.type('d')
-    expect(await textOf(page)).not.toContain('Use at least 4 characters.')
+    await page.type('h')
+    expect(await textOf(page)).not.toContain('Use at least 8 characters.')
     await page.key('Enter')
     await expect.poll(() => textOf(page)).toContain('This is not the same password. Type it again.')
     expect(await nameOfFocus(page)).toBe('Confirm password')
-    await page.type('d')
+    await page.type('h')
     await page.key('Enter')
 
     await expect.poll(() => textOf(page)).toContain(warning)
@@ -144,10 +144,32 @@ describe('a new master password', () => {
 
     await page.eval(() => location.reload())
     await expect.poll(() => titleOf(page).catch(() => '')).toBe(title)
-    await fill('1234')
+    await fill('12345678')
     await expect.poll(() => nameOfFocus(page)).toBe('Choose a longer one')
     await press(page, 'Use it anyway')
     await expect.poll(() => titleOf(page)).toBe(next)
+    await page.close()
+  })
+
+  it('can be five random words, which the user types once more', async () => {
+    const page = await openScreen(browser, 'CreateVault')
+    const values = () => page.eval(() => Array.from(document.querySelectorAll<HTMLInputElement>('[data-new-password]'), field => field.value))
+    await press(page, 'Suggest 5 random words')
+    await expect.poll(() => nameOfFocus(page)).toBe('Master password')
+    const [first] = await values()
+    expect(first).toMatch(/^[a-z]+(-[a-z]+){4,}$/)
+    // The user can read it.
+    expect(await page.eval(() => document.querySelector<HTMLInputElement>('[data-new-password]')!.type)).toBe('text')
+    expect(await textOf(page)).toContain('Write these words down')
+
+    await press(page, 'Suggest 5 random words')
+    await expect.poll(async () => (await values())[0]).not.toBe(first)
+    await press(page, 'Create vault')
+    await expect.poll(() => textOf(page)).toContain('This is not the same password. Type it again.')
+    expect(await nameOfFocus(page)).toBe('Confirm password')
+    await page.type((await values())[0]!)
+    await page.key('Enter')
+    await arrive(page, 'Choose a recovery kit')
     await page.close()
   })
 

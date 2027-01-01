@@ -31,7 +31,7 @@ Ab hier sind die Erweiterung und die Web-App gleich.
 
 1. Wähle eine Darstellung und klicke auf **Tresor erstellen**.
 2. Gib dem Tresor und diesem Gerät einen Namen.
-3. Gib zweimal ein Master-Passwort ein. 5 zufällige Wörter sind ein gutes. **Niemand kann es zurücksetzen.**
+3. Klicke auf **5 zufällige Wörter vorschlagen**, schreib die Wörter auf und gib sie noch einmal ein. Oder gib zweimal ein eigenes Master-Passwort mit mindestens 8 Zeichen ein. **Niemand kann es zurücksetzen.**
 4. Wenn du Codes und Passwörter getrennt halten willst, schalte **Danach einen eigenen Tresor für Passwörter einrichten** ein. Dieser Tresor braucht ein anderes Passwort sowie ein eigenes Kit und Backup.
 5. Klicke auf **Tresor erstellen**.
 
