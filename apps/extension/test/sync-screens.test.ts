@@ -199,21 +199,21 @@ it('counts the synced copy once the saved kit opens it', async () => {
 })
 
 it('says what sync found until the user has read it', async () => {
-  const { name, kept } = await app.eval(async () => {
-    const name = 'sync-1'
-    return { name, kept: (await chrome.storage.session.get(name))[name] as object }
-  })
-  // As if the storage had lost something.
-  // A round that still runs can write over it.
+  // As if the storage had lost something. A round that still runs has another state, and can write over it.
   await expect.poll(async () => {
-    await app.eval((name, kept) => chrome.storage.session.set({
-      [name]: {
-        ...kept,
-        notes: [
-          { type: 'older', id: '00' },
-        ],
-      },
-    }), name, kept)
+    await app.eval(async () => {
+      const { 'sync-1': line } = await chrome.storage.session.get<Record<string, { state: { type: string } }>>('sync-1')
+      if (line?.state.type === 'synced') {
+        await chrome.storage.session.set({
+          'sync-1': {
+            ...line,
+            notes: [
+              { type: 'older', id: '00' },
+            ],
+          },
+        })
+      }
+    })
     return await text(laptop)
   }, { timeout: 15_000, interval: 500 }).toContain('Synced, but look at this')
   await press(laptop, 'Synced, but look at this')
@@ -291,6 +291,8 @@ it('removes a device', async () => {
   await press(laptop, 'It is lost or stolen')
   await press(laptop, 'Remove')
   await shows(laptop, 'Tablet was removed')
+  // With the list, which moves the button below it
+  await shows(laptop, 'Add a device')
   await press(laptop, 'Done')
   await add(app, 1, 'After it is gone')
   await shows(tablet, 'Sync is paused')
@@ -327,6 +329,8 @@ it('lets a device that the server refuses join again, once its vault has made ro
   await press(laptop, 'It is lost or stolen')
   await press(laptop, 'Remove')
   await shows(laptop, 'Tablet again was removed')
+  // With the list, which moves the button below it
+  await shows(laptop, 'Add a device')
   await press(laptop, 'Done')
 })
 
