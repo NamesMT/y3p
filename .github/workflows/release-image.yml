@@ -48,16 +48,7 @@ jobs:
             --label "org.opencontainers.image.source=https://github.com/$GITHUB_REPOSITORY" \
             --label org.opencontainers.image.licenses=MIT .
       - name: Check its version, and that it answers
-        run: |
-          image="$IMAGE:${TAG#v}-${{ matrix.arch }}"
-          [[ "$(docker run --rm "$image" --version)" == "y3p-server ${TAG#v}" ]]
-          docker run --detach --name server --read-only --volume data:/data "$image"
-          for _ in {1..20}; do
-            if docker exec server /y3p-server health; then exit 0; fi
-            sleep 1
-          done
-          docker logs server
-          exit 1
+        run: scripts/check-server-image.sh "$IMAGE:${TAG#v}-${{ matrix.arch }}" "${TAG#v}"
       # Only now, so that the image runs before anything can push it
       - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
         with:

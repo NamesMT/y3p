@@ -109,8 +109,7 @@ jobs:
       - run: docker build -f crates/y3p-server/Dockerfile -t y3p-server .
       - run: |
           version=$(jq -r .version apps/extension/package.json)
-          [[ "$(docker run --rm y3p-server --version)" == "y3p-server $version" ]] ||
-            { echo "::error::The server has another version than the extension"; exit 1; }
+          scripts/check-server-image.sh y3p-server "$version"
           name="y3p-server-$version-linux-${{ matrix.arch }}"
           mkdir -p assets "$name"
           id=$(docker create y3p-server)
