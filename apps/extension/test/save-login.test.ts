@@ -22,9 +22,15 @@ const routes: Record<string, Route> = {
   '/sign-up': form(USER + NEW, '/home'),
   '/change': form(PASS + NEW, '/home'),
   '/alone': `<div id=all>${USER + PASS}<button id=go>Go</button></div><script>go.onclick = () => history.pushState(null, '', '/home') || setTimeout(() => all.replaceWith('Welcome'), 300)</script>`,
-  '/inside': `${form('<my-password></my-password>', '/home')}<script>customElements.define('my-password', class extends HTMLElement {
+  '/inside': `${form(`${USER}<my-password></my-password>`, '/home')}<script>customElements.define('my-password', class extends HTMLElement {
     connectedCallback() { this.attachShadow({ mode: 'open' }).innerHTML = '<input type=password>' }
   })</script>`,
+  '/rejects': `${form(USER + PASS, '/home')}<script>document.forms[0].onsubmit = (event) => {
+    event.preventDefault()
+    pass.value = ''
+  }</script>`,
+  '/code': form('<input id=code type=password autocomplete=one-time-code>', '/home'),
+  '/to-code': form(USER + PASS, '/code'),
   '/inner': form(USER + PASS, '/home'),
 }
 
@@ -162,6 +168,11 @@ describe('readLogin', () => {
       { account: null, password: 'one', isNew: false },
     ],
     [
+      'no shown old password as the account',
+      of('text', 'old') + of('password', 'one') + of('password', 'one'),
+      { account: null, password: 'one', isNew: true },
+    ],
+    [
       'no account',
       of('password', 'one'),
       { account: null, password: 'one', isNew: false },
@@ -173,7 +184,7 @@ describe('readLogin', () => {
     ],
     [
       'a new account',
-      of('text', 'alex') + of('password', 'one') + of('password', 'one'),
+      of('text', 'alex', 'username') + of('password', 'one') + of('password', 'one'),
       { account: 'alex', password: 'one', isNew: true },
     ],
     [
@@ -287,6 +298,26 @@ describe('with an open vault', () => {
     await closePopup(popup)
   })
 
+  it('forgets what a page rejects without loading another one', async () => {
+    const page = await visit('rejects.example', '/rejects')
+    await type(page, { user: 'alex', pass: 'wrong' })
+    await page.click('#go')
+    await new Promise(resolve => setTimeout(resolve, 6000))
+    await page.send('Page.navigate', {
+      url: site.url('/home', 'rejects.example'),
+    })
+    await at(page, '/home')
+    await offersNothing(page)
+  })
+
+  it('keeps it while the website asks for a code', async () => {
+    const page = await visit('code.example', '/to-code')
+    await type(page, { user: 'alex', pass: 'invented' })
+    await page.click('#go')
+    await at(page, '/code')
+    await offers(page)
+  })
+
   it('asks no more on a website after "Not now"', async () => {
     for (const isAsked of [true, false]) {
       const page = await visit('never.example', '/login')
@@ -355,10 +386,15 @@ describe('with an open vault', () => {
 
   it('reads fields inside of an element of the page', async () => {
     const page = await visit('inside.example', '/inside')
+    await type(page, { user: 'alex' })
     await page.click('my-password')
     await page.type('invented')
     await page.click('#go')
     await offers(page)
+    await inBar(page, 'save')
+    const popup = await browser.popup()
+    await expect.poll(() => values(popup), { timeout: 15_000 }).toEqual(['inside.example', 'alex', 'invented'])
+    await closePopup(popup)
   })
 
   it('reads what is typed on the page after a click in the popup', async () => {

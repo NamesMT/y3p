@@ -65,7 +65,7 @@ export async function siteOf(origin: string): Promise<string> {
 }
 
 /** An account as `spec/merging.md`, section 6, compares it: each character in lower case, not the whole text */
-export const comparable = (account: string | null): string => Array.from((account ?? '').trim().normalize('NFKC'), letter => letter.toLowerCase()).join('')
+export const comparable = (account: string | null): string => Array.from((account ?? '').replace(/^\p{White_Space}+|\p{White_Space}+$/gu, '').normalize('NFKC'), letter => letter.toLowerCase()).join('')
 export const isSameAccount = (one: string, other: string): boolean => comparable(one) === comparable(other)
 
 /** Whether a form may offer "and subdomains" for an address in its written form. */

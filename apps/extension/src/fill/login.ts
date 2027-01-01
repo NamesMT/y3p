@@ -34,19 +34,25 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
   const words = (field: HTMLInputElement) => (field.getAttribute('autocomplete') ?? '').toLowerCase().split(/\s+/)
   const says = (field: HTMLInputElement, word: string) => words(field).includes(word)
 
-  /** One inside of an element of the page does not know its form. */
-  const isInForm = (field: HTMLInputElement) => field.form === form || !!form?.contains((field.getRootNode() as ShadowRoot).host ?? null)
-  const inputs = inputsIn(document).filter(field => !form || isInForm(field))
+  /** One inside of an element of the page does not know the form around that. */
+  function formOf(field: Element): HTMLFormElement | null {
+    const { host } = field.getRootNode() as ShadowRoot
+    return (field as HTMLInputElement).form ?? field.closest('form') ?? (host
+      ? formOf(host)
+      : null)
+  }
+  const isOther = (field: HTMLInputElement) => words(field).some(word => word === 'one-time-code' || word.startsWith('cc-'))
+
+  const inputs = inputsIn(document).filter(field => !form || formOf(field) === form)
   // A button of the page may show what is in it: then it is an ordinary one.
-  const isPassword = (field: HTMLInputElement) => field.type === 'password'
+  const isPassword = (field: HTMLInputElement) => (field.type === 'password' && !isOther(field))
     || (field.type === 'text' && (says(field, 'current-password') || says(field, 'new-password')))
   const fields = inputs.filter(field => isPassword(field) && isVisible(field))
   const passwords = fields.filter(({ value }) => value)
-  const beside = inputs.filter(field => field.form === passwords[0]?.form)
+  const beside = inputs.filter(field => passwords[0] && formOf(field) === formOf(passwords[0]))
 
   function passwordOf(): Pick<Login, 'password' | 'isNew'> | null {
-    const isOther = (field: HTMLInputElement) => words(field).some(word => word === 'one-time-code' || word.startsWith('cc-'))
-    if (!passwords.every(field => field.form === passwords[0]!.form) || beside.some(isOther))
+    if (!passwords.every(field => beside.includes(field)) || beside.some(isOther))
       return null
     const [first, second, third] = passwords
     if (!second) {
@@ -69,7 +75,7 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
       : null
   }
 
-  function accountOf(): string | null {
+  function accountOf(isNew: boolean): string | null {
     const named = beside.filter(field => ['text', 'email', 'tel', 'hidden'].includes(field.type) && field.value.trim()
       // The page can show a password that it does not mark.
       && passwords.every(({ value }) => value !== field.value))
@@ -77,6 +83,8 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
     const marked = ['username', 'email'].map(word => named.filter(field => says(field, word))).find(({ length }) => length)
     const others = named.filter(field => isVisible(field)
       && !isPassword(field)
+      // Beside a new one, an unmarked text can be the old password, which the page shows.
+      && (!isNew || field.type === 'email')
       && ['', 'on', 'off'].includes(words(field).join(' '))
       && beside.indexOf(field) < beside.indexOf(passwords[0]!))
     const emails = others.filter(({ type }) => type === 'email')
@@ -97,7 +105,7 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
     isTyped,
     login: isTyped && !onlyWhether
       ? {
-          account: accountOf(),
+          account: accountOf(found.isNew),
           ...found,
         }
       : null,

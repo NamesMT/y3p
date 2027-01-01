@@ -12,6 +12,8 @@ export type FromPage
     | { saveLogin: 'typed', login: Login }
   /** The fields are gone without a new page: whether to offer it now. */
     | { saveLogin: 'done' }
+  /** The page has emptied the field and asks again: the password was wrong. */
+    | { saveLogin: 'failed' }
 /** To the page, when it is the one after the login. */
 export interface Offer { saveLogin: 'offer', isNew: boolean }
 /** The line of the bar. While it is open, the worker keeps the login, for some minutes. */
@@ -23,6 +25,8 @@ export type FromBar = 'save' | 'no' | 'still'
 /** In milliseconds */
 const LOOK = 500
 const LOOKS = 60
+/** So many of them with an empty field are a failed try. */
+const EMPTY = 10
 /** Chrome stops a worker that hears nothing for 30 seconds. */
 const BEAT = 20_000
 
@@ -57,9 +61,12 @@ export function saveLogins(): void {
       return
     hide()
     endLook()
+    // Before the answer: until then an offer can come for this page, which is not the next one.
+    look(login.isNew)
+    const mine = looking
     void ask({ saveLogin: 'typed', login }).then((isKept) => {
-      if (isKept && !signal.aborted)
-        look(login.isNew)
+      if (!isKept && looking === mine)
+        endLook()
     })
   }
   function endLook(): void {
@@ -69,6 +76,7 @@ export function saveLogins(): void {
   /** Many pages sign in without loading another one. */
   function look(isNew: boolean): void {
     let looks = 0
+    let empty = 0
     endLook()
     looking = setInterval(() => {
       const { hasField, isTyped } = readLogin(true)
@@ -76,9 +84,15 @@ export function saveLogins(): void {
       const isDone = isNew
         ? !isTyped
         : !hasField
-      if (!isDone && ++looks < LOOKS)
+      empty = isTyped
+        ? 0
+        : empty + 1
+      const hasFailed = !isDone && empty === EMPTY
+      if (!isDone && !hasFailed && ++looks < LOOKS)
         return
       endLook()
+      if (hasFailed)
+        void ask({ saveLogin: 'failed' })
       if (isDone) {
         void ask({ saveLogin: 'done' }).then((isOffered) => {
           if (isOffered && !signal.aborted)

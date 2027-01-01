@@ -188,6 +188,11 @@ export function startLogins(): void {
     const tab = sender.tab?.id
     if (!origin || tab === undefined)
       return
+    if (message.saveLogin === 'failed') {
+      if (waiting.get(tab)?.origin === origin)
+        forget(tab)
+      return
+    }
     const login = message.saveLogin === 'typed' && loginIn(message.login)
     const answer = message.saveLogin === 'wanted'
       ? isWanted(origin)

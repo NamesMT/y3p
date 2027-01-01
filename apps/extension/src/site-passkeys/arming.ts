@@ -131,6 +131,7 @@ export async function setEverywhere(isOn: boolean): Promise<boolean> {
         await forgetEverywhere()
         // What was registered before it failed
         await reconcile().catch(() => {})
+        await leaveEverywhere().catch(() => {})
         throw error
       }
       return canWorkEverywhere()
@@ -138,8 +139,12 @@ export async function setEverywhere(isOn: boolean): Promise<boolean> {
   }
   return alone(async () => {
     await forgetEverywhere()
-    await reconcile()
-    await leaveEverywhere()
+    try {
+      await reconcile()
+    }
+    finally {
+      await leaveEverywhere()
+    }
     return false
   })
 }
