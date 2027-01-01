@@ -4,7 +4,7 @@
 
 | App | Para quem é |
 |---|---|
-| **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Ela consegue [preencher sites](./fill.md) e [entrar com chaves de acesso](./passkeys.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
+| **Extensão do Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "O Chrome 150 a 156 também funciona, com menos recursos. Por exemplo, o y3p não consegue limpar sozinho da área de transferência as senhas copiadas.") ou mais recente no computador. Ela consegue [preencher sites](./fill.md) e [entrar com chaves de acesso](./passkeys.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
 | **App web** | Uma alternativa rápida para todas as plataformas, no celular e no computador. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
 
 **Firefox no computador?** Também existe uma extensão para ele: [y3p no Firefox](./firefox.md) diz em que ponto ela está e o que muda.

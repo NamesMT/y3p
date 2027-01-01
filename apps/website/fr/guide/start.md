@@ -4,7 +4,7 @@
 
 | Application | À qui elle s’adresse |
 |---|---|
-| **Extension Chrome** | Chrome 157 ou une version plus récente sur un ordinateur. Elle peut [remplir les sites web](./fill.md) et vous [connecter avec des clés d’accès](./passkeys.md), et Chrome risque moins d’y supprimer votre coffre. [La charger depuis un dossier](#load-it-from-a-folder) |
+| **Extension Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 à 156 convient aussi, avec moins de fonctions. Par exemple, y3p ne peut pas effacer tout seul du presse-papiers les mots de passe copiés.") ou une version plus récente sur un ordinateur. Elle peut [remplir les sites web](./fill.md) et vous [connecter avec des clés d’accès](./passkeys.md), et Chrome risque moins d’y supprimer votre coffre. [La charger depuis un dossier](#load-it-from-a-folder) |
 | **Application web** | Une alternative rapide pour toutes les plateformes, sur téléphone et sur ordinateur. Sur un iPhone ou un iPad, ou dans Safari sur un Mac, installez-la **avant** de créer un coffre. [Installer l’application web](./web.md#install) |
 
 **Firefox sur un ordinateur ?** Il existe aussi une extension pour lui : [y3p dans Firefox](./firefox.md) dit où elle en est et ce qui change.

@@ -4,7 +4,7 @@
 
 | App | Für wen sie gedacht ist |
 |---|---|
-| **Chrome-Erweiterung** | Chrome 157 oder neuer auf einem Computer. Sie kann [Websites ausfüllen](./fill.md) und sich mit [Passkeys anmelden](./passkeys.md), und dort ist es weniger wahrscheinlich, dass Chrome deinen Tresor löscht. [Aus einem Ordner laden](#load-it-from-a-folder) |
+| **Chrome-Erweiterung** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 bis 156 geht auch, mit weniger Funktionen. Zum Beispiel kann y3p kopierte Passwörter nicht von selbst aus der Zwischenablage löschen.") oder neuer auf einem Computer. Sie kann [Websites ausfüllen](./fill.md) und sich mit [Passkeys anmelden](./passkeys.md), und dort ist es weniger wahrscheinlich, dass Chrome deinen Tresor löscht. [Aus einem Ordner laden](#load-it-from-a-folder) |
 | **Web-App** | Eine schnelle Alternative für alle Plattformen, auf Smartphone und Computer. Installiere sie auf einem iPhone oder iPad oder in Safari auf einem Mac, **bevor** du einen Tresor erstellst. [Die Web-App installieren](./web.md#install) |
 
 **Firefox auf einem Computer?** Auch dafür gibt es eine Erweiterung: [y3p in Firefox](./firefox.md) sagt, wie weit sie ist und was anders ist.

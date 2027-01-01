@@ -10,7 +10,7 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
-  "minimum_chrome_version": "157",
+  "minimum_chrome_version": "150",
   "permissions": [
     "storage",
     "unlimitedStorage",

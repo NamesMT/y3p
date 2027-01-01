@@ -43,7 +43,7 @@ export default defineConfig({
           exclude: [LONG],
         },
       },
-      // All others once more, in the oldest version that the extension supports.
+      // All others once more, in the oldest version that has everything.
       {
         test: {
           ...browser,

@@ -5,7 +5,7 @@ import { homedir } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-/** The oldest version that the extension supports. */
+/** The oldest version that has everything: see `docs/chrome-versions.md`. */
 const VERSION = '157.0.8103.78'
 /** Of the zip below. It was taken from a download whose MD5 was the one that Google's storage gives. */
 const SHA256 = '9223832977a13db3646201b1341c1f9cf08afa3ceae92540116d7b0c062364fb'

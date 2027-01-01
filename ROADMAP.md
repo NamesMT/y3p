@@ -42,7 +42,7 @@ Smaller improvements can ship while we work on the phone apps.
 - **Import from 1Password and KeePass.** Add custom fields and separate notes.
 - **Save encrypted backups automatically** to a folder you choose, where the browser allows it. Keep earlier backups and tell you if a save fails.
 - **Explore an offline backup reader** you can keep with your backups, so you can get your entries out without installing y3p. The same kit and password rules would apply.
-- **Consider Edge and older Chrome versions** where there’s demand and we can test them regularly.
+- **Consider Edge and [Chrome versions](./docs/chrome-versions.md) before 150** where there’s demand and we can test them regularly.
 - **Desktop apps** could later support an optional [command line](./docs/command-line.md) for one-time codes.
 
 ## Throughout

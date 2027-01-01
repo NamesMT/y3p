@@ -4,7 +4,7 @@
 
 | App | Who it is for |
 |---|---|
-| **Chrome extension** | Chrome 157 or later on a computer. It can [fill in websites](./fill.md) and [sign in with passkeys](./passkeys.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
+| **Chrome extension** | [Chrome 157](../../../docs/chrome-versions.md "Chrome 150 to 156 works too, with fewer features. For example, y3p can’t clear copied passwords from the clipboard by itself.") or later on a computer. It can [fill in websites](./fill.md) and [sign in with passkeys](./passkeys.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
 | **Web app** | A quick alternative for all platforms, phone and desktop. On an iPhone or iPad, or in Safari on a Mac, install it **before** you make a vault. [Install the web app](./web.md#install) |
 
 **Firefox on a computer?** There is an extension for it too: [y3p in Firefox](./firefox.md) says how far it is, and what is different.

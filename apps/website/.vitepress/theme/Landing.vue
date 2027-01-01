@@ -13,6 +13,10 @@ function to(page: string): string {
     : `/${localeIndex.value}/${page}`)
 }
 
+/** What stands before and after the link in the text about the extension */
+const CHROME = 'Chrome 157'
+const aroundChrome = computed(() => t('extensionAbout').split(CHROME))
+
 // The second line of the heading changes, once. Without a script or with reduced motion there is only the last one, and
 // a screen reader never hears another. The styles below ask the same question, so nothing flashes before this runs.
 const MOVES = '(scripting: enabled) and (prefers-reduced-motion: no-preference)'
@@ -127,7 +131,10 @@ const questions = ['stops', 'together', 'leave']
       <ul class="places">
         <li>
           <h3>{{ t('extension') }}</h3>
-          <p>{{ t('extensionAbout') }}</p>
+          <p class="versions">
+            {{ aroundChrome[0] }}<a href="https://github.com/NamesMT/y3p/blob/main/docs/chrome-versions.md" aria-describedby="older-chrome">{{ CHROME }}</a>{{ aroundChrome[1] }}
+            <span id="older-chrome" role="tooltip">{{ t('olderChrome') }}</span>
+          </p>
           <a :href="to('guide/start')">{{ t('extensionGet') }}</a>
         </li>
         <li>
@@ -347,6 +354,11 @@ h3 { font-size: 1.125rem; font-weight: 650; }
 .get { padding-bottom: 24px; }
 .more { margin-top: 20px; }
 .places a, .more a { color: var(--vp-c-brand-1); font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+.versions { position: relative; }
+.places .versions a { color: inherit; font-weight: inherit; text-decoration-style: dotted; }
+.versions span { position: absolute; z-index: 1; left: 0; bottom: calc(100% + 6px); max-width: min(26rem, 100%); padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--vp-c-bg-elv); box-shadow: var(--vp-shadow-2); font-size: 0.875rem; color: var(--vp-c-text-1); visibility: hidden; }
+.versions a:is(:hover, :focus-visible) ~ span { visibility: visible; }
 
 .split > * { min-width: 0; }
 .split { display: grid; gap: 40px 64px; }
