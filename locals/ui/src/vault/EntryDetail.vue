@@ -20,7 +20,7 @@ import { expiryText, websiteWithMatch } from './texts'
 
 /**
  * One entry, beside the list. The app fetches a secret when `show` asks for it, and drops it at `hide`, which
- * also comes after 30 seconds and before the entry goes from the screen. Give it the id of the entry as `key`.
+ * also comes after a while and before the entry goes from the screen. Give it the id of the entry as `key`.
  * Those in `entry.sealed` have the extra lock: the app asks the user before each `show` and `copy` of them.
  */
 const { entry, shown = null, notes = null, code = null, recoveryCodes = null, unreadable = [] } = defineProps<{

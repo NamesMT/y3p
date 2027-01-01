@@ -87,6 +87,14 @@ To see and copy them, press **Show** under **Recovery codes**. Tick **Used** bes
 
 Next, you can [set up sync](./sync.md).
 
+## Change more {#advanced}
+
+**Settings → Advanced** has what most people never need to change:
+
+- **Delay before passkey buttons work:** half a second at first. It keeps a click meant for the website from answering y3p by accident. Only in the extension.
+- **Hide shown passwords after:** 30 seconds at first. It also counts for codes, tokens and notes that you show.
+- **Clear copied items after:** in the web app. The extension has it under **Filling**.
+
 ## Update the extension {#update}
 
 ::: warning Never press Remove

@@ -26,12 +26,28 @@ export const VAULT_SETTINGS: KeptSettings = {
   name: null,
 }
 
-export const deviceSettings = localValue<DeviceSettings>('settings', {
+const DEVICE_SETTINGS: DeviceSettings = {
   showCodes: false,
   rememberWebsites: true,
   fillFromMenu: false,
   clearAfter: 30,
-})
+  buttonDelay: 500,
+  hideAfter: 30,
+}
+const keptSettings = localValue<Partial<DeviceSettings>>('settings', {})
+/** What was saved by an earlier version lacks the newer ones. */
+function whole(kept: Partial<DeviceSettings>): DeviceSettings {
+  return {
+    ...DEVICE_SETTINGS,
+    ...kept,
+  }
+}
+export const deviceSettings = {
+  fallback: DEVICE_SETTINGS,
+  getValue: async () => whole(await keptSettings.getValue()),
+  setValue: (value: DeviceSettings) => keptSettings.setValue(value),
+  watch: (changed: (value: DeviceSettings) => void) => keptSettings.watch(kept => changed(whole(kept))),
+}
 
 const DAY = 24 * 3_600_000
 

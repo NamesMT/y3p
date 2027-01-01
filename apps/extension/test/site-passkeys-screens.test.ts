@@ -7,7 +7,7 @@ import { ANY_SITE, launch } from '@local/browser-tests'
 import { axe } from '@local/browser-tests/axe'
 import { cutOff } from '@local/browser-tests/cut-off'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { answer, closePopup, give, openPopup, prepare, press, show, shows, text, unlockWith } from './daily-help'
+import { answer, closePopup, give, goToSettings, openPopup, prepare, press, show, shows, text, unlockWith } from './daily-help'
 import { ask, calm, choose, HTML, outcome, passkeyWindow, RELOAD } from './site-passkeys'
 import { PASSWORD } from './vault-help'
 
@@ -256,6 +256,38 @@ describe('one passkey', () => {
       expect(await shop.eval(() => outcomes.at(-1))).toBeNull()
       await press(1)
     })).toMatchObject({ id })
+  })
+
+  it('takes a click as soon as the user wants it', async () => {
+    const settings = await browser.page('vault.html#1')
+    opened.push(settings)
+    await shows(settings, 'Passwords')
+    await goToSettings(settings, 'Advanced')
+    async function wait(before: string, now: string) {
+      await settings.send('Page.bringToFront')
+      await shows(settings, before)
+      await settings.click('main [role=combobox]')
+      await press(settings, now)
+      await shows(settings, now)
+      await shop.send('Page.bringToFront')
+    }
+    await wait('0.5 seconds', '2 seconds')
+    await signed({}, async (page) => {
+      await shows(page, 'Sign in', 'body')
+      await calm()
+      await press(page, 'Sign in')
+      await calm()
+      expect(await page.isOpen()).toBe(true)
+      await new Promise(resolve => setTimeout(resolve, 1500))
+      await press(page, 'Sign in')
+    })
+    await wait('2 seconds', 'No delay')
+    await signed({}, async (page) => {
+      await shows(page, 'Sign in', 'body')
+      expect(await page.eval(() => document.querySelectorAll('[aria-disabled=true], :disabled').length)).toBe(0)
+      await press(page, 'Sign in')
+    })
+    await wait('No delay', '0.5 seconds')
   })
 
   it('is not made twice', async () => {

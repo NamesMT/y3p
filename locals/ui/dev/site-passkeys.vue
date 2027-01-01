@@ -109,6 +109,8 @@ const device = ref<DeviceSettings>({
   rememberWebsites: true,
   fillFromMenu: false,
   clearAfter: 30,
+  buttonDelay: 500,
+  hideAfter: 30,
 })
 const everywhere = ref(state === 'enabled')
 const lockTogether = ref(true)

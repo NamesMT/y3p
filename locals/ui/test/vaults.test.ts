@@ -1069,6 +1069,29 @@ describe('the settings', () => {
     expect(await textOf(filling)).toContain('stay on the clipboard until something else is copied')
     await filling.close()
 
+    const advanced = await settings('advanced')
+    expect(await controls(advanced)).toEqual([
+      'combobox Delay before passkey buttons work: 0.5 seconds',
+      'combobox Hide shown passwords after: 30 seconds',
+    ])
+    expect(await textOf(advanced)).toContain('doesn’t answer by accident')
+    await tabTo(advanced, 'Delay before passkey buttons work')
+    await advanced.key('Enter')
+    await expect.poll(() => focused(advanced)).toBe('0.5 seconds')
+    await advanced.key('Home')
+    await expect.poll(() => focused(advanced)).toBe('No delay')
+    await advanced.key('Enter')
+    await expect.poll(() => controls(advanced)).toContain('combobox Delay before passkey buttons work: No delay')
+    expect(await textOf(advanced)).toContain('A website could try to cause that')
+    await advanced.close()
+
+    const web = await settings('advanced', 'web')
+    expect(await controls(web)).toEqual([
+      'combobox Clear copied items after: 30 seconds',
+      'combobox Hide shown passwords after: 30 seconds',
+    ])
+    await web.close()
+
     const unlocking = await settings('unlocking')
     expect(await controls(unlocking)).toEqual([
       'combobox Ask for the master password again after: 30 minutes',
@@ -1089,6 +1112,9 @@ describe('the settings', () => {
     const filling = await settings('filling', 'locked')
     expect(await controls(filling)).toContain('combobox Clear copied items after: 30 seconds, disabled')
     await filling.close()
+    const advanced = await settings('advanced', 'locked')
+    expect((await controls(advanced)).every(control => control.endsWith(', disabled'))).toBe(true)
+    await advanced.close()
     const looks = await settings('look', 'locked')
     expect(await controls(looks)).toContain('switch Show all codes: false, disabled')
     await looks.close()
@@ -1100,6 +1126,7 @@ describe('the settings', () => {
     for (const name of [
       'Filling',
       'Manage vaults',
+      'Advanced',
       'Unlocking',
       'Backup and recovery',
       'Import and export',
@@ -1112,7 +1139,7 @@ describe('the settings', () => {
     }
     await page.close()
     const none = await settings('look', 'noVault')
-    expect(await none.eval(() => document.querySelectorAll('nav button').length)).toBe(3)
+    expect(await none.eval(() => document.querySelectorAll('nav button').length)).toBe(4)
     await none.close()
   })
 

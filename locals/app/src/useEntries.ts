@@ -3,12 +3,12 @@ import type { EntryType, HistoryField } from '@y3p/core'
 import type { Ref } from 'vue'
 import type { Locked } from './useLocked'
 import type { Vaults } from './vault/client'
+import { waits } from '@local/ui'
 import { ref, shallowRef, watch } from 'vue'
 import { copy as copyText } from './clipboard'
 import { codeOf } from './vault/protocol'
 
 /** In milliseconds */
-const SHOWN = 30_000
 const SAID = 10_000
 
 /** Where each kind has its secret. */
@@ -28,7 +28,7 @@ interface Entries {
   outcome: Ref<Outcome | null>
   /** Gives what it says in `outcome`, or `null` if there is nothing to say: something else was copied since, or the user did not open the extra lock. */
   copy: (id: string, what?: 'secret' | 'code') => Promise<Outcome | null>
-  /** Until `hide`, or for 30 seconds. A code is followed by the next one, but not with the extra lock. */
+  /** Until `hide`, or for as long as the user chose. A code is followed by the next one, but not with the extra lock. */
   show: (id: string, what?: What) => Promise<void>
   /** Marks a recovery code as used, or takes that back: only then is the user asked for the extra lock. */
   mark: (id: string, code: string, used: boolean) => Promise<void>
@@ -246,7 +246,7 @@ export function useEntries(vaults: Vaults, { withKey }: Pick<Locked, 'withKey'>,
       await fetchFor(key, true)
       // The user may have taken some time for the extra lock.
       if (wanted.get(key) === want)
-        want.timers.add(setTimeout(hide, SHOWN, what, id))
+        want.timers.add(setTimeout(hide, waits.shown, what, id))
     },
 
     async mark(id, code, used) {

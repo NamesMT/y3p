@@ -87,6 +87,14 @@ Para ver e copiar os códigos, clique em **Mostrar** abaixo de **Códigos de rec
 
 Depois, você pode [configurar a sincronização](./sync.md).
 
+## Mude mais opções {#advanced}
+
+Em **Configurações → Avançado** fica o que a maioria das pessoas nunca precisa mudar:
+
+- **Espera até os botões de chave de acesso funcionarem:** meio segundo no início. Evita que um clique destinado ao site responda ao y3p por acidente. Só na extensão.
+- **Ocultar senhas exibidas após:** 30 segundos no início. Vale também para os códigos, tokens e notas que você exibir.
+- **Limpar itens copiados após:** no app web. Na extensão, fica em **Preenchimento**.
+
 ## Atualize a extensão {#update}
 
 ::: warning Nunca clique em Remover

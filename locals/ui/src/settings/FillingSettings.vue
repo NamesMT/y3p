@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { DeviceSettings } from '../model'
 import { t } from '@local/locales'
-import { computed } from 'vue'
 import T from '../lib/T.vue'
-import { Field, Select, Switch } from '../parts'
+import { Switch } from '../parts'
+import ClearAfter from './ClearAfter.vue'
 
 /** Each change is saved at once: the app gives the settings back when it was. */
 const { hasOpenVault, shortcut = null } = defineProps<{
@@ -13,25 +13,6 @@ const { hasOpenVault, shortcut = null } = defineProps<{
   shortcut?: string | null
 }>()
 const settings = defineModel<DeviceSettings>('settings', { required: true })
-
-const values = ['15', '30', '60', 'never'] as const
-type Time = typeof values[number]
-const times = computed(() => values.map(value => ({
-  value,
-  label: t('settings.clearTime', { time: value }),
-})))
-
-const clearAfter = computed({
-  get: () => String(settings.value.clearAfter ?? 'never') as Time,
-  set: time => change({
-    clearAfter: time === 'never'
-      ? null
-      : Number(time) as 15 | 30 | 60,
-  }),
-})
-const limits = computed(() => t(settings.value.clearAfter === null
-  ? 'settings.clearNever'
-  : 'settings.clearLimits'))
 
 /** Pages of Chrome cannot be linked to. */
 const SHORTCUTS = 'chrome://extensions/shortcuts'
@@ -70,7 +51,5 @@ function change(changes: Partial<DeviceSettings>) {
       </T>
     </p>
   </div>
-  <Field :label="t('settings.clearAfter')" :hint="hasOpenVault ? limits : t('settings.hintLocked', { hint: limits })">
-    <Select v-model="clearAfter" :options="times" :disabled="!hasOpenVault" />
-  </Field>
+  <ClearAfter :model-value="settings.clearAfter" :has-open-vault="hasOpenVault" @update:model-value="clearAfter => change({ clearAfter })" />
 </template>

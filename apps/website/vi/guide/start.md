@@ -87,6 +87,14 @@ Hãy [xuất bản sao lưu](./backup.md#export) ngay bây giờ, trước khi b
 
 Tiếp theo, bạn có thể [thiết lập đồng bộ](./sync.md).
 
+## Thay đổi thêm cài đặt {#advanced}
+
+**Cài đặt → Nâng cao** có những cài đặt mà hầu hết mọi người không cần thay đổi:
+
+- **Thời gian chờ trước khi các nút passkey hoạt động:** ban đầu là nửa giây. Nhờ vậy, cú nhấp dành cho trang web không vô tình trả lời y3p. Chỉ có trong tiện ích.
+- **Ẩn mật khẩu đang hiện sau:** ban đầu là 30 giây. Cũng áp dụng cho mã, token và ghi chú mà bạn cho hiện.
+- **Xóa nội dung đã sao chép sau:** trong ứng dụng web. Trong tiện ích, cài đặt này nằm ở **Điền vào trang web**.
+
 ## Cập nhật tiện ích {#update}
 
 ::: warning Đừng bao giờ nhấn Xóa

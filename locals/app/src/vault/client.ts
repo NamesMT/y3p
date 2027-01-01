@@ -1487,8 +1487,14 @@ export function openVaults(): Vaults {
 
     async changeDeviceSettings(changes) {
       lockDue()
-      if (!held.size && ('showCodes' in changes || 'clearAfter' in changes))
+      if (!held.size && [
+        'showCodes',
+        'clearAfter',
+        'buttonDelay',
+        'hideAfter',
+      ].some(name => name in changes)) {
         throw new VaultError('NotOpen')
+      }
       await deviceSettings.setValue({
         ...await deviceSettings.getValue(),
         ...changes,

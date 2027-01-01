@@ -306,7 +306,7 @@ export interface FittingPasskey {
   entry: EntryView
 }
 
-/** A secret that is on the screen. It was fetched for that, and is hidden again after 30 seconds. */
+/** A secret that is on the screen. It was fetched for that, and is hidden again after a while: see `waits`. */
 /** `otp` is there with the setup key of a one-time code. */
 export type Shown = { code: string, until: number } | { text: string, otp?: OtpInfo | null, /** Only of recovery codes: `text` has one per line. */ codes?: RecoveryCodeView[] }
 
@@ -528,6 +528,10 @@ export interface DeviceSettings {
   fillFromMenu: boolean
   /** In seconds, or `null` for never */
   clearAfter: 15 | 30 | 60 | null
+  /** In milliseconds: how long the buttons of a question about a passkey for a website ignore clicks */
+  buttonDelay: 0 | 250 | 500 | 1000 | 2000
+  /** In seconds: how long a secret stays on the screen */
+  hideAfter: 10 | 30 | 60 | 120
 }
 
 /** How everything looks. `themeOf` makes the theme of it. */

@@ -87,6 +87,14 @@ Um sie zu sehen und zu kopieren, klicke unter **Wiederherstellungscodes** auf **
 
 Als Nächstes kannst du die [Synchronisierung einrichten](./sync.md).
 
+## Mehr einstellen {#advanced}
+
+Unter **Einstellungen → Erweitert** steht, was die meisten nie ändern müssen:
+
+- **Wartezeit, bis Passkey-Schaltflächen reagieren:** zuerst eine halbe Sekunde. So beantwortet kein Klick y3p aus Versehen, der für die Website gedacht war. Nur in der Erweiterung.
+- **Angezeigte Passwörter verbergen nach:** zuerst 30 Sekunden. Das gilt auch für Codes, Tokens und Notizen, die du anzeigst.
+- **Kopiertes löschen nach:** in der Web-App. In der Erweiterung steht das unter **Ausfüllen**.
+
 ## Die Erweiterung aktualisieren {#update}
 
 ::: warning Klicke nie auf Entfernen

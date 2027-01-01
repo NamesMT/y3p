@@ -13,6 +13,7 @@ import { computed, ref } from 'vue'
 import { platform } from '../../platform'
 import { codeOf } from '../../vault/protocol'
 import { vaultText } from '../../vaults/texts'
+import Advanced from './Advanced.vue'
 import Look from './Look.vue'
 import Unlocking from './Unlocking.vue'
 
@@ -59,6 +60,7 @@ function whenOpen(run: () => void): void {
   <Settings v-model:section="section" :vault="vaultName(vault)" :fills="!!filling">
     <Look v-if="section === 'look'" :vaults="vaults" :web="web" />
     <component :is="filling" v-else-if="section === 'filling'" :vaults="vaults" />
+    <Advanced v-else-if="section === 'advanced'" :vaults="vaults" :fills="!!filling" />
     <ManageVaults
       v-else-if="section === 'vaults'"
       :vaults="views"

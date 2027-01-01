@@ -323,6 +323,7 @@ const sync = {
 const sections = [
   'look',
   'filling',
+  'advanced',
   'vaults',
   'unlocking',
   'sync',

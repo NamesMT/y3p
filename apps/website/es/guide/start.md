@@ -87,6 +87,14 @@ Para verlos y copiarlos, pulsa **Mostrar** debajo de **Códigos de recuperación
 
 Después puedes [configurar la sincronización](./sync.md).
 
+## Cambia más ajustes {#advanced}
+
+En **Configuración → Avanzado** está lo que la mayoría nunca necesita cambiar:
+
+- **Espera hasta que funcionen los botones de llaves de acceso:** medio segundo al principio. Evita que un clic destinado al sitio web responda a y3p por accidente. Solo en la extensión.
+- **Ocultar las contraseñas mostradas tras:** 30 segundos al principio. También vale para los códigos, tokens y notas que muestres.
+- **Quitar lo copiado del portapapeles tras:** en la aplicación web. En la extensión está en **Rellenar**.
+
 ## Actualizar la extensión {#update}
 
 ::: warning No pulses nunca Quitar

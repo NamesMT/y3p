@@ -1,7 +1,6 @@
 import { onBeforeUnmount, onMounted, provide, readonly, ref } from 'vue'
 import { earlyKey } from '../lib/early'
-
-const WAIT = 500
+import { waits } from '../lib/waits'
 
 /** A click intended for the website must not accept its request when this window appears over it. */
 export function activationGuard() {
@@ -15,7 +14,7 @@ export function activationGuard() {
       return
     if ('key' in event && event.key === ' ' && event.target instanceof HTMLInputElement)
       return
-    const blocked = performance.now() - since < WAIT || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
+    const blocked = performance.now() - since < waits.buttons || ('detail' in event && event.detail > 1) || ('repeat' in event && event.repeat)
     // Space activates a button on release.
     if ('key' in event && event.key === ' ' && event.type === 'keydown')
       heldSpace = blocked
@@ -38,7 +37,7 @@ export function useSafeButtons() {
     focus()
     isEarly.value = true
     clearTimeout(timer)
-    timer = setTimeout(() => void (isEarly.value = false), WAIT)
+    timer = setTimeout(() => void (isEarly.value = false), waits.buttons)
   }
   onMounted(() => {
     begin()

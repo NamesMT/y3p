@@ -199,7 +199,7 @@ export interface Vaults {
   settings: (number: number) => Readonly<Ref<VaultSettings>>
   /** Only while it is open. */
   changeSettings: (number: number, changes: Partial<VaultSettings>) => Promise<void>
-  /** `showCodes` and `clearAfter` only while any vault is open. */
+  /** What can make y3p less careful, such as `showCodes`, only while any vault is open. */
   changeDeviceSettings: (changes: Partial<DeviceSettings>) => Promise<void>
   /**
    * If the worker ends before it answers, for example because another vault is locked, a new one finds out

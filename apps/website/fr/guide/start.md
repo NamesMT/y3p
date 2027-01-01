@@ -87,6 +87,14 @@ Pour les voir et les copier, cliquez sur **Afficher** sous **Codes de récupéra
 
 Ensuite, vous pouvez [configurer la synchronisation](./sync.md).
 
+## Modifier d’autres réglages {#advanced}
+
+**Paramètres → Avancé** contient ce que la plupart des gens n’ont jamais besoin de modifier :
+
+- **Délai avant que les boutons de clé d’accès fonctionnent :** une demi-seconde au départ. Ainsi, un clic destiné au site web ne répond pas à y3p par accident. Seulement dans l’extension.
+- **Masquer les mots de passe affichés après :** 30 secondes au départ. Cela vaut aussi pour les codes, jetons et notes que vous affichez.
+- **Effacer les éléments copiés après :** dans l’application web. Dans l’extension, ce réglage est sous **Remplissage**.
+
 ## Mettre à jour l’extension {#update}
 
 ::: warning Ne cliquez jamais sur Supprimer

@@ -181,6 +181,8 @@ describe('one browser', () => {
       const { clearAfter, showCodes } = await read()
       expect([clearAfter, showCodes]).toEqual([30, false])
       expect(await codeOf(changeDevice({ showCodes: true }))).toBe('NotOpen')
+      expect(await codeOf(changeDevice({ buttonDelay: 0 }))).toBe('NotOpen')
+      expect(await codeOf(changeDevice({ hideAfter: 120 }))).toBe('NotOpen')
       await changeDevice({ rememberWebsites: false })
       await create(page, 'Home')
       await changeDevice({ clearAfter: 60 })
@@ -189,6 +191,8 @@ describe('one browser', () => {
         rememberWebsites: false,
         fillFromMenu: false,
         clearAfter: 60,
+        buttonDelay: 500,
+        hideAfter: 30,
       })
       await changeDevice({ clearAfter: 30, rememberWebsites: true })
     })

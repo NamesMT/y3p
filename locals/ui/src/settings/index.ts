@@ -1,3 +1,4 @@
+export { default as AdvancedSettings } from './AdvancedSettings.vue'
 export { default as FillingSettings } from './FillingSettings.vue'
 export { themeOf } from './look'
 export { default as LookSettings } from './LookSettings.vue'

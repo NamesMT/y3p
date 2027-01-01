@@ -3,6 +3,7 @@ import type { CompareProblem, CopyKind, DeviceSettings, KeysChanged, LookChoice,
 import { computed, ref, watchEffect } from 'vue'
 import {
   AddPasskey,
+  AdvancedSettings,
   applyTheme,
   AskPassword,
   BackupState,
@@ -241,6 +242,8 @@ const device = ref<DeviceSettings>({
   rememberWebsites: true,
   fillFromMenu: false,
   clearAfter: 30,
+  buttonDelay: 500,
+  hideAfter: 30,
 })
 const settings = ref<VaultSettings>({ lockAfter: 30, lockWithComputer: true, showName: false })
 const isOpen = computed(() => state !== 'locked')
@@ -449,7 +452,7 @@ function openTheme() {
       <h1 class="sr-only">
         Settings
       </h1>
-      <Settings v-model:section="section" fills :vault="state === 'noVault' ? null : vault">
+      <Settings v-model:section="section" :fills="state !== 'web'" :vault="state === 'noVault' ? null : vault">
         <LookSettings
           v-if="section === 'look'"
           v-model:choice="look"
@@ -460,6 +463,7 @@ function openTheme() {
           @save-theme="did('save theme')"
         />
         <FillingSettings v-else-if="section === 'filling'" v-model:settings="device" :has-open-vault="isOpen" shortcut="Alt+Shift+F" />
+        <AdvancedSettings v-else-if="section === 'advanced'" v-model:settings="device" :has-open-vault="isOpen" :fills="state !== 'web'" />
         <ManageVaults
           v-else-if="section === 'vaults'"
           :vaults="vaults"

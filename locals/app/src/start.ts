@@ -1,6 +1,7 @@
 import type { Component } from 'vue'
 import type { Platform } from './platform'
 import { createApp } from 'vue'
+import { followWaits } from './followWaits'
 import { usePlatform } from './platform'
 import { followLook } from './useLook'
 import { followLanguage } from './useTexts'
@@ -18,6 +19,7 @@ export async function start(platform: Platform, page: Component, props: Record<s
   await Promise.all([
     followLook(),
     followLanguage(),
+    followWaits(),
   ])
   app.mount('#app')
 }

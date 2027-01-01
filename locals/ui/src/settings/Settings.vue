@@ -15,7 +15,7 @@ const { vault, fills } = defineProps<{
   fills: boolean
 }>()
 
-type Section = 'look' | 'filling' | 'vaults' | 'unlocking' | 'sync' | 'backup' | 'moving'
+type Section = 'look' | 'filling' | 'vaults' | 'unlocking' | 'sync' | 'backup' | 'moving' | 'advanced'
 const section = defineModel<Section>('section', { required: true })
 
 const groups = computed<{ title: string, sections: { value: Section, label: string }[] }[]>(() => [
@@ -37,6 +37,10 @@ const groups = computed<{ title: string, sections: { value: Section, label: stri
       {
         value: 'vaults',
         label: t('vaults.manage'),
+      },
+      {
+        value: 'advanced',
+        label: t('settings.advanced'),
       },
     ],
   },
