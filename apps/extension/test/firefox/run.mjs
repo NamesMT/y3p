@@ -246,6 +246,11 @@ async function catchRequests(browser, address) {
   await caught()
   await close()
   await ends({ error: 'NotAllowedError' })
+  // Also if that happens while it still opens. The next request shows that nothing waits for it.
+  await evaluate(`chrome.windows.onCreated.addListener(globalThis.closeAtOnce = ({ id }) => void chrome.windows.remove(id))`)
+  await ask('create')
+  await ends({ error: 'NotAllowedError' })
+  await evaluate(`chrome.windows.onCreated.removeListener(globalThis.closeAtOnce)`)
 
   // The browser goes on, without another click. Its reader is only pretended.
   const { contexts: [{ context: firefox }] } = await send('browsingContext.getTree', { 'moz:scope': 'chrome' })
@@ -293,7 +298,9 @@ async function usePasskey(browser, context, run, lab) {
   const { send } = browser
   async function answer(button, choice) {
     await send('browsingContext.activate', { context })
-    await run(`document.getElementById('${button}').click()`)
+    // A real click: what `run` pretends can be over before the page asks.
+    const [x, y] = await run(`(({ x, y, width, height }) => [Math.round(x + width / 2), Math.round(y + height / 2)])(document.getElementById('${button}').getBoundingClientRect())`)
+    await clickAt(send, context, x, y)
     const approval = await until(async () => (await send('browsingContext.getTree')).contexts.find(c => c.url.includes('/passkey.html#')))
     const prompt = page({
       evaluate: expression => browser.evaluate(expression, approval.context),

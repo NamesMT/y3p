@@ -135,6 +135,8 @@ it('scans the code and fills it in with the popup, the shortcut and the quick bu
   const other = await browser.page(await page.eval(() => location.href))
   await expect.poll(() => keyOf(other), { timeout: 15_000 }).toBe(key)
   await page.send('Page.bringToFront')
+  // At an edge it can be under the header, or outside once the page gets smaller.
+  await page.eval(() => document.querySelector('.test summary')!.scrollIntoView({ block: 'center' }))
   await page.click('.test summary')
   await press(page, 'Make a new QR code')
   const renewed = await keyOf(page)

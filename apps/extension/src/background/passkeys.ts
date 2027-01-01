@@ -245,6 +245,26 @@ async function hasWindow(): Promise<boolean> {
   return false
 }
 
+/** Firefox never answers `windows.create` if the window is closed while it opens. This gives its number then, too. */
+async function create(options: chrome.windows.CreateData): Promise<number> {
+  const opened = new Set<number>()
+  const gone = Promise.withResolvers<number>()
+  const onCreated = ({ id, type }: chrome.windows.Window) => void (type === 'popup' && opened.add(id!))
+  const onRemoved = (number: number) => void (opened.has(number) && gone.resolve(number))
+  chrome.windows.onCreated.addListener(onCreated)
+  chrome.windows.onRemoved.addListener(onRemoved)
+  try {
+    return await Promise.race([
+      chrome.windows.create(options).then(made => made!.id!),
+      gone.promise,
+    ])
+  }
+  finally {
+    chrome.windows.onCreated.removeListener(onCreated)
+    chrome.windows.onRemoved.removeListener(onRemoved)
+  }
+}
+
 async function openWindow(waiting: WaitingCall): Promise<void> {
   const { id, asker } = waiting
   const options = {
@@ -259,11 +279,10 @@ async function openWindow(waiting: WaitingCall): Promise<void> {
       top: top + 60,
     }
     // The browser refuses a place that is not on the screen.
-    const made = await chrome.windows.create({
+    const number = await create({
       ...options,
       ...place,
-    }).catch(() => chrome.windows.create(options))
-    const number = made!.id!
+    }).catch(() => create(options))
     await keepWindow({ id, number })
     if (!await isThere(number))
       return await closed(number)
