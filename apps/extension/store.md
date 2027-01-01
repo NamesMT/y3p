@@ -51,7 +51,6 @@ YOURS ALONE
 GOOD TO KNOW
 Nobody can reset your master password, not even us. So save your recovery kit and export a backup. With the normal kit, that backup opens even if you forget your password or lose this computer. The strict kit also needs your password.
 Passkeys don't work on every website. y3p leaves what it can't do to your browser.
-No independent security expert has audited y3p yet.
 ```
 
 ## Privacy

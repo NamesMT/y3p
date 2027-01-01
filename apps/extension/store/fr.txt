@@ -26,4 +26,3 @@ RIEN QU’À VOUS
 BON À SAVOIR
 Personne ne peut réinitialiser votre mot de passe maître, pas même nous. Enregistrez donc votre kit de récupération et exportez une sauvegarde. Avec le kit normal, cette sauvegarde s’ouvre même si vous oubliez votre mot de passe ou perdez cet ordinateur. Le kit strict demande aussi votre mot de passe.
 Les clés d’accès ne fonctionnent pas sur tous les sites web. y3p laisse ce qu’il ne peut pas faire à votre navigateur.
-Aucun expert indépendant en sécurité n’a encore audité y3p.

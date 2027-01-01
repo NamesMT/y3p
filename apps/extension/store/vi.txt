@@ -26,4 +26,3 @@ CHỈ CỦA RIÊNG BẠN
 NÊN BIẾT
 Không ai đặt lại được mật khẩu chính của bạn, kể cả chúng tôi. Vì vậy, hãy lưu bộ khôi phục và xuất bản sao lưu. Với bộ khôi phục thường, bản sao lưu đó mở được kể cả khi bạn quên mật khẩu hoặc mất máy tính này. Bộ khôi phục nghiêm ngặt cần có thêm mật khẩu của bạn.
 Khóa truy cập không hoạt động trên mọi trang web. Những gì y3p không làm được sẽ do trình duyệt xử lý.
-Chưa có chuyên gia bảo mật độc lập nào kiểm định y3p.

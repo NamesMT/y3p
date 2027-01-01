@@ -2,9 +2,9 @@
 
 Our first goal is an open-source authenticator you can rely on even if you lose your phone. Your codes work offline. You choose where to sync, if anywhere. No y3p account, no ads, no analytics by default.
 
-We also want y3p to replace your password manager. The extension already [signs in to websites with passkeys](https://y3p.app/guide/passkeys). These are priorities, with no fixed dates.
+We also want y3p to replace your password manager. The extension already [signs in to websites with passkeys](https://y3p.app/guide/passkeys). The sections below are roughly in the order we plan to work on them. We don’t promise dates.
 
-The first release uses **vault format 2, reader 1**. See [how the roadmap fits the vault format](./docs/vault-compatibility.md) and the checks for future changes.
+From the first release on, every later version opens your vaults and backups. For developers: [how these plans fit the vault format](./docs/vault-compatibility.md).
 
 ## 1. Before the first release
 

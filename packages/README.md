@@ -1,6 +1,6 @@
 # Packages
 
-Packages for npm. One with `"private": true` in its `package.json` is never published. Each has its own version, changelog and release.
+Packages for npm. One with `"private": true` in its `package.json` is never published. Each has its own changelog and release. For now, they get the same version number as the apps.
 
 [tsdown](https://tsdown.dev/) builds them, [publint](https://publint.dev/) then checks what would be published, and [Vitest](https://vitest.dev/) tests behaviour and types.
 
@@ -37,7 +37,7 @@ Commit the new file in `apps/extension/test/released`, and never change it again
 Releases run from **Actions → Release → Run workflow** ([`release.yml`](../.github/workflows/release.yml)), one package per run, or from a terminal:
 
 ```sh
-gh workflow run release.yml -f package=@y3p/core -f version=0.1.0 -f dry-run=true
+gh workflow run release.yml -f package=@y3p/core -f version=0.3.0 -f dry-run=true
 ```
 
 The workflow runs `check`, then [`repo-release`](https://github.com/NamesMT/repo-release) writes the package's `CHANGELOG.md`, bumps its version, commits, tags `<package>@<version>`, pushes, creates the GitHub release and publishes to npm. A push to `main` publishes nothing.
@@ -48,7 +48,7 @@ Leave the version empty to bump it from the commits, or give a higher one withou
 
 npm can trust this workflow, so no token is stored. It may want the package to exist first, so publish the first version yourself:
 
-1. Try **dry-run** with a version such as `0.1.0`.
+1. Try **dry-run** with the version.
 2. Run the workflow with that version and **publish** unchecked. Then check out the new tag, and run `pnpm install` and `pnpm exec turbo run build --filter=<package>`.
 3. In the package's directory, run `pnpm publish --access public --no-git-checks` once, after `npm login`.
 4. Set your GitHub owner, repository and `release.yml` as the trusted publisher: `npx npm@latest trust github <package> --file release.yml --repo <owner>/<repository> --allow-publish`, or in the [package's settings](https://docs.npmjs.com/trusted-publishers/).

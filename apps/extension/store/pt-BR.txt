@@ -26,4 +26,3 @@ SÓ SEU
 BOM SABER
 Ninguém pode redefinir sua senha mestra, nem mesmo nós. Por isso, salve seu kit de recuperação e exporte um backup. Com o kit normal, esse backup abre mesmo que você esqueça sua senha ou perca este computador. O kit estrito também precisa da sua senha.
 As chaves de acesso não funcionam em todos os sites. O y3p deixa o que não consegue fazer com o navegador.
-Nenhum especialista independente em segurança auditou o y3p ainda.

@@ -185,6 +185,8 @@ export default defineConfig({
           // Gives the same id in every folder: jdinbnhdmjdijmhglhphihcplkpapakl. The Chrome Web Store
           // chose it, and only the store has the private half of this key. `pack.mjs` takes it out for the store.
           key: 'MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAuLJfnl76FvD5addq2r7cxWXa54um4izfI7Wn9eaaKNxUuayjgALcsHWYseVrfDZijYOBiYORUIpuK0y692mLzLd9dWv1Tr+JZWZyQUag5nUtC1bc29BJ8RI/TbdslWCCdMFz4QaKIYUwIzOn1C+HOQHs0byO+X54KXGr2RBDar0+8FHxMwkZ4S2AU2bdYnYa5Qy4K6fBObfXYDPTX3s60xSD/tYwk4JLj9ExFOOiIzhZCZ7HQRGqCxqq/Vsx79gZ0L944oECdXB0kbOEGrkhq6ke2Wb6eMoFdF3ZGjVhFJZ0g+aBVHWxt+579gtvulfed2QTxe2HOTVGz7pHcOjzjQIDAQAB',
+          // The first one whose background worker can use the clipboard: in 156, nothing clears a copied
+          // secret after y3p was closed.
           minimum_chrome_version: '157',
         }),
     permissions: [

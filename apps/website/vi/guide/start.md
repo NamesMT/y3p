@@ -5,7 +5,7 @@
 | Ứng dụng | Dành cho ai |
 |---|---|
 | **Tiện ích Chrome** | Chrome 157 trở lên trên máy tính. Tiện ích có thể [điền vào trang web](./fill.md) và [đăng nhập bằng khóa truy cập](./passkeys.md), và Chrome cũng ít có khả năng xóa kho của bạn ở đó hơn. [Tải từ một thư mục](#load-it-from-a-folder) |
-| **Ứng dụng web** | Điện thoại, Firefox và Safari, hoặc khi bạn không cài được tiện ích. Trên iPhone hoặc iPad, hoặc trong Safari trên Mac, hãy cài đặt **trước** khi tạo kho. [Cài đặt ứng dụng web](./web.md#install) |
+| **Ứng dụng web** | Lựa chọn nhanh cho mọi nền tảng, trên điện thoại và máy tính. Trên iPhone hoặc iPad, hoặc trong Safari trên Mac, hãy cài đặt **trước** khi tạo kho. [Cài đặt ứng dụng web](./web.md#install) |
 
 **Dùng Firefox trên máy tính?** Cũng có tiện ích cho Firefox: [y3p trong Firefox](./firefox.md) nói rõ tiện ích đang ở giai đoạn nào và có gì khác.
 

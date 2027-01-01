@@ -26,4 +26,3 @@ SOLO TUYA
 CONVIENE SABER
 Nadie puede restablecer tu contraseña maestra, ni siquiera nosotros. Por eso, guarda tu kit de recuperación y exporta una copia de seguridad. Con el kit normal, esa copia se abre aunque olvides tu contraseña o pierdas este equipo. El kit estricto también necesita tu contraseña.
 Las llaves de acceso no funcionan en todos los sitios web. y3p deja lo que no puede hacer a tu navegador.
-Ningún experto independiente en seguridad ha auditado y3p todavía.

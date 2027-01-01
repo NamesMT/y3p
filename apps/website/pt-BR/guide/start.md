@@ -5,7 +5,7 @@
 | App | Para quem é |
 |---|---|
 | **Extensão do Chrome** | Chrome 157 ou mais recente no computador. Ela consegue [preencher sites](./fill.md) e [entrar com chaves de acesso](./passkeys.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
-| **App web** | Celulares, Firefox e Safari, ou se você não puder instalar a extensão. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
+| **App web** | Uma alternativa rápida para todas as plataformas, no celular e no computador. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
 
 **Firefox no computador?** Também existe uma extensão para ele: [y3p no Firefox](./firefox.md) diz em que ponto ela está e o que muda.
 

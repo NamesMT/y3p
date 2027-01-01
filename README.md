@@ -25,7 +25,7 @@ y3p keeps your sign-in codes, passwords and passkeys on your own devices, and sy
 - **Quick every day.** Copy with one click, or press <kbd>Alt</kbd>+<kbd>Shift</kbd>+<kbd>F</kbd> to fill in the page you are on.
 - **Passkeys for websites.** The extension creates them, keeps them in your vault and signs in with them. It checks related domains and shows reports from websites about changed accounts or passkeys for you to review. [What works, and what doesn’t](https://y3p.app/guide/passkeys).
 - **Your storage, your choice.** Four kinds of places work today, and you can move to another one later. Or don't sync at all: y3p works offline.
-- **Two devices, no fights.** If both change the same password, code, token or note, y3p keeps both versions and shows you.
+- **More devices, no fights.** If two of them change the same password, code, token or note, y3p keeps both versions and shows you.
 - **An extra lock for what matters most.** Put it on your bank or email, and y3p asks each time before it uses their secrets, even while the vault is open.
 - **A way back.** A recovery kit on paper, encrypted backups, earlier versions of each entry, and a trash.
 - **Codes and passwords, together or apart.** One vault for everything, or two with different master passwords.
@@ -46,7 +46,7 @@ y3p keeps your sign-in codes, passwords and passkeys on your own devices, and sy
 |---|---|
 | **Chrome extension** | Fill in websites and sign in with passkeys. [Install it](https://y3p.app/guide/start) |
 | **Firefox extension** | Fill in websites and sign in with passkeys on desktop Firefox 153 or later. [Build and availability](./docs/firefox.md) |
-| **Web app** | For phones, Firefox and Safari. Open [web.y3p.app](https://web.y3p.app) and install it: it works offline |
+| **Web app (PWA)** | A quick method for all platforms, phone and desktop, works offline. Open [web.y3p.app](https://web.y3p.app) and install it |
 | **Sync server** | Optional. One small program with one SQLite database, for you and the people you trust. [Run it](./crates/y3p-server/README.md#install) with home-hosted, Docker or by itself |
 | **Desktop and mobile apps** | [Planned](./ROADMAP.md), on the same core |
 
@@ -110,9 +110,9 @@ Your vault is on your devices and keeps working. You can export it, the format i
 </details>
 
 <details>
-<summary><b>Is it safe to keep codes and passwords in one app?</b></summary>
+<summary><b>Is it safe to keep codes and passwords in one vault?</b></summary>
 
-It is convenient, but whoever opens that vault has both. If that worries you, turn on **Set up a separate passwords vault next** when you create your first vault.
+It is convenient, but whoever opens that vault has both. If that worries you, turn on **Set up a separate passwords vault next** when you create your first vault, or create a new vault and move your passwords over.
 
 </details>
 

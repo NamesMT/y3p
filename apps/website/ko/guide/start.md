@@ -5,7 +5,7 @@
 | 앱 | 대상 |
 |---|---|
 | **Chrome 확장 프로그램** | 컴퓨터의 Chrome 157 이상. [웹사이트에 자동 입력](./fill.md)하고 [패스키로 로그인](./passkeys.md)할 수 있고, 브라우저가 보관함을 삭제할 가능성도 적어요. [폴더에서 로드하기](#load-it-from-a-folder) |
-| **웹 앱** | 휴대전화, Firefox, Safari, 또는 확장 프로그램을 설치할 수 없는 경우. iPhone, iPad, Mac의 Safari에서는 보관함을 만들기 **전**에 먼저 설치하세요. [웹 앱 설치하기](./web.md#install) |
+| **웹 앱** | 휴대전화와 컴퓨터, 모든 플랫폼에서 바로 쓸 수 있어요. iPhone, iPad, Mac의 Safari에서는 보관함을 만들기 **전**에 먼저 설치하세요. [웹 앱 설치하기](./web.md#install) |
 
 **컴퓨터에서 Firefox를 쓰나요?** Firefox용 확장 프로그램도 있어요. 지금 어디까지 왔는지와 다른 점은 [Firefox에서 y3p 사용하기](./firefox.md)에 있어요.
 
