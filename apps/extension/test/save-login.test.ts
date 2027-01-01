@@ -33,6 +33,7 @@ const routes: Record<string, Route> = {
   '/adds-code': `${form(USER + PASS, '/home')}<script>document.forms[0].addEventListener('submit', (event) => {
     event.preventDefault()
     document.forms[0].insertAdjacentHTML('beforeend', '<input autocomplete=one-time-code>')
+    document.querySelector('[type=password]').value = ''
   }, { once: true })</script>`,
   '/to-code': form(USER + PASS, '/code'),
   '/inner': form(USER + PASS, '/home'),

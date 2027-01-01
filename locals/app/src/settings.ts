@@ -38,20 +38,31 @@ const DEVICE_SETTINGS: DeviceSettings = {
 const keptSettings = localValue<Partial<DeviceSettings>>('settings', {})
 /** What was saved by an earlier version lacks the newer ones. */
 function whole(kept: Partial<DeviceSettings>): DeviceSettings {
-  return {
+  const settings = {
     ...DEVICE_SETTINGS,
     ...kept,
   }
+  // A damaged one could otherwise mean never.
+  if (settings.passwordReminder !== null && !(settings.passwordReminder >= 1))
+    settings.passwordReminder = DEVICE_SETTINGS.passwordReminder
+  return settings
 }
 export const deviceSettings = {
   fallback: DEVICE_SETTINGS,
   getValue: async () => whole(await keptSettings.getValue()),
   setValue: (value: DeviceSettings) => keptSettings.setValue(value),
+  /** One page after the other, or one would take back what another has just changed. */
+  change: (changes: Partial<DeviceSettings>) => navigator.locks.request('settings', {
+    signal: AbortSignal.timeout(5000),
+  }, async () => keptSettings.setValue({
+    ...whole(await keptSettings.getValue()),
+    ...changes,
+  })),
   watch: (changed: (value: DeviceSettings) => void) => keptSettings.watch(kept => changed(whole(kept))),
 }
 
 /** Whoever never types the master password forgets it. So a passkey takes its place only for the time that the user chose: `limit` of `waits`. */
-export const isPasswordDue = (typedAt: number, limit: number): boolean => !typedAt || Math.abs(Date.now() - typedAt) >= limit
+export const isPasswordDue = (typedAt: number, limit: number): boolean => limit !== Infinity && (!typedAt || Math.abs(Date.now() - typedAt) >= limit)
 
 const keyOf = (number: number) => `settings-${number}`
 

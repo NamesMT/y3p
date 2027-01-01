@@ -239,7 +239,8 @@ export function startLogins(): void {
 /** For the popup */
 async function take(tab: number): Promise<WaitingLogin | null> {
   const held = waiting.get(tab)
-  if (!held?.wasShown || !await held.isOffered)
+  // A timer can be late.
+  if (!held?.wasShown || !await held.isOffered || held.until <= Date.now())
     return null
   const { origin, login, until, isAsked } = held
   return { origin, login, until, isAsked }

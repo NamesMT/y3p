@@ -11,7 +11,7 @@ export interface Typed {
   origin: string
   /** Whether there is a field for a password */
   hasField: boolean
-  /** Whether there are such fields, and nothing is in them */
+  /** Whether there are such fields, and nothing is in them. Not while the page asks for a one-time code: it took the password. */
   isEmpty: boolean
   /** Whether `login` is there, also if nobody asked for it */
   isTyped: boolean
@@ -104,7 +104,7 @@ export function readLogin(onlyWhether: boolean, form: HTMLFormElement | null = n
   return {
     origin: location.origin,
     hasField: fields.length > 0,
-    isEmpty: fields.length > 0 && !passwords.length,
+    isEmpty: fields.length > 0 && !passwords.length && !inputs.some(field => says(field, 'one-time-code') && isVisible(field)),
     isTyped,
     login: isTyped && !onlyWhether
       ? {

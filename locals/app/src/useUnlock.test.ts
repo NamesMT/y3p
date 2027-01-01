@@ -1,14 +1,17 @@
 import type { VaultView } from '@local/ui'
 import type { Vaults } from './vault/client'
+import { waits } from '@local/ui'
 import { afterEach, beforeEach, expect, it, vi } from 'vitest'
 import { effectScope, ref } from 'vue'
 import { askForBoth, askPasskey } from './passkey'
 import { useUnlock } from './useUnlock'
 
-const { waits } = vi.hoisted(() => ({
-  waits: { password: 0 },
-}))
-vi.mock('@local/ui', () => ({ waits }))
+vi.mock('@local/ui', async () => {
+  const { reactive } = await import('vue')
+  return {
+    waits: reactive({ password: 0 }),
+  }
+})
 vi.mock('./passkey', () => ({
   hasPasskeys: () => true,
   askPasskey: vi.fn(),
@@ -87,5 +90,14 @@ it('asks for the password only after the time that the user chose', async () => 
   await screen.withPasskey()
   expect(askPasskey).toHaveBeenCalledOnce()
   expect(screen.state.passkey).toBe('due')
+  scope.stop()
+})
+
+it('follows a change of that time while the lock screen is open', async () => {
+  const { screen, scope } = await setup()
+  waits.password = week / 7
+  await vi.waitFor(() => expect(screen.state.passkey).toBe('due'))
+  waits.password = Infinity
+  await vi.waitFor(() => expect(screen.state.passkey).toBe('ready'))
   scope.stop()
 })

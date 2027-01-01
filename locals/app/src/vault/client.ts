@@ -1496,10 +1496,7 @@ export function openVaults(): Vaults {
       ].some(name => name in changes)) {
         throw new VaultError('NotOpen')
       }
-      await deviceSettings.setValue({
-        ...await deviceSettings.getValue(),
-        ...changes,
-      }).catch(fail)
+      await deviceSettings.change(changes).catch(fail)
     },
 
     async run(number, name, ...args) {

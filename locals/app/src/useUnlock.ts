@@ -71,10 +71,18 @@ export function useUnlock(vaults: Vaults, current: Readonly<Ref<VaultView | null
     if (look !== looks)
       return
     passkey = found
-    state.passkey = found && (isPasswordDue(found.typedAt, waits.password)
+    showPasskey()
+  }
+  function showPasskey(): void {
+    state.passkey = passkey && (isPasswordDue(passkey.typedAt, waits.password)
       ? 'due'
       : 'ready')
   }
+  // Another page can change the setting meanwhile.
+  watch(() => waits.password, () => {
+    if (state.passkey !== 'unknown')
+      showPasskey()
+  })
 
   let timer: ReturnType<typeof setTimeout> | undefined
   function countDown(ms: number): void {
