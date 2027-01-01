@@ -57,7 +57,7 @@ export async function askPermission(address: string): Promise<boolean> {
   return chrome.permissions.request(wanted(address))
 }
 
-// The switch "Work on every website" for passkeys. It is on only if the user turned it on: the permission alone does not say so.
+// The switch "Enable always-on site access" for passkeys. It is on only if the user turned it on: the permission alone does not say so.
 
 const SWITCH = 'passkeysEverywhere'
 export const EVERYWHERE = ['https://*/*', 'http://localhost/*']

@@ -3,6 +3,7 @@ import type { Ref } from 'vue'
 import type { UnlockAnswer, Vaults } from './vault/client-types'
 import { expect, it, vi } from 'vitest'
 import { computed, effectScope, nextTick, ref } from 'vue'
+import * as passkeys from './passkey'
 import { useLocked } from './useLocked'
 import { useVersions } from './useVersions'
 import { codeOf, VaultError } from './vault/protocol'
@@ -393,4 +394,48 @@ it('says once that the rest got the lock, and at once if a copy still lacks it',
   locked.done()
   expect(toasts).toEqual(['added Bank'])
   expect(passkey).not.toHaveBeenCalled()
+})
+
+it.each([true, false])('starts device verification on the sign-in click and offers the form only on failure (success %s)', async (success) => {
+  const { locked, vaults, held } = setUp()
+  const device = { id: 'aa', salt: 'bb', lockSalt: 'cc' }
+  const secret = new Uint8Array(32)
+  const approve = vi.spyOn(passkeys, 'askPasskey').mockResolvedValueOnce(success ? secret : 'none')
+  const open = vi.spyOn(vaults, 'openAll')
+  if (success) {
+    open.mockImplementationOnce(async (number, given) => {
+      expect(given).toEqual({ passkey: secret })
+      held.add(String(number))
+      return { type: 'right' }
+    })
+  }
+  vi.stubGlobal('document', {
+    hasFocus: () => true,
+  })
+  try {
+    const run = vi.fn(async () => held.has('1'))
+    const signed = locked.confirmed(1, {
+      website: 'https://bank.example',
+      entry: 'a',
+      name: 'Bank',
+      account: 'alex',
+      device,
+    }, run)
+    expect(approve).toHaveBeenCalledWith(device, expect.any(AbortSignal), 'lock')
+    expect(locked.question.value).toBeNull()
+    expect(run).not.toHaveBeenCalled()
+    if (!success) {
+      await vi.waitFor(() => expect(locked.question.value?.hasPasskey).toBe(true))
+      expect(open).not.toHaveBeenCalled()
+      expect(run).not.toHaveBeenCalled()
+      await locked.withPassword(RIGHT)
+    }
+    expect(await signed).toBe(true)
+    expect(locked.question.value).toBeNull()
+    expect(held.size).toBe(0)
+  }
+  finally {
+    approve.mockRestore()
+    vi.unstubAllGlobals()
+  }
 })

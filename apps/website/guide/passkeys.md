@@ -11,16 +11,16 @@ A website can ask for a passkey at any moment. y3p notices that in one of two wa
 | | What you do | Where it works |
 |---|---|---|
 | **One click** | Open y3p on the page, before you press the website’s passkey button | Chrome: in this tab, as long as you stay on the same website. Firefox: only until the page loads again |
-| **Every website** | Turn on **Work on every website** during setup or later in **Settings → Filling** | On all websites. Reload pages that are already open |
+| **Automatic** | Select **Enable always-on site access** during setup or later in **Settings → Filling** | On all websites. Reload pages that are already open |
 
-**Work on every website** is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that access for passkey requests, domain checks and reports about your passkeys. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
+Always-on site access is off at first. When you turn it on, your browser asks for access to all websites. y3p uses that access for passkey requests, domain checks and reports about your passkeys. [What it reads](../privacy.md#websites-screen-and-camera) is in the privacy policy.
 
 If you turn it off, y3p gives the access back. If you [sync](./sync.md) through a server or S3, your browser may then ask for its address again. Allow it, or sync pauses.
 
 ## Create a passkey {#create}
 
 1. Sign in to the website and find the passkeys section in your account settings, often under “Security”.
-2. On that page, open y3p from the toolbar and unlock your vault. If **Work on every website** is on and your vault is open, you can skip this step.
+2. On that page, open y3p from the toolbar and unlock your vault. If you enabled always-on site access and your vault is open, you can skip this step.
 3. On the website, choose to add a passkey.
 4. A small y3p window asks **Create a passkey?** Check the website and account, choose a vault if you have several, and press **Create passkey**.
 
@@ -30,14 +30,15 @@ The passkey is an entry of its own, under **Passwords**. If you also have a pass
 
 ## Sign in {#sign-in}
 
-1. Without **Work on every website**, press the y3p button in the toolbar first.
+1. Without always-on site access, press the y3p button in the toolbar first.
 2. Press the passkey button on the website.
 3. The window of y3p opens. Look at the website, choose the account if there are several, and press **Sign in**.
 
+- **Is your vault already open?** For ordinary requests, pressing **Sign in** is enough. Some websites require identity verification or ask for a secret derived from the passkey. Those requests and entries with the extra lock need fresh verification. In Chrome, if you’ve set up [biometrics or a passkey to unlock y3p](./start.md#passkey), **Sign in** can start that check directly. Cancel the device prompt to use your master password or a normal recovery kit instead. In Firefox, use your master password or a normal kit.
 - **Is y3p locked?** The window asks you to unlock it, if one of your vaults has passkeys. Otherwise the browser takes over.
 - **Do you want another passkey,** such as one on your phone or on a security key? Press **Use browser or security key**.
 - **Does the website refuse the passkey?** Try again, and tick **Confirm it’s you**. Some websites need that. y3p then asks for your master password, your kit or biometrics/passkey.
-- **Some websites ask while the page loads,** to offer passkeys in the login field. If y3p is unlocked and has one, a number appears on its button: open y3p and press **Sign in with a passkey**. Without **Work on every website**, open y3p once on this page, then reopen it and press **Reload page**. In Firefox, this needs that setting.
+- **Some websites ask while the page loads,** to offer passkeys in the login field. If y3p is unlocked and has one, a number appears on its button: open y3p and press **Sign in with a passkey**. Without always-on site access, open y3p once on this page, then reopen it and press **Reload page**. In Firefox, this needs that setting.
 
 ::: warning y3p never asks for your master password inside a web page
 It asks only in its own window, its popup and its full page. If a website shows a box that looks like y3p, type nothing into it.
@@ -64,7 +65,7 @@ The trash alone is not enough: the website still accepts this passkey, and someb
 
 ## One passkey for several domains {#related-origins}
 
-A company may let you use a passkey for `example.com` on `https://shop.example.org`. With **Work on every website** on, y3p checks the public list at `https://example.com/.well-known/webauthn` before offering to create or use that passkey. The list must include the exact address of the requesting site, including any special port.
+A company may let you use a passkey for `example.com` on `https://shop.example.org`. With always-on site access, y3p checks the public list at `https://example.com/.well-known/webauthn` before offering to create or use that passkey. The list must include the exact address of the requesting site, including any special port.
 
 Check both names in the y3p window before you approve. If you don’t recognize either one, cancel.
 
@@ -79,8 +80,8 @@ Check the account on the website before removing a passkey. Make sure you have a
 ## What doesn’t work {#limits}
 
 - **A request that began before you opened y3p.** Close the browser’s window for passkeys, open y3p once, and press the button on the website again.
-- **Another address of the same website.** Without **Work on every website**, going from `example.com` to `login.example.com` needs another click on y3p.
-- **A login box from another website inside a page.** This works only in Chrome, only with **Work on every website**, and only to sign in.
+- **Another address of the same website.** Without always-on site access, going from `example.com` to `login.example.com` needs another click on y3p.
+- **A login box from another website inside a page.** This works only in Chrome, only with always-on site access, and only to sign in.
 - **A second password manager.** Only one can answer on a page. If y3p says **Another extension handles passkeys here**, turn passkeys off in the other one.
 - **Websites that want a certain device.** Some banks and employers refuse passkeys that can be copied, as those in y3p can.
 - **Apps outside of the browser,** and pages where extensions may not run, such as the Chrome Web Store.

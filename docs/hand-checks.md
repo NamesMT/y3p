@@ -181,13 +181,13 @@ Tests use a website of our own and no real window of a system. Do this on Window
 3. Do it again, but press **Use browser or security key**. The window closes, and the browser asks for a passkey of its own.
 4. Do it again, and press **Cancel**. The website says that it failed, and nothing else opens.
 5. Without opening y3p, load the website in a new tab and press **Authenticate**. The browser asks. While its question is open, press the y3p button, and write down what happens. Close the question, open y3p once and press **Authenticate**: now y3p asks.
-6. Turn on **Work on every website** on the welcome page of a fresh installation. Also try it later under **Settings**, **Filling**. The browser asks for access to all websites. Refuse once: y3p says so, and the switch stays off. Then allow it, load the website again, and sign in without opening y3p first.
+6. Turn on **Enable always-on site access** on the welcome page of a fresh installation. Also try it later under **Settings**, **Filling**. The browser asks for access to all websites. Refuse once: y3p says so, and the switch stays off. Then allow it, load the website again, and sign in without opening y3p first.
 7. Lock y3p, and press **Authenticate**. The window asks to unlock, and goes on after that.
 8. Turn the switch off, with sync through a server set up. The browser no longer lists access to all websites, and y3p still syncs.
 
 **The websites**
 
-For each one: create a passkey, sign out, and sign in with it. Then sign in from another browser that syncs the vault. Do it once with and once without **Work on every website**. At last, remove the passkey there.
+For each one: create a passkey, sign out, and sign in with it. Then sign in from another browser that syncs the vault. Do it once with and once without **Enable always-on site access**. At last, remove the passkey there.
 
 | Website | Look at this too |
 |---|---|
@@ -197,7 +197,9 @@ For each one: create a passkey, sign out, and sign in with it. Then sign in from
 | [passkeys.io](https://www.passkeys.io) | Signing in without a user name |
 | A WordPress site with a plugin for security keys | y3p stays away, and the security key works |
 
-On a site with related origins, check that the requesting site and the domain of the passkey appear together, including when the vault needs unlocking. Cancel and verify that no sign-in takes place. With **Work on every website** off, the browser handles the request.
+With the vault open, sign in with an ordinary passkey. Check that no password or device prompt appears. Then use a site requiring verification with a device passkey configured for y3p. Press **Sign in** and verify that the device prompt opens directly. Cancel it and try the password instead. Repeat and approve on the device. Lock the vault during a prompt and check that no sign-in happens.
+
+On a site with related origins, check that the requesting site and the domain of the passkey appear together, including when the vault needs unlocking. Cancel and verify that no sign-in takes place. With **Enable always-on site access** off, the browser handles the request.
 
 On a site that reports renamed accounts or removed passkeys, open the popup on that site. Check that **Review** opens the right entry, **Close** dismisses the report, and neither action changes the passkey.
 

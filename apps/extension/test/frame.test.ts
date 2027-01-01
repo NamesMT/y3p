@@ -55,13 +55,13 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
 
     it('offers automatic passkey detection before the first vault and leaves it off on refusal', async () => {
       const page = await browser.page('vault.html')
-      await shows(page, 'Work on every website')
+      await shows(page, 'Enable always-on site access')
       const enabled = () => page.eval(() => document.querySelector('[role=switch]')?.ariaChecked)
       expect(await enabled()).toBe('false')
       await page.eval(() => {
         chrome.permissions.request = (async () => false) as typeof chrome.permissions.request
       })
-      await press(page, 'Work on every website')
+      await press(page, 'Enable always-on site access')
       await shows(page, 'didn’t grant access')
       expect(await enabled()).toBe('false')
       expect(await page.eval(() => chrome.scripting.getRegisteredContentScripts())).toEqual([])

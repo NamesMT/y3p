@@ -10,6 +10,9 @@ import { useSiteCall } from './useSiteCall'
 const withPasskeys = vi.hoisted(() => ({
   numbers: [1],
 }))
+vi.mock('../passkey', () => ({
+  hasPasskeys: () => true,
+}))
 vi.mock('./known', () => ({
   withSitePasskeys: async () => withPasskeys.numbers,
 }))
@@ -88,6 +91,12 @@ function setUp(call: SiteCall, { entries = [], open = true, until = Date.now() +
     views,
     isReady: ref(true),
     problems: ref([]),
+    passkey: vi.fn(async () => ({
+      id: 'aa',
+      salt: 'bb',
+      lockSalt: 'cc',
+      typedAt: Date.now(),
+    })),
     entries: () => list,
     sync: () => ref(null),
     holdsAll: (number: number) => held.has(number),
@@ -484,4 +493,28 @@ it('gives only one answer', async () => {
   expect(answers).toEqual([
     { type: 'browser' },
   ])
+})
+
+it('starts required device verification in the click, with no verification during preparation', async () => {
+  const { request, views, vaults, confirmed } = setUp({ ...GET, verification: 'required' }, {
+    entries: [
+      entryOf(),
+    ],
+  })
+  views.value[0]!.hasPasskey = true
+  await vi.waitFor(() => expect(vaults.passkey).toHaveBeenCalledWith(1))
+  expect(confirmed).not.toHaveBeenCalled()
+  const key = request.passkeys.value[0]!
+  expect(request.needsDeviceClick(key)).toBe(true)
+  expect(request.needsDeviceClick({ ...key, verification: 'preferred' })).toBe(false)
+  expect(request.needsDeviceClick({
+    ...key,
+    verification: 'preferred',
+    entry: entryOf({ locked: true }),
+  })).toBe(true)
+  const done = request.signIn(key, true)
+  expect(confirmed.mock.calls[0]?.[1]).toMatchObject({
+    device: { id: 'aa', lockSalt: 'cc' },
+  })
+  await done
 })

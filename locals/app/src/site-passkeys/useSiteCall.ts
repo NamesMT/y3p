@@ -1,9 +1,11 @@
 import type { EntryView, FittingPasskey, PasskeyOffer, PasskeyWebsite, SiteVerification } from '@local/ui'
+import type { Passkey } from '../passkey'
 import type { Locked } from '../useLocked'
 import type { Vaults } from '../vault/client'
 import type { NewPasskeyEntry } from './operations'
 import type { SiteAnswer, SiteCredentialJSON, WaitingCall } from './types'
 import { computed, onScopeDispose, ref, shallowReactive, shallowRef, watch } from 'vue'
+import { hasPasskeys } from '../passkey'
 import { codeOf, VaultError } from '../vault/protocol'
 import { errorText } from '../vault/texts'
 import { companions, excluded, fitting, prfOf, rpIdOf } from './fitting'
@@ -103,6 +105,30 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
       })))
       .sort((a, b) => b.entry.sitePasskey!.createdAt - a.entry.sitePasskey!.createdAt)
   })
+  // Load only the public parameters before the click. The device verifies this request on Sign in.
+  function canUseDevice(number: number) {
+    return hasPasskeys() && vaults.views.value.some(view => view.number === number && view.open && view.hasPasskey)
+  }
+  function needsDeviceClick({ verification, entry, vault }: FittingPasskey) {
+    return verification !== 'confirmed' && (verification === 'required' || entry.locked || entry.sealed.includes('sitePasskey')) && canUseDevice(vault)
+  }
+  const devices = new Map<number, Passkey>()
+  watch(passkeys, (keys, _, onCleanup) => {
+    devices.clear()
+    let stale = false
+    onCleanup(() => {
+      stale = true
+    })
+    for (const number of new Set(keys.map(key => key.vault))) {
+      if (!canUseDevice(number))
+        continue
+      void vaults.passkey(number).then((device) => {
+        if (!stale && device)
+          devices.set(number, device)
+      }).catch(() => {})
+    }
+  }, { immediate: true })
+
   const existing = computed(() => call.type === 'create' && rpId.value
     ? open.value.map(({ entries }) => excluded(entries, call, rpId.value!)).find(entry => entry !== null) ?? null
     : null)
@@ -243,8 +269,10 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
   }
 
   /** Asks the user who they are, if that is needed and nobody has said it for this request yet. */
-  async function withUser<T>(number: number, wants: boolean, about: { entry: string | null, name: string, account: string, credentialId?: string }, run: (isVerified: boolean) => Promise<T>): Promise<T> {
-    await confirmations.get(number)
+  async function withUser<T>(number: number, wants: boolean, about: { entry: string | null, name: string, account: string, credentialId?: string, device?: Passkey }, run: (isVerified: boolean) => Promise<T>): Promise<T> {
+    const pending = confirmations.get(number)
+    if (pending)
+      await pending
     if (verified.has(number) && vaults.holdsAll(number))
       return await run(true)
     if (!wants && call.verification !== 'required' && !prfOf(call, about.credentialId)) {
@@ -260,6 +288,7 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     const { entry, name, account } = about
     return await confirmed(number, {
       website: website.value,
+      device: pending ? undefined : about.device,
       entry,
       name,
       account,
@@ -313,6 +342,7 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
     problem,
     locked,
     passkeys,
+    needsDeviceClick,
     existing,
     offers,
     userName,
@@ -328,6 +358,9 @@ export function useSiteCall(vaults: Vaults, { confirmed, giveUp }: Pick<Locked, 
 
     signIn: ({ vault, entry }: FittingPasskey, wants = false) => work(async () => {
       const json = await withUser(vault, wants || entry.locked || entry.sealed.includes('sitePasskey'), {
+        device: wants
+          ? devices.get(vault)
+          : undefined,
         entry: entry.id,
         name: entry.name,
         account: entry.sitePasskey?.userName || entry.account || '',

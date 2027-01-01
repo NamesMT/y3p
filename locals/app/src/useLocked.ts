@@ -43,9 +43,9 @@ export interface Question {
   companion?: 'passkey' | 'password'
 }
 
-type SiteApproval = Pick<Question, 'entry' | 'name'> & { website: PasskeyWebsite, account: string }
+type SiteApproval = Pick<Question, 'entry' | 'name'> & { website: PasskeyWebsite, account: string, device?: Passkey }
 
-type About = Pick<Question, 'type' | 'entry' | 'name' | 'host' | 'count' | 'number'> & Partial<Question>
+type About = Pick<Question, 'type' | 'entry' | 'name' | 'host' | 'count' | 'number'> & Partial<Question> & { device?: Passkey }
 
 /** A key in the vault worker, from the moment when the user gives what opens it */
 interface Key {
@@ -165,7 +165,7 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
    * Resolves when the key is there. `use` runs before that, while the question still stands. It ends if its `owner` lets go.
    * `made`: nothing is asked, only said.
    */
-  async function ask(about: About, key: Key, { owner, use, made }: { owner?: object, use?: () => Promise<void>, made?: Unsealed } = {}): Promise<void> {
+  async function ask({ device, ...about }: About, key: Key, { owner, use, made }: { owner?: object, use?: () => Promise<void>, made?: Unsealed } = {}): Promise<void> {
     end()
     const { promise, resolve, reject } = Promise.withResolvers<void>()
     const { number } = about
@@ -197,21 +197,29 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
 
     const view = vaults.views.value.find(vault => vault.number === number)
     // Before the click that needs it: nothing may be waited for then.
-    const found = !made && number !== null && view?.hasPasskey && hasPasskeys()
+    const found = device ?? (!made && number !== null && view?.hasPasskey && hasPasskeys()
       ? await vaults.passkey(number).catch(() => null)
-      : null
+      : null)
     if (asked === mine) {
       passkey = found
       result.value = made ?? null
-      question.value = {
-        vaultName: view
-          ? vaultName(view)
-          : '',
-        canUseKit: number !== null && vaults.kit(number).value?.kind === 'normal',
-        ...about,
-        hasPasskey: !!found,
-        turn: ++turn,
+      const show = () => {
+        if (asked !== mine)
+          return
+        question.value = {
+          vaultName: view
+            ? vaultName(view)
+            : '',
+          canUseKit: number !== null && vaults.kit(number).value?.kind === 'normal',
+          ...about,
+          hasPasskey: !!found,
+          turn: ++turn,
+        }
       }
+      if (device)
+        void withPasskey().then(show)
+      else
+        show()
     }
     return await promise
   }
@@ -273,6 +281,19 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
       if (asked === mine)
         working.value = changing.value = false
     }
+  }
+
+  /** Only in the handler of a click: browsers want that. */
+  function withPasskey() {
+    return answer('passkey', async () => {
+      asking.abort()
+      const { signal } = asking = new AbortController()
+      const secret = await askPasskey(passkey!, signal, 'lock')
+      await focused()
+      return typeof secret === 'string'
+        ? secret
+        : { passkey: secret }
+    })
   }
 
   const keyOf = (number: number, entry: string): Key => ({
@@ -344,13 +365,21 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
      * For the request of a website for a passkey. It always asks, so the answer is about this request, and `run` has the key of
      * all entries.
      */
-    confirmed: <T>(number: number, approval: SiteApproval, run: () => Promise<T>): Promise<T> => opened(run, [
-      keyOfAll(number),
-    ], () => ({
-      type: 'ask',
-      ...approval,
-      number,
-    }), { asksFirst: 'always' }),
+    confirmed: <T>(number: number, approval: SiteApproval, run: () => Promise<T>): Promise<T> => {
+      let first = true
+      return opened(run, [
+        keyOfAll(number),
+      ], () => {
+        const device = first ? approval.device : undefined
+        first = false
+        return {
+          type: 'ask',
+          ...approval,
+          number,
+          device,
+        }
+      }, { asksFirst: 'always' })
+    },
 
     /**
      * Runs it, and if it throws `Locked`, once more with the key of this entry. That goes right after it, or with the last
@@ -549,16 +578,7 @@ export function useLocked(vaults: Pick<Vaults, 'views' | 'entries' | 'kit' | 'pa
         password: toUtf8(password),
       },
     })),
-    /** Only in the handler of a click: browsers want that. */
-    withPasskey: () => answer('passkey', async () => {
-      asking.abort()
-      const { signal } = asking = new AbortController()
-      const secret = await askPasskey(passkey!, signal, 'lock')
-      await focused()
-      return typeof secret === 'string'
-        ? secret
-        : { passkey: secret }
-    }),
+    withPasskey,
     giveUp(): void {
       if (!changing.value)
         end()

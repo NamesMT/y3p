@@ -106,7 +106,7 @@ async function run(tabId: number, file: string): Promise<void> {
   }
 }
 
-/** The switch "Work on every website". Only in the click on it: the browser asks. Gives whether it is on now. */
+/** The switch "Enable always-on site access". Only in the click on it: the browser asks. Gives whether it is on now. */
 export async function setEverywhere(isOn: boolean): Promise<boolean> {
   // The permission event can arrive before the click finishes. Serialize both writes with the event's read.
   if (isOn) {

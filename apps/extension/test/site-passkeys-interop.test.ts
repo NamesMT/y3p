@@ -36,7 +36,7 @@ beforeEach(async () => {
     await unlockWith(settings, PASSWORD)
     await shows(settings, 'Lock Home')
     await goToSettings(settings, 'Filling')
-    await press(settings, 'Work on every website')
+    await press(settings, 'Enable always-on site access')
     await shows(settings, 'Reload pages that are already open.')
   }
   site = await startLab({ host: `shop${++number}.example`, embedder: 'news.example' })

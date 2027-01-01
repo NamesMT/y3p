@@ -20,7 +20,7 @@ const control = computed(() => ({
     <slot :control="control" />
     <Label :for="id" class="min-w-0 flex-1 cursor-pointer pl-2.5 wrap-anywhere">
       <span :id="`${id}-label`" class="block font-semibold">{{ label }}</span>
-      <span v-if="hint" :id="`${id}-hint`" class="block text-small text-muted-foreground">{{ hint }}</span>
+      <span v-if="hint" :id="`${id}-hint`" class="block whitespace-pre-line text-small text-muted-foreground">{{ hint }}</span>
     </Label>
   </div>
 </template>
