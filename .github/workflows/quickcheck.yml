@@ -1,6 +1,6 @@
 name: Quick checks
 
-# On every push. The slow ones are in `fullcheck.yml`, which also runs this.
+# On every push, and as a part of `checks.yml`.
 
 on:
   push:
@@ -24,12 +24,15 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # The core for JavaScript is Rust
+      - uses: ./.github/actions/setup
         with:
-          node-version: 26
-          cache: pnpm
-      # packages/core compiles the Rust core
-      - uses: ./.github/actions/setup-rust
-      - run: pnpm install --frozen-lockfile
+          rust: build
+      # After a push, only what changed is checked again. The full checks and the releases start from nothing.
+      - if: github.event_name != 'workflow_dispatch'
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: .turbo/cache
+          key: turbo-${{ runner.os }}-${{ runner.arch }}-${{ github.sha }}
+          restore-keys: turbo-${{ runner.os }}-${{ runner.arch }}-
       - run: pnpm run check:js

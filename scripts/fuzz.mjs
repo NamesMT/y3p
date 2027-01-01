@@ -3,7 +3,7 @@
  * Runs all fuzz targets in `crates/y3p-core/fuzz` and `crates/y3p-import/fuzz`, starting from their
  * seeds and from what earlier runs found. Needs cargo-fuzz.
  *
- * usage: fuzz.mjs [seconds per target] [targets at the same time]
+ * usage: fuzz.mjs [seconds per target] [targets at the same time] [only this crate]
  *
  * An input that fails is left in the folder `artifacts` there. Make it a fixed test before repairing what
  * it found.
@@ -15,11 +15,14 @@ import { availableParallelism } from 'node:os'
 import path from 'node:path'
 import process from 'node:process'
 
-const [seconds = 60, jobs = Math.max(1, Math.min(8, availableParallelism() >> 1))] = process.argv.slice(2).map(Number)
+const [seconds = 60, jobs = Math.max(1, Math.min(8, availableParallelism() >> 1))] = process.argv.slice(2, 4).map(Number)
+const crates = process.argv[4]
+  ? [process.argv[4]]
+  : ['y3p-core', 'y3p-import']
 // Works with the stable compiler. The code has no `unsafe` for a sanitizer to look at.
 const options = ['--sanitizer', 'none']
 
-const waiting = ['y3p-core', 'y3p-import'].flatMap((crate) => {
+const waiting = crates.flatMap((crate) => {
   const cwd = path.join(import.meta.dirname, '../crates', crate, 'fuzz')
   execFileSync('cargo', [
     'run',

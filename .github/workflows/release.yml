@@ -2,7 +2,7 @@ name: Release
 
 # Manual release of one package of this monorepo, for npm or crates.io. Dispatch it with the package:
 #   * resolves the package and checks the requested version against the one on disk
-#   * runs `check` across the workspace, unless `checks` is off
+#   * runs the checks of the workspace, unless `checks` is off
 #   * hands the package to repo-release, which writes its changelog, bumps its package.json (and its
 #     Cargo.toml), commits, tags `<package>@<version>`, pushes, creates the GitHub release and
 #     publishes: to npm unless the package.json is `"private"`, to crates.io if there is a Cargo.toml
@@ -28,7 +28,7 @@ on:
         type: boolean
         default: true
       checks:
-        description: Lint, types and tests (about 20 minutes). Turn off only if they just passed on the same code, as for the package before
+        description: Lint, types and tests. Turn off only if they passed on the same code, such as for the package before
         required: false
         type: boolean
         default: true
@@ -44,17 +44,26 @@ on:
         default: false
 
 permissions:
-  contents: write
-  id-token: write
+  contents: read
 
 concurrency:
   group: release
   cancel-in-progress: false
 
 jobs:
+  checks:
+    if: inputs.checks && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/checks.yml
+
   release:
-    if: github.ref == 'refs/heads/main'
+    needs: checks
+    # Without the checks only if nobody asked for them
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && (!inputs.checks || needs.checks.result == 'success') }}
     runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      id-token: write
     env:
       PACKAGE: ${{ inputs.package }}
       VERSION: ${{ inputs.version }}
@@ -62,38 +71,32 @@ jobs:
       - name: Checkout
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          # The newest commit, not the one of the dispatch: a release that waited for another one
-          # could not push otherwise
+          # The branch and not its commit, as repo-release pushes to it
           ref: ${{ github.ref }}
           # repo-release derives the changelog from the tags and the full history
           fetch-depth: 0
 
-      # npm takes the commit of the dispatch into the build record of the package.
+      # The checks ran on the commit of the dispatch, and npm takes that into the build record of the package.
       - name: Check that main has not moved since the dispatch
-        if: inputs.publish
         run: |
           [[ "$(git rev-parse HEAD)" == "$GITHUB_SHA" ]] ||
             { echo "::error::main has moved since this was started. Start it again"; exit 1; }
 
-      - name: Setup pnpm
-        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      # Shares no cache with any other job: it builds what is released
+      - name: Set up
+        uses: ./.github/actions/setup
+        with:
+          cache: false
+          rust: build
 
-      - name: Setup Node
+      - name: Use npm's registry
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
-          node-version: 26
           registry-url: https://registry.npmjs.org
-          # never cache in a release build
           package-manager-cache: false
 
       - name: Use a recent npm (trusted publishing needs >= 11.5.1)
         run: npm install -g npm@12.2.3
-
-      - name: Setup Rust
-        uses: ./.github/actions/setup-rust
-
-      - name: Install
-        run: pnpm install --frozen-lockfile
 
       - name: Resolve the package
         id: target
@@ -120,16 +123,11 @@ jobs:
               jq -e --arg v "$VERSION" '.versions | type == "object" and (has($v) | not)'
           fi
 
-      - name: Lint, types and tests
-        if: inputs.checks
-        run: pnpm run check
-
-      # `check` does it too
-      - name: Only build the package
-        if: ${{ !inputs.checks && steps.target.outputs.npm == 'true' }}
+      - name: Build the package
+        if: steps.target.outputs.npm == 'true'
         run: pnpm exec turbo run build --filter="$PACKAGE"
 
-      - name: Build and validate the npm tarball
+      - name: Validate the npm tarball
         if: steps.target.outputs.npm == 'true' && (inputs.publish || inputs.dry-run)
         working-directory: ${{ steps.target.outputs.path }}
         run: |

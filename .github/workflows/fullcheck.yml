@@ -1,6 +1,6 @@
 name: Full checks
 
-# Manual, as it takes about 20 minutes on many computers: before a release, and after a change to the Rust crates, to
+# Manual, as it takes about 10 minutes on many computers: before a release, and after a change to the Rust crates, to
 # what vaults, sync or filling do, or to the tests in browsers.
 
 on:
@@ -14,38 +14,36 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  quick:
-    uses: ./.github/workflows/quickcheck.yml
+  checks:
+    uses: ./.github/workflows/checks.yml
 
   browser:
+    name: browser (${{ matrix.name }})
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        # The interface and the extension have more of these tests than one job can run in time
-        tests:
-          - --filter=!@local/extension --filter=!@local/ui
-          - --filter=@local/ui -- --shard=1/3
-          - --filter=@local/ui -- --shard=2/3
-          - --filter=@local/ui -- --shard=3/3
-          - --filter=@local/extension -- --shard=1/3
-          - --filter=@local/extension -- --shard=2/3
-          - --filter=@local/extension -- --shard=3/3
+        include:
+          - {name: others, rust: build, run: 'pnpm run test:browser --filter=!@local/extension --filter=!@local/ui'}
+          # Each look and language of the interface is a project. The last job has all that the first two do not.
+          - {name: interface light, run: 'pnpm -F @local/ui exec vitest run --project "browser * light"'}
+          - {name: interface dark, run: 'pnpm -F @local/ui exec vitest run --project "browser * dark"'}
+          - {name: interface rest, run: 'pnpm -F @local/ui run test:browser --project "!browser * light" --project "!browser * dark"'}
+          - {name: extension 1, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=1/5'}
+          - {name: extension 2, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=2/5'}
+          - {name: extension 3, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=3/5'}
+          - {name: extension 4, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=4/5'}
+          - {name: extension 5, rust: build, run: 'pnpm run test:browser --filter=@local/extension -- --shard=5/5'}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 26
-          cache: pnpm
-      # packages/core compiles the Rust core
-      - uses: ./.github/actions/setup-rust
-      - run: pnpm install --frozen-lockfile
+          rust: ${{ matrix.rust }}
       - run: pnpm -F @y3p/core exec playwright install --with-deps chromium
-      - run: pnpm run test:browser ${{ matrix.tests }}
+      - run: ${{ matrix.run }}
 
   firefox:
     runs-on: ubuntu-latest
@@ -54,36 +52,21 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      - uses: ./.github/actions/setup
         with:
-          node-version: 26
-          cache: pnpm
-      - uses: ./.github/actions/setup-rust
-      - run: pnpm install --frozen-lockfile
+          rust: build
       - run: pnpm exec turbo run build --filter=@local/extension^...
       - run: pnpm -F @local/extension run build:firefox
       - run: pnpm -F @local/extension run test:firefox
 
-  rust:
-    runs-on: ubuntu-latest
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
-        with:
-          node-version: 26
-          cache: pnpm
-      - uses: ./.github/actions/setup-rust
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm run rust:check
-
   fuzz:
+    name: fuzz ${{ matrix.crate }}
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        crate: [y3p-core, y3p-import]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -92,6 +75,6 @@ jobs:
         with:
           node-version: 26
           package-manager-cache: false
-      - uses: ./.github/actions/setup-rust
+      - run: rustup toolchain install
       - run: cargo install --locked cargo-fuzz@0.13.2
-      - run: node scripts/fuzz.mjs 60
+      - run: node scripts/fuzz.mjs 60 2 ${{ matrix.crate }}

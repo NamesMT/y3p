@@ -1,0 +1,35 @@
+name: Checks
+
+# What `pnpm run check` does, on several computers at the same time. For the full checks and the releases.
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  quick:
+    uses: ./.github/workflows/quickcheck.yml
+
+  rust:
+    name: rust ${{ matrix.part }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        # Together `pnpm run rust:check`: a new part of it gets a line here
+        include:
+          - {part: lint, run: 'pnpm run rust:lint'}
+          - {part: native, run: 'pnpm run rust:native'}
+          - {part: wasm, run: 'pnpm run rust:wasm'}
+          - {part: rest, run: 'pnpm run "/^rust:check:(format|deny|scripts|fuzz)$/" && pnpm run rust:oldest'}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: checks
+      - run: ${{ matrix.run }}

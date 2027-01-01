@@ -10,7 +10,7 @@ A password and 2FA vault. A Cargo workspace has the Rust core and the server. Be
 pnpm install
 pnpm run lint:fix     # fix what ESLint can fix, everywhere
 pnpm run quickcheck   # lint and types
-pnpm run check        # also tests, build, publint and rust:check: the release runs this
+pnpm run check        # also tests, build, publint and rust:check
 pnpm run test:build   # the tests of the checks that every build of the extension runs, and a second build that must be the same
 pnpm run check:js     # check without rust:check: still compiles both WebAssembly modules
 pnpm run build:core   # crates/y3p-wasm and y3p-import-wasm into the folder pkg of packages/core and packages/import
@@ -108,7 +108,8 @@ pnpm -F <name> test   # one package; also build, lint, test:types, test:watch. U
 - `exports` in `package.json` names the files that tsdown writes to `dist`. publint checks them after each build.
 - Tests are Vitest, next to the source. Assert public types with `expectTypeOf`: `test:types` checks them.
 - Releases are manual, through the `release` workflow: never add a `push` trigger to it.
-- A push runs only `quickcheck.yml`. The tests in browsers, the Rust checks and the fuzzing are in `fullcheck.yml`, which is started by hand: before a release, and after a change to the crates, vaults, sync or filling.
+- A push runs only `quickcheck.yml`, and checks again only what changed. `checks.yml` is `pnpm run check` on several computers, for the releases and for `fullcheck.yml`. That one also has the tests in browsers and the fuzzing, and is started by hand: before a release, and after a change to the crates, vaults, sync or filling. A new part of `rust:check` gets a line in `checks.yml`.
+- A job that builds what is released runs no tests and uses no cache, and only the jobs that publish can write.
 - Shipped crates have exact versions, in `[workspace.dependencies]`, and `Cargo.lock` is committed. The minimum Rust version is 1.88, and 1.89 for the server.
 - The core does no I/O and must not panic: the lints in `Cargo.toml` and `clippy.toml` enforce much of this. Test code allows them with an attribute.
 - A test module or file starts with `#[cfg(target_arch = "wasm32")] use wasm_bindgen_test::wasm_bindgen_test as test;`: a plain `#[test]` is silently skipped on wasm32. `rust:check` compares both sides; a test meant for one side only is named there with `--one-sided`.
