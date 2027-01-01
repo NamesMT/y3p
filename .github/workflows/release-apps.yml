@@ -102,6 +102,8 @@ jobs:
     # Only this job can write, and it runs nothing from the repository
     permissions:
       contents: write
+      id-token: write
+      attestations: write
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -109,12 +111,19 @@ jobs:
           path: assets
           merge-multiple: true
       - working-directory: assets
+        run: |
+          sha256sum -- * > ../SHA256SUMS
+          mv ../SHA256SUMS .
+          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
+      # A public, signed record that this workflow made these files, and from which commit. docs/verify.md says how
+      # to check it.
+      - uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-checksums: assets/SHA256SUMS
+      - working-directory: assets
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VERSION: ${{ needs.apps.outputs.version }}
         run: |
-          sha256sum -- * > ../SHA256SUMS
-          mv ../SHA256SUMS .
-          cat SHA256SUMS >> "$GITHUB_STEP_SUMMARY"
           gh release create "v$VERSION" --draft --target "$GITHUB_SHA" --title "y3p $VERSION" --generate-notes -- *
