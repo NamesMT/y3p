@@ -728,6 +728,11 @@ describe.each(['157', 'current'] as const)('in Chrome %s', (version) => {
 
     it('commits a strict kit before sharing the key and still obeys Lock while waiting for the reply', async () => {
       const tab = await browser.page('vault.html#2')
+      // The test about a computer lock removes this setting, but a save of y3p that was on its way can bring it back.
+      await tab.eval(() => chrome.storage.local.set({
+        'settings-2': { lockAfter: 30 },
+      }))
+      await shows(tab, '30 minutes')
       await press(tab, 'Use a recovery kit code')
       await fill(tab, 'Kit code', kits[1]!.code)
       await tab.key('Enter')
