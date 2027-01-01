@@ -108,7 +108,7 @@ pnpm -F <name> test   # one package; also build, lint, test:types, test:watch. U
 - `exports` in `package.json` names the files that tsdown writes to `dist`. publint checks them after each build.
 - Tests are Vitest, next to the source. Assert public types with `expectTypeOf`: `test:types` checks them.
 - Releases are manual, through the `release` workflow: never add a `push` trigger to it.
-- A push runs only `quickcheck.yml`, and checks again only what changed. `checks.yml` is `pnpm run check` on several computers, for the releases and for `fullcheck.yml`. That one also has the tests in browsers and the fuzzing, and is started by hand: before a release, and after a change to the crates, vaults, sync or filling. A new part of `rust:check` gets a line in `checks.yml`.
+- A push runs `quickcheck.yml`, which checks again only what changed, and puts the website online if that changed. `checks.yml` is `pnpm run check` on several computers, for the releases and for `fullcheck.yml`. That one also has the tests in browsers and the fuzzing, and is started by hand: before a release, and after a change to the crates, vaults, sync or filling. A new part of `rust:check` gets a line in `checks.yml`.
 - A job that builds what is released runs no tests and uses no cache, and only the jobs that publish can write.
 - Shipped crates have exact versions, in `[workspace.dependencies]`, and `Cargo.lock` is committed. The minimum Rust version is 1.88, and 1.89 for the server.
 - The core does no I/O and must not panic: the lints in `Cargo.toml` and `clippy.toml` enforce much of this. Test code allows them with an attribute.

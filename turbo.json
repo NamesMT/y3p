@@ -27,6 +27,7 @@
         "!$TURBO_ROOT$/crates/*/tests/**",
         "!$TURBO_ROOT$/crates/*/fuzz/**",
         "!$TURBO_ROOT$/crates/y3p-server/**",
+        "$TURBO_ROOT$/.cargo/config.toml",
         "$TURBO_ROOT$/Cargo.lock",
         "$TURBO_ROOT$/Cargo.toml",
         "$TURBO_ROOT$/rust-toolchain.toml"
@@ -49,6 +50,12 @@
     // Another package is used as its build makes it.
     "test": {
       "dependsOn": ["transit", "^build", "build:wasm"]
+    },
+    // Two of its pages are files of the repository.
+    "@local/website#build": {
+      "dependsOn": ["^build", "build:wasm"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/extension/PRIVACY.md", "$TURBO_ROOT$/crates/y3p-server/README.md"],
+      "outputs": ["dist/**"]
     },
     "@local/web#build": {
       "dependsOn": ["^build", "transit"],
@@ -74,6 +81,19 @@
     // The types of `@y3p/core` are in what its build makes.
     "test:types": {
       "dependsOn": ["transit", "^build", "build:wasm"]
+    },
+    // These import files of packages that they do not depend on.
+    "@local/app#test:types": {
+      "dependsOn": ["transit", "^build", "build:wasm"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/extension/test/long/**"]
+    },
+    "@local/extension#test:types": {
+      "dependsOn": ["transit", "^build", "build:wasm"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tools/second-reader/src/**"]
+    },
+    "@local/web#test:types": {
+      "dependsOn": ["transit", "^build", "build:wasm"],
+      "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/apps/extension/scripts/licenses.mjs"]
     }
   }
 }

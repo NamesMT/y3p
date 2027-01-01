@@ -39,7 +39,7 @@ jobs:
         with:
           rust: build
       - run: pnpm -F @y3p/core exec playwright install --with-deps chromium
-      - run: pnpm exec turbo run build build:test --filter=@local/extension
+      - run: pnpm exec turbo run build:test --filter=@local/extension
       - run: pnpm -F @local/extension exec vitest run --project browser released
 
   apps:
@@ -66,8 +66,8 @@ jobs:
         with:
           cache: false
           rust: build
-      - run: pnpm exec turbo run build --filter=@local/extension^... --filter=@local/web^...
       - run: mkdir assets
+      # First, as it also builds the packages that the web app uses
       - name: Extension
         env:
           WXT_GOOGLE_CLIENT_ID: ${{ vars.VITE_GOOGLE_CLIENT_ID }}

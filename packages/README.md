@@ -37,7 +37,7 @@ Commit the new file in `apps/extension/test/released`, and never change it again
 Releases run from **Actions → Release → Run workflow** ([`release.yml`](../.github/workflows/release.yml)), one package per run, or from a terminal:
 
 ```sh
-gh workflow run release.yml -f package=@y3p/core -f version=0.3.0 -f dry-run=true
+gh workflow run release.yml -f package=@y3p/core -f version=<version> -f dry-run=true
 ```
 
 The workflow runs the checks on several computers, and then [`repo-release`](https://github.com/NamesMT/repo-release) writes the package's `CHANGELOG.md`, bumps its version, commits, tags `<package>@<version>`, pushes, creates the GitHub release and publishes to npm. A push to `main` publishes nothing.
