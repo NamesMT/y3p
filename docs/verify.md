@@ -20,7 +20,7 @@ On a Mac, use `shasum -a 256 --check --ignore-missing SHA256SUMS`. On Windows, c
 With the [GitHub CLI](https://cli.github.com/). Put in the version that you downloaded, and the file: the extension, the web app or the server.
 
 ```sh
-version=0.3.0
+version=0.3.1
 commit=$(git ls-remote https://github.com/NamesMT/y3p "refs/tags/v$version" | cut -f 1)
 gh attestation verify "y3p-extension-$version.zip" --repo NamesMT/y3p \
   --signer-workflow NamesMT/y3p/.github/workflows/release-apps.yml \

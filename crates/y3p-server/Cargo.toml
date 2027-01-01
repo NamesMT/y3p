@@ -1,7 +1,7 @@
 [package]
 name = "y3p-server"
 description = "The y3p server: keeps the encrypted files of vaults, and says who may read them"
-version = "0.3.0"
+version = "0.3.1"
 
 edition.workspace = true
 
