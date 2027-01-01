@@ -11,10 +11,10 @@ use p256::ecdsa::signature::hazmat::PrehashVerifier;
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
 
-use crate::Error;
 use crate::cbor::{Value, encode};
 use crate::crypto::{Derived, clear_stack_after, extract};
 use crate::limits::{MAX_CHALLENGE_BYTES, MAX_RP_ID_BYTES};
+use crate::{Error, Lock};
 
 /// Says "y3p" to a website. It never changes.
 const AAGUID: [u8; 16] = [
@@ -51,6 +51,9 @@ pub struct Ceremony<'a> {
     /// Of the outermost page, if the one that asks is inside of a page of another origin. Also from
     /// the browser.
     pub top_origin: Option<&'a str>,
+    /// The website is told that the user was verified, although they only unlocked the vault at some
+    /// time before. It opens nothing that has the extra lock.
+    pub open_vault_verifies: bool,
     /// For a sign-in, the client has verified a recoverable copy with this passkey.
     pub backed_up: bool,
     pub prf: Option<PrfInputs<'a>>,
@@ -155,6 +158,11 @@ impl fmt::Debug for Assertion {
 }
 
 impl Ceremony<'_> {
+    /// Whether the user counts as verified. A lock key is always the proof of that.
+    pub(crate) fn is_verified(&self, lock: Option<&Lock>) -> bool {
+        self.open_vault_verifies || lock.is_some()
+    }
+
     /// `InvalidValue` for a request that is not valid (section 1).
     fn check(&self, related: bool) -> Result<(), Error> {
         let has_length = (1..=MAX_CHALLENGE_BYTES).contains(&self.challenge.len());
@@ -420,6 +428,7 @@ mod tests {
             challenge,
             origin: "https://example.org",
             top_origin,
+            open_vault_verifies: false,
             backed_up: false,
             prf: None,
         }

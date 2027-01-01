@@ -48,9 +48,9 @@ impl Vault {
     ///
     /// The client saves the vault before the website gets the [`Attestation`].
     ///
-    /// `lock`: the user has shown for this very request who they are. Only then the website is told
-    /// so, and only then it can have [`PrfInputs`](crate::PrfInputs): otherwise `Locked`. The new
-    /// entry has no extra lock.
+    /// The website is told that the user was verified with a `lock`, when they have shown for this
+    /// very request who they are, or if [`Ceremony::open_vault_verifies`]. Without both, it cannot
+    /// have [`PrfInputs`](crate::PrfInputs): `Locked`. The new entry has no extra lock.
     ///
     /// `InvalidValue` if the RP ID and the origins do not fit, or a length is wrong. Any passkey
     /// that the vault has for the same account stays.
@@ -71,7 +71,8 @@ impl Vault {
         if !(1..=MAX_USER_HANDLE_BYTES).contains(&new.user_handle.len()) {
             return Err(Error::InvalidValue);
         }
-        if ceremony.prf.is_some() && lock.is_none() {
+        let is_verified = ceremony.is_verified(lock);
+        if ceremony.prf.is_some() && !is_verified {
             return Err(Error::Locked);
         }
 
@@ -84,7 +85,7 @@ impl Vault {
         let now_ms = env.now_ms();
 
         let attestation =
-            ceremony.attest(&credential_id, &private_key, &prf_secret, lock.is_some())?;
+            ceremony.attest(&credential_id, &private_key, &prf_secret, is_verified)?;
         edits.push(Edit::SitePasskey(SitePasskey {
             credential_id: credential_id.to_vec(),
             algorithm: ES256,
@@ -107,7 +108,7 @@ impl Vault {
     /// vault that takes no edits.
     ///
     /// `lock` as in [`Vault::create_site_passkey`]. `Locked` without one if the entry has the extra
-    /// lock, or if there are [`PrfInputs`](crate::PrfInputs).
+    /// lock, or if there are [`PrfInputs`](crate::PrfInputs) and the open vault does not verify.
     ///
     /// `InvalidValue` if the RP ID and the origins do not fit. `NotFound` if the entry has no passkey
     /// for this RP ID, or is in the trash. `NeedsNewerVersion` for another algorithm than ES256.
@@ -138,7 +139,8 @@ impl Vault {
             0
         };
         let (key, prf_secret) = (private.key, private.prf_secret);
-        let assertion = ceremony.assert(key, prf_secret, &random, counter, lock.is_some())?;
+        let is_verified = ceremony.is_verified(lock);
+        let assertion = ceremony.assert(key, prf_secret, &random, counter, is_verified)?;
         Ok(Assertion {
             credential_id: info.credential_id,
             user_handle: info.user_handle,
@@ -204,7 +206,7 @@ fn usable(
     if info.algorithm != ES256 {
         return Err(Error::NeedsNewerVersion);
     }
-    if lock.is_none() && ceremony.is_some_and(|ceremony| ceremony.prf.is_some()) {
+    if ceremony.is_some_and(|ceremony| ceremony.prf.is_some() && !ceremony.is_verified(lock)) {
         return Err(Error::Locked);
     }
     let key = lock.map(|lock| lock.entry(id));
@@ -255,6 +257,7 @@ mod tests {
         challenge: b"challenge",
         origin: "https://login.example.com",
         top_origin: None,
+        open_vault_verifies: false,
         backed_up: false,
         prf: None,
     };
@@ -406,24 +409,37 @@ mod tests {
         verify(&made.public_key, &sign(&vault, id, &REQUEST, None).unwrap());
     }
 
-    /// Nothing but a lock key says that the user was verified: not that the vault is open, and not
-    /// that the entry has no extra lock.
+    /// Only a lock key or the word of the client says that the user was verified: not that the vault
+    /// is open, and not that the entry has no extra lock.
     #[test]
-    fn user_is_verified_only_with_a_lock_key() {
+    fn user_is_verified_with_a_lock_key_or_if_the_client_says_so() {
         const VERIFIED: u8 = 4;
         let mut vault = example();
         let lock = lock(&vault);
-        for lock in [None, Some(&lock)] {
-            let flag = if lock.is_some() { VERIFIED } else { 0 };
-            let (id, made) = create(&mut vault, lock);
+        for (lock, open_vault_verifies) in [
+            (None, false),
+            (Some(&lock), false),
+            (None, true),
+            (Some(&lock), true),
+        ] {
+            let request = Ceremony {
+                open_vault_verifies,
+                ..REQUEST
+            };
+            let is_verified = lock.is_some() || open_vault_verifies;
+            let flag = if is_verified { VERIFIED } else { 0 };
+            let env = &mut machine(&vault);
+            let (id, made) = vault
+                .create_site_passkey(env, vec![name("Example")], &request, &USER, lock)
+                .unwrap();
             assert_eq!(made.authenticator_data[32], 0x49 | flag);
             assert_eq!(made.prf, None);
-            let signed = sign(&vault, id, &REQUEST, lock).unwrap();
+            let signed = sign(&vault, id, &request, lock).unwrap();
             assert_eq!(signed.authenticator_data[32], 0x09 | flag);
             assert_eq!(signed.prf, None);
             let backed_up = Ceremony {
                 backed_up: true,
-                ..REQUEST
+                ..request
             };
             let signed = sign(&vault, id, &backed_up, lock).unwrap();
             assert_eq!(signed.authenticator_data[32], 0x19 | flag);
@@ -438,11 +454,21 @@ mod tests {
         let (id, made) = create(&mut vault, None);
         let env = &mut Machine::at(NOW);
         vault.lock_entry(env, &lock.entry(id)).unwrap();
-        assert_eq!(sign(&vault, id, &REQUEST, None).err(), Some(Error::Locked));
-        verify(
-            &made.public_key,
-            &sign(&vault, id, &REQUEST, Some(&lock)).unwrap(),
-        );
+        // The word of the client opens nothing.
+        for open_vault_verifies in [false, true] {
+            for prf in [None, Some(PRF)] {
+                let request = Ceremony {
+                    open_vault_verifies,
+                    prf,
+                    ..REQUEST
+                };
+                assert_eq!(sign(&vault, id, &request, None).err(), Some(Error::Locked));
+                verify(
+                    &made.public_key,
+                    &sign(&vault, id, &request, Some(&lock)).unwrap(),
+                );
+            }
+        }
 
         // Without the key, the first answer is one that no key would change.
         let other = Ceremony {

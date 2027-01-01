@@ -1,7 +1,7 @@
 import type { Assertion, Attestation, Ceremony, Edit, PrfResults, Vault } from '@y3p/core'
 import type { Unsealed } from '../keys/lock'
 import type { Saving } from '../vault/operations'
-import type { SiteCall, SiteCredentialJSON, WaitingCall } from './types'
+import type { SiteCredentialJSON, WaitingCall } from './types'
 import { lockEntry } from '../keys/lock'
 import { lockOf } from '../vault/locks'
 import { VaultError } from '../vault/protocol'
@@ -39,6 +39,8 @@ async function ceremonyOf({ call, related, asker: { origin, topOrigin } }: Waiti
     challenge: bytesOf(call.challenge),
     origin,
     topOrigin,
+    // An open vault and a click are enough, also if the website requires more: see `spec/passkeys.md`, section 1.
+    openVaultVerifies: call.verification !== 'discouraged' || !!prf,
     ...(related && { relatedOrigin: true }),
     prf: prf && {
       first: bytesOf(prf.first),
@@ -50,17 +52,14 @@ async function ceremonyOf({ call, related, asker: { origin, topOrigin } }: Waiti
 }
 
 /** The key that proves that the user gave the password, the kit or the passkey of this device for this request. */
-function proofOf(vault: Vault, { verification }: SiteCall, isVerified: boolean) {
-  const lock = lockOf(vault)
-  if (isVerified
-    ? !lock
-    : verification === 'required') {
-    throw new VaultError('Locked')
-  }
+function proofOf(vault: Vault, isVerified: boolean) {
   // A key that is there for something else proves nothing.
-  return isVerified
-    ? lock
-    : null
+  if (!isVerified)
+    return null
+  const lock = lockOf(vault)
+  if (!lock)
+    throw new VaultError('Locked')
+  return lock
 }
 
 function resultsOf(prf: PrfResults | null) {
@@ -99,7 +98,7 @@ export async function createSitePasskey(saving: Saving, { name, icon, hue, locks
   if (call.type !== 'create')
     throw new VaultError('InvalidValue')
   const { vault } = saving
-  const lock = proofOf(vault, call, isVerified)
+  const lock = proofOf(vault, isVerified)
   const ceremony = await ceremonyOf(waiting)
   const account = shortened(call.user.name || call.user.displayName)
   const edits: Edit[] = [
@@ -172,13 +171,17 @@ export async function signIn(vault: Vault, id: string, waiting: WaitingCall, { i
   const { call } = waiting
   if (call.type !== 'get')
     throw new VaultError('InvalidValue')
-  const credentialId = vault.list().find(entry => entry.id.toHex() === id)?.sitePasskey?.credentialId.toBase64(B64)
+  const entry = vault.list().find(entry => entry.id.toHex() === id)
+  const credentialId = entry?.sitePasskey?.credentialId.toBase64(B64)
   // The website named those that it knows.
   if (!credentialId || (call.allow.length && !call.allow.includes(credentialId)))
     throw new VaultError('NotFound')
+  // The core refuses a sealed passkey. After a sync, that of a locked entry can still be plain.
+  if (entry?.locked && !isVerified)
+    throw new VaultError('Locked')
   const ceremony = await ceremonyOf(waiting, credentialId)
   ceremony.backedUp = backedUp
-  const assertion = vault.signIn(Uint8Array.fromHex(id), ceremony, proofOf(vault, call, isVerified))
+  const assertion = vault.signIn(Uint8Array.fromHex(id), ceremony, proofOf(vault, isVerified))
   return {
     ...credentialOf(assertion),
     response: {

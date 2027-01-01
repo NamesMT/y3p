@@ -487,8 +487,9 @@ export class Vault extends Handle<raw.Vault> {
    * values of that entry: its name, account, icon and website. A passkey that the vault has for the
    * same account stays. **The client saves the vault before the website gets the answer.**
    *
-   * `lock` only if the user has shown for this very request who they are: with it, the website is told
-   * so. `Locked` without one if there are inputs for `prf`. The new entry has no extra lock.
+   * `lock` only if the user has shown for this very request who they are. With it, or with
+   * `openVaultVerifies`, the website is told that the user was verified. `Locked` without both if there
+   * are inputs for `prf`. The new entry has no extra lock.
    *
    * `InvalidValue` if the RP ID and the origins do not fit, or a length is wrong.
    */
@@ -509,7 +510,7 @@ export class Vault extends Handle<raw.Vault> {
    * that is read-only.
    *
    * `lock` as in `createSitePasskey`. `Locked` without one if the entry has the extra lock, or if there
-   * are inputs for `prf`. `NotFound` if the entry has no passkey for this RP ID, or is in the trash.
+   * are inputs for `prf` and no `openVaultVerifies`. `NotFound` if the entry has no passkey for this RP ID, or is in the trash.
    * `NeedsNewerVersion` for another algorithm than ES256. `InvalidContents` if the passkey cannot be
    * used, for example because somebody has changed what is readable of it.
    */

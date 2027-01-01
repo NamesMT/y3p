@@ -34,9 +34,9 @@ Khóa truy cập là một mục riêng, nằm trong **Mật khẩu**. Nếu b�
 2. Nhấn nút khóa truy cập trên trang web.
 3. Cửa sổ của y3p mở ra. Hãy xem kỹ trang web, chọn tài khoản nếu có nhiều, rồi nhấn **Đăng nhập**.
 
+- **Kho của bạn đang mở?** Chỉ cần nhấn **Đăng nhập**, kể cả khi trang web bắt buộc xác minh danh tính. y3p báo cho trang web rằng bạn đã được xác minh, vì bạn đã mở khóa kho. Vì vậy, khi kho đang mở, bất kỳ ai dùng máy tính của bạn đều có thể đăng nhập vào đó. Hãy thêm [lớp khóa bổ sung](#extra-lock) cho khóa truy cập nếu bạn muốn y3p hỏi mỗi lần.
 - **y3p đang khóa?** Cửa sổ sẽ yêu cầu bạn mở khóa, nếu một trong các kho của bạn có khóa truy cập. Nếu không, trình duyệt sẽ xử lý.
 - **Bạn muốn dùng khóa truy cập khác,** chẳng hạn khóa trên điện thoại hoặc trên khóa bảo mật? Nhấn **Dùng trình duyệt hoặc khóa bảo mật**.
-- **Trang web từ chối khóa truy cập?** Hãy thử lại và đánh dấu **Xác nhận danh tính**. Một số trang web cần điều đó. Khi đó y3p sẽ hỏi mật khẩu chính, bộ khôi phục hoặc sinh trắc học/khóa truy cập.
 - **Một số trang web yêu cầu ngay khi trang đang tải,** để gợi ý khóa truy cập trong ô đăng nhập. Nếu y3p đang mở khóa và có khóa phù hợp, một con số sẽ hiện trên nút của y3p: hãy mở y3p và nhấn **Đăng nhập bằng khóa truy cập**. Nếu chưa bật **Hoạt động trên mọi trang web**, hãy mở y3p một lần trên trang này, sau đó mở lại và nhấn **Tải lại trang**. Trong Firefox, bạn phải bật cài đặt này.
 
 ::: warning y3p không bao giờ hỏi mật khẩu chính bên trong một trang web

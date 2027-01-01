@@ -56,7 +56,9 @@ export function ceremony(input: Fields, now: bigint, signature: string): Fields 
   }
 
   const rp = sha256(utf8(input.rp_id))
-  const flags = input.verified ? 0x0D : 0x09
+  const flags = input.verified || input.open_vault_verifies
+    ? 0x0D
+    : 0x09
   const registration = join(
     rp,
     Uint8Array.of(flags | 0x40, 0, 0, 0, 0),

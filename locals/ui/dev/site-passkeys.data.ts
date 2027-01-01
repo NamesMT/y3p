@@ -1,7 +1,6 @@
 export const requests = [
   'signIn',
   'choose',
-  'required',
   'frame',
   'working',
   'failed',

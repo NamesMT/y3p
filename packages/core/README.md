@@ -76,7 +76,7 @@ finally {
 These sign in to a website. A device passkey that opens the vault has a separate purpose and key.
 
 - Take the origin and any top origin from the browser. Check the RP ID with `coversRpId` and the Public Suffix List before asking the user. The core has no copy of the list.
-- Ask for each request in the extension. Pass a `Lock` only if the user just verified their identity for this request. A locked passkey, PRF inputs or a site that requires verification needs that step.
+- Ask for each request in the extension. Pass a `Lock` only if the user just verified their identity for this request. A locked passkey always needs that step. For PRF inputs or a site that requires verification, `openVaultVerifies` is the alternative. It tells the site that the user was verified because the vault is open. Anybody at an open vault can then sign in there, so decide that on purpose.
 - `vault.createSitePasskey` makes a new entry. Save it before returning the attestation to the website. `vault.signIn` returns an assertion without changing the vault. Wipe PRF results after delivery.
 - A `sitePasskey` edit imports a passkey into a new entry. Only `vault.exportSitePasskeys` returns private keys. It needs fresh approval even for an open vault. Check each result before reporting a complete export and wipe the key and PRF secret after use.
 

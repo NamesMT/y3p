@@ -42,7 +42,7 @@ const kind = ref<EntryType>('code')
 const allCodes = useAllCodes(vaults, current, entries)
 const { website, quickPassword, matching, firstKind, other, problem, filling, outcome: filled, asked, ...filler } = useFill(vaults, locked, current)
 /** Passkeys for the page */
-const { website: passkeyWebsite, state: passkeyState, matching: passkeysHere, answering, ...here } = useHere(vaults)
+const { website: passkeyWebsite, state: passkeyState, key: passkeyKey, matching: passkeysHere, answering, ...here } = useHere(vaults)
 const { notice, dismiss: dismissSignal } = useSignals(here.origin, entries)
 const fitting = computed(() => [
   ...matching.value,
@@ -291,7 +291,7 @@ function settle() {
             @review="openEntry"
             @dismiss="dismissSignal(notice.signal.id)"
           />
-          <PasskeyHere v-if="passkeyState && passkeyWebsite" :website="passkeyWebsite" :state="passkeyState" @sign-in="here.signIn" @reload="here.reload" />
+          <PasskeyHere v-if="passkeyState && passkeyWebsite" :key="passkeyKey" :website="passkeyWebsite" :state="passkeyState" @sign-in="here.signIn" @reload="here.reload" />
           <Button v-if="quickPassword && kind === 'password' && website && !current.readOnly" kind="quiet" @click="generatePassword">
             {{ t('generator.title') }}
           </Button>

@@ -16,6 +16,7 @@ pub fn site_passkey(data: &[u8]) -> bool {
     };
     let mut request = Ceremony {
         rp_id: "example.com",
+        open_vault_verifies: flags & 32 != 0,
         backed_up: flags & 16 != 0,
         origin: "https://login.example.com",
         top_origin: (flags & 2 != 0).then_some("https://shop.test:8443"),
@@ -28,8 +29,9 @@ pub fn site_passkey(data: &[u8]) -> bool {
     let mut client = Client::open(&world().saved[0], DEVICES[0], ClockReport::default());
     let vault = &mut client.vault;
     let mut env = Machine::new(data);
-    let verified = flags & 1 != 0;
-    let lock = verified.then(|| Approval::for_tests(vault).into_lock());
+    let has_lock = flags & 1 != 0;
+    let verified = has_lock || request.open_vault_verifies;
+    let lock = has_lock.then(|| Approval::for_tests(vault).into_lock());
     let before = test_snapshot(vault);
     let created = vault.create_site_passkey(&mut env, vec![], &request, &user, lock.as_ref());
     let invalid = !(1..=64).contains(&user.user_handle.len())
@@ -54,7 +56,7 @@ pub fn site_passkey(data: &[u8]) -> bool {
     let vault = &client.vault;
     let before = test_snapshot(vault);
     request.challenge = input.0;
-    let lock = verified.then(|| Approval::for_tests(vault).into_lock());
+    let lock = has_lock.then(|| Approval::for_tests(vault).into_lock());
     let signed = vault.sign_in(&mut env, id, &request, lock.as_ref());
     if !(1..=1024).contains(&request.challenge.len()) {
         assert_eq!(signed.unwrap_err(), Error::InvalidValue);

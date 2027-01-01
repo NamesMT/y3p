@@ -144,7 +144,29 @@ describe('passkeys of websites', () => {
     expect(vault.needsSaving()).toBe(false)
   })
 
-  it('say that the user was verified only with a lock key', () => {
+  it('count the open vault as verification only when asked to, and never for a locked one', () => {
+    const { vault } = Device.create(core)
+    const flags = ({ authenticatorData }: { authenticatorData: Uint8Array }) => authenticatorData[32]
+    const request = { ...WITH_PRF, openVaultVerifies: true }
+    const { entry, attestation } = vault.createSitePasskey(EDITS, request, USER)
+    expect(flags(attestation)).toBe(0x4D)
+    const assertion = vault.signIn(entry, request)
+    expect(flags(assertion)).toBe(0x0D)
+    expect(assertion.prf).toEqual(attestation.prf)
+    expect(isValid(attestation.publicKey, assertion)).toBe(true)
+    expect(codeOf(() => vault.signIn(entry, { ...request, openVaultVerifies: 1 } as unknown as Ceremony))).toBe('InvalidValue')
+
+    const lock = vault.openLock(ownerOf(vault))
+    const key = lock.entry(entry)
+    vault.lockEntry(key)
+    key.wipe()
+    expect(codeOf(() => vault.signIn(entry, request))).toBe('Locked')
+    expect(codeOf(() => vault.signIn(entry, { ...REQUEST, openVaultVerifies: true }))).toBe('Locked')
+    expect(flags(vault.signIn(entry, request, lock))).toBe(0x0D)
+    lock.wipe()
+  })
+
+  it('otherwise say that the user was verified only with a lock key', () => {
     const { vault } = Device.create(core)
     const lock = vault.openLock(ownerOf(vault))
     const flags = ({ authenticatorData }: { authenticatorData: Uint8Array }) => authenticatorData[32]

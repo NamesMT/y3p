@@ -192,15 +192,15 @@ For each one: create a passkey, sign out, and sign in with it. Then sign in from
 | Website | Look at this too |
 |---|---|
 | Google, Microsoft, GitHub | They ask while the page loads: a number appears on the y3p button |
-| Amazon, PayPal, eBay, LinkedIn | Whether they take the passkey without **Confirm it’s you** |
+| Amazon, PayPal, eBay, LinkedIn | Nothing asks for the password while the vault is open |
 | Apple, at icloud.com | The sign-in is a frame of another website: the window names both. Only in Chrome with the switch on |
 | [passkeys.io](https://www.passkeys.io) | Signing in without a user name |
 | A WordPress site with a plugin for security keys | y3p stays away, and the security key works |
 
-With the vault open, sign in with an ordinary passkey. Check that no password or device prompt appears. Then use a site requiring verification with a device passkey configured for y3p. Press **Sign in** and verify that the device prompt opens directly. Cancel it and try the password instead. Repeat and approve on the device. Lock the vault during a prompt and check that no sign-in happens.
+With the vault open, sign in with an ordinary passkey, also on a site that requires verification, such as GitHub. Check that no password or device prompt appears. Then add the extra lock to the passkey, with a device passkey configured for y3p. Press **Sign in** and verify that the device prompt opens directly. Cancel it and try the password instead. Repeat and approve on the device. Lock the vault during a prompt and check that no sign-in happens.
 
 On a site with related origins, check that the requesting site and the domain of the passkey appear together, including when the vault needs unlocking. Cancel and verify that no sign-in takes place. With **Enable always-on site access** off, the browser handles the request.
 
 On a site that reports renamed accounts or removed passkeys, open the popup on that site. Check that **Review** opens the right entry, **Close** dismisses the report, and neither action changes the passkey.
 
-Write down for each: created, signed in, whether it needed **Confirm it’s you**, whether it shows “y3p” in its list of passkeys, and which message it gave if it refused.
+Write down for each: created, signed in, whether y3p asked for more than the click, whether it shows “y3p” in its list of passkeys, and which message it gave if it refused.

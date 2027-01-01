@@ -34,9 +34,9 @@ A chave de acesso é um item próprio, em **Senhas**. Se você também tem uma s
 2. Clique no botão de chave de acesso do site.
 3. A janela do y3p se abre. Confira o site, escolha a conta se houver várias e clique em **Fazer login**.
 
+- **Seu cofre já está aberto?** Basta clicar em **Fazer login**, mesmo que o site exija a verificação da sua identidade. O y3p informa ao site que sua identidade foi verificada, porque você desbloqueou o cofre. Por isso, enquanto o cofre estiver aberto, qualquer pessoa no seu computador pode fazer login ali. Adicione o [bloqueio extra](#extra-lock) a uma chave de acesso se quiser que o y3p pergunte toda vez.
 - **O y3p está bloqueado?** A janela pede que você o desbloqueie, se um dos seus cofres tiver chaves de acesso. Caso contrário, o navegador assume.
 - **Quer usar outra chave de acesso,** como uma do seu celular ou de uma chave de segurança? Clique em **Usar navegador ou chave de segurança**.
-- **O site recusa a chave de acesso?** Tente de novo e marque **Confirme sua identidade**. Alguns sites precisam disso. O y3p então pede sua senha mestra, seu kit ou biometria/chave de acesso.
 - **Alguns sites pedem enquanto a página carrega,** para oferecer chaves de acesso no campo de login. Se o y3p estiver desbloqueado e tiver uma, aparece um número no botão dele: abra o y3p e clique em **Fazer login com uma chave de acesso**. Sem **Funcionar em todos os sites**, abra o y3p uma vez nesta página, depois abra de novo e clique em **Recarregar página**. No Firefox, é preciso ativar essa opção.
 
 ::: warning O y3p nunca pede sua senha mestra dentro de uma página da web

@@ -108,6 +108,9 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
       : 'ready'
   })
 
+  /** Another one for each state and request. What the user clicks then starts anew, and ignores a click that was meant for what stood there before. */
+  const key = computed(() => `${state.value}-${held.value?.waiting.id ?? ''}`)
+
   const website = shallowRef<PasskeyWebsite | null>(null)
   watch(() => {
     const request = state.value === 'signIn'
@@ -142,6 +145,7 @@ export function useHere(vaults: Pick<Vaults, 'views' | 'entries'>) {
     origin,
     website,
     state,
+    key,
     matching,
     answering,
     channel,

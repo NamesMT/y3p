@@ -34,9 +34,9 @@ La clé d’accès est une entrée à part, sous **Mots de passe**. Si vous avez
 2. Cliquez sur le bouton de clé d’accès du site web.
 3. La fenêtre de y3p s’ouvre. Vérifiez le site web, choisissez le compte s’il y en a plusieurs, et cliquez sur **Se connecter**.
 
+- **Votre coffre est déjà ouvert ?** Il suffit de cliquer sur **Se connecter**, même si le site web exige une vérification de votre identité. y3p lui indique que votre identité est vérifiée, car vous avez déverrouillé le coffre. Tant qu’il est ouvert, toute personne devant votre ordinateur peut donc se connecter au site. Ajoutez le [verrou supplémentaire](#extra-lock) à une clé d’accès si vous voulez que y3p vous demande confirmation à chaque fois.
 - **y3p est verrouillé ?** La fenêtre vous demande de le déverrouiller, si l’un de vos coffres a des clés d’accès. Sinon, le navigateur prend le relais.
 - **Vous voulez une autre clé d’accès,** par exemple sur votre téléphone ou sur une clé de sécurité ? Cliquez sur **Utiliser le navigateur ou une clé de sécurité**.
-- **Le site web refuse la clé d’accès ?** Réessayez en cochant **Confirmez votre identité**. Certains sites web en ont besoin. y3p demande alors votre mot de passe maître, votre kit ou la biométrie/clé d’accès.
 - **Certains sites web demandent pendant le chargement de la page,** pour proposer des clés d’accès dans le champ de connexion. Si y3p est déverrouillé et en a une, un nombre apparaît sur son bouton : ouvrez y3p et cliquez sur **Se connecter avec une clé d’accès**. Sans **Fonctionner sur tous les sites**, ouvrez y3p une fois sur cette page, puis rouvrez-le et cliquez sur **Recharger la page**. Dans Firefox, il faut ce réglage.
 
 ::: warning y3p ne demande jamais votre mot de passe maître dans une page web

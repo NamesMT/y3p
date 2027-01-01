@@ -346,9 +346,14 @@ export interface Ceremony {
   topOrigin: string | null
   /** Only when the client verified this exact HTTPS origin in the RP’s WebAuthn document. */
   relatedOrigin?: boolean
+  /**
+   * The website is told that the user was verified, although they only unlocked the vault at some time
+   * before. It opens nothing that has the extra lock. Defaults to false.
+   */
+  openVaultVerifies?: boolean
   /** Only on sign-in, from a verified backup that includes this passkey. Defaults to false. */
   backedUp?: boolean
-  /** The inputs of the `prf` extension, as the page gave them. They need a `Lock`. */
+  /** The inputs of the `prf` extension, as the page gave them. They need a `Lock` or `openVaultVerifies`. */
   prf: { first: Uint8Array, second: Uint8Array | null } | null
 }
 

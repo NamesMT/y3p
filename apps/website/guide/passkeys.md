@@ -24,8 +24,6 @@ If you turn it off, y3p gives the access back. If you [sync](./sync.md) through 
 3. On the website, choose to add a passkey.
 4. A small y3p window asks **Create a passkey?** Check the website and account, choose a vault if you have several, and press **Create passkey**.
 
-If the website requires identity verification, Chrome can ask for your [device passkey](./start.md#passkey) directly when you press **Create passkey**. Cancel the device prompt to use your master password or a normal recovery kit. If you just unlocked y3p for this request, that verification also counts.
-
 The passkey is an entry of its own, under **Passwords**. If you also have a password for this account, each of the two entries shows the other under **Same account**.
 
 **Keep another way to sign in,** at least until you have signed in with the passkey once. And [export a new backup](./backup.md#export): older ones don’t have the passkey.
@@ -36,10 +34,9 @@ The passkey is an entry of its own, under **Passwords**. If you also have a pass
 2. Press the passkey button on the website.
 3. The window of y3p opens. Look at the website, choose the account if there are several, and press **Sign in**.
 
-- **Is your vault already open?** For ordinary requests, pressing **Sign in** is enough. Some websites require identity verification or ask for a secret derived from the passkey. Those requests and entries with the extra lock need fresh verification. In Chrome, if you’ve set up [biometrics or a passkey to unlock y3p](./start.md#passkey), **Sign in** can start that check directly. Cancel the device prompt to use your master password or a normal recovery kit instead. In Firefox, use your master password or a normal kit.
+- **Is your vault already open?** Pressing **Sign in** is enough, also on websites that require identity verification. Unless the website discourages that check, y3p tells it that you were verified, because you unlocked the vault. So anybody at your computer can sign in there while the vault is open. Add the [extra lock](#extra-lock) to a passkey if y3p should ask each time.
 - **Is y3p locked?** The window asks you to unlock it, if one of your vaults has passkeys. Otherwise the browser takes over.
 - **Do you want another passkey,** such as one on your phone or on a security key? Press **Use browser or security key**.
-- **Does the website refuse the passkey?** Try again, and tick **Confirm it’s you**. Some websites need that. y3p then asks for your master password, your kit or biometrics/passkey.
 - **Some websites ask while the page loads,** to offer passkeys in the login field. If y3p is unlocked and has one, a number appears on its button: open y3p and press **Sign in with a passkey**. Without always-on site access, open y3p once on this page, then reopen it and press **Reload page**. In Firefox, this needs that setting.
 
 ::: warning y3p never asks for your master password inside a web page
@@ -48,7 +45,7 @@ It asks only in its own window, its popup and its full page. If a website shows 
 
 ## With the extra lock {#extra-lock}
 
-A passkey can have the [extra lock](./extra-lock.md) too. y3p then asks each time you sign in with it.
+A passkey can have the [extra lock](./extra-lock.md) too. y3p then asks each time you sign in with it. In Chrome, if you’ve set up [biometrics or a passkey to unlock y3p](./start.md#passkey), **Sign in** starts that check directly. Cancel it to use your master password or a normal recovery kit instead. In Firefox, use one of these two.
 
 **Check both the password and the passkey.** If they share an imported entry, one lock protects both. If they are separate entries, lock each one. y3p suggests matching entries when the account and website match, but can miss one if the login uses a different address.
 

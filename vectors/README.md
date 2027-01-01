@@ -263,7 +263,7 @@ It is opened with the vault key, and the clock is checked with the next three. A
 
 Sections 2 to 7 of [passkeys.md](../spec/passkeys.md). A website registers a passkey, then signs in after the vault has been saved and opened again. The client also exports the passkey with an approval.
 
-- `create` and `sign_in` in the input are the two challenges. Both requests have the same `rp_id`, `origin`, `top_origin` (or `null`), `verified` and `prf` (zero to two byte strings). Only sign-in uses `backed_up`. Registration also takes `user_handle`, `user_name` and `display_name`.
+- `create` and `sign_in` in the input are the two challenges. Both requests have the same `rp_id`, `origin`, `top_origin` (or `null`), `verified` and `prf` (zero to two byte strings). `verified` means that the client has the lock key. `open_vault_verifies`, if given, is the part of the request with that name. Only sign-in uses `backed_up`. Registration also takes `user_handle`, `user_name` and `display_name`.
 - `random` gives the credential id, private key, prf secret, entry id and additional bytes for signing, in that order. The save uses its own salt and nonce.
 - `expect.id` is the entry id. `secret` and `info` are the saved values of fields 17 and 257 in CBOR notation. `create` and `sign_in` have the bytes for the website, with the prf results in input order. `export` has the readable field, PKCS#8 private key, prf secret and counter mode.
 

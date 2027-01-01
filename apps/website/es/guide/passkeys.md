@@ -34,9 +34,9 @@ La llave de acceso es una entrada propia, en **Contraseñas**. Si también tiene
 2. Pulsa el botón de llave de acceso del sitio web.
 3. Se abre la ventana de y3p. Mira el sitio web, elige la cuenta si hay varias y pulsa **Iniciar sesión**.
 
+- **¿Tu bóveda ya está abierta?** Basta con pulsar **Iniciar sesión**, aunque el sitio web exija verificar tu identidad. y3p le indica que tu identidad está verificada porque desbloqueaste la bóveda. Por eso, mientras esté abierta, cualquiera que use tu ordenador puede iniciar sesión allí. Añade el [bloqueo adicional](#extra-lock) a una llave de acceso si quieres que y3p pregunte cada vez.
 - **¿y3p está bloqueado?** La ventana te pide que lo desbloquees, si alguna de tus bóvedas tiene llaves de acceso. Si no, se encarga el navegador.
 - **¿Quieres usar otra llave de acceso,** por ejemplo una de tu teléfono o de una llave de seguridad? Pulsa **Usar el navegador o una llave de seguridad**.
-- **¿El sitio web rechaza la llave de acceso?** Inténtalo de nuevo y marca **Confirma tu identidad**. Algunos sitios web lo necesitan. y3p te pide entonces tu contraseña maestra, tu kit o biometría/llave de acceso.
 - **Algunos sitios web preguntan mientras se carga la página,** para ofrecer llaves de acceso en el campo de inicio de sesión. Si y3p está desbloqueado y tiene una, aparece un número en su botón: abre y3p y pulsa **Iniciar sesión con una llave de acceso**. Sin **Funcionar en todos los sitios**, abre y3p una vez en esta página, después vuelve a abrirlo y pulsa **Volver a cargar la página**. En Firefox hace falta esa opción.
 
 ::: warning y3p nunca pide tu contraseña maestra dentro de una página web

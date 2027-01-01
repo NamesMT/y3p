@@ -283,7 +283,7 @@ async function catchRequests(browser, address) {
   await send('browsingContext.close', { context })
 }
 
-/** The lab requires user verification for both requests. */
+/** The lab requires user verification for both requests. While the vault is open, the click is enough. */
 async function usePasskey(browser, context, run, lab) {
   const { send } = browser
   async function answer(button, choice) {
@@ -293,18 +293,10 @@ async function usePasskey(browser, context, run, lab) {
     const prompt = page({
       evaluate: expression => browser.evaluate(expression, approval.context),
     })
-    // Both the window and its confirmation dialog ignore clicks for their first 500 ms.
-    async function choose(name) {
-      await delay(600)
-      await prompt.press(name)
-    }
     await prompt.shows('localhost')
-    await choose(choice)
-    if (choice !== 'Cancel') {
-      await prompt.shows('Confirm it’s you')
-      await prompt.fill('Master password of Personal', password)
-      await choose('Continue')
-    }
+    // The window ignores clicks for its first 500 ms.
+    await delay(600)
+    await prompt.press(choice)
     const result = await until(() => run('lab.results.shift()'))
     await until(async () => !(await send('browsingContext.getTree')).contexts.some(c => c.context === approval.context))
     return result

@@ -22,6 +22,7 @@ pub struct Ceremony {
     challenge: Zeroizing<Vec<u8>>,
     origin: Zeroizing<String>,
     top_origin: Option<Zeroizing<String>>,
+    open_vault_verifies: bool,
     backed_up: bool,
     related_origin: bool,
     prf: Option<(Input, Option<Input>)>,
@@ -35,6 +36,7 @@ impl Ceremony {
         challenge: &Uint8Array,
         origin: &Uint8Array,
         top_origin: Option<Uint8Array>,
+        open_vault_verifies: bool,
         backed_up: bool,
         related_origin: bool,
     ) -> Result<Ceremony> {
@@ -43,6 +45,7 @@ impl Ceremony {
             challenge: bytes(challenge)?,
             origin: text(origin)?,
             top_origin: top_origin.as_ref().map(text).transpose()?,
+            open_vault_verifies,
             backed_up,
             related_origin,
             prf: None,
@@ -67,6 +70,7 @@ impl Ceremony {
             challenge: &self.challenge,
             origin: &self.origin,
             top_origin: self.top_origin.as_ref().map(|origin| origin.as_str()),
+            open_vault_verifies: self.open_vault_verifies,
             backed_up: self.backed_up,
             prf,
         };

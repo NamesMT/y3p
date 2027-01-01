@@ -34,9 +34,9 @@ Der Passkey ist ein eigener Eintrag unter **Passwörter**. Wenn du für dieses K
 2. Klicke auf die Passkey-Schaltfläche der Website.
 3. Das Fenster von y3p öffnet sich. Sieh dir die Website an, wähle das Konto, wenn es mehrere gibt, und klicke auf **Anmelden**.
 
+- **Ist dein Tresor schon offen?** Dann genügt ein Klick auf **Anmelden**, auch wenn die Website eine Bestätigung deiner Identität verlangt. y3p teilt ihr mit, dass deine Identität bestätigt wurde, weil du den Tresor entsperrt hast. Solange er offen ist, kann sich also jeder an deinem Computer dort anmelden. Gib einem Passkey die [Zusatzsperre](#extra-lock), wenn y3p jedes Mal fragen soll.
 - **Ist y3p gesperrt?** Das Fenster bittet dich, es zu entsperren, wenn einer deiner Tresore Passkeys hat. Sonst übernimmt der Browser.
 - **Willst du einen anderen Passkey verwenden,** etwa einen auf deinem Smartphone oder einem Sicherheitsschlüssel? Klicke auf **Browser oder Sicherheitsschlüssel verwenden**.
-- **Lehnt die Website den Passkey ab?** Versuche es noch einmal und setze ein Häkchen bei **Identität bestätigen**. Manche Websites brauchen das. y3p fragt dann nach deinem Master-Passwort, deinem Kit oder Biometrie/Passkey.
 - **Manche Websites fragen schon beim Laden der Seite,** um Passkeys im Anmeldefeld anzubieten. Wenn y3p entsperrt ist und einen hat, erscheint eine Zahl auf seiner Schaltfläche: Öffne y3p und klicke auf **Mit Passkey anmelden**. Ohne **Auf jeder Website aktiv** öffne y3p einmal auf dieser Seite, öffne es dann erneut und klicke auf **Seite neu laden**. In Firefox geht es nur mit dieser Einstellung.
 
 ::: warning y3p fragt nie in einer Webseite nach deinem Master-Passwort

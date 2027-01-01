@@ -242,53 +242,58 @@ it('saves nothing for a page that is gone', async () => {
   expect(request.step.value).toBe('pageGone')
 })
 
-it('signs in, and asks who it is only if that is needed', async () => {
-  const passkey = {
-    vault: 1,
-    vaultName: null,
-    entry: entryOf(),
-  }
-  const plain = setUp(GET, {
-    entries: [passkey.entry],
+const PRF = { first: 'AA', second: null }
+
+it.each<Partial<SiteCall>>([
+  {},
+  { verification: 'required' },
+  { verification: 'discouraged' },
+  { prf: PRF },
+  { verification: 'required', prf: PRF },
+  {
+    prfFor: { Aw: PRF },
+  },
+])('signs in with only the click if the website wants %j', async (options) => {
+  const { request, views, answers, confirmed, vaults } = setUp({
+    ...GET,
+    ...options,
+  } as SiteCall, {
+    entries: [
+      entryOf(),
+    ],
   })
-  await isAt(plain.request, 'signIn')
-  await plain.request.signIn(passkey, false)
-  expect(plain.answers).toEqual([
+  // Also with a passkey that could ask
+  views.value[0]!.hasPasskey = true
+  await isAt(request, 'signIn')
+  const key = request.passkeys.value[0]!
+  expect(request.needsDeviceClick(key)).toBe(false)
+  await request.signIn(key)
+  expect(confirmed).not.toHaveBeenCalled()
+  expect(vaults.run.mock.calls[0]!.at(-1)).toEqual({ isVerified: false, backedUp: false })
+  expect(answers).toEqual([
     {
       type: 'credential',
       json: { id: 'signed' },
     },
   ])
-  expect(plain.confirmed).not.toHaveBeenCalled()
+})
 
-  for (const [call, wants, entry] of [
-    [
-      { ...GET, verification: 'required' },
-      false,
-      passkey.entry,
-    ],
-    [
-      {
-        ...GET,
-        prf: { first: 'AA', second: null },
-      },
-      false,
-      passkey.entry,
-    ],
-    [GET, true, passkey.entry],
-    [
-      GET,
-      false,
-      entryOf({ locked: true }),
-    ],
-  ] as const) {
-    const asked = setUp(call as SiteCall, {
-      entries: [entry],
+it.each<Partial<EntryView>>([
+  { locked: true },
+  {
+    sealed: ['sitePasskey'],
+  },
+])('asks who it is for an entry with the extra lock (%j), whatever the website wants', async (lock) => {
+  for (const verification of ['required', 'preferred', 'discouraged'] as const) {
+    const { request, confirmed, vaults } = setUp({ ...GET, verification }, {
+      entries: [
+        entryOf(lock),
+      ],
     })
-    await isAt(asked.request, 'signIn')
-    await asked.request.signIn({ ...passkey, entry }, wants)
-    expect(asked.confirmed).toHaveBeenCalledOnce()
-    expect(asked.vaults.run.mock.calls[0]!.at(-1)).toEqual({ isVerified: true, backedUp: false })
+    await isAt(request, 'signIn')
+    await request.signIn(request.passkeys.value[0]!)
+    expect(confirmed).toHaveBeenCalledOnce()
+    expect(vaults.run.mock.calls[0]!.at(-1)).toEqual({ isVerified: true, backedUp: false })
   }
 })
 
@@ -334,55 +339,14 @@ it.each(['cancel', 'dispose'] as const)('drops a proof even if unlocking finishe
   expect(vaults.holdsAll(1)).toBe(false)
 })
 
-it('asks for verification only for the passkey whose prf result the website wants', async () => {
-  const first = entryOf()
-  const other = entryOf({
-    id: 'bb',
-    sitePasskey: { ...first.sitePasskey!, credentialId: 'BA' },
-  })
-  const { request, confirmed } = setUp({
-    ...GET,
-    allow: ['Aw', 'BA'],
-    prfFor: {
-      BA: { first: 'Aw', second: null },
-    },
-  }, {
-    entries: [first, other],
-  })
-  await isAt(request, 'signIn')
-  const [plain, required] = request.passkeys.value
-  expect(required?.verification).toBe('required')
-  expect(plain?.verification).toBe('preferred')
-  await request.signIn(plain!)
-  expect(confirmed).not.toHaveBeenCalled()
-})
-
-it('asks for confirmation with the new name and account when the user chooses to verify', async () => {
-  const { request, confirmed, vaults } = setUp(CREATE)
-  await isAt(request, 'create')
-  await request.create({
-    vault: 1,
-    name: 'Saved login',
-    locks: false,
-    verify: true,
-  })
-  expect(confirmed).toHaveBeenCalledWith(1, {
-    website: 'https://shop.example',
-    name: 'Saved login',
-    account: 'alex',
-    entry: null,
-  }, expect.any(Function))
-  expect(vaults.run.mock.calls[0]!.at(-1)).toBe(true)
-})
-
 it('takes the password that opened the vault here for an answer', async () => {
-  const { request, views, list, confirmed, vaults } = setUp({ ...GET, verification: 'required' }, { open: false })
+  const { request, views, list, confirmed, vaults } = setUp(GET, { open: false })
   await isAt(request, 'locked')
   views.value = [
     { number: 1, name: 'Home', open: true } as VaultView,
   ]
   list.value = [
-    entryOf(),
+    entryOf({ locked: true }),
   ]
   request.opened(1, {
     password: new Uint8Array(),
@@ -391,24 +355,24 @@ it('takes the password that opened the vault here for an answer', async () => {
   await request.signIn({
     vault: 1,
     vaultName: null,
-    entry: entryOf(),
-  }, true)
+    entry: entryOf({ locked: true }),
+  })
   expect(confirmed).not.toHaveBeenCalled()
   expect(vaults.holdsAll(1)).toBe(false)
   expect(vaults.run.mock.calls[0]!.at(-1)).toEqual({ isVerified: true, backedUp: false })
 })
 
 it('forgets that when the vault locks', async () => {
-  const { request, views, list, confirmed } = setUp({ ...GET, verification: 'required' }, {
+  const { request, views, list, confirmed } = setUp(GET, {
     entries: [
-      entryOf(),
+      entryOf({ locked: true }),
     ],
   })
   await isAt(request, 'signIn')
   request.opened(1, {
     password: new Uint8Array(),
   })
-  await vi.waitFor(() => expect(request.passkeys.value[0]?.verification).toBe('confirmed'))
+  await vi.waitFor(() => expect(request.passkeys.value[0]?.isConfirmed).toBe(true))
   views.value = [
     { number: 1, name: 'Home', open: false } as VaultView,
   ]
@@ -416,14 +380,14 @@ it('forgets that when the vault locks', async () => {
     { number: 1, name: 'Home', open: true } as VaultView,
   ]
   list.value = [
-    entryOf(),
+    entryOf({ locked: true }),
   ]
   await isAt(request, 'signIn')
   await request.signIn({
     vault: 1,
     vaultName: null,
-    entry: entryOf(),
-  }, false)
+    entry: entryOf({ locked: true }),
+  })
   expect(confirmed).toHaveBeenCalledOnce()
 })
 
@@ -495,10 +459,10 @@ it('gives only one answer', async () => {
   ])
 })
 
-it('starts required device verification in the click, with no verification during preparation', async () => {
-  const { request, views, vaults, confirmed } = setUp({ ...GET, verification: 'required' }, {
+it('starts the device check for the extra lock in the click, with none during preparation', async () => {
+  const { request, views, vaults, confirmed } = setUp(GET, {
     entries: [
-      entryOf(),
+      entryOf({ locked: true }),
     ],
   })
   views.value[0]!.hasPasskey = true
@@ -506,51 +470,73 @@ it('starts required device verification in the click, with no verification durin
   expect(confirmed).not.toHaveBeenCalled()
   const key = request.passkeys.value[0]!
   expect(request.needsDeviceClick(key)).toBe(true)
-  expect(request.needsDeviceClick({ ...key, verification: 'preferred' })).toBe(false)
-  expect(request.needsDeviceClick({
-    ...key,
-    verification: 'preferred',
-    entry: entryOf({ locked: true }),
-  })).toBe(true)
-  const done = request.signIn(key, true)
+  expect(request.needsDeviceClick({ ...key, isConfirmed: true })).toBe(false)
+  const done = request.signIn(key)
   expect(confirmed.mock.calls[0]?.[1]).toMatchObject({
     device: { id: 'aa', lockSalt: 'cc' },
   })
   await done
-})
-
-it.each(['preferred', 'discouraged'] as const)('a click signs in without a second check for %s, even with a device enrolled', async (verification) => {
-  const { request, views, vaults, confirmed } = setUp({ ...GET, verification }, {
-    entries: [
-      entryOf(),
-    ],
-  })
-  views.value[0]!.hasPasskey = true
-  await isAt(request, 'signIn')
-  await request.signIn(request.passkeys.value[0]!, false)
-  expect(confirmed).not.toHaveBeenCalled()
-  expect(vaults.run.mock.calls[0]!.at(-1)).toMatchObject({ isVerified: false })
 })
 
 it.each([
   { verification: 'required' as const },
   {
-    prf: {
-      eval: { first: 'AA', second: null },
-    },
+    prf: { eval: PRF },
   },
-])('starts the device check directly from Create passkey when needed for %j', async (options) => {
-  const { request, views, confirmed, vaults } = setUp({
-    ...CREATE,
-    ...options,
+])('creates a passkey with only the click for %j, and asks for the extra lock', async (options) => {
+  for (const locks of [false, true]) {
+    const { request, views, confirmed, vaults } = setUp({
+      ...CREATE,
+      ...options,
+    })
+    views.value[0]!.hasPasskey = true
+    await isAt(request, 'create')
+    const done = request.create({ vault: 1, name: 'Saved login', locks })
+    if (locks) {
+      expect(confirmed).toHaveBeenCalledWith(1, {
+        website: 'https://shop.example',
+        device: expect.objectContaining({ id: 'aa', lockSalt: 'cc' }),
+        name: 'Saved login',
+        account: 'alex',
+        entry: null,
+      }, expect.any(Function))
+    }
+    await done
+    expect(confirmed).toHaveBeenCalledTimes(locks ? 1 : 0)
+    expect(vaults.run.mock.calls[0]!.at(-1)).toBe(locks)
+  }
+})
+
+it('starts the device check in the click again after the vault was opened here and locked', async () => {
+  const { request, views, list, confirmed } = setUp(GET, {
+    entries: [
+      entryOf({ locked: true }),
+    ],
   })
-  views.value[0]!.hasPasskey = true
-  await isAt(request, 'create')
-  expect(confirmed).not.toHaveBeenCalled()
-  const done = request.create({ vault: 1, name: 'Shop', locks: false })
+  await isAt(request, 'signIn')
+  request.opened(1, {
+    password: new Uint8Array(),
+  })
+  await vi.waitFor(() => expect(request.passkeys.value[0]?.isConfirmed).toBe(true))
+  views.value = [
+    { number: 1, name: 'Home', open: false } as VaultView,
+  ]
+  views.value = [
+    {
+      number: 1,
+      name: 'Home',
+      open: true,
+      hasPasskey: true,
+    } as VaultView,
+  ]
+  list.value = [
+    entryOf({ locked: true }),
+  ]
+  await isAt(request, 'signIn')
+  await new Promise(resolve => setTimeout(resolve))
+  const done = request.signIn(request.passkeys.value[0]!)
   expect(confirmed.mock.calls[0]?.[1]).toMatchObject({
-    device: { id: 'aa', lockSalt: 'cc' },
+    device: { id: 'aa' },
   })
   await done
-  expect(vaults.run.mock.calls[0]!.at(-1)).toBe(true)
 })

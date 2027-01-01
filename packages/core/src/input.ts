@@ -204,9 +204,10 @@ export function withCeremony<T>(instance: Instance, ceremony: Ceremony, run: (ce
     first: bytes(first),
     second: nullable(second, bytes),
   }))
+  const openVaultVerifies = boolean(ceremony.openVaultVerifies ?? false)
   const backedUp = boolean(ceremony.backedUp ?? false)
   const relatedOrigin = boolean(ceremony.relatedOrigin ?? false)
-  const made = instance.call(() => new raw.Ceremony(rpId, challenge, origin, topOrigin, backedUp, relatedOrigin))
+  const made = instance.call(() => new raw.Ceremony(rpId, challenge, origin, topOrigin, openVaultVerifies, backedUp, relatedOrigin))
   try {
     if (prf)
       instance.call(() => made.prf(prf.first, prf.second))

@@ -286,18 +286,18 @@ export interface SitePasskeyView {
   isUnknown?: boolean
 }
 
-export type SiteVerification = 'preferred' | 'required' | 'discouraged' | 'confirmed'
-
 /** An open vault that can take a new website passkey. */
 export interface PasskeyOffer {
   vault: VaultView
   companion: EntryView | null
-  verification: SiteVerification
+  /** The user has shown for this request who they are. */
+  isConfirmed?: boolean
 }
 
 /** A passkey that a website can take now. */
 export interface FittingPasskey {
-  verification?: SiteVerification
+  /** As in `PasskeyOffer` */
+  isConfirmed?: boolean
   vault: number
   /** Only if several vaults are open */
   vaultName: string | null

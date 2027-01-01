@@ -1514,6 +1514,7 @@ fn site_ceremony(fields: &mut Fields) -> Result<Json, Error> {
     let sign_in = raw(&take(fields, "sign_in"));
     let inputs: Vec<_> = items(take(fields, "prf")).iter().map(raw).collect();
     let mut request = Ceremony {
+        open_vault_verifies: flag(fields, "open_vault_verifies"),
         backed_up: flag(fields, "backed_up"),
         rp_id: &rp,
         origin: &origin,

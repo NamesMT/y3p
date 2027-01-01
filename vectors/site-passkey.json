@@ -310,6 +310,83 @@
           "counts_by_time": false
         }
       }
+    },
+    {
+      "name": "verified by the open vault",
+      "input": {
+        "random": "000102030405060708090a0b0c0d0e0f101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f505152535455565758595a5b5c5d5e5f606162636465666768696a6b6c6d6e6f707172737475767778797a7b7c7d7e7f",
+        "time_ms": "1798761600000",
+        "vault": {
+          "device_id": "a1a1a1a1a1a1a1a1",
+          "sequence": "1",
+          "salt": "01",
+          "shared": { "1": {}, "2": [], "3": [], "4": [] },
+          "notes": { "1": [], "2": [], "3": "0", "4": "0" }
+        },
+        "rp_id": "example.com",
+        "origin": "https://login.example.com",
+        "top_origin": null,
+        "user_handle": "00ff",
+        "user_name": "alex",
+        "display_name": "\u00c1lex",
+        "verified": false,
+        "open_vault_verifies": true,
+        "backed_up": false,
+        "prf": ["ff00"],
+        "create": "fbff",
+        "sign_in": "00ff01"
+      },
+      "expect": {
+        "secret": [
+          "1",
+          "h:000102030405060708090a0b0c0d0e0f",
+          "t:example.com",
+          "h:00ff",
+          "h:101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2f",
+          "h:303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f",
+          "0"
+        ],
+        "id": "505152535455565758595a5b5c5d5e5f",
+        "info": [
+          "1",
+          "h:000102030405060708090a0b0c0d0e0f",
+          "t:example.com",
+          "h:00ff",
+          "t:alex",
+          "t:\u00c1lex",
+          "1798761600000"
+        ],
+        "create": {
+          "prf": ["84c4b7f1b8f6e6af6ae6b29f6cf3c09bb911a596376af994336f30eee213cb51"],
+          "credential_id": "000102030405060708090a0b0c0d0e0f",
+          "client_data": "7b2274797065223a22776562617574686e2e637265617465222c226368616c6c656e6765223a222d5f38222c226f726967696e223a2268747470733a2f2f6c6f67696e2e6578616d706c652e636f6d222c2263726f73734f726967696e223a66616c73657d",
+          "authenticator_data": "a379a6f6eeafb9a55e378c118034e2751e682fab9f2d30ab13d2125586ce19474d00000000cf4e3769075a4d16a3fb676737ed010a0010000102030405060708090a0b0c0d0e0fa50102032620012158208e71ca9d7a62917be7f0db9896b47bf9b91c8b86628eed55d47fe750e65e5bcb22582075937f2ef48092880eaa8335c33f344c181e9de1797f239955a0bb2d56f84099",
+          "attestation_object": "a363666d74646e6f6e656761747453746d74a06861757468446174615894a379a6f6eeafb9a55e378c118034e2751e682fab9f2d30ab13d2125586ce19474d00000000cf4e3769075a4d16a3fb676737ed010a0010000102030405060708090a0b0c0d0e0fa50102032620012158208e71ca9d7a62917be7f0db9896b47bf9b91c8b86628eed55d47fe750e65e5bcb22582075937f2ef48092880eaa8335c33f344c181e9de1797f239955a0bb2d56f84099",
+          "public_key": "3059301306072a8648ce3d020106082a8648ce3d030107034200048e71ca9d7a62917be7f0db9896b47bf9b91c8b86628eed55d47fe750e65e5bcb75937f2ef48092880eaa8335c33f344c181e9de1797f239955a0bb2d56f84099"
+        },
+        "sign_in": {
+          "signature": "3045022006d8827258f0cb5eca350eeb0f46b2e91a373b4b5da98074e758e3e5e78a2eae02210082ee81c03f51082f8bf1afb2b06081a63a50af02fbedac70cf20c89234ef3793",
+          "user_handle": "00ff",
+          "prf": ["84c4b7f1b8f6e6af6ae6b29f6cf3c09bb911a596376af994336f30eee213cb51"],
+          "credential_id": "000102030405060708090a0b0c0d0e0f",
+          "client_data": "7b2274797065223a22776562617574686e2e676574222c226368616c6c656e6765223a2241503842222c226f726967696e223a2268747470733a2f2f6c6f67696e2e6578616d706c652e636f6d222c2263726f73734f726967696e223a66616c73657d",
+          "authenticator_data": "a379a6f6eeafb9a55e378c118034e2751e682fab9f2d30ab13d2125586ce19470d00000000"
+        },
+        "export": {
+          "info": [
+            "1",
+            "h:000102030405060708090a0b0c0d0e0f",
+            "t:example.com",
+            "h:00ff",
+            "t:alex",
+            "t:\u00c1lex",
+            "1798761600000"
+          ],
+          "private_key": "308187020100301306072a8648ce3d020106082a8648ce3d030107046d306b0201010420101112131415161718191a1b1c1d1e1f202122232425262728292a2b2c2d2e2fa144034200048e71ca9d7a62917be7f0db9896b47bf9b91c8b86628eed55d47fe750e65e5bcb75937f2ef48092880eaa8335c33f344c181e9de1797f239955a0bb2d56f84099",
+          "prf_secret": "303132333435363738393a3b3c3d3e3f404142434445464748494a4b4c4d4e4f",
+          "counts_by_time": false
+        }
+      }
     }
   ]
 }

@@ -43,8 +43,8 @@ it('starts on the heading and ignores early, repeated and second clicks, also af
   await page.key('Enter', { repeats: 4 })
   await page.key(' ', { repeats: 4 })
   expect(await events()).toEqual([
-    ['signIn', 1, '11', false],
-    ['signIn', 1, '11', false],
+    ['signIn', 1, '11'],
+    ['signIn', 1, '11'],
   ])
   await page.key('Escape')
   expect((await events()).at(-1)).toEqual(['cancel'])
@@ -58,7 +58,6 @@ it('names both websites and emphasizes their own domains', async () => {
     ['login.example.com', 'example.com'],
     ['shop.example.org', 'example.org'],
   ])
-  expect(await page.eval(() => !!document.querySelector('[role=checkbox]'))).toBe(false)
 })
 
 it.each([
@@ -98,13 +97,15 @@ it('opens the chosen entry from an account update for several passkeys', async (
   ])
 })
 
-it('chooses by vault as well as id and requires verification for an extra lock', async () => {
+it('chooses by vault as well as id and asks for the password only with an extra lock', async () => {
   await open('choose')
   await ready()
+  expect(await text()).not.toContain('Confirm it’s you')
   await page.click('[role=radio][aria-checked=false]')
+  await expect.poll(text).toContain('Confirm it’s you in y3p to continue.')
   await button('Sign in')
   expect(await events()).toEqual([
-    ['signIn', 2, '11', true],
+    ['signIn', 2, '11'],
   ])
 })
 
@@ -117,17 +118,7 @@ it('does not switch accounts when the selected vault locks', async () => {
   await page.click('[role=radio]')
   await button('Sign in')
   expect(await events()).toEqual([
-    ['signIn', 2, '11', true],
-  ])
-})
-
-it('can request verification for a website that prefers it', async () => {
-  await open('signIn')
-  await ready()
-  await page.click('[role=checkbox]')
-  await button('Sign in')
-  expect(await events()).toEqual([
-    ['signIn', 1, '11', true],
+    ['signIn', 2, '11'],
   ])
 })
 
@@ -162,20 +153,6 @@ it('changes the suggested name and extra lock with the chosen vault', async () =
   await page.click('[role=option]:first-child')
   await expect.poll(name).toBe('Example Bank')
   expect(await page.eval(() => document.querySelector('[role=checkbox]')!.ariaChecked)).toBe('true')
-})
-
-it('offers to verify the user while creating a passkey', async () => {
-  await open('create')
-  await ready()
-  expect(await text()).toContain('Confirm it’s you')
-  await page.click('[role=checkbox]')
-  await button('Create passkey')
-  expect(await events()).toMatchObject([
-    [
-      'create',
-      { verify: true },
-    ],
-  ])
 })
 
 it('requires a fresh choice if the selected vault locks', async () => {

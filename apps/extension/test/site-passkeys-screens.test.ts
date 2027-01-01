@@ -117,7 +117,6 @@ describe('one passkey', () => {
       expect(await page.eval(() => document.querySelector<HTMLInputElement>('input')!.value)).toBe('My shop')
       await readable(page)
       await press(page, 'Create passkey')
-      await confirm(page)
     }) as Checked
     expect(found).toMatchObject({ isVerified: true, crossOrigin: false })
     expect(found.secret).toHaveLength(44)
@@ -170,7 +169,7 @@ describe('one passkey', () => {
   it('signs in', async () => {
     expect(await signed({}, signIn)).toEqual({
       id,
-      isVerified: false,
+      isVerified: true,
       secret: null,
       handle: 'id of alex',
       crossOrigin: false,
@@ -182,41 +181,20 @@ describe('one passkey', () => {
     }, signIn)).toMatchObject({ id, isVerified: false })
   })
 
-  it('says that it is the user only after the password, each time', async () => {
-    const both = async (page: Page) => {
-      await signIn(page)
-      await confirm(page)
-    }
+  it('needs only the click while the vault is open, also if the website requires verification or a secret', async () => {
     const secrets = []
     for (const asked of [
       { verification: 'required' },
       { prf: 'one' },
-      { prf: 'one' },
+      { prf: 'one', verification: 'discouraged' },
     ] as const) {
-      const { isVerified, secret } = await signed(asked, both)
+      const { isVerified, secret } = await signed(asked, signIn)
       expect(isVerified).toBe(true)
       secrets.push(secret)
     }
     expect(secrets[0]).toBeNull()
     expect(secrets[1]).toBeTruthy()
     expect(secrets[2]).toBe(secrets[1])
-    // By the box, also if the website does not insist
-    expect(await signed({ verification: 'preferred' }, async (page) => {
-      await choose(page, 'Confirm it’s you')
-      await both(page)
-    })).toMatchObject({ isVerified: true })
-  })
-
-  it('asks for the password again after a wrong one', async () => {
-    expect(await signed({ verification: 'required' }, async (page) => {
-      await signIn(page)
-      await shows(page, 'Confirm it’s you', 'body')
-      await calm()
-      await give(page, 'wrong')
-      await shows(page, 'This is not the master password', 'body')
-      expect(await page.isOpen()).toBe(true)
-      await give(page)
-    })).toMatchObject({ isVerified: true })
   })
 
   it('goes to nobody without a click in the window', async () => {
@@ -344,6 +322,16 @@ describe('one passkey', () => {
       await signIn(page)
       await confirm(page)
     })).toMatchObject({ id, isVerified: true })
+    // Each time, also after a wrong password
+    expect(await signed({ verification: 'required' }, async (page) => {
+      await signIn(page)
+      await shows(page, 'Confirm it’s you', 'body')
+      await calm()
+      await give(page, 'wrong')
+      await shows(page, 'This is not the master password', 'body')
+      expect(await page.isOpen()).toBe(true)
+      await give(page)
+    })).toMatchObject({ id, isVerified: true })
   })
 })
 
@@ -358,6 +346,37 @@ describe('in the popup', () => {
     await choose(popup, 'Sign in with a passkey')
     await confirm(popup)
     expect(await outcome(page, number)).toMatchObject({ isVerified: true, handle: 'id of alex' })
+  })
+
+  it('takes no click that was meant for what stood there before the request', async () => {
+    const page = await visit()
+    opened.push(page)
+    await arm(page)
+    const popup = await openPopup(browser, page)
+    await shows(popup, 'Reload the page and try again')
+    await calm()
+    // As a click that is on its way while the button changes
+    await popup.eval(() => {
+      const observer = new MutationObserver(() => {
+        const button = Array.from(document.querySelectorAll('button')).find(({ textContent }) => textContent.trim() === 'Sign in with a passkey')
+        if (!button)
+          return
+        observer.disconnect()
+        // Vue ignores one in the same millisecond.
+        setTimeout(() => {
+          button.click()
+          document.body.dataset.clicked = ''
+        }, 100)
+      })
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true })
+    })
+    const number = await ask(page, 'get', { mediation: 'conditional', verification: 'required' })
+    await expect.poll(() => popup.eval(() => 'clicked' in document.body.dataset)).toBe(true)
+    await calm()
+    expect(await popup.eval(() => !!document.querySelector('[role=dialog]'))).toBe(false)
+    await choose(popup, 'Sign in with a passkey')
+    await confirm(popup)
+    expect(await outcome(page, number)).toMatchObject({ isVerified: true })
   })
 
   it('says what to do on the page', async () => {
@@ -400,7 +419,7 @@ describe('more than one', () => {
       await shows(page, 'sam')
       await choose(page, 'Create passkey')
     }) as Checked
-    expect(sam.isVerified).toBe(false)
+    expect(sam.isVerified).toBe(true)
     expect(await known()).toHaveLength(2)
     expect(await signed({}, async (page) => {
       await shows(page, 'Which account?')

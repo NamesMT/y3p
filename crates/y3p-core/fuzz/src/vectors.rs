@@ -258,6 +258,7 @@ fn add_site_passkeys(add: &mut AddVector<'_>) {
         flags |= u8::from(!prf.is_empty()) << 2;
         flags |= u8::from(prf.len() == 2) << 3;
         flags |= u8::from(input["backed_up"] == true) << 4;
+        flags |= u8::from(input["open_vault_verifies"] == true) << 5;
         let mut data = vec![flags];
         data.extend(part(&plain(&input["user_handle"])));
         data.extend(part(&plain(&input["create"])));

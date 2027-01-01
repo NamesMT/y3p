@@ -6,8 +6,8 @@ import path from 'node:path'
 import { ANY_SITE, launch } from '@local/browser-tests'
 import { startLab } from '@local/passkey-lab'
 import { afterAll, afterEach, beforeAll, beforeEach, expect, it } from 'vitest'
-import { give, goToSettings, prepare, press, shows, unlockWith } from './daily-help'
-import { calm, choose, passkeyWindow, withReader } from './site-passkeys'
+import { goToSettings, prepare, press, shows, unlockWith } from './daily-help'
+import { choose, passkeyWindow, withReader } from './site-passkeys'
 import { PASSWORD } from './vault-help'
 
 // A website checks the answers of the shipped extension with an independent WebAuthn library.
@@ -57,21 +57,16 @@ async function visit(path: string): Promise<Page> {
   return page
 }
 
-async function approve(action: 'Create passkey' | 'Sign in', verify: boolean): Promise<Answer> {
+async function approve(action: 'Create passkey' | 'Sign in', isVerified = true): Promise<Answer> {
   const before = site.answers.length
   const prompt = await passkeyWindow(browser)
   await shows(prompt, site.rpId)
   await choose(prompt, action)
-  if (verify) {
-    await shows(prompt, 'Confirm it’s you', '[role=dialog]')
-    await calm()
-    await give(prompt)
-  }
   await prompt.closed()
   await expect.poll(() => site.answers[before], { timeout: 10_000 }).toMatchObject({
     verified: true,
     userName: 'alex',
-    userVerified: verify,
+    userVerified: isVerified,
     backedUp: false,
     counter: 0,
     aaguid: AAGUID,
@@ -83,20 +78,22 @@ async function approve(action: 'Create passkey' | 'Sign in', verify: boolean): P
 }
 
 it.each([
-  ['bare', false],
-  ['appid', false],
+  ['bare', true],
+  ['appid', true],
+  // Discourages verification
   ['shape-webauthn-io', false],
-  ['shape-google', false],
+  ['shape-google', true],
+  ['shape-amazon', true],
+  // Require it
   ['shape-github', true],
   ['shape-microsoft', true],
-  ['shape-amazon', false],
-] as const)('creates and uses a passkey with the options of %s', async (path, verify) => {
+] as const)('creates and uses a passkey with the options of %s', async (path, isVerified) => {
   const page = await visit(`/${path}`)
   await page.click('#register')
-  const created = await approve('Create passkey', verify)
+  const created = await approve('Create passkey', isVerified)
   expect(created.kind).toBe('registration')
   await page.click('#sign-in')
-  const used = await approve('Sign in', verify)
+  const used = await approve('Sign in', isVerified)
   expect(used).toMatchObject({ kind: 'authentication', credentialId: created.credentialId, crossOrigin: false })
   if (path === 'appid')
     expect(used.extensions).toEqual({ appid: false })
@@ -105,7 +102,7 @@ it.each([
 it('answers prf at creation, with two inputs and for one named passkey', async () => {
   const page = await visit('/prf')
   await page.click('#register')
-  const created = await approve('Create passkey', true)
+  const created = await approve('Create passkey')
   expect(created.extensions?.prf).toMatchObject({
     enabled: true,
     results: {
@@ -114,7 +111,7 @@ it('answers prf at creation, with two inputs and for one named passkey', async (
   })
   const { results } = created.extensions!.prf as { results: { first: string } }
   await page.click('#sign-in')
-  const used = await approve('Sign in', true)
+  const used = await approve('Sign in')
   expect(used.extensions?.prf).toEqual({
     results: {
       first: results.first,
@@ -124,7 +121,7 @@ it('answers prf at creation, with two inputs and for one named passkey', async (
   expect((used.extensions?.prf as { results: { second: string } }).results.second).not.toBe(results.first)
   const named = await visit('/prf?variant=enable')
   await named.click('#sign-in')
-  expect((await approve('Sign in', true)).extensions?.prf).toEqual({ results })
+  expect((await approve('Sign in')).extensions?.prf).toEqual({ results })
 })
 
 it('hands over to the browser and leaves it the sign-in for its own passkey', async () => {

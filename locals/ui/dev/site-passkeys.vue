@@ -86,11 +86,6 @@ const passkeys = reactive<FittingPasskey[]>([
     vault: 1,
     vaultName: null,
     entry,
-    verification: state === 'required'
-      ? 'required'
-      : state === 'frame'
-        ? 'discouraged'
-        : 'preferred',
   },
 ])
 if (state === 'choose') {
@@ -144,12 +139,12 @@ function note(...event: unknown[]) {
       v-if="requests.some(name => state === name)" :website="website" :passkeys="passkeys"
       :top-website="state === 'frame' ? topWebsite : null"
       :working="state === 'working'" :problem="state === 'failed' ? 'The vault is locked.' : undefined"
-      @sign-in="(key, verify) => note('signIn', key.vault, key.entry.id, verify)" @browser="note('browser')" @cancel="note('cancel')"
+      @sign-in="key => note('signIn', key.vault, key.entry.id)" @browser="note('browser')" @cancel="note('cancel')"
     />
     <CreatePasskey
       v-else-if="creations.some(name => state === name)" :website="website" :user-name="account"
       :offers="(state === 'create' || state === 'companion' ? open : [personal]).map(vault => ({
-        vault, companion: state === 'companion' && vault.number === 1 ? { ...login, locked: true } : null, verification: 'preferred',
+        vault, companion: state === 'companion' && vault.number === 1 ? { ...login, locked: true } : null,
       }))" :earlier="state === 'earlier'" :working="state === 'saving'" :problem="state === 'notSaved' ? 'The disk is full.' : undefined"
       @create="note('create', $event)" @browser="note('browser')" @cancel="note('cancel')"
     />

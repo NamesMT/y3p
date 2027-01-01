@@ -578,19 +578,28 @@ pub fn copying(cases: &mut Cases) {
 /// passkeys.md, sections 2 to 7. The same inputs to prf at registration and sign-in.
 pub fn ceremonies() -> Cases {
     let mut cases = Cases::default();
-    for (name, verified, backed_up, top, prf) in [
-        ("present", false, false, None, json!([])),
-        ("backed up", false, true, None, json!([])),
+    for (name, verified, by_vault, backed_up, top, prf) in [
+        ("present", false, false, false, None, json!([])),
+        ("backed up", false, false, true, None, json!([])),
         (
             "verified in a frame",
             true,
+            false,
             true,
             Some("https://shop.test:8443"),
             json!(["", "ff00"]),
         ),
-        ("one prf input", true, false, None, json!(["ff00"])),
+        ("one prf input", true, false, false, None, json!(["ff00"])),
+        (
+            "verified by the open vault",
+            false,
+            true,
+            false,
+            None,
+            json!(["ff00"]),
+        ),
     ] {
-        let input = json!({
+        let mut input = json!({
             "vault": file("A", 1, 1, &empty(), &notes_at(0, 0)),
             "time_ms": "1798761600000",
             "random": hex(&(0..128).collect::<Vec<u8>>()),
@@ -598,6 +607,9 @@ pub fn ceremonies() -> Cases {
             "user_handle": "00ff", "user_name": "alex", "display_name": "Álex",
             "create": "fbff", "sign_in": "00ff01", "verified": verified, "backed_up": backed_up, "prf": prf,
         });
+        if by_vault {
+            input["open_vault_verifies"] = true.into();
+        }
         let credential = hex(&(0..16).collect::<Vec<u8>>());
         let result = cases.runs(
             "site-passkey",

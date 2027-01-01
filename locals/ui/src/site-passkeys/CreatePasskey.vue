@@ -22,7 +22,7 @@ const { website, offers } = defineProps<{
   problem?: string
 }>()
 defineEmits<{
-  create: [choice: { vault: number, name: string, locks: boolean, verify?: boolean }]
+  create: [choice: { vault: number, name: string, locks: boolean }]
   browser: []
   cancel: []
 }>()
@@ -45,12 +45,9 @@ const name = computed({
   set: (value: string) => edited.value = value,
 })
 const lock = ref(true)
-const verify = ref(false)
 const locks = computed(() => !!companion.value?.locked && lock.value)
-const optional = computed(() => selected.value?.verification === 'preferred' && !locks.value)
 watch(vault, () => {
   lock.value = true
-  verify.value = false
 })
 const canCreate = computed(() => name.value.trim() && choices.value.some(option => !option.disabled && option.value === vault.value))
 </script>
@@ -74,14 +71,13 @@ const canCreate = computed(() => name.value.trim() && choices.value.some(option 
         <Select v-model="vault" :options="choices" :disabled="working" />
       </Field>
       <Checkbox v-if="companion?.locked" v-model="lock" :disabled="working" :label="t('sitePasskeys.lockLike', { name: isolated(entryName(companion)) })" />
-      <Checkbox v-if="optional" v-model="verify" :disabled="working" :label="t('sitePasskeys.confirmYou')" :hint="t('sitePasskeys.confirmYouHint')" />
-      <p v-else-if="selected?.verification === 'required' || (locks && selected?.verification !== 'confirmed')">
+      <p v-if="locks && !selected?.isConfirmed">
         {{ t('sitePasskeys.needsPassword') }}
       </p>
     </div>
     <Problem :title="t('sitePasskeys.savingFailed')" :text="problem" />
     <template #action>
-      <Button :disabled="!canCreate" :loading="working" @click="$emit('create', { vault: Number(vault), name: name.trim(), locks, ...optional && verify && { verify: true } })">
+      <Button :disabled="!canCreate" :loading="working" @click="$emit('create', { vault: Number(vault), name: name.trim(), locks })">
         {{ t('sitePasskeys.create') }}
       </Button>
     </template>

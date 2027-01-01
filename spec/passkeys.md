@@ -17,6 +17,7 @@ A **request** has:
 | Origin | Of the page or frame that asks. **It comes from the browser**, never from the page |
 | Top origin | Only if the page or frame is inside of a page of another origin: the origin of the outermost one, from the browser. It can be the same as the origin, if something else is between the two |
 | Prf inputs | None, or one or two byte strings of any length, also empty |
+| Open vault verifies | Whether the client takes the open vault for the verification of the user (“Who is there”). False if not given |
 | Backed up | Only for a sign-in. The client has checked that a recoverable backup or synced copy includes this passkey. False if unknown. The website has no say in this |
 
 A request is **valid** if all of this is true, and gives `InvalidValue` otherwise:
@@ -42,7 +43,13 @@ Only in this case does the core omit the suffix relationship in rule 3. It still
 ### Who is there
 
 - **User present:** the client asks for nothing here without a click or key of the user for this very request, in a window that no page can reach. The core cannot check that.
-- **User verified** is only true if the user has given the master password, the recovery kit or the passkey of the device (lock.md, section 1) for this very request, and the client therefore has the lock key. The core takes the lock key itself as the proof, and never the word of the client. An open vault is not enough. The client uses the lock key for one request and wipes it.
+- **User verified** is true in two cases:
+  - The user has given the master password, the recovery kit or the passkey of the device (lock.md, section 1) for this very request, and the client therefore has the lock key. The client uses it for one request and wipes it.
+  - The request says that the **open vault verifies**. The user has unlocked this vault at some time before, and now only approves the request. The core takes the word of the client for that.
+
+The second case is a choice for convenience. WebAuthn means a check of the user for each request, so a website that requires one learns less than it asked for: whoever uses the computer while the vault is open can sign in. That person can already read and use every password there that has no extra lock. The client says it for each request, except where the website discourages verification and wants no prf results.
+
+**It never opens anything that is sealed.** A passkey with the extra lock needs the lock key, whatever the request says. So the extra lock is the way to be asked each time.
 
 ## 2. Client data
 
@@ -128,7 +135,7 @@ Checks, first failure wins. They work in a vault that takes no edits, too, becau
 5. It has neither a version in field 17 nor field 257: `NotFound`. It has only one of the two: `InvalidContents`.
 6. The RP ID of the request is not the one in field 257: `NotFound`.
 7. The algorithm in field 257 is not 1: `NeedsNewerVersion`.
-8. The user is not verified, and the current version of field 17 is sealed or there are prf inputs: `Locked`.
+8. There is no lock key and the current version of field 17 is sealed, or there are prf inputs and the user is not verified: `Locked`.
 9. The current version of field 17 is sealed and does not open: the errors of lock.md, section 3.
 10. The value has not the form of format.md, section 8, or the two fields do not fit each other: `InvalidContents`.
 11. The private key is 0 or not less than the order of the curve: `InvalidContents`.

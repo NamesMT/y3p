@@ -103,7 +103,7 @@ it('signs in on another device, also after the passkey gets the extra lock', asy
     credentialId,
     userName: 'alex',
   }
-  await expect.poll(() => shop.answers[1], { timeout: 10_000 }).toMatchObject({ ...signed, userVerified: false, backedUp: false })
+  await expect.poll(() => shop.answers[1], { timeout: 10_000 }).toMatchObject({ ...signed, userVerified: true, backedUp: false })
 
   // Only visible pages sync. The laptop locks the entry and the desktop saves its kit.
   await laptop.send('Page.bringToFront')
