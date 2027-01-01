@@ -257,7 +257,7 @@ fn aad(field: u64) -> [u8; 1] {
 }
 
 /// That a value is missing is no secret.
-fn is_empty(value: &Value) -> bool {
+pub(crate) fn is_empty(value: &Value) -> bool {
     matches!(value, Value::Text(text) if text.is_empty())
 }
 

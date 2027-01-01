@@ -13,6 +13,7 @@ import type { WebNotices } from './web'
 import { t } from '@local/locales'
 import { AddEntry, Button, CanDelete, Dialog, DraftFound, EarlierVersions, EmptyVault, EntryDetail, EntryList, LockScreen, MoveEntry, Notice, outcomeText, PageParts, Problems, RecoverVault, sentences, toast, Trash, TrashDue, UpdateReady, useNarrow, VaultFrame, vaultName } from '@local/ui'
 import { computed, defineAsyncComponent, nextTick, ref, shallowRef, useTemplateRef, watch } from 'vue'
+import { copy as copyText } from '../clipboard'
 import { openForms } from '../drafts'
 import EntryEditor from '../EntryEditor.vue'
 import Locked from '../Locked.vue'
@@ -33,7 +34,8 @@ import { useErasing, useTrash } from '../useTrash'
 import { useUnlock } from '../useUnlock'
 import { useVaults } from '../useVaults'
 import { useVersions } from '../useVersions'
-import { entryGone } from '../vault/texts'
+import { codeOf } from '../vault/protocol'
+import { entryGone, errorText } from '../vault/texts'
 import { useBack } from './back'
 import BackupHome from './backup/BackupHome.vue'
 import BackupPages from './backup/BackupPages.vue'
@@ -143,7 +145,7 @@ watch([entry, isOpen, entryId], ([entry]) => {
 
 // One entry
 
-const { shown, notes, codes, unreadable, outcome: copied, copy, show: reveal, hide } = useEntries(vaults, locked, current, entries)
+const { shown, notes, codes, recoveryCodes, unreadable, outcome: copied, copy, show: reveal, mark, hide } = useEntries(vaults, locked, current, entries)
 let takeSavedAway = () => {}
 /** All open forms of this page, also those of an import */
 const forms = openForms(vaults)
@@ -184,6 +186,22 @@ async function copyEntry({ id, kind }: EntryView, what?: 'code') {
           run: () => void copyEntry({ id, kind } as EntryView, what),
         }
       : undefined)
+  }
+}
+
+/** The text is on the screen already. */
+async function copyRecoveryCode(text: string) {
+  toast(t(await copyText(text)
+    ? 'entry.copied'
+    : 'entry.copyFailed', { kind: 'code' }))
+}
+async function markRecoveryCode(code: string, used: boolean) {
+  try {
+    await mark(entry.value!.id, code, used)
+  }
+  catch (error) {
+    if (codeOf(error) !== 'GivenUp')
+      toast(errorText(codeOf(error)))
   }
 }
 
@@ -758,11 +776,14 @@ const isRenewing = renewWhenLocked(vaults, () => !unlocking.problem && !unlockin
         :shown="shown[entry.id]"
         :notes="notes[entry.id]"
         :code="codes[entry.id]"
+        :recovery-codes="recoveryCodes[entry.id]"
         :unreadable="unreadable[entry.id]"
         :movable="own.length > 1"
         @copy="what => copyEntry(entry!, what)"
         @show="what => reveal(entry!.id, what)"
         @hide="what => hide(what)"
+        @copy-recovery-code="copyRecoveryCode"
+        @mark-recovery-code="markRecoveryCode"
         @open="({ id }) => openEntry(id)"
         @edit="edit(entry.id)"
         @versions="versions.open(entry.id)"

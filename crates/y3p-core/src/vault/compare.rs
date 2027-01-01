@@ -13,7 +13,8 @@ use super::{Credential, VAULT_NAME, Vault, name_in};
 use crate::body::{READER_VERSION, has_unknown_outside_entries};
 use crate::cbor::{Value, compare};
 use crate::edit::{
-    ACCOUNT, ICON, ICON_HUE, NAME, TOKEN_EXPIRY, WEBSITES, Write, fits, is_known, is_secret,
+    ACCOUNT, ICON, ICON_HUE, NAME, TOKEN_EXPIRY, USED_RECOVERY_CODES, WEBSITES, Write, fits,
+    is_known, is_secret,
 };
 use crate::field::REPLACED_VERSIONS;
 use crate::{
@@ -85,6 +86,8 @@ pub enum FieldName {
     /// By its address.
     Website(Zeroizing<String>),
     Secret(HistoryField),
+    /// Recovery codes that are marked as used in the copy and not here.
+    UsedRecoveryCodes,
 }
 
 /// Leaves out the address.
@@ -97,6 +100,7 @@ impl fmt::Debug for FieldName {
             Self::IconHue => f.write_str("IconHue"),
             Self::TokenExpiry => f.write_str("TokenExpiry"),
             Self::Website(_) => f.write_str("Website"),
+            Self::UsedRecoveryCodes => f.write_str("UsedRecoveryCodes"),
             Self::Secret(field) => f.debug_tuple("Secret").field(field).finish(),
         }
     }
@@ -459,7 +463,7 @@ fn different_fields(there: &Entry, here: &Entry) -> Vec<DifferentField> {
         history.map(|history| different_versions(field.number(), history, here.history(field)))
     };
     for field in HistoryField::ALL {
-        if field != HistoryField::SitePasskey {
+        if field.number() < TOKEN_EXPIRY {
             for (stamp, in_history) in versions(field).into_iter().flatten() {
                 add(FieldName::Secret(field), in_history, Some(stamp));
             }
@@ -481,12 +485,22 @@ fn different_fields(there: &Entry, here: &Entry) -> Vec<DifferentField> {
             }
         }
     }
-    // It has a higher number than the websites.
-    let passkey = HistoryField::SitePasskey;
-    for (stamp, in_history) in versions(passkey).into_iter().flatten() {
-        add(FieldName::Secret(passkey), in_history, Some(stamp));
+    // They have higher numbers than the websites.
+    for field in [HistoryField::SitePasskey, HistoryField::SiteRecoveryCodes] {
+        for (stamp, in_history) in versions(field).into_iter().flatten() {
+            add(FieldName::Secret(field), in_history, Some(stamp));
+        }
+    }
+    if missing_marks(there, here).next().is_some() {
+        add(FieldName::UsedRecoveryCodes, None, None);
     }
     fields
+}
+
+/// The recovery codes that were used there, and that nobody has marked here.
+fn missing_marks<'a>(there: &'a Entry, here: &Entry) -> impl Iterator<Item = &'a ItemKey> {
+    let held: BTreeSet<_> = here.used_codes().cloned().collect();
+    there.used_codes().filter(move |id| !held.contains(id))
 }
 
 /// Leaves only the secrets with a value that is in no version here.
@@ -554,6 +568,7 @@ fn place(name: &FieldName, version: Option<Stamp>) -> Place<'_> {
         FieldName::TokenExpiry => (TOKEN_EXPIRY, ""),
         FieldName::Website(address) => (WEBSITES, address.as_str()),
         FieldName::Secret(field) => (field.number(), ""),
+        FieldName::UsedRecoveryCodes => (USED_RECOVERY_CODES, ""),
     };
     (field, address, version)
 }
@@ -580,10 +595,14 @@ fn writes_of(
     };
     let mut picked = places(fields);
     let mut writes = vec![];
+    let codes = FieldName::Secret(HistoryField::SiteRecoveryCodes);
+    let with_codes = fields.iter().any(|(field, _)| *field == codes);
     // In the order of the comparison.
     for field in &difference.fields {
-        if picked.remove(&place(&field.field, field.version)) {
-            writes.push(copied(there, field));
+        let is_picked = picked.remove(&place(&field.field, field.version));
+        // A list of codes never comes back without what is known about them.
+        if is_picked || with_codes && field.field == FieldName::UsedRecoveryCodes {
+            writes.extend(copied(there, here, field));
         }
     }
     if picked.is_empty() {
@@ -607,8 +626,8 @@ impl Plan<'_> {
     }
 }
 
-/// The value of the copy that this difference is about.
-fn copied(there: &Entry, difference: &DifferentField) -> Write {
+/// What takes over the value of the copy that this difference is about.
+fn copied(there: &Entry, here: Option<&Entry>, difference: &DifferentField) -> Vec<Write> {
     let single = |field| (field, None, there.single(field));
     let (field, address, value) = match &difference.field {
         FieldName::Name => single(NAME),
@@ -621,6 +640,15 @@ fn copied(there: &Entry, difference: &DifferentField) -> Write {
             let value = website(there, &address);
             (WEBSITES, Some(address), value)
         }
+        FieldName::UsedRecoveryCodes => {
+            let empty = empty_entry(there.kind);
+            let marks = missing_marks(there, here.unwrap_or(&empty));
+            let mark = |id: &ItemKey| Write {
+                address: Some(id.clone()),
+                ..Write::new(USED_RECOVERY_CODES, Value::Uint(1))
+            };
+            return marks.map(mark).collect();
+        }
         FieldName::Secret(field) => {
             let versions = there.history(*field).map(|history| &history.versions);
             let version = versions.zip(difference.version);
@@ -628,13 +656,13 @@ fn copied(there: &Entry, difference: &DifferentField) -> Write {
             (field.number(), None, version.map(|version| &version.value))
         }
     };
-    Write {
+    vec![Write {
         field,
         address,
         // Nothing there: the field is emptied, or the website removed.
         value: value.cloned().unwrap_or_default(),
         copied: difference.version,
-    }
+    }]
 }
 
 /// Everything in an entry that is here too. Afterwards each secret has the value that the copy
@@ -643,7 +671,10 @@ fn whole_difference(difference: &Difference, there: &Entry, here: &Entry) -> Vec
     let mut writes = vec![];
     // The versions of one history follow each other, and their last one is current.
     for same in difference.fields.chunk_by(|a, b| a.field == b.field) {
-        writes.extend(same.iter().map(|field| copied(there, field)));
+        writes.extend(
+            same.iter()
+                .flat_map(|field| copied(there, Some(here), field)),
+        );
         let last = same.last().map(|last| (&last.field, last.version));
         let Some((FieldName::Secret(field), last)) = last else {
             continue;

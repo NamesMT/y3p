@@ -86,6 +86,18 @@ function changeInList(id: Uint8Array, change: Partial<EntrySummary>): void {
     : entry)
 }
 
+const codeId = (number: number) => new Uint8Array(16).fill(number)
+function recoveryCodes(...texts: string[]) {
+  return {
+    type: 'siteRecoveryCodes' as const,
+    codes: texts.map((text, i) => ({
+      id: codeId(i),
+      text: toUtf8(text),
+      used: false,
+    })),
+  }
+}
+
 it('writes everything of an entry, with earlier versions and the trash', () => {
   const id = vault.addEntry('password', [
     name('Forum “ü” \n 🔑'),
@@ -99,8 +111,16 @@ it('writes everything of an entry, with earlier versions and the trash', () => {
       value: toUtf8('two\nlines'),
     },
     { type: 'addWebsite', address: 'https://forum.example', subdomains: true },
+    recoveryCodes('a1', 'b2'),
   ])
   vault.edit(id, [
+    {
+      type: 'siteRecoveryCodeUsed',
+      id: codeId(1),
+    },
+  ])
+  vault.edit(id, [
+    recoveryCodes('c3', 'd4'),
     {
       type: 'password',
       value: toUtf8('second'),
@@ -135,6 +155,20 @@ it('writes everything of an entry, with earlier versions and the trash', () => {
       changedAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
       inTrash: true,
       inTrashSince: expect.stringMatching(/^\d{4}-\d\d-\d\dT[\d:.]+Z$/),
+      recoveryCodes: [
+        { code: 'c3', used: false },
+        { code: 'd4', used: true },
+      ],
+      earlierRecoveryCodes: [
+        {
+          codes: [
+            { code: 'a1', used: false },
+            { code: 'b2', used: true },
+          ],
+          changedAt: expect.stringMatching(/^\d{4}-/),
+          conflicting: false,
+        },
+      ],
       earlier: [
         {
           field: 'password',
@@ -233,6 +267,7 @@ it('writes links that our own reader takes, with the same names and settings', a
     codes: 3,
     passwords: 1,
     omittedPasskeys: 0,
+    omittedRecoveryCodes: 0,
     unreadablePasskeys: [],
     leftOut: [],
     hasUnknown: false,

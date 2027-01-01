@@ -115,8 +115,8 @@ Cualquiera que consiga uno puede leerlo. No lo guardes en una carpeta sincroniza
 
 | Opción | Contiene | Le falta |
 |---|---|---|
-| **Todo, como JSON** | Contraseñas, llaves de acceso, códigos, tokens, notas, versiones anteriores y la papelera | El kit, los dispositivos y los bloqueos adicionales |
-| **Solo las contraseñas, como CSV** | Contraseñas con nombres, cuentas, sitios web y notas | Llaves de acceso, códigos, tokens, versiones anteriores y la papelera |
+| **Todo, como JSON** | Contraseñas, llaves de acceso, códigos, códigos de recuperación, tokens, notas, versiones anteriores y la papelera | El kit, los dispositivos y los bloqueos adicionales |
+| **Solo las contraseñas, como CSV** | Contraseñas con nombres, cuentas, sitios web y notas | Llaves de acceso, códigos, códigos de recuperación, tokens, versiones anteriores y la papelera |
 | **Solo los códigos, como enlaces de configuración** | Un enlace `otpauth://` para cada código, con su nombre y cuenta | Todo lo demás, también notas y sitios web |
 
 1. Abre **Configuración → Importar y exportar → Exportar sin cifrar**.

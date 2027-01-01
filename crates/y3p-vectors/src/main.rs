@@ -40,6 +40,7 @@ mod joining;
 mod lock;
 mod notation;
 mod output;
+mod recovery_codes;
 mod rounds;
 #[allow(dead_code)]
 mod run;

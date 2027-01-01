@@ -200,6 +200,7 @@ pub fn summary(entry: &EntrySummary) -> JsValue {
         ),
         ("hasCode", entry.has_code.into()),
         ("hasPassword", entry.has_password.into()),
+        ("hasRecoveryCodes", entry.has_recovery_codes.into()),
         ("hasUnknownFields", entry.has_unknown_fields.into()),
         ("lastChange", or_null(entry.last_change.map(last_change))),
         ("size", entry.size.into()),
@@ -262,6 +263,18 @@ pub fn revealed(version: &RevealedVersion) -> JsValue {
         (
             "sitePasskey",
             or_null(version.site_passkey.as_ref().map(site_passkey)),
+        ),
+        (
+            "recoveryCodes",
+            or_null(version.recovery_codes.as_ref().map(|codes| {
+                array(codes, |code| {
+                    object([
+                        ("id", bytes(&code.id)),
+                        ("text", text(&code.text)),
+                        ("used", code.used.into()),
+                    ])
+                })
+            })),
         ),
         ("current", version.current.into()),
         ("conflicting", version.conflicting.into()),

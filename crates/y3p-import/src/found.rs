@@ -14,6 +14,8 @@ const MAX_PASSWORD_BYTES: usize = 4 * 1024;
 const MAX_NOTES_BYTES: usize = 64 * 1024;
 const MAX_TOKEN_BYTES: usize = 64 * 1024;
 const MAX_ICON_BYTES: usize = 64;
+const MAX_RECOVERY_CODES: usize = 100;
+const MAX_RECOVERY_CODE_BYTES: usize = 256;
 /// What a vault keeps of each secret, without the one in use.
 pub(crate) const MAX_EARLIER: usize = 10;
 pub(crate) const MAX_ADDRESS_BYTES: usize = 2 * 1024;
@@ -80,6 +82,8 @@ impl Secret {
 pub struct Extra {
     /// In a login, with or without a password.
     pub passkey: Option<crate::Passkey>,
+    /// Of the website, in its order. Only from our own export.
+    pub recovery_codes: Vec<RecoveryCode>,
     /// Of each website, whether its subdomains count too.
     pub subdomains: Vec<bool>,
     /// `None` if the file says nothing about it.
@@ -95,6 +99,13 @@ pub struct Extra {
     pub left_out: usize,
     /// What else of it stays behind. Each at most once.
     pub lacks: Vec<Lack>,
+}
+
+/// A code for signing in without the second step.
+#[derive(Debug, PartialEq, Eq)]
+pub struct RecoveryCode {
+    pub text: Zeroizing<String>,
+    pub used: bool,
 }
 
 /// The picture of an entry.
@@ -121,6 +132,7 @@ pub enum Earlier {
     Notes(Zeroizing<String>),
     /// Of the kind of the entry.
     Secret(Secret),
+    RecoveryCodes(Vec<RecoveryCode>),
 }
 
 /// What a one-time code is calculated from.
@@ -310,9 +322,18 @@ fn wrong_extra(extra: &Extra) -> Option<Reason> {
     if (extra.look.as_ref()).is_some_and(|look| is_over(&look.icon, MAX_ICON_BYTES)) {
         return Some(Reason::TooLong);
     }
+    let are_wrong = |codes: &[RecoveryCode]| {
+        let is_long = |code: &RecoveryCode| code.text.len() > MAX_RECOVERY_CODE_BYTES;
+        let is_wrong = codes.len() > MAX_RECOVERY_CODES || codes.iter().any(is_long);
+        is_wrong.then_some(Reason::TooLong)
+    };
+    if let Some(reason) = are_wrong(&extra.recovery_codes) {
+        return Some(reason);
+    }
     extra.earlier.iter().find_map(|version| match version {
         Earlier::Notes(notes) => (notes.len() > MAX_NOTES_BYTES).then_some(Reason::TooLong),
         Earlier::Secret(secret) => wrong(secret),
+        Earlier::RecoveryCodes(codes) => are_wrong(codes),
     })
 }
 

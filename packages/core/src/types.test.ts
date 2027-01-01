@@ -41,7 +41,7 @@ describe('types', () => {
     expectTypeOf<OneTimeCode>().toEqualTypeOf<{ code: string, validSeconds: number, period: number }>()
     expectTypeOf<Vault['edit']>().parameter(1).toEqualTypeOf<readonly Edit[]>()
     expectTypeOf<Difference['here']>().toEqualTypeOf<'live' | 'inTrash' | 'erased' | 'missing'>()
-    expectTypeOf<Types<DifferentField['field']>>().toEqualTypeOf<'name' | 'account' | 'icon' | 'iconHue' | 'tokenExpiry' | 'website' | 'secret'>()
+    expectTypeOf<Types<DifferentField['field']>>().toEqualTypeOf<'name' | 'account' | 'icon' | 'iconHue' | 'tokenExpiry' | 'usedRecoveryCodes' | 'website' | 'secret'>()
     // The fields of the comparison can be picked as they are.
     expectTypeOf<Pick<Difference, 'id' | 'fields'>>().toExtend<EntryPick>()
     expectTypeOf<Core['openBackup']>().toEqualTypeOf<(options: { file: Uint8Array, credential: Credential }) => OtherCopy>()

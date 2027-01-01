@@ -10,6 +10,7 @@ import { check } from './errors.ts'
 import { covers, isReservedForSecrets, isUnknownSecret } from './fields.ts'
 import { SYMBOLS } from './kit.ts'
 import { isErased } from './merge.ts'
+import { recoveryCodesOrNone } from './recovery-codes.ts'
 import { anything, asArray, asMap, bytes, date, deviceId, list, must, number, numbered, orNull, sequence, sorted, stamp, text, tick, tuple } from './shapes.ts'
 import { hasShape, passkeyInfo, passkeySecret } from './site-passkey.ts'
 
@@ -30,7 +31,14 @@ interface KnownField {
 const single = (value: Shape): KnownField => ({ kind: SINGLE, value })
 const history = (value: Shape): KnownField => ({ kind: HISTORY, value })
 const mark = (value: Shape): KnownField => ({ kind: MARK, value })
-const items = (key: Shape, value: Shape): KnownField => ({ kind: ITEMS, key, value })
+/** `null`: the item was removed. */
+function items(key: Shape, value: Shape): KnownField {
+  return {
+    kind: ITEMS,
+    key,
+    value: orNull(value),
+  }
+}
 
 const orZero = (shape: Shape): Shape => value => value === 0n || shape(value)
 
@@ -71,7 +79,14 @@ const ENTRY_RECORD = numbered({
   10: items(text, number(0n, 1n)),
   16: single(number(0n, 1n)),
   17: history(passkeySecret),
+  18: history(recoveryCodesOrNone),
   257: single(passkeyInfo),
+  // Nobody removes a mark, so `null` is refused.
+  258: {
+    kind: ITEMS,
+    key: bytes(16),
+    value: number(1n, 1n),
+  },
 })
 
 /** Whether an entry may hold this plain value in a field. For an item, `null` means removed. */
@@ -110,7 +125,7 @@ function checkField(field: Value[], known: KnownField | undefined, isSecret: boo
     tuple(anything, value)(field)
   }
   else if (kind === ITEMS) {
-    tuple(anything, sorted(tuple(key, stamp, orNull(value)), firstOf))(field)
+    tuple(anything, sorted(tuple(key, stamp, value), firstOf))(field)
   }
   else {
     must(false)

@@ -69,6 +69,18 @@ También puedes [escanear un código QR](./import.md#qr-code) o [traer tus códi
 
 Para copiar una entrada, haz clic en ella en la ventana emergente de la extensión, o tócala en la lista en un teléfono. En una ventana ancha, haz clic en ella y pulsa **Copiar**.
 
+## Guarda los códigos de recuperación de un sitio web {#recovery-codes}
+
+Muchos sitios web te dan códigos para iniciar sesión sin tu segundo paso. Guárdalos en la entrada:
+
+1. Abre la entrada en la página completa y pulsa **Editar** y luego **Añadir códigos de recuperación**.
+2. Pega los códigos, uno por línea. Si venían con números o en columnas, pulsa **Quitar números y separar columnas**.
+3. Pulsa **Guardar**.
+
+Para verlos y copiarlos, pulsa **Mostrar** debajo de **Códigos de recuperación**. Marca **Usado** junto a cada código que hayas usado.
+
+**Guarda también una copia en otro lugar,** por ejemplo en papel. Si pierdes tu bóveda, los códigos que solo están en ella no te servirán. No son tu [kit de recuperación](./backup.md#save-your-kit), que abre y3p.
+
 ## Haz una copia de seguridad {#make-a-backup}
 
 [Exporta una copia de seguridad](./backup.md#export) ahora, antes de depender de y3p. Habrás terminado cuando veas **Copia de seguridad guardada**. Guarda el archivo y el kit en lugares distintos, lejos de este dispositivo.

@@ -309,6 +309,7 @@ describe('entries', () => {
       hasUnknownFields: false,
       hasCode: true,
       hasPassword: false,
+      hasRecoveryCodes: false,
       lastChange: {
         atMs: BigInt(NOW),
         device: vault.device(),
@@ -354,6 +355,7 @@ describe('entries', () => {
         value: 'GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ',
         otp: { algorithm: 'sha1', digits: 8, period: 30 },
         sitePasskey: null,
+        recoveryCodes: null,
         current: true,
         conflicting: false,
         unreadable: false,

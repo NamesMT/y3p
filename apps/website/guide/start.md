@@ -69,6 +69,18 @@ You can also [scan a QR code](./import.md#qr-code) or [bring your codes and pass
 
 To copy an entry, click it in the popup of the extension, or tap it in the list on a phone. In a wide window, click it and press **Copy**.
 
+## Save a website’s recovery codes {#recovery-codes}
+
+Many websites give you codes for signing in without your second step. Keep them with the entry:
+
+1. Open the entry in the full page, and press **Edit**, then **Add recovery codes**.
+2. Paste the codes, one per line. If they came with numbers or in columns, press **Remove numbers and split columns**.
+3. Press **Save**.
+
+To see and copy them, press **Show** under **Recovery codes**. Tick **Used** beside each code that you have used.
+
+**Keep a copy somewhere else too,** such as on paper. If you lose your vault, codes that are only in it can’t help you. They are not your [recovery kit](./backup.md#save-your-kit), which opens y3p.
+
 ## Make a backup {#make-a-backup}
 
 [Export a backup](./backup.md#export) now, before you rely on y3p. You are done when you see **Backup saved**. Keep the file and the kit in different places, away from this device.

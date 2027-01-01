@@ -27,7 +27,7 @@ function entry(id: string, name: string, more: Partial<EntryView> = {}): EntryVi
   }
 }
 
-function secret(field: 'password' | 'notes' | 'otp', more: Partial<DifferentFieldView> = {}): DifferentFieldView {
+function secret(field: 'password' | 'notes' | 'otp' | 'siteRecoveryCodes' | 'usedRecoveryCodes', more: Partial<DifferentFieldView> = {}): DifferentFieldView {
   return {
     key: field,
     field,
@@ -210,6 +210,8 @@ export const differences: DifferenceView[] = [
     },
     fields: [
       secret('notes'),
+      secret('siteRecoveryCodes', { inHistory: true }),
+      secret('usedRecoveryCodes'),
     ],
     canTake: true,
   },
@@ -557,6 +559,9 @@ export function plainParts(state: string): PlainParts {
       : 11,
     omittedPasskeys: state === 'links' || state === 'csv'
       ? 2
+      : 0,
+    omittedRecoveryCodes: state === 'links' || state === 'csv'
+      ? 1
       : 0,
     unreadablePasskeys: state === 'damaged'
       ? ['Forum']

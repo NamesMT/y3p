@@ -39,7 +39,7 @@ sealed lock key = nonce (24, random) || seal(key, nonce, aad: info, lock key)
 
 ## 3. Sealed values
 
-The **secret fields** of an entry are the fields 5 to 8 (notes, one-time code, password, token), field 17 (the passkey of a website) and its **unknown secrets**: histories with a field number from 18 to 255, which only a later version understands (format.md, section 8). A version in a secret field can have a **sealed value** in place of a plain one: a byte string.
+The **secret fields** of an entry are the fields 5 to 8 (notes, one-time code, password, token), field 17 (the passkey of a website), field 18 (the recovery codes of a website) and its **unknown secrets**: histories with a field number from 19 to 255, which only a later version understands (format.md, section 8). A version in a secret field can have a **sealed value** in place of a plain one: a byte string.
 
 ```text
 entry lock   = HKDF(ikm: lock key, salt: empty, info: P"lock" || vault id || entry id)
@@ -48,14 +48,14 @@ sealed value = nonce (24, random) || seal(entry lock, nonce, aad: field number (
 ```
 
 - The plain bytes have the smallest multiple of 64 that is at least `4 + L`.
-- The value inside is one that format.md, section 8 allows for the field, and no empty text. Empty text is never sealed: that a value is missing is no secret. Everything else is sealed, in field 17 and in an unknown secret also `null` and an empty array or map.
-- **In field 17 and in an unknown secret,** the value inside is any CBOR value except for a byte string and empty text. Its arrays and maps are nested at most 8 deep, with the outermost as 1: a plain value has no more room at its place in a file, where the limit is 16 (format.md, section 7). Nothing else about it is checked when it is opened. Whether a passkey has its form counts only when it is used (format.md, section 8).
+- The value inside is one that format.md, section 8 allows for the field, and no empty text. Empty text is never sealed: that a value is missing is no secret. Everything else is sealed, in fields 17 and 18 and in an unknown secret also `null` and an empty array or map.
+- **In fields 17 and 18 and in an unknown secret,** the value inside is any CBOR value except for a byte string and empty text. Its arrays and maps are nested at most 8 deep, with the outermost as 1: a plain value has no more room at its place in a file, where the limit is 16 (format.md, section 7). Nothing else about it is checked when it is opened. Whether a passkey or a list of recovery codes has its form counts only when it is used (format.md, section 8).
 - **Reading a file:** a byte string as the value of a version in a secret field has 104 bytes or more, and its length minus 40 is a multiple of 64. Otherwise `InvalidContents`. Nobody can check more without the key.
 - **Opening a value:** `Damaged` if it does not open. `InvalidContents` if `L`, the padding, the CBOR or the value breaks a rule, also if the CBOR is over a limit of format.md, section 7. Such a value stays as it is, and the rest of the vault works. Only a client with a mistake, or somebody with the vault key, can write one.
 - Every sealing takes a new random nonce. A client opens what it has just sealed and compares it with the plain value, before it saves anything.
 - The **entry lock** opens one entry only. A client that needs a locked entry for longer than one step, such as a form, keeps this key and wipes the lock key.
 
-The nonce and the padding hide everything but the rough length, and which values in a history are equal if they were so when the entry was locked (section 4). How many versions there are, when each was written and by which device stays readable for whoever has the vault open. So do name, account, icon, expiry, websites, and for which website and account a passkey is (field 257): the list, the search and filling need them.
+The nonce and the padding hide everything but the rough length, and which values in a history are equal if they were so when the entry was locked (section 4). How many versions there are, when each was written and by which device stays readable for whoever has the vault open. So do name, account, icon, expiry, websites, for which website and account a passkey is (field 257), and how many recovery codes were used (field 258): the list, the search and filling need them.
 
 ### Joining
 
@@ -71,7 +71,7 @@ A conflict compares values by their bytes, as always. Two devices that write the
 
 Field 16 of an entry is a single: 1 locked, 0 not locked. All three types have it. Only the edits below write it.
 
-An entry **counts as locked** if field 16 is 1, or if the current version of a secret field that its type has is sealed. **Every type has field 17 and every unknown secret**, also an unknown type, and an unknown type has no other secret field. So nobody takes the lock off by changing the field alone.
+An entry **counts as locked** if field 16 is 1, or if the current version of a secret field that its type has is sealed. **Every type has fields 17 and 18 and every unknown secret**, also an unknown type, and an unknown type has no other secret field. So nobody takes the lock off by changing the field alone.
 
 An entry that counts as locked is **partly locked** if one of its secret fields, also one that its type does not have, has a plain version that is not empty text. Another device can bring one, if it had not heard of the lock. The client then says that a part of the entry is not locked.
 
@@ -89,11 +89,11 @@ The key is the entry lock of the entry. The checks are those of merging.md, sect
 | Edit | Needs the key | Effect |
 |---|---|---|
 | Lock | always | Field 16 becomes `[0, stamp, 1]`, unless it is 1 already: then no tick is taken. `NotAllowedForType` for an unknown type |
-| Unlock for good | always | `NotAllowedForType` for an unknown type, if the entry does not count as locked, or if field 17, or one of the fields 5 to 8 that its type has, is in conflict. Then `NeedsNewerVersion` if an unknown secret is in conflict. Each secret field that its type has and whose current value is sealed is written with that value, plain, as `write` does it but without clearing any version, in ascending order of field number. Then field 16 becomes `[0, stamp, 0]`: its tick is the last one, also if an unknown secret was written. All other versions stay sealed |
+| Unlock for good | always | `NotAllowedForType` for an unknown type, if the entry does not count as locked, or if field 17 or 18, or one of the fields 5 to 8 that its type has, is in conflict. Then `NeedsNewerVersion` if an unknown secret is in conflict. Each secret field that its type has and whose current value is sealed is written with that value, plain, as `write` does it but without clearing any version, in ascending order of field number. Then field 16 becomes `[0, stamp, 0]`: its tick is the last one, also if an unknown secret was written. All other versions stay sealed |
 | Set a history value | if the entry counts as locked and the value is not empty text | `write` |
 | Add a website, or make one count for its subdomains too | if the entry counts as locked | As always. Otherwise somebody at an open vault could have the password filled into a page of their own |
 | Pick a version | if the entry counts as locked and the version is plain and not empty text | `write` with the value as it is: a sealed one stays sealed, in every entry |
-| All others: other single values, removing a website or its subdomains, clear history, trash, restore, erase | no | As always |
+| All others: other single values, marking a recovery code as used, removing a website or its subdomains, clear history, trash, restore, erase | no | As always |
 
 No other edit writes an unknown secret, or takes a version or clears the history of one: `NotAllowedForType` (merging.md, section 6). Field 17 gets no new value either: only a new entry gets one. A version of it can be picked, and its history cleared.
 
@@ -149,7 +149,7 @@ A form takes the key only when the user first shows or changes a secret in it. U
 
 ## 6. Comparing and bringing back
 
-Merging.md, section 12 compares values, so sealed ones are opened first, also those in field 17 and in unknown secrets. The open vault and a copy of it have the same lock key. A vault with another id has its own. A key for another vault gives `WrongPlace`. If a side has a sealed value and there is no key for it: `Locked`, before anything else is compared.
+Merging.md, section 12 compares values, so sealed ones are opened first, also those in fields 17 and 18 and in unknown secrets. The open vault and a copy of it have the same lock key. A vault with another id has its own. A key for another vault gives `WrongPlace`. If a side has a sealed value and there is no key for it: `Locked`, before anything else is compared.
 
 After that, both sides are compared as if nothing were sealed. What a list says about an entry of the copy, such as whether it is locked, is about the copy as it is. Field 16 is never listed as a difference. A sealed value that does not open equals only the same bytes. An entry that has one, here or in the copy, is listed if it differs, but cannot be taken (merging.md, section 12, "What can be taken").
 

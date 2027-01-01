@@ -439,6 +439,22 @@ impl World {
                 _ => json!({ "field": 7, "value": word }),
             };
         }
+        if kind != 3 && self.random.percent(25) {
+            // Few ids, so that devices often mean the same code.
+            let id = |number: usize| format!("h:{}", format!("{number:02x}").repeat(16));
+            if self.random.percent(50) {
+                self.count("recovery code used");
+                return json!({ "used_code": id(self.random.below(4)) });
+            }
+            self.count("recovery codes written");
+            let mut codes = vec![];
+            for number in 0..4 {
+                if self.random.percent(60) {
+                    codes.push(json!([id(number), word, self.random.percent(20)]));
+                }
+            }
+            return json!({ "codes": codes });
+        }
         match self.random.below(6) {
             0 => json!({ "field": 1, "value": word }),
             1 => json!({ "field": 2, "value": word }),
@@ -460,7 +476,9 @@ impl World {
         }
         let histories: Vec<_> = { entry.fields.iter() }
             .filter_map(|(number, field)| match field {
-                Field::History(history) if matches!(number, 5..=8 | 17) => Some((*number, history)),
+                Field::History(history) if matches!(number, 5..=8 | 17 | 18) => {
+                    Some((*number, history))
+                }
                 _ => None,
             })
             .collect();
@@ -767,9 +785,9 @@ impl World {
                 return;
             };
             let entry = shared.entries.get_mut(&id).unwrap();
-            let mut number = [17_u8, 18, 200, 255][self.random.below(4)];
+            let mut number = [17_u8, 18, 19, 255][self.random.below(4)];
             if self.passkeys.contains_key(&id) && number == 17 {
-                number = 18;
+                number = 19;
             }
             let word = self.word();
             let value = match self.random.below(6) {

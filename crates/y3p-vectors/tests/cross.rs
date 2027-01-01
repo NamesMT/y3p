@@ -590,7 +590,7 @@ fn look(counts: &mut BTreeMap<&'static str, usize>, files: &[Source; 2], merged:
         fields().any(|(number, _)| !(1..=10).contains(number)),
     );
     let secrets = || {
-        let later = fields().filter(|(number, _)| (18..=255).contains(*number));
+        let later = fields().filter(|(number, _)| (19..=255).contains(*number));
         later.filter_map(|(_, field)| match field {
             Field::History(history) => Some(history.unreplaced()),
             _ => None,

@@ -6,8 +6,8 @@ use zeroize::Zeroizing;
 
 use crate::base32;
 use crate::found::{
-    Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Look, MAX_EARLIER, Otp, Reason,
-    Refusal, Secret,
+    Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Lack, Look, MAX_EARLIER, Otp, Reason,
+    RecoveryCode, Refusal, Secret,
 };
 use crate::json::{present, text};
 
@@ -76,7 +76,27 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
         }
         _ => None,
     };
-    let (earlier, left_out) = earlier(entry, kind, is_own)?;
+    let (mut earlier, mut left_out) = earlier(entry, kind, is_own)?;
+    let mut codes = vec![];
+    let mut lacks = vec![];
+    if is_own {
+        codes = recovery_codes(list(entry, "recoveryCodes")?)?;
+        let mut lists = vec![];
+        for version in list(entry, "earlierRecoveryCodes")? {
+            lists.push(recovery_codes(list(version, "codes")?)?);
+        }
+        if kind == EntryKind::Token {
+            // Only after a merge of two types. A new token takes none.
+            if !codes.is_empty() || !lists.is_empty() {
+                lacks.push(Lack::Fields);
+            }
+            codes.clear();
+        } else {
+            left_out = left_out.saturating_add(lists.len().saturating_sub(MAX_EARLIER));
+            lists.truncate(MAX_EARLIER);
+            earlier.extend(lists.into_iter().map(Earlier::RecoveryCodes));
+        }
+    }
     let has_code = |version| matches!(version, &Earlier::Secret(Secret::Otp(_)));
     if secret.is_none() && earlier.iter().any(has_code) {
         // An old code would be in use again: unlike a text, a code cannot be empty.
@@ -108,6 +128,7 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
         secret: secret.unwrap_or(Secret::Missing(kind)),
         extra: Some(Extra {
             passkey,
+            recovery_codes: codes,
             subdomains,
             look: Some(Look {
                 icon: owned("icon")?,
@@ -128,7 +149,7 @@ fn read_kind(entry: &Value, kind: EntryKind, is_own: bool) -> Result<Option<Item
             archived: false,
             earlier,
             left_out,
-            lacks: vec![],
+            lacks,
         }),
     }))
 }
@@ -197,6 +218,19 @@ fn earlier(entry: &Value, kind: EntryKind, is_own: bool) -> Result<(Vec<Earlier>
     Ok((secrets, left_out))
 }
 
+fn recovery_codes(codes: &[Value]) -> Result<Vec<RecoveryCode>, Reason> {
+    let code = |code: &Value| {
+        let text = code.get("code").and_then(Value::as_str);
+        let text = text.filter(|text| !text.is_empty());
+        Some(RecoveryCode {
+            text: text?.to_owned().into(),
+            used: code.get("used").and_then(Value::as_bool)?,
+        })
+    };
+    let codes = codes.iter().map(code).collect::<Option<_>>();
+    codes.ok_or(Reason::Unreadable)
+}
+
 /// Nothing gets a usual value: the export always has all four.
 fn settings(code: &Value) -> Result<Otp, Reason> {
     let text = |key| code.get(key).and_then(Value::as_str);
@@ -227,7 +261,7 @@ mod tests {
     use serde_json::{Value, json};
 
     use crate::testing::refused;
-    use crate::{Earlier, EntryKind, Error, Found, Reason, Secret, read_file};
+    use crate::{Earlier, EntryKind, Error, Found, Lack, Reason, RecoveryCode, Secret, read_file};
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
 
@@ -290,6 +324,55 @@ mod tests {
                 Earlier::Notes(String::new().into()),
             ]
         );
+    }
+
+    #[test]
+    fn recovery_codes_keep_their_order_and_marks() {
+        let codes = |texts: &[&str]| -> Value {
+            let code = |text: &&str| json!({"code": text, "used": *text == "blue"});
+            texts.iter().map(code).collect()
+        };
+        let with_codes = entry(|entry| {
+            entry["recoveryCodes"] = codes(&["red", "blue"]);
+            entry["earlierRecoveryCodes"] =
+                json!([{"codes": codes(&["old"]), "changedAt": null, "conflicting": false}]);
+        });
+        let found = read(&file(std::slice::from_ref(&with_codes))).unwrap();
+        let code = |text: &str, used| RecoveryCode {
+            text: text.to_owned().into(),
+            used,
+        };
+        let extra = found.entries[0].extra.as_ref().unwrap();
+        assert_eq!(
+            extra.recovery_codes,
+            [code("red", false), code("blue", true)]
+        );
+        let old = Earlier::RecoveryCodes(vec![code("old", false)]);
+        assert_eq!(extra.earlier, [old]);
+        assert_eq!(extra.lacks, []);
+
+        // A token cannot have any.
+        let mut token = with_codes.clone();
+        token["type"] = "token".into();
+        token["token"] = "secret".into();
+        token["password"] = Value::Null;
+        let found = read(&file(&[token])).unwrap();
+        let extra = found.entries[0].extra.as_ref().unwrap();
+        assert_eq!(extra.lacks, [Lack::Fields]);
+        assert!(extra.recovery_codes.is_empty() && extra.earlier.is_empty());
+
+        for (wrong, reason) in [
+            (codes(&[""]), Reason::Unreadable),
+            (json!([{"code": "red"}]), Reason::Unreadable),
+            (json!("red"), Reason::Unreadable),
+            (codes(&["x"; 101]), Reason::TooLong),
+            (codes(&[&"x".repeat(257)]), Reason::TooLong),
+        ] {
+            let mut entry = with_codes.clone();
+            entry["recoveryCodes"] = wrong;
+            let found = read(&file(&[entry])).unwrap();
+            assert_eq!(found.refused[0].reason, reason);
+        }
     }
 
     #[test]

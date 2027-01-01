@@ -1,6 +1,6 @@
 # Die Zusatzsperre
 
-Sie ist für die Einträge, die dir am wichtigsten sind, etwa deine Bank und deine E-Mail. y3p verschlüsselt ihre Geheimnisse noch einmal: Passwort, Passkey, Einrichtungsschlüssel, Token und Notizen. Danach fragt es jedes Mal, bevor es sie verwendet, auch bei offenem Tresor. Wer deinen Tresor offen vorfindet, kann sie also nicht lesen.
+Sie ist für die Einträge, die dir am wichtigsten sind, etwa deine Bank und deine E-Mail. y3p verschlüsselt ihre Geheimnisse noch einmal: Passwort, Passkey, Einrichtungsschlüssel, Token, Wiederherstellungscodes und Notizen. Danach fragt es jedes Mal, bevor es sie verwendet, auch bei offenem Tresor. Wer deinen Tresor offen vorfindet, kann sie also nicht lesen.
 
 Kein Eintrag hat sie, bis du sie hinzufügst.
 
@@ -31,7 +31,7 @@ Jedes Mal, wenn du ein Geheimnis des Eintrags anzeigst, kopierst, ausfüllst ode
 
 ## Was lesbar bleibt {#readable}
 
-Bei offenem Tresor: Name, Konto, Symbol und Websites, wann ein Token abläuft und wann jedes Geheimnis geändert wurde. Bei einem Passkey auch die Website, das Konto und wann er erstellt wurde. Du brauchst das, um den Eintrag zu finden, und y3p, um ihn auszufüllen. Schreib also nichts Geheimes in den Namen oder das Konto.
+Bei offenem Tresor: Name, Konto, Symbol und Websites, wann ein Token abläuft und wann jedes Geheimnis geändert wurde. Bei einem Passkey auch die Website, das Konto und wann er erstellt wurde. Bei Wiederherstellungscodes, wie viele benutzt sind. Du brauchst das, um den Eintrag zu finden, und y3p, um ihn auszufüllen. Schreib also nichts Geheimes in den Namen oder das Konto.
 
 ## Wovor sie nicht schützt {#limits}
 

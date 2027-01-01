@@ -155,6 +155,7 @@ pub enum SingleField {
     Icon = "icon",
     IconHue = "iconHue",
     TokenExpiry = "tokenExpiry",
+    UsedRecoveryCodes = "usedRecoveryCodes",
 }
 
 #[wasm_bindgen]
@@ -180,6 +181,7 @@ impl Picks {
             SingleField::Icon => FieldName::Icon,
             SingleField::IconHue => FieldName::IconHue,
             SingleField::TokenExpiry => FieldName::TokenExpiry,
+            SingleField::UsedRecoveryCodes => FieldName::UsedRecoveryCodes,
             _ => return Err(Error::InvalidValue.into()),
         };
         self.add(field, None)
@@ -227,6 +229,7 @@ fn different_field(different: &DifferentField) -> JsValue {
         FieldName::Icon => tagged("icon", []),
         FieldName::IconHue => tagged("iconHue", []),
         FieldName::TokenExpiry => tagged("tokenExpiry", []),
+        FieldName::UsedRecoveryCodes => tagged("usedRecoveryCodes", []),
         FieldName::Website(address) => tagged("website", [("address", output::text(address))]),
         FieldName::Secret(field) => tagged("secret", [("field", HistoryField::name(*field))]),
     };

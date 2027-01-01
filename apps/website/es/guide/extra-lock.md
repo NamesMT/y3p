@@ -1,6 +1,6 @@
 # El bloqueo adicional
 
-Es para las entradas que más te importan, como las de tu banco y tu correo. y3p cifra una vez más sus secretos: contraseña, llave de acceso, clave de configuración, token y notas. Después pregunta cada vez antes de usarlos, aunque la bóveda esté abierta. Así, quien encuentre tu bóveda abierta no puede leerlos.
+Es para las entradas que más te importan, como las de tu banco y tu correo. y3p cifra una vez más sus secretos: contraseña, llave de acceso, clave de configuración, token, códigos de recuperación y notas. Después pregunta cada vez antes de usarlos, aunque la bóveda esté abierta. Así, quien encuentre tu bóveda abierta no puede leerlos.
 
 Ninguna entrada lo tiene hasta que tú lo añades.
 
@@ -31,7 +31,7 @@ Cada vez que muestras, copias, rellenas o cambias un secreto de la entrada, tamb
 
 ## Qué sigue siendo legible {#readable}
 
-Mientras la bóveda está abierta: el nombre, la cuenta, el icono y los sitios web, cuándo caduca un token y cuándo se cambió cada secreto. De una llave de acceso, también el sitio web, la cuenta y cuándo se creó. Tú los necesitas para encontrar la entrada, y y3p para rellenarla. Así que no pongas nada secreto en el nombre ni en la cuenta.
+Mientras la bóveda está abierta: el nombre, la cuenta, el icono y los sitios web, cuándo caduca un token y cuándo se cambió cada secreto. De una llave de acceso, también el sitio web, la cuenta y cuándo se creó. De los códigos de recuperación, cuántos se han usado. Tú los necesitas para encontrar la entrada, y y3p para rellenarla. Así que no pongas nada secreto en el nombre ni en la cuenta.
 
 ## De qué no protege {#limits}
 

@@ -1056,6 +1056,7 @@ fn edit_needs_key(entry: &Entry, edit: &Edit) -> bool {
     match edit {
         Edit::Notes(text) | Edit::Password(text) | Edit::Token(text) => !text.is_empty(),
         Edit::Otp(_) => true,
+        Edit::SiteRecoveryCodes(codes) => !codes.is_empty(),
         Edit::AddWebsite {
             address,
             subdomains,

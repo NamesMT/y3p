@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { EntryType, HistoryField } from '@y3p/core'
-import type { DraftView, FormChanges, FormValues, FoundCode, LockAfter, Outcome, Shown } from '../src/index'
+import type { DraftView, FormChanges, FormValues, FoundCode, LockAfter, Outcome, RecoveryCodeView, Shown } from '../src/index'
 import type { Entry } from './page-data'
 import { Plus } from '@lucide/vue'
 import { computed, nextTick, ref, useTemplateRef } from 'vue'
@@ -130,10 +130,18 @@ function unlock() {
 const shown = ref<Shown | null>(null)
 const notes = ref<string | null>(null)
 const code = ref<Shown | null>(null)
-function reveal(what: 'secret' | 'notes' | 'code') {
+const recoveryCodes = ref<RecoveryCodeView[] | null>(null)
+function reveal(what: 'secret' | 'notes' | 'code' | 'recoveryCodes') {
   const { values, view } = chosen.value!
   if (what === 'notes') {
     notes.value = values.notes
+  }
+  else if (what === 'recoveryCodes') {
+    recoveryCodes.value = values.recoveryCodes.split('\n').map((text, i) => ({
+      id: String(i),
+      text,
+      used: i === 1,
+    }))
   }
   else if (what === 'code') {
     code.value = { code: '482913', until: Date.now() + 17_000 }
@@ -144,11 +152,13 @@ function reveal(what: 'secret' | 'notes' | 'code') {
       : { text: values.secret }
   }
 }
-function hide(what: 'secret' | 'notes' | 'code') {
+function hide(what: 'secret' | 'notes' | 'code' | 'recoveryCodes') {
   if (what === 'notes')
     notes.value = null
   else if (what === 'code')
     code.value = null
+  else if (what === 'recoveryCodes')
+    recoveryCodes.value = null
   else
     shown.value = null
 }
@@ -190,7 +200,12 @@ const picks = ref<object>({})
 const formValues = computed<FormValues>(() => {
   const entry = editing.value?.entry
   return entry
-    ? { ...entry.values, secret: '', notes: '' }
+    ? {
+        ...entry.values,
+        secret: '',
+        notes: '',
+        recoveryCodes: '',
+      }
     : newValues()
 })
 async function save(changes: FormChanges) {
@@ -467,9 +482,12 @@ const canCoverSubdomains = async (website: string) => !website.endsWith('github.
         :shown="shown"
         :notes="notes"
         :code="code"
+        :recovery-codes="recoveryCodes"
         movable
         @move="moving = true"
         @copy="copy()"
+        @copy-recovery-code="copy()"
+        @mark-recovery-code="(id, used) => recoveryCodes = recoveryCodes!.map(code => code.id === id ? { ...code, used } : code)"
         @show="reveal"
         @hide="hide"
         @edit="edit(chosen)"

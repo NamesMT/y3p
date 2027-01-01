@@ -69,6 +69,18 @@ Você também pode [escanear um QR code](./import.md#qr-code) ou [trazer seus c�
 
 Para copiar um item, clique nele no pop-up da extensão ou toque nele na lista no celular. Em uma janela larga, clique nele e depois em **Copiar**.
 
+## Salve os códigos de recuperação de um site {#recovery-codes}
+
+Muitos sites dão códigos para entrar sem a sua segunda etapa. Guarde-os com o item:
+
+1. Abra o item na página inteira e clique em **Editar** e depois em **Adicionar códigos de recuperação**.
+2. Cole os códigos, um por linha. Se eles vieram com números ou em colunas, clique em **Remover números e separar colunas**.
+3. Clique em **Salvar**.
+
+Para ver e copiar os códigos, clique em **Mostrar** abaixo de **Códigos de recuperação**. Marque **Usado** ao lado de cada código que você usou.
+
+**Guarde também uma cópia em outro lugar,** por exemplo em papel. Se você perder seu cofre, os códigos que só estão nele não vão ajudar. Eles não são o seu [kit de recuperação](./backup.md#save-your-kit), que abre o y3p.
+
 ## Faça um backup {#make-a-backup}
 
 [Exporte um backup](./backup.md#export) agora, antes de depender do y3p. Você concluiu quando aparecer **Backup salvo**. Guarde o arquivo e o kit em lugares diferentes, longe deste dispositivo.

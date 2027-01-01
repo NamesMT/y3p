@@ -314,6 +314,7 @@ pub fn body() -> Cases {
     entry_fields(&mut bodies);
     later_secrets(&mut bodies);
     site_passkeys(&mut bodies);
+    used_recovery_codes(&mut bodies);
     all_notes(&mut bodies);
     newer(&mut bodies);
     bodies.0
@@ -1010,12 +1011,12 @@ fn entry_fields(bodies: &mut Bodies) {
     bodies.refused(name, &unknown_type, InvalidContents);
 }
 
-/// "Unknown secrets": a byte string is a sealed value in histories 18 to 255 of an entry, and
+/// "Unknown secrets": a byte string is a sealed value in histories 19 to 255 of an entry, and
 /// nowhere else.
 fn later_secrets(bodies: &mut Bodies) {
     let short = || bytes(1, 103);
     let kept = |value: Json| history("", [("A:5", value, "")]);
-    for number in [17, 18, 255] {
+    for number in [17, 18, 19, 255] {
         let body = with_field(number, kept(text("x")));
         let what = format!("secret {number}");
         let good = [
@@ -1040,11 +1041,11 @@ fn later_secrets(bodies: &mut Bodies) {
         bodies.refused_with(2, &name, &body, InvalidContents);
     }
     let earlier = [("A:5", short(), ""), ("A:6", text("x"), "A:5")];
-    let name = "step 8, unknown secret 18: an earlier version, 1 byte short";
-    let body = with_field(18, history("", earlier));
+    let name = "step 8, unknown secret 19: an earlier version, 1 byte short";
+    let body = with_field(19, history("", earlier));
     bodies.refused(name, &body, InvalidContents);
-    let of_type = set(&with_field(18, kept(short())), "/3/0/1/1", "9".into());
-    let name = "step 8, unknown secret 18 in an entry of an unknown type: 1 byte short";
+    let of_type = set(&with_field(19, kept(short())), "/3/0/1/1", "9".into());
+    let name = "step 8, unknown secret 19 in an entry of an unknown type: 1 byte short";
     bodies.refused(name, &of_type, InvalidContents);
 
     let single = single("A:5", short());
@@ -1053,11 +1054,11 @@ fn later_secrets(bodies: &mut Bodies) {
         ("history 11", with_field(11, kept(short()))),
         ("history 15", with_field(15, kept(short()))),
         ("history 256", with_field(256, kept(short()))),
-        ("a single value 18", with_field(18, single)),
-        ("a mark 18", with_field(18, mark(short()))),
-        ("items 18", with_field(18, items)),
-        ("history 18 of the settings", setting(18, kept(short()))),
-        ("history 18 of a device", device_field(18, kept(short()))),
+        ("a single value 19", with_field(19, single)),
+        ("a mark 19", with_field(19, mark(short()))),
+        ("items 19", with_field(19, items)),
+        ("history 19 of the settings", setting(19, kept(short()))),
+        ("history 19 of a device", device_field(19, kept(short()))),
     ] {
         bodies.valid(&format!("any bytes, as no unknown secret: {what}"), &body);
     }
@@ -1116,6 +1117,39 @@ fn site_passkeys(bodies: &mut Bodies) {
         "/3/0/1/3/257",
         ("single", "A:5"),
         &info,
+    );
+}
+
+/// In field 18 only the kind is checked, as in every later secret.
+fn used_recovery_codes(bodies: &mut Bodies) {
+    let body = with_field(258, items([(bytes(1, 16), "A:5", "1".into())]));
+    bodies.valid("used recovery code", &body);
+    let kind = ("items", "A:5");
+    bodies.wrong_kinds(
+        "used recovery codes",
+        &body,
+        "/3/0/1/3/258",
+        kind,
+        &"1".into(),
+    );
+    let bad = [
+        ("0", "0".into()),
+        ("2", "2".into()),
+        ("null", Json::Null),
+        ("text", text("1")),
+    ];
+    bodies.at("used recovery code", &body, "/3/0/1/3/258/1/0/2", &[], &bad);
+    let bad = [
+        ("15 bytes", bytes(1, 15)),
+        ("17 bytes", bytes(1, 17)),
+        ("text", text("x")),
+    ];
+    bodies.at(
+        "used recovery code, id",
+        &body,
+        "/3/0/1/3/258/1/0/0",
+        &[],
+        &bad,
     );
 }
 

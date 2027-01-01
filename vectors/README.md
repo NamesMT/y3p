@@ -277,7 +277,7 @@ Section 2 of merging.md. There are three forms:
 
 ### `edit.json`
 
-Section 6 of merging.md. `input.do` has one edit → what changed, or the error. A field is `{"field": 7, "value": ...}`, and a website `{"address": "...", "value": ...}` with the value `null` to remove it. The passkey of a new entry is `{"passkey": [algorithm, credential id, RP ID, user handle, private key, prf secret or null, counter, user name, display name, date]}`: one edit, which writes the fields 17 and 257. A value is a CBOR value, or a text in parts. Each edit that makes a slot has its random bytes, as in `password-slot.json`.
+Section 6 of merging.md. `input.do` has one edit → what changed, or the error. A field is `{"field": 7, "value": ...}`, and a website `{"address": "...", "value": ...}` with the value `null` to remove it. The passkey of a new entry is `{"passkey": [algorithm, credential id, RP ID, user handle, private key, prf secret or null, counter, user name, display name, date]}`: one edit, which writes the fields 17 and 257. Recovery codes of a website are `{"codes": [[id, text, used], ...]}`: field 18 gets the list, and each code with `true` a mark in field 258. An empty list writes empty text. `{"used_code": id}` marks one code. A value is a CBOR value, or a text in parts. Each edit that makes a slot has its random bytes, as in `password-slot.json`.
 
 | `input.do` | |
 |---|---|
@@ -304,13 +304,13 @@ Two only look:
 
 Sections 3 to 5 of lock.md, in the form of `edit.json`. `input.lock_key` is the lock key of the vault, if the user gave a credential. `input.nonces` are what the values are sealed with, in the order in which they are sealed.
 
-Histories 18 to 255 of an entry are secrets of a later version (format.md, section 8). This version seals, opens and compares them too, without knowing what they are.
+Histories 19 to 255 of an entry are secrets of a later version (format.md, section 8). This version seals, opens and compares them too, without knowing what they are.
 
 | `input.do` | |
 |---|---|
 | `lock`, `unlock` | "Lock" and "Unlock for good": the id of the entry |
 | `change`, `pick` | As in `edit.json` |
-| `show` | The versions of a `field` of the entry `id` that the client shows → `expect.versions`: `[stamp, value]` for each, newest first, and `null` for a value that does not open. For field 17, `value` is what field 257 says of the passkey, and `null` also for one that cannot be used |
+| `show` | The versions of a `field` of the entry `id` that the client shows → `expect.versions`: `[stamp, value]` for each, newest first, and `null` for a value that does not open. For field 17, `value` is what field 257 says of the passkey, and `null` also for one that cannot be used. For field 18, it is a list of `[id, text, used]`, with the marks that field 258 has now, and `null` also for a list without the right form |
 
 ### `key-search.json`
 
@@ -368,7 +368,7 @@ Section 9 of merging.md, section 14 about the notice, and the steps before a pai
 
 Section 12 of merging.md. `input.copy` is the other copy, a file in parts. With another `vault_id`, it is a vault from which this one was made.
 
-- Without `picks`, `expect.differences` lists the entries: the `id`, `here` (`live`, `trash`, `erased` or `missing`), `can_take`, and for an entry that is here its `fields`, which are empty if only something unknown differs. Each of these is a `field` or an `address`, for a history with the `version` in the copy, and `earlier` with the newest version here that has this value. `expect.mark` is the mark of the copy as a backup. `expect.unknown_in` has `vault` or `copy` for each that holds something unknown outside of its entries (format.md, section 10), and is missing if none does.
+- Without `picks`, `expect.differences` lists the entries: the `id`, `here` (`live`, `trash`, `erased` or `missing`), `can_take`, and for an entry that is here its `fields`, which are empty if only something unknown differs. Each of these is a `field` or an `address`, for a history with the `version` in the copy, and `earlier` with the newest version here that has this value. For used recovery codes it is only `{"field": 258}`. `expect.mark` is the mark of the copy as a backup. `expect.unknown_in` has `vault` or `copy` for each that holds something unknown outside of its entries (format.md, section 10), and is missing if none does.
 - With `picks`, each with an `id` and `fields` in the same form, or without these for the whole entry → what changed.
 - `input.lock_key` and `input.copy_lock_key` are the lock keys of the open vault and of the copy, if the user gave a credential for it (section 6 of lock.md). Both are given also when it is the same key: a side without one has none. `input.nonces` are what the values that are brought back are sealed with, in their order.
 - `input.mark` without a copy is a mark, as a CBOR value: `expect.important` are the ids of the entries with that answer, and `expect.others` is how many have another change.

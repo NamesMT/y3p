@@ -8,7 +8,7 @@ export type Bytes = Uint8Array<ArrayBuffer>
 export type EntryType = 'code' | 'password' | 'token'
 
 /** The fields that keep older versions. All of them are secrets. */
-export type HistoryField = 'notes' | 'otp' | 'password' | 'token' | 'sitePasskey'
+export type HistoryField = 'notes' | 'otp' | 'password' | 'token' | 'sitePasskey' | 'siteRecoveryCodes'
 
 /** The hash of a one-time code. */
 export type Algorithm = 'sha1' | 'sha256' | 'sha512'
@@ -206,6 +206,26 @@ export type Edit
     | { type: 'removeWebsite', address: string }
   /** The passkey of another app. Only for a new entry, of the type `password`. */
     | ({ type: 'sitePasskey' } & SitePasskey)
+  /**
+   * All recovery codes that a website gave, in its order, for an entry of the type `code` or `password`.
+   * Also marks those that are `used`. An empty list leaves none.
+   */
+    | { type: 'siteRecoveryCodes', codes: readonly SiteRecoveryCode[] }
+  /** Marks one as used, by its id. Needs no `EntryLock`. */
+    | { type: 'siteRecoveryCodeUsed', id: Uint8Array }
+
+/** One recovery code of a website: for signing in without the second step. Not that of a recovery kit. */
+export interface SiteRecoveryCode {
+  /**
+   * 16 random bytes that the client makes for each new code. It keeps them as long as the text stays the
+   * same. To take a mark back, it writes the list again with a new one.
+   */
+  id: Uint8Array
+  /** UTF-8, 1 to 256 bytes. */
+  text: Uint8Array
+  /** Nothing takes this back from an id: `false` changes nothing. */
+  used: boolean
+}
 
 /** An entry that is not in the vault yet, with its values. */
 export interface NewEntry {
@@ -271,6 +291,8 @@ export interface EntrySummary {
   hasCode: boolean
   /** Whether it has a password: an entry with the passkey of a website can be without one. */
   hasPassword: boolean
+  /** Whether it has recovery codes of a website. */
+  hasRecoveryCodes: boolean
   /**
    * When a value of it was last written, and on which device: `Vault.devices` has its name. The date
    * is about right, not exact. `null` if it never had a value.
@@ -455,21 +477,23 @@ export interface RevealedVersion {
   /** Picks this version in `Vault.chooseVersion`. */
   stamp: Stamp
   /**
-   * The text, or the secret of a one-time code in base32. JavaScript cannot wipe it. Empty for a
-   * passkey: nothing shows its private key.
+   * The text, or the secret of a one-time code in base32. Recovery codes are one per line. JavaScript
+   * cannot wipe it. Empty for a passkey: nothing shows its private key.
    */
   value: string
   /** Only of a one-time code. */
   otp: OtpInfo | null
   /** Only of a passkey of a website. */
   sitePasskey: SitePasskeyInfo | null
+  /** Only of recovery codes of a website. An earlier version also has the marks of now. */
+  recoveryCodes: { id: Bytes, text: string, used: boolean }[] | null
   /** Whether it is the newest version, the one in use. */
   current: boolean
   /** Whether it is one of the versions that were changed on two devices. */
   conflicting: boolean
   /**
-   * Whether it has the extra lock and does not open, although the key is right, or is a passkey that
-   * cannot be used. Then `value` is empty.
+   * Whether it has the extra lock and does not open, although the key is right, or is a passkey or
+   * a list of recovery codes that cannot be used. Then `value` is empty.
    */
   unreadable: boolean
   /** Whether it has the extra lock and nobody gave the key. Then `value` is empty. */
@@ -519,6 +543,8 @@ export type FieldName
     | { type: 'icon' }
     | { type: 'iconHue' }
     | { type: 'tokenExpiry' }
+  /** Codes that are marked as used in the copy and not here. Taking recovery codes takes these too. */
+    | { type: 'usedRecoveryCodes' }
     | { type: 'website', address: string }
     | { type: 'secret', field: HistoryField }
 

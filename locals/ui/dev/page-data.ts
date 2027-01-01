@@ -93,6 +93,9 @@ function entry(kind: 'code' | 'password' | 'token', name: string, account: strin
       icon,
       hue,
       notes,
+      recoveryCodes: view.hasRecoveryCodes
+        ? 'kx4pd-91mzt\nw7rqn-c5h2e\n8vbta-3yjgs'
+        : '',
     },
     versions: [
       {
@@ -138,7 +141,8 @@ export function entries(): Entry[] {
       websites: [
         site('github.com'),
       ],
-    }, 'Recovery codes are in the safe.\nAsk Mai for the key.'),
+      hasRecoveryCodes: true,
+    }, 'The spare key is in the safe.\nAsk Mai for it.'),
     entry('code', 'Google', 'alex@example.com', null, 261, {
       websites: [
         site('accounts.google.com'),
@@ -148,6 +152,7 @@ export function entries(): Entry[] {
       websites: [
         site('dash.cloudflare.com'),
       ],
+      hasRecoveryCodes: true,
     }),
     entry('code', 'Discord', 'alex', 'chat', 306, {
       websites: [

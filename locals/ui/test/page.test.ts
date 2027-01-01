@@ -229,7 +229,7 @@ describe('a form', () => {
     await expect.poll(() => value('entry-secret')).toBe('JBSWY3DPEHPK3PXP')
     await fill('entry-secret', '')
     await click('Show notes')
-    await expect.poll(() => value('entry-notes')).toContain('Recovery codes')
+    await expect.poll(() => value('entry-notes')).toContain('The spare key')
     expect((await given()).change).toEqual({})
     await fill('entry-notes', '')
     await page.key('Tab')
@@ -1148,9 +1148,9 @@ describe('a secret', () => {
     await click('Show')
     await click('Show notes')
     await expect.poll(secret).toBe('482 913')
-    expect(await text()).toContain('Recovery codes')
+    expect(await text()).toContain('The spare key')
     await expect.poll(secret).toBe('••• •••')
-    await expect.poll(() => text()).not.toContain('Recovery codes')
+    await expect.poll(() => text()).not.toContain('The spare key')
   })
 
   it('is hidden again after leaving the entry', async () => {

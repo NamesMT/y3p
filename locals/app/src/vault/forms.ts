@@ -10,6 +10,7 @@ import { tickFresh } from '../keys/fresh'
 import { sealAfter } from '../keys/lock'
 import { editEntry, isLocked, keyOf, lockOf, neededKey, revealSome } from './locks'
 import { codeOf, VaultError, wipe } from './protocol'
+import { currentCodes, recoveryCodesOf, tidyCodes } from './recovery-codes'
 import { idOf } from './versions'
 
 // Forms in the vault worker: their drafts, and saving them.
@@ -79,7 +80,9 @@ interface Start {
 }
 
 /** The id of the version in use, also of one that needs a key. `null` without any. */
-type Seen = Record<typeof SECRETS[number], string | null>
+type Seen = Record<SecretKey, string | null>
+type SecretKey = typeof SECRETS[number]
+const NOTHING_SEEN: Seen = { secret: null, notes: null, recoveryCodes: null }
 
 /** What is in a draft, as JSON. */
 interface Kept extends Omit<FormState, 'draft' | 'start'> {
@@ -103,8 +106,9 @@ const EMPTY: FormValues = {
   icon: null,
   hue: null,
   notes: '',
+  recoveryCodes: '',
 }
-const SECRETS = ['secret', 'notes'] as const
+const SECRETS = ['secret', 'notes', 'recoveryCodes'] as const
 const SETTINGS = ['algorithm', 'digits', 'period'] as const
 /** What the extra lock protects. A setup key is sealed with its settings. */
 const LOCKED = [
@@ -196,7 +200,7 @@ function openStart(vault: Vault, entry: string | null, start: string | null): St
     return {
       isLocked: false,
       values: {},
-      seen: { secret: null, notes: null },
+      seen: NOTHING_SEEN,
     }
   }
   const [device, all] = start.split('.').map(part => Uint8Array.fromHex(part)) as [Bytes, Bytes]
@@ -211,8 +215,8 @@ function openStart(vault: Vault, entry: string | null, start: string | null): St
     ]
     // The lock never gives a version another id.
     for (const key of LOCKED) {
-      const secret = key === 'notes'
-        ? key
+      const secret = (SECRETS as readonly string[]).includes(key)
+        ? key as SecretKey
         : 'secret'
       if (values[key] === undefined && now[key] !== undefined && seen[secret] === seenNow[secret])
         Object.assign(values, { [key]: now[key] })
@@ -302,7 +306,9 @@ function findEntry(vault: Vault, id: string | null): EntrySummary | undefined {
 }
 
 /** The secret of a form, as a field of the vault */
-function fieldOf(key: typeof SECRETS[number], kind: EntryType): HistoryField {
+function fieldOf(key: SecretKey, kind: EntryType): HistoryField {
+  if (key === 'recoveryCodes')
+    return 'siteRecoveryCodes'
   return key === 'notes'
     ? key
     : kind === 'code'
@@ -310,20 +316,22 @@ function fieldOf(key: typeof SECRETS[number], kind: EntryType): HistoryField {
       : kind
 }
 
-function currentOf(vault: Vault, { id, kind }: EntrySummary, key: typeof SECRETS[number]): RevealedVersion | undefined {
+function currentOf(vault: Vault, { id, kind }: EntrySummary, key: SecretKey): RevealedVersion | undefined {
   return kind
     ? revealSome(vault, id.toHex(), fieldOf(key, kind)).find(({ current }) => current)
     : undefined
 }
 
 function seenIn(vault: Vault, entry: EntrySummary): Seen {
-  const [secret, notes] = SECRETS.map((key) => {
+  return Object.fromEntries(SECRETS.map((key) => {
     const version = currentOf(vault, entry, key)
-    return version
-      ? idOf(version)
-      : null
-  }) as [string | null, string | null]
-  return { secret, notes }
+    return [
+      key,
+      version
+        ? idOf(version)
+        : null,
+    ]
+  })) as Seen
 }
 
 /** Without the secrets that need a key that is not there, and without those that do not open. */
@@ -331,15 +339,16 @@ function valuesOf(vault: Vault, entry: EntrySummary): Partial<FormValues> {
   const { kind, name, account, websites, tokenExpiry, icon, iconHue } = entry
   const isKnown = kind && (!isLocked(entry) || keyOf(vault, entry.id.toHex()))
   /** `null` if it is not known. Earlier ones can stay sealed after the lock was taken off. */
-  function current(key: typeof SECRETS[number]): RevealedVersion | null | undefined {
+  function current(key: SecretKey): RevealedVersion | null | undefined {
     const found = currentOf(vault, entry, key)
     return !isKnown || found?.locked || found?.unreadable
       ? null
       : found
   }
-  const [secret, notes] = [
+  const [secret, notes, recoveryCodes] = [
     current('secret'),
     current('notes'),
+    current('recoveryCodes'),
   ]
   const { algorithm, digits, period } = EMPTY
   return {
@@ -359,6 +368,7 @@ function valuesOf(vault: Vault, entry: EntrySummary): Partial<FormValues> {
     icon,
     hue: iconHue,
     ...notes !== null && { notes: notes?.value ?? '' },
+    ...recoveryCodes !== null && { recoveryCodes: recoveryCodes?.value ?? '' },
   }
 }
 
@@ -475,7 +485,7 @@ export const drafts = {
   },
 
   /** `Locked` without the key of an entry with the extra lock, whatever there is to show. */
-  showInForm({ vault }: Drafting, { entry, kind, start }: Pick<FormState, 'entry' | 'kind' | 'start'>, what: 'secret' | 'notes'): ShownInForm {
+  showInForm({ vault }: Drafting, { entry, kind, start }: Pick<FormState, 'entry' | 'kind' | 'start'>, what: SecretKey): ShownInForm {
     const saved = findEntry(vault, entry)
     const given = openStart(vault, entry, start)
     const hasLock = given.isLocked || (!!saved && isLocked(saved))
@@ -614,7 +624,7 @@ export const drafts = {
             },
             seen: saved
               ? seenIn(vault, saved)
-              : { secret: null, notes: null },
+              : NOTHING_SEEN,
           }),
     }
   },
@@ -648,6 +658,8 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
   const now: Partial<FormValues> = old && !isNew
     ? valuesOf(vault, old)
     : EMPTY
+  if (changes.recoveryCodes !== undefined)
+    changes.recoveryCodes = tidyCodes(changes.recoveryCodes)
   let wanted: FormChanges = changes
   if (gone === 'new') {
     // An erased secret does not come back, only what was in the form.
@@ -684,7 +696,10 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
   if (isNew && !wanted.secret?.trim())
     return { type: 'wrongSecret', why: 'missing' }
 
-  const steps = stepsOf(core, kind, wanted, now, () => notKnown(vault, entry))
+  const codesBefore = wanted.recoveryCodes !== undefined && old
+    ? currentCodes(vault, entry!)
+    : null
+  const steps = stepsOf(core, kind, wanted, now, codesBefore, () => notKnown(vault, entry))
   if ('type' in steps)
     return steps
   try {
@@ -699,8 +714,9 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
       editEntry(vault, id.toHex(), edits)
     if (isNew && hasLock)
       vault.lockEntry(neededKey(vault, id.toHex()))
-    // A password change cannot replace a passkey registered on the website.
-    if (!isNew && !old?.sitePasskey && isNewSecret(core, kind, wanted, now)) {
+    // A password change cannot replace a passkey registered on the website, or its recovery codes.
+    const hasOld = old?.sitePasskey || (old?.hasRecoveryCodes && wanted.recoveryCodes === undefined)
+    if (!isNew && !hasOld && isNewSecret(core, kind, wanted, now)) {
       tickFresh({ found, changes: saved }, [
         id.toHex(),
       ], true)
@@ -735,7 +751,7 @@ export async function saveForm(saving: Saving, form: Form): Promise<FormAnswer> 
  * The edits, in the order in which they are written. A website may have one of the copied passwords, so each
  * becomes a version before the one that stays in use. `notKnown`: for a value that is missing in `now`, and needed.
  */
-function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: Partial<FormValues>, notKnown: () => VaultError): Edit[][] | Extract<FormAnswer, { type: 'wrongSecret' }> {
+function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: Partial<FormValues>, codesBefore: RevealedVersion['recoveryCodes'], notKnown: () => VaultError): Edit[][] | Extract<FormAnswer, { type: 'wrongSecret' }> {
   const copied = kind === 'password'
     ? wanted.copied ?? []
     : []
@@ -814,6 +830,12 @@ function stepsOf(core: Core, kind: EntryType, wanted: FormChanges, now: Partial<
         edits.push({
           type: 'notes',
           value: toUtf8(value.notes),
+        })
+        break
+      case 'recoveryCodes':
+        edits.push({
+          type: 'siteRecoveryCodes',
+          codes: recoveryCodesOf(value.recoveryCodes, codesBefore),
         })
         break
       case 'websites':

@@ -4,8 +4,8 @@
 use js_sys::{Array, Object, Reflect, Uint8Array};
 use wasm_bindgen::JsValue;
 use y3p_import::{
-    Algorithm, Earlier, EntryKind, Extra, Found, Item, Lack, Look, Part, Passkey, Reason, Refused,
-    Secret,
+    Algorithm, Earlier, EntryKind, Extra, Found, Item, Lack, Look, Part, Passkey, Reason,
+    RecoveryCode, Refused, Secret,
 };
 use zeroize::Zeroizing;
 
@@ -92,6 +92,7 @@ fn extra(extra: &Extra) -> JsValue {
             "passkey",
             extra.passkey.as_ref().map_or(JsValue::NULL, passkey),
         ),
+        ("recoveryCodes", recovery_codes(&extra.recovery_codes)),
         ("subdomains", array(&extra.subdomains, |is| (*is).into())),
         ("look", extra.look.as_ref().map_or(JsValue::NULL, look)),
         (
@@ -106,10 +107,22 @@ fn extra(extra: &Extra) -> JsValue {
             array(&extra.earlier, |version| match version {
                 Earlier::Notes(notes) => object(&[("notes", bytes(notes.as_str()))]),
                 Earlier::Secret(value) => object(&secret(value)),
+                Earlier::RecoveryCodes(codes) => {
+                    object(&[("recoveryCodes", recovery_codes(codes))])
+                }
             }),
         ),
         ("lacks", array(&extra.lacks, |lack| lack_name(*lack).into())),
     ])
+}
+
+fn recovery_codes(codes: &[RecoveryCode]) -> JsValue {
+    array(codes, |code| {
+        object(&[
+            ("text", bytes(code.text.as_str())),
+            ("used", code.used.into()),
+        ])
+    })
 }
 
 fn passkey(key: &Passkey) -> JsValue {

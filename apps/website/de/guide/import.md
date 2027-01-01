@@ -115,8 +115,8 @@ Jeder, der eine bekommt, kann sie lesen. Speichere sie nicht in einem Ordner, de
 
 | Auswahl | Die Datei enthält | Es fehlt |
 |---|---|---|
-| **Alles, als JSON** | Passwörter, Passkeys, Codes, Tokens, Notizen, frühere Versionen und den Papierkorb | Das Kit, die Geräte und die Zusatzsperren |
-| **Nur die Passwörter, als CSV** | Passwörter mit Namen, Konten, Websites und Notizen | Passkeys, Codes, Tokens, frühere Versionen und der Papierkorb |
+| **Alles, als JSON** | Passwörter, Passkeys, Codes, Wiederherstellungscodes, Tokens, Notizen, frühere Versionen und den Papierkorb | Das Kit, die Geräte und die Zusatzsperren |
+| **Nur die Passwörter, als CSV** | Passwörter mit Namen, Konten, Websites und Notizen | Passkeys, Codes, Wiederherstellungscodes, Tokens, frühere Versionen und der Papierkorb |
 | **Nur die Codes, als Einrichtungslinks** | Einen `otpauth://`-Link für jeden Code, mit Namen und Konto | Alles andere, auch Notizen und Websites |
 
 1. Öffne **Einstellungen → Import und Export → Ohne Verschlüsselung exportieren**.

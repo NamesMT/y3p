@@ -4,7 +4,7 @@ A file that other programs can read, for whoever wants to leave y3p or use their
 
 Entries with the extra lock ([lock.md](lock.md)) are in it like all others. If there are any, the client also needs the lock key: the master password that it asks for gives it, and so does the kit or the passkey. If a value of them does not open, the client names the entry before it writes the file.
 
-Before writing links or CSV the client says how many passkeys will be left out. Only JSON can hold them.
+Before writing links or CSV the client says how many passkeys will be left out, and how many entries have recovery codes. Only JSON can hold them.
 
 There are three kinds. All are UTF-8 without a byte order mark, and lines end with a line feed, or in CSV with a carriage return and a line feed.
 
@@ -36,7 +36,7 @@ Forum,https://forum.example,alex,"a ""quoted"" one",
 - An entry whose password or notes in use have the extra lock and do not open has no row.
 - A value with a comma, a quotation mark or a line break, or with white space at an end, stands in quotation marks, and those inside it are doubled. Nothing else is changed: a spreadsheet can take a value that begins with `=` for a formula.
 
-Codes, tokens, passkeys, earlier versions and the trash are not in this file, nor whether a website counts with its subdomains.
+Codes, tokens, passkeys, recovery codes, earlier versions and the trash are not in this file, nor whether a website counts with its subdomains.
 
 ## 3. JSON
 
@@ -62,6 +62,8 @@ Each entry has all of these:
 | `websites` | A list of `{"address", "subdomains"}`. `subdomains` says whether the entry is for those too |
 | `password`, `token`, `notes` | The text in use, or `null` |
 | `passkey` | The passkey of a website, as below, or `null`. It never changes, so it occurs only once, even if several versions hold it |
+| `recoveryCodes` | The recovery codes of a website in use, in their order: a list of `{"code", "used"}`. Or `null`. `used` is `true` if the user marked it |
+| `earlierRecoveryCodes` | The lists that are not in use, newest first: `{"codes", "changedAt", "conflicting"}`, with `codes` like `recoveryCodes` |
 | `expiresOn` | When a token ends, as `YYYY-MM-DD`, or `null` |
 | `code` | `null`, or the one-time code in use: `{"secret", "algorithm", "digits", "period", "link"}`. The first four are as in a link, with `digits` and `period` (in seconds) as numbers. `link` is the whole link |
 | `icon`, `iconHue` | What the client uses for its picture, or `null` |
@@ -71,6 +73,7 @@ Each entry has all of these:
 | `earlier` | A list of versions of its secrets that are not in use, newest first for each field: `{"field", "value", "changedAt", "conflicting"}` |
 
 - `field` is `"password"`, `"token"`, `"notes"` or `"code"`. For `"code"`, `value` is an object with `secret`, `algorithm`, `digits` and `period`, and otherwise text. `conflicting` is `true` if it was written on another device at the same time as the one in use, and nobody has chosen between them yet.
+- Recovery codes have names of their own because a reader from before them refuses an entry with an unknown `field`. Their ids are not in the file: whoever reads it makes new ones. If a list is unreadable, the client names the entry, writes `null` or leaves the earlier one out, and marks the entry incomplete.
 - `null` also stands for a time that no calendar has. Years over 9999 have a `+` and six digits.
 - Dates with a time are in UTC, as `2026-12-29T09:15:00.000Z`.
 

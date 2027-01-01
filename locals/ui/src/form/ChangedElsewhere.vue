@@ -46,12 +46,14 @@ const names = computed<Record<keyof FormValues, string>>(() => ({
   icon: t('field.icon'),
   hue: t('field.colour'),
   notes: t('field.notes'),
+  recoveryCodes: t('field.siteRecoveryCodes'),
 }))
-const isSecret = (key: keyof FormValues) => key === 'secret' || key === 'notes'
+const isSecret = (key: keyof FormValues) => ['secret', 'notes', 'recoveryCodes'].includes(key)
 /** The others have no earlier versions. */
 const isLost = computed(() => fields.some(({ key }) => ![
   'secret',
   'notes',
+  'recoveryCodes',
   'algorithm',
   'digits',
   'period',

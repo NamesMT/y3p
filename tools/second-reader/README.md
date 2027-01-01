@@ -28,6 +28,7 @@ pnpm -F @local/second-reader lint
 | `src/local-secret.ts` | codes.md, section 5 |
 | `src/totp.ts` | codes.md, section 6, and lock.md, section 5 |
 | `src/site-passkey.ts` | format.md, section 8: "Passkeys of websites" |
+| `src/recovery-codes.ts` | format.md, section 8: "Recovery codes of websites" |
 | `src/ceremony.ts` | passkeys.md, sections 2 to 7. Verifies each signature with Node and writes the other results independently |
 | `src/passkey.ts` | codes.md, section 7, and lock.md, section 2 |
 | `src/lock.ts` | lock.md, sections 3 to 7 |
@@ -44,7 +45,7 @@ pnpm -F @local/second-reader lint
 | `src/split.ts` | merging.md, section 7: step 1 of `split(common)` |
 | `src/cross.ts` | The crossing command, below |
 
-A number in a comment beside a check is its step in the spec. Left out: what only a client does, such as asking the user, keeping earlier copies and waiting for storage. `sealCopy` in `src/lock.ts` seals an entry in one earlier copy. It has no vectors: its tests, and those of the unknown secrets of format.md, section 8, are in `test/unknown-secrets.test.ts`.
+A number in a comment beside a check is its step in the spec. Left out: what only a client does, such as asking the user, keeping earlier copies and waiting for storage. `sealCopy` in `src/lock.ts` seals an entry in one earlier copy. It has no vectors: its tests, and those of the unknown secrets of format.md, section 8, are in `test/unknown-secrets.test.ts`. `test/recovery-codes.test.ts` has more about the recovery codes of websites than the vectors.
 
 `test/vectors.test.ts` has one test for each file in `vectors/`. It fails for a new file, and for a case with a field that it does not use. `src/cases.ts` has the areas that begin with an open vault, because the crossing command does these too.
 

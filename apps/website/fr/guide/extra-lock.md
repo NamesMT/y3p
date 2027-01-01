@@ -1,6 +1,6 @@
 # Le verrou supplémentaire
 
-Il est fait pour les entrées qui comptent le plus, comme celles de votre banque et de votre messagerie. y3p chiffre une fois de plus leurs secrets : mot de passe, clé d’accès, clé de configuration, jeton et notes. Il vous interroge ensuite chaque fois avant de les utiliser, même quand le coffre est ouvert. Une personne qui trouve votre coffre ouvert ne peut donc pas les lire.
+Il est fait pour les entrées qui comptent le plus, comme celles de votre banque et de votre messagerie. y3p chiffre une fois de plus leurs secrets : mot de passe, clé d’accès, clé de configuration, jeton, codes de récupération et notes. Il vous interroge ensuite chaque fois avant de les utiliser, même quand le coffre est ouvert. Une personne qui trouve votre coffre ouvert ne peut donc pas les lire.
 
 Aucune entrée ne l’a tant que vous ne l’ajoutez pas.
 
@@ -31,7 +31,7 @@ Chaque fois que vous affichez, copiez, remplissez ou modifiez un secret de l’e
 
 ## Ce qui reste lisible {#readable}
 
-Quand le coffre est ouvert : le nom, le compte, l’icône et les sites web, la date d’expiration d’un jeton, et la date de modification de chaque secret. Pour une clé d’accès, aussi le site web, le compte et la date de création. Vous en avez besoin pour trouver l’entrée, et y3p pour la remplir. Ne mettez donc rien de secret dans le nom ni dans le compte.
+Quand le coffre est ouvert : le nom, le compte, l’icône et les sites web, la date d’expiration d’un jeton, et la date de modification de chaque secret. Pour une clé d’accès, aussi le site web, le compte et la date de création. Pour les codes de récupération, combien ont été utilisés. Vous en avez besoin pour trouver l’entrée, et y3p pour la remplir. Ne mettez donc rien de secret dans le nom ni dans le compte.
 
 ## Ce contre quoi il ne protège pas {#limits}
 

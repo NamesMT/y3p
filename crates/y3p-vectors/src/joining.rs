@@ -407,9 +407,9 @@ fn later_secrets(all: &mut Cases) {
     let kept = |value: Json| history("", [("A:5", value, "")]);
     let (sealed, plain) = (|| bytes(1, 104), || text("x"));
     for (what, kind, number) in [
-        ("field 18", 2, 18),
+        ("field 19", 2, 19),
         ("field 255", 2, 255),
-        ("field 18 of an unknown type", 9, 18),
+        ("field 19 of an unknown type", 9, 19),
     ] {
         let (a, b) = (
             one(kind, number, kept(sealed())),
@@ -423,8 +423,8 @@ fn later_secrets(all: &mut Cases) {
     let single = |value: Json| single("A:5", value);
     for (what, number, a, b) in [
         ("history 256", 256, kept(sealed()), kept(plain())),
-        ("a single value 18", 18, single(sealed()), single(plain())),
-        ("history 18 and a mark", 18, kept(sealed()), mark(plain())),
+        ("a single value 19", 19, single(sealed()), single(plain())),
+        ("history 19 and a mark", 19, kept(sealed()), mark(plain())),
     ] {
         let (a, b) = (one(2, number, a), one(2, number, b));
         let name = format!("lock.md 3: no unknown secret, {what}: like every other value");
@@ -434,7 +434,7 @@ fn later_secrets(all: &mut Cases) {
     }
 }
 
-// Illustrative future fields, not assignments. Usage is independent of the secret's history.
+/// Recovery codes of a website. Two devices used different ones, and one of them locked the entry.
 pub fn recovery_codes() -> (Json, Json, Json, Json) {
     let id = bytes(0x0e, 16);
     let codes = json!([[bytes(1, 16), text("red")], [bytes(2, 16), text("blue")]]);
@@ -457,11 +457,11 @@ pub fn recovery_codes() -> (Json, Json, Json, Json) {
 
 fn merge_recovery_codes(all: &mut Cases) {
     let (before, a, b, both) = recovery_codes();
-    let name = "future recovery codes: retain the seal and both offline uses";
+    let name = "recovery codes: retain the seal and both offline uses";
     merging(all, name, &a, &b, Some(both.clone()));
     merging(
         all,
-        "future recovery codes: replay the unlocked copy from before either use",
+        "recovery codes: replay the unlocked copy from before either use",
         &both,
         &before,
         Some(both.clone()),

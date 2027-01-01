@@ -259,6 +259,46 @@ describe('lookFor', () => {
       already: 'same',
       differs: ['expiry', 'earlier'],
     })
+    const withCodes = (...texts: string[]) => ({
+      type: 'siteRecoveryCodes' as const,
+      codes: texts.map((text, i) => ({
+        id: crypto.getRandomValues(new Uint8Array(16)),
+        text: toUtf8(text),
+        used: i > 0,
+      })),
+    })
+    const login = (now: string[], ...earlier: string[][]): ImportEntry => ({
+      kind: 'password',
+      edits: [
+        { type: 'name', value: 'Shop' },
+        {
+          type: 'password',
+          value: toUtf8('invented'),
+        },
+        ...now.length
+          ? [
+              withCodes(...now),
+            ]
+          : [],
+      ],
+      earlier: earlier.map(texts => withCodes(...texts)),
+    })
+    addEntries({ vault, changes: {} } as Saving, [
+      login(['c', 'd'], ['a', 'b']),
+    ])
+    expect(look(login(['c', 'd'], ['a', 'b']))).toMatchObject({ already: 'same', differs: [] })
+    expect(look(login([]))!.differs).toEqual([])
+    expect(look(login(['c'], ['b']))!.differs).toEqual(['recoveryCodes', 'earlier'])
+    // Without any in use, the earlier ones do not come into use.
+    const { earlier, ...forum } = login([], ['a', 'b'])
+    const edits: Edit[] = [
+      { type: 'name', value: 'Forum' },
+      ...forum.edits.slice(1),
+    ]
+    addEntries({ vault, changes: {} } as Saving, [
+      { ...forum, edits, earlier },
+    ])
+    expect(vault.list().find(({ name }) => name === 'Forum')!.hasRecoveryCodes).toBe(false)
     const withOld = code('Forum', 1)
     addEntries({ vault, changes: {} } as Saving, [
       {
@@ -316,6 +356,7 @@ it('reads the values of an entry that is not in the vault yet', () => {
     notes: null,
     websites: [],
     expiry: null,
+    recoveryCodes: '',
   })
   expect(valuesOf(code('Forum', 1, [
     account('alex'),
@@ -328,5 +369,6 @@ it('reads the values of an entry that is not in the vault yet', () => {
     notes: toUtf8('\uFEFFa'),
     websites: ['https://a.example'],
     expiry: null,
+    recoveryCodes: '',
   })
 })

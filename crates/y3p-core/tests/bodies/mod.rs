@@ -137,7 +137,7 @@ fn mark(value: BoxedStrategy<Value>) -> BoxedStrategy<Field> {
 }
 
 fn items(key: BoxedStrategy<Value>, value: BoxedStrategy<Value>) -> BoxedStrategy<Field> {
-    vec((key, stamp(), or_null(value)), 0..4)
+    vec((key, stamp(), value), 0..4)
         .prop_map(|items| {
             let items = items.into_iter();
             // In ascending order of the encoded key.
@@ -201,7 +201,7 @@ fn settings() -> impl Strategy<Value = Value> {
         (1, single(text())),
         // No version knows these.
         (2, any_field()),
-        (3, items(some_bytes(32), kit)),
+        (3, items(some_bytes(32), or_null(kit))),
         (4, any_field()),
     ])
     .prop_map(|fields| record_value(&fields))
@@ -256,7 +256,7 @@ fn later_secrets() -> impl Strategy<Value = BTreeMap<u64, Field>> {
         1 => mark(anything()),
         1 => items(anything(), anything()),
     ];
-    btree_map(prop::sample::select(vec![18, 19, 255]), field, 0..3)
+    btree_map(prop::sample::select(vec![19, 20, 255]), field, 0..3)
 }
 
 /// Its included list too.
@@ -278,9 +278,11 @@ fn entry() -> impl Strategy<Value = (List, Value)> {
         (7, history(text())),
         (8, history(text())),
         (9, single(or_null(number(any::<u64>())))),
-        (10, items(text(), number(0..2_u64))),
+        (10, items(text(), or_null(number(0..2_u64)))),
         (17, history(any_secret())),
+        (18, history(any_secret())),
         (257, single(passkey_info())),
+        (258, items(some_bytes(16), number(1..2_u64))),
     ]);
     let lock = option::of(single(number(0..2_u64)));
     let fields = (fields, lock, later_secrets()).prop_map(|(mut fields, lock, later)| {

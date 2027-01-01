@@ -3,12 +3,12 @@ import { Check } from '@lucide/vue'
 import { CheckboxIndicator, CheckboxRoot } from 'reka-ui'
 import Labelled from './Labelled.vue'
 
-defineProps<{ label: string, hint?: string, disabled?: boolean }>()
+defineProps<{ label: string, hint?: string, spoken?: string, disabled?: boolean }>()
 const model = defineModel<boolean>({ default: false })
 </script>
 
 <template>
-  <Labelled v-slot="{ control }" :label="label" :hint="hint">
+  <Labelled v-slot="{ control }" :label="label" :hint="hint" :spoken="spoken">
     <CheckboxRoot
       v-bind="control"
       v-model="model"

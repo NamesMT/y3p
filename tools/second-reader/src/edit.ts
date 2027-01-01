@@ -4,6 +4,7 @@ import type { CborMap, Value } from './cbor.ts'
 import type { Item, Version } from './fields.ts'
 import type { LockInput } from './lock.ts'
 import type { Trash } from './merge.ts'
+import type { RecoveryCode } from './recovery-codes.ts'
 import type { List, Stamp } from './shapes.ts'
 import type { Credential, Slot } from './slots.ts'
 import type { Vault } from './vault.ts'
@@ -13,7 +14,7 @@ import { compareValues, encode } from './cbor.ts'
 import { knownFiles, nextTick, noteTime, trashDate } from './clock.ts'
 import { secretKeyOf, sha256 } from './crypto.ts'
 import { check } from './errors.ts'
-import { canPick, compareStamps, covers, hasField, isHistory, isKnownType, joinByKey, joinFields, joinLists, PASSKEY, PASSKEY_INFO, readHistory, versionsOf } from './fields.ts'
+import { canPick, compareStamps, covers, hasField, isHistory, isKnownType, joinByKey, joinFields, joinLists, PASSKEY, PASSKEY_INFO, readHistory, RECOVERY_CODES, USED_CODES, versionsOf } from './fields.ts'
 import { randomSymbols } from './kit.ts'
 import { entryLock, isLocked, openValue, sealEntry, secretsOf } from './lock.ts'
 import { joinTrash } from './merge.ts'
@@ -38,6 +39,8 @@ const LIMITS = new Map([
   [8n, 64 * KIB],
 ])
 const MAX_ADDRESS = 2 * KIB
+const MAX_CODES = 100
+const MAX_CODE = 256
 
 /** One value that an edit writes, or the version whose value it takes. */
 export type Change
@@ -45,14 +48,27 @@ export type Change
     | { field: bigint, pick: Stamp }
     /** 0 or 1, or `null` to remove it. */
     | { address: string, value: Value }
+    /** The id of a recovery code. */
+    | { usedCode: Uint8Array }
 
 function fieldOf(change: Change): bigint {
+  if ('usedCode' in change)
+    return USED_CODES
   return 'address' in change
     ? WEBSITES
     : change.field
 }
 
-const itemsOf = (record: CborMap): Item[] => ((record.get(WEBSITES) as Value[] | undefined)?.[1] ?? []) as Item[]
+/** The key of an item, and otherwise empty text. */
+function keyOf(change: Change): Value {
+  if ('usedCode' in change)
+    return change.usedCode
+  return 'address' in change
+    ? change.address
+    : ''
+}
+
+export const itemsOf = (record: CborMap, field = WEBSITES): Item[] => ((record.get(field) as Value[] | undefined)?.[1] ?? []) as Item[]
 
 function byteLength(value: Value): number {
   return typeof value === 'string'
@@ -63,6 +79,8 @@ function byteLength(value: Value): number {
 function isAllowed(change: Change): boolean {
   if ('pick' in change)
     return true
+  if ('usedCode' in change)
+    return change.usedCode.length === 16
   if (change.value === null)
     return 'address' in change || CAN_BE_NULL.includes(change.field)
   return isEntryValue(fieldOf(change), change.value)
@@ -73,6 +91,10 @@ function isTooLong(change: Change): boolean {
     return change.value !== null && byteLength(change.address) > MAX_ADDRESS
   if ('value' in change && change.field === PASSKEY_INFO)
     return (change.value as Value[]).slice(4, 6).some(name => byteLength(name) > KIB)
+  if ('value' in change && change.field === RECOVERY_CODES && change.value !== '') {
+    const codes = change.value as RecoveryCode[]
+    return codes.length > MAX_CODES || codes.some(([, text]) => byteLength(text) > MAX_CODE)
+  }
   return 'value' in change && byteLength(change.value) > (LIMITS.get(change.field) ?? Infinity)
 }
 
@@ -89,9 +111,10 @@ function checkChanges(type: bigint, record: CborMap, changes: Change[], isNew: b
     else if ('address' in change && change.value === null)
       check(items.some(([key, , value]) => key === change.address && value !== null), 'NotFound')
   }
-  const targets = changes.map(change => 'address' in change
-    ? `10 ${change.address}`
-    : `${change.field}`) // 5
+  const targets = changes.map(change => hex(encode([
+    fieldOf(change),
+    keyOf(change),
+  ]))) // 5
   check(changes.length > 0 || isNew, 'InvalidValue')
   check(new Set(targets).size === targets.length && changes.every(isAllowed), 'InvalidValue')
 
@@ -108,17 +131,10 @@ function checkChanges(type: bigint, record: CborMap, changes: Change[], isNew: b
 }
 
 function checkText(changes: Change[]): void {
-  for (const change of changes) {
-    const texts = [
-      'address' in change
-        ? change.address
-        : '',
-      'value' in change
-        ? change.value
-        : '',
-    ]
-    check(texts.every(text => typeof text !== 'string' || text.isWellFormed()), 'InvalidValue')
-  }
+  const isWellFormed = (value: Value): boolean => Array.isArray(value)
+    ? value.every(isWellFormed)
+    : typeof value !== 'string' || value.isWellFormed()
+  check(changes.every(change => isWellFormed(keyOf(change)) && (!('value' in change) || isWellFormed(change.value))), 'InvalidValue')
 }
 
 function checkCanEdit(vault: Vault): void {
@@ -172,20 +188,23 @@ export function putField(entry: CborMap, number: bigint, field: Value, stamp: St
     .set(2n, addStamp(included(entry), stamp))
 }
 
-export function putWebsite(entry: CborMap, address: string, stamp: Stamp, value: Value): CborMap {
-  const items = joinByKey(itemsOf(recordOf(entry)).filter(([key]) => key !== address), [
-    [address, stamp, value] as Item,
-  ], ([key]) => key, x => x)
-  return putField(entry, WEBSITES, [3n, items], stamp)
+/** A website, or the mark of a used recovery code. */
+export function putItem(entry: CborMap, field: bigint, key: Value, stamp: Stamp, value: Value): CborMap {
+  const items = joinByKey(itemsOf(recordOf(entry), field), [
+    [key, stamp, value] as Item,
+  ], ([key]) => key, (_, y) => y)
+  return putField(entry, field, [3n, items], stamp)
 }
 
-function changeValue(record: CborMap, change: Change): Value {
+function changeValue(record: CborMap, change: Exclude<Change, { usedCode: Uint8Array }>): Value {
   return 'pick' in change
     ? versionsOf(record, change.field).find(([at]) => compareStamps(at, change.pick) === 0)![1]
     : change.value
 }
 
 function needsKey(record: CborMap, change: Change): boolean {
+  if ('usedCode' in change)
+    return false
   if ('address' in change) {
     const old = itemsOf(record).find(([address]) => address === change.address)?.[2]
     return change.value !== null && (old == null || (old === 0n && change.value === 1n))
@@ -197,15 +216,16 @@ function needsKey(record: CborMap, change: Change): boolean {
 function writeChanges(vault: Vault, entry: CborMap, changes: Change[]): CborMap {
   const inOrder = [...changes].sort((a, b) =>
     Number(fieldOf(a) - fieldOf(b))
-    || compareValues('address' in a
-      ? a.address
-      : '', 'address' in b
-      ? b.address
-      : ''))
+    || compareValues(keyOf(a), keyOf(b)))
   return inOrder.reduce((entry, change) => {
+    // A mark that is there already takes no tick.
+    if ('usedCode' in change && itemsOf(recordOf(entry), USED_CODES).some(([key]) => compareValues(key, change.usedCode) === 0))
+      return entry
     const stamp = newStamp(vault)
+    if ('usedCode' in change)
+      return putItem(entry, USED_CODES, change.usedCode, stamp, 1n)
     if ('address' in change)
-      return putWebsite(entry, change.address, stamp, change.value)
+      return putItem(entry, WEBSITES, change.address, stamp, change.value)
     const record = recordOf(entry)
     const value = changeValue(record, change)
     return putField(entry, change.field, isHistory(change.field)

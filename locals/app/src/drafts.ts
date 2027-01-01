@@ -49,7 +49,7 @@ export interface OpenForm {
    * What is saved: for `show` of `EntryForm`. `Locked` without the key of an entry with the extra lock, also if there is
    * nothing to show: from then on, the form can have a new secret. `text` is `null` if the saved one does not open.
    */
-  show: (what: 'secret' | 'notes') => Promise<Omit<ShownInForm, 'start'>>
+  show: (what: 'secret' | 'notes' | 'recoveryCodes') => Promise<Omit<ShownInForm, 'start'>>
   /** Tries again to keep the changes, after `isKept` was `false`. */
   keep: () => Promise<void>
   /** Copies the password that is in the form. `false`: it is not on the clipboard. */

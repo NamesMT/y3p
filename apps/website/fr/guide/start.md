@@ -69,6 +69,18 @@ Vous pouvez aussi [scanner un code QR](./import.md#qr-code) ou [importer vos cod
 
 Pour copier une entrée, cliquez dessus dans le pop-up de l’extension, ou touchez-la dans la liste sur un téléphone. Dans une fenêtre large, cliquez dessus, puis sur **Copier**.
 
+## Enregistrer les codes de récupération d’un site {#recovery-codes}
+
+Beaucoup de sites web vous donnent des codes pour vous connecter sans votre seconde étape. Gardez-les avec l’entrée :
+
+1. Ouvrez l’entrée dans la page complète, puis cliquez sur **Modifier** et sur **Ajouter des codes de récupération**.
+2. Collez les codes, un par ligne. S’ils sont numérotés ou en colonnes, cliquez sur **Retirer les numéros et séparer les colonnes**.
+3. Cliquez sur **Enregistrer**.
+
+Pour les voir et les copier, cliquez sur **Afficher** sous **Codes de récupération**. Cochez **Utilisé** à côté de chaque code que vous avez utilisé.
+
+**Gardez aussi une copie ailleurs,** par exemple sur papier. Si vous perdez votre coffre, les codes qui ne sont que dedans ne vous aideront pas. Ce n’est pas votre [kit de récupération](./backup.md#save-your-kit), qui ouvre y3p.
+
 ## Faire une sauvegarde {#make-a-backup}
 
 [Exportez une sauvegarde](./backup.md#export) maintenant, avant de vous fier à y3p. Vous avez terminé lorsque vous voyez **Sauvegarde enregistrée**. Gardez le fichier et le kit à des endroits différents, loin de cet appareil.

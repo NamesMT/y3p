@@ -12,11 +12,11 @@ export type Item = [key: Value, stamp: Stamp, value: Value]
 const FIELDS = new Map([
   [
     1n,
-    [1n, 2n, 3n, 4n, 5n, 6n, 10n],
+    [1n, 2n, 3n, 4n, 5n, 6n, 10n, 18n, 258n],
   ],
   [
     2n,
-    [1n, 2n, 3n, 4n, 5n, 7n, 10n],
+    [1n, 2n, 3n, 4n, 5n, 7n, 10n, 18n, 258n],
   ],
   [
     3n,
@@ -27,11 +27,14 @@ export const isKnownType = (type: bigint): boolean => FIELDS.has(type)
 /** format.md, section 8: the passkey of a website, and what is readable of it. */
 export const PASSKEY = 17n
 export const PASSKEY_INFO = 257n
+/** The recovery codes of a website, and which of them were used. */
+export const RECOVERY_CODES = 18n
+export const USED_CODES = 258n
 /** The histories that this version knows. All are secret fields. */
-export const isHistory = (field: bigint): boolean => (field >= 5n && field <= 8n) || field === PASSKEY
+export const isHistory = (field: bigint): boolean => (field >= 5n && field <= 8n) || field === PASSKEY || field === RECOVERY_CODES
 /** format.md, section 8, "Values of secrets": a history with such a number in an entry can hold any value. */
 export const isReservedForSecrets = (field: bigint): boolean => field >= 17n && field <= 255n
-export const isUnknownSecret = (number: bigint, field: Value): boolean => isReservedForSecrets(number) && number !== PASSKEY && (field as Value[])[0] === 1n
+export const isUnknownSecret = (number: bigint, field: Value): boolean => isReservedForSecrets(number) && !isHistory(number) && (field as Value[])[0] === 1n
 export const hasField = (type: bigint, field: bigint): boolean => FIELDS.get(type)?.includes(field) ?? false
 /** Includes the lock, and a one-time code and a passkey beside a password. */
 export function canHave(type: bigint, field: bigint): boolean {
@@ -40,7 +43,7 @@ export function canHave(type: bigint, field: bigint): boolean {
     || (isKnownType(type) && field === 16n)
 }
 /** merging.md, section 6: where a version can be picked and the history cleared. */
-export const canPick = (type: bigint, field: bigint): boolean => isHistory(field) && (canHave(type, field) || (isKnownType(type) && field === PASSKEY))
+export const canPick = (type: bigint, field: bigint): boolean => isHistory(field) && (canHave(type, field) || (isKnownType(type) && isReservedForSecrets(field)))
 
 /** An unknown field can be of another kind, and then has no version. */
 export function versionsOf(record: CborMap, field: bigint): Version[] {

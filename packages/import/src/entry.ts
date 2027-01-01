@@ -1,5 +1,5 @@
 import type { Edit, EntryType, NewEntry } from '@y3p/core'
-import type { Earlier, Item } from './types'
+import type { Earlier, Item, RecoveryCode } from './types'
 import { websiteAddress } from '@y3p/core'
 
 // A mark at the start of a text stays, like everything else in it.
@@ -48,6 +48,8 @@ export function toNewEntry(item: Item): { entry: NewEntry, leftOut: string[], ea
       displayName: decoder.decode(displayName),
     })
   }
+  if (extra?.recoveryCodes.length)
+    edits.push(codesOf(extra.recoveryCodes))
   if (account) {
     edits.push({
       type: 'account',
@@ -120,5 +122,18 @@ function editOf(value: Earlier): Edit {
     return { type: 'password', value: value.password }
   if ('token' in value)
     return { type: 'token', value: value.token }
+  if ('recoveryCodes' in value)
+    return codesOf(value.recoveryCodes)
   return { type: 'notes', value: value.notes }
+}
+
+/** The file has no ids. */
+function codesOf(codes: RecoveryCode[]): Edit {
+  return {
+    type: 'siteRecoveryCodes',
+    codes: codes.map(code => ({
+      ...code,
+      id: crypto.getRandomValues(new Uint8Array(16)),
+    })),
+  }
 }

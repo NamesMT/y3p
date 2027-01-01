@@ -10,7 +10,7 @@ use y3p_core::crypto::{MasterPassword, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::limits::{MAX_LOCAL_FILE_BYTES, MAX_UPLOAD_BYTES};
 use y3p_core::{
     ClockReport, DeviceId, Edit, EntryId, Error, FinishedUpload, Kit, NewEntry, OtpSettings,
-    SavedState, SitePasskey, StoredFile, read_kit,
+    SavedState, SitePasskey, SiteRecoveryCode, StoredFile, read_kit,
 };
 use zeroize::{Zeroize, Zeroizing};
 
@@ -157,6 +157,7 @@ names! {
         Password = "password",
         Token = "token",
         SitePasskey = "sitePasskey",
+        SiteRecoveryCodes = "siteRecoveryCodes",
     }
     KitKind: y3p_core::KitKind {
         Normal = "normal",
@@ -359,6 +360,35 @@ impl Edits {
             display_name: text(display_name)?,
             created_ms,
         }))
+    }
+
+    /// An empty list. [`Edits::site_recovery_code`] adds to it.
+    #[wasm_bindgen(js_name = siteRecoveryCodes)]
+    pub fn site_recovery_codes(&mut self) -> Result<()> {
+        self.add(Edit::SiteRecoveryCodes(vec![]))
+    }
+
+    #[wasm_bindgen(js_name = siteRecoveryCode)]
+    pub fn site_recovery_code(
+        &mut self,
+        id: &Uint8Array,
+        value: &Uint8Array,
+        used: bool,
+    ) -> Result<()> {
+        let Some(Edit::SiteRecoveryCodes(codes)) = self.0.last_mut() else {
+            return Err(Error::InvalidValue.into());
+        };
+        codes.push(SiteRecoveryCode {
+            id: fixed(id)?,
+            text: text(value)?,
+            used,
+        });
+        Ok(())
+    }
+
+    #[wasm_bindgen(js_name = siteRecoveryCodeUsed)]
+    pub fn site_recovery_code_used(&mut self, id: &Uint8Array) -> Result<()> {
+        self.add(Edit::SiteRecoveryCodeUsed(fixed(id)?))
     }
 }
 

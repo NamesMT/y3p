@@ -8,7 +8,7 @@ use y3p_core::test_tools::test_snapshot;
 use y3p_core::{
     Algorithm, ClockCheck, Difference, Edit, EntryId, EntrySummary, EntryType, Error, Here,
     HistoryField, Kit, KitKind, Lock, Locks, OtherCopy, OtpSettings, Pick, RevealedVersion,
-    SitePasskey, Vault, fingerprint,
+    SitePasskey, SiteRecoveryCode, Vault, fingerprint,
 };
 
 use crate::client::{NOW, Sync};
@@ -20,14 +20,19 @@ use crate::world::{At, DAY, Device, Disk, HOUR, Machine, Random, Tab, World, tag
 pub const PASSKEY: u64 = 17;
 pub const PASSKEY_INFO: u64 = 257;
 
+/// The recovery codes of a website. Field 258 says which were used.
+pub const CODES: u64 = 18;
+
 /// The histories, with the number of the field, and the only type that has it. A passkey is only
-/// written into a password entry, but it counts for the lock of every type.
-pub const FIELDS: [(HistoryField, u64, Option<u64>); 5] = [
+/// written into a password entry, and recovery codes not into a token, but both count for the lock
+/// of every type.
+pub const FIELDS: [(HistoryField, u64, Option<u64>); 6] = [
     (HistoryField::Notes, 5, None),
     (HistoryField::Otp, 6, Some(1)),
     (HistoryField::Password, 7, Some(2)),
     (HistoryField::Token, 8, Some(3)),
     (HistoryField::SitePasskey, PASSKEY, None),
+    (HistoryField::SiteRecoveryCodes, CODES, None),
 ];
 
 /// One whole run.
@@ -495,8 +500,8 @@ impl World {
         let kind = self.kind(at, id);
         let text = self.text();
         let site = |number: usize| format!("https://{number}.example").into();
-        let edit = match self.random.below(20) {
-            0..=9 => self.main_edit(kind),
+        let edit = match self.random.below(24) {
+            0..=9 | 22.. => self.main_edit(kind),
             10..=12 => Edit::Notes(text.into()),
             13 | 14 => Edit::Name(text.into()),
             15 => Edit::Account(Some(text.into())),
@@ -506,6 +511,17 @@ impl World {
                 address: site(self.random.below(2)),
                 subdomains: self.random.percent(50),
             },
+            20 if kind != 3 => Edit::SiteRecoveryCodeUsed([self.random.below(4) as u8; 16]),
+            21 if kind != 3 => {
+                self.oracle.count("recovery codes written");
+                // Few ids, so that devices often mean the same code.
+                let codes = (0..3).map(|number| SiteRecoveryCode {
+                    id: [number; 16],
+                    text: text.clone().into(),
+                    used: self.random.percent(20),
+                });
+                Edit::SiteRecoveryCodes(codes.collect())
+            }
             _ => {
                 let list = self.vault(at).list();
                 let entry = list.iter().find(|entry| entry.id == id).unwrap();

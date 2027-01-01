@@ -164,7 +164,8 @@ pub(crate) fn add_seeds(add: &mut Add<'_>) {
     let own = br#"{"format":"y3p-export","version":1,"entries":[{"type":"password","name":"A",
         "account":"b","websites":[{"address":"https://a.example","subdomains":true}],
         "password":"one","notes":"x","icon":"star","iconHue":7,"inTrash":true,"code":
-        {"secret":"GEZDGNBV","algorithm":"SHA1","digits":6,"period":30},"earlier":[
+        {"secret":"GEZDGNBV","algorithm":"SHA1","digits":6,"period":30},"recoveryCodes":[
+        {"code":"a1","used":true},{"code":"b 2"}],"earlierRecoveryCodes":[{"codes":[{"code":"c3","used":false}]}],"earlier":[
         {"field":"password","value":"two"},{"field":"notes","value":""},{"field":"token","value":"c"}]},
         {"type":"token","token":"d","expiresOn":"2027-01-31"},{"type":"unknown","name":"E"}]}"#;
     add("file", "own", &[&[0], own]);

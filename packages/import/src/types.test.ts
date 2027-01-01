@@ -1,5 +1,5 @@
 import type { Edit, NewEntry } from '@y3p/core'
-import type { Algorithm, CodeItem, Earlier, Extra, Found, Importer, ImportError, ImportErrorCode, Item, Lack, loadImport, Look, MissingItem, Otp, Part, Passkey, PasswordItem, PictureKind, Reason, Refused, TokenItem, toNewEntry } from './index'
+import type { Algorithm, CodeItem, Earlier, Extra, Found, Importer, ImportError, ImportErrorCode, Item, Lack, loadImport, Look, MissingItem, Otp, Part, Passkey, PasswordItem, PictureKind, Reason, RecoveryCode, Refused, TokenItem, toNewEntry } from './index'
 import { expectTypeOf, it } from 'vitest'
 
 type Bytes = Uint8Array<ArrayBuffer>
@@ -36,6 +36,7 @@ it('types are those that the clients use', () => {
   }>()
   expectTypeOf<Extra>().toEqualTypeOf<{
     passkey: Passkey | null
+    recoveryCodes: RecoveryCode[]
     subdomains: boolean[]
     look: Look | null
     expiresOn: number | null
@@ -47,7 +48,7 @@ it('types are those that the clients use', () => {
   }>()
   expectTypeOf<Look>().toEqualTypeOf<{ icon: Bytes | null, iconHue: number | null }>()
   expectTypeOf<Lack>().toEqualTypeOf<'fields' | 'passkeys' | 'websiteRules'>()
-  expectTypeOf<Earlier>().toEqualTypeOf<Otp | { password: Bytes } | { token: Bytes } | { notes: Bytes }>()
+  expectTypeOf<Earlier>().toEqualTypeOf<Otp | { password: Bytes } | { token: Bytes } | { notes: Bytes } | { recoveryCodes: RecoveryCode[] }>()
   expectTypeOf<Otp>().toEqualTypeOf<{
     secret: Bytes
     algorithm: Algorithm

@@ -207,7 +207,8 @@ Entry E has included list `{A:5}`.
   5. The value is not allowed by the field tables of format.md: `InvalidValue`
   6. A value that the user enters is over a limit, or the edit adds a website (new, or `null` before) and the entry would then have more than 100: `TooLarge`. Picking a version and removing a website never give this: the value is in the vault already
   7. The edit needs a tick and there is none: `ClockExhausted`
-- One edit can write several values of an entry, all or none of them. Each check is made for all values before the next check. No value at all, except in a new entry, or two for the same field or website: `InvalidValue`, in check 5. For check 6, the websites are counted as they are after the whole edit.
+- One edit can write several values of an entry, all or none of them. Each check is made for all values before the next check. No value at all, except in a new entry, or two for the same field, website or used recovery code: `InvalidValue`, in check 5. For check 6, the websites are counted as they are after the whole edit.
+- More than 100 recovery codes, or one with more than 256 bytes (format.md, section 11): `TooLarge`, in check 6. An id that is there twice and an empty code give `InvalidValue`, in check 5.
 - Every value that is written gets a new tick of its own. An edit that writes several values takes them in ascending order of field number, and within a set of items in ascending order of encoded key.
 - Every stamp used in an entry is added to its included list.
 - Writing the value that is already there is a normal edit.
@@ -215,14 +216,14 @@ Entry E has included list `{A:5}`.
 
 | Entry type | Fields that can be edited |
 |---|---|
-| 1 code | 1 to 6, 10 |
-| 2 password | 1 to 5, 7, 10 |
+| 1 code | 1 to 6, 10, 18, 258 |
+| 2 password | 1 to 5, 7, 10, 18, 258 |
 | 3 token | 1 to 5, 8, 9 |
 | Unknown | None: `NotAllowedForType` |
 
 **A new entry** of type 2 can also have fields 17 and 257, the passkey of a website (format.md, section 8). A client writes both or none, for the same passkey, so that they fit each other. An ES256 key that is no private key of the curve gives `InvalidValue` in check 5 (passkeys.md, section 7). In an entry that exists already, both give `NotAllowedForType`.
 
-Picking a version of a field and clearing its history are possible for the same fields, and also for field 6 of type 2 (format.md, section 8) and for field 17 of types 1 to 3: nothing new is entered there. A later version does the same with every field from 17 to 255 that it knows. `null` can be written to fields 2, 3, 4 and 9. For the name and all others it gives `InvalidValue`.
+Picking a version of a field and clearing its history are possible for the same fields, and also for field 6 of type 2 (format.md, section 8) and for fields 17 and 18 of types 1 to 3: nothing new is entered there. A later version does the same with every field from 17 to 255 that it knows. `null` can be written to fields 2, 3, 4 and 9. For the name and all others it gives `InvalidValue`.
 
 ### What each edit writes
 
@@ -232,6 +233,8 @@ Picking a version of a field and clearing its history are possible for the same 
 | Set a single value | `[0, stamp, value]` |
 | Set a history value | `write`, below |
 | Add or change a website | Item `[address, stamp, 0 or 1]` |
+| Set the recovery codes | `write` with the list, or with empty text if there is none. Then each of them that the user marked as used, as below |
+| Mark a recovery code as used | Item `[id, stamp, 1]` in field 258. Nothing, and no tick, if it is there already. The id is not checked against field 18 |
 | Remove a website | Item `[address, stamp, null]`. `NotFound` if it is missing or already `null` |
 | Pick a version | `write` with the value of the picked version. To dismiss a conflict, pick the current version |
 | Clear history | `clear`, below |
@@ -752,7 +755,7 @@ A vault can be compared with another copy of it: a backup, an earlier copy on th
 
 ### Comparing
 
-Values are compared, never stamps: two copies can hold different values with the same stamp. Missing, `null` and empty text are equal, and mean "no value". Only in field 17 and in an unknown secret (format.md, section 8), `null` is a value like any other. One-time codes are equal only if the secret, the algorithm, the digits and the period are.
+Values are compared, never stamps: two copies can hold different values with the same stamp. Missing, `null` and empty text are equal, and mean "no value". Only in fields 17 and 18 and in an unknown secret (format.md, section 8), `null` is a value like any other. One-time codes are equal only if the secret, the algorithm, the digits and the period are, and recovery codes only if the ids, the texts and the order are.
 
 An entry of the copy is compared with the one that has the same id here:
 
@@ -787,8 +790,9 @@ Any other entry in the trash of the copy that is here is not listed, also if its
 | Name | It is another one. Not if it is empty in the copy |
 | Account, icon, icon hue, token expiry | The value is another one, or is empty on one side |
 | Website | For each address: its value is another one, or it is only on one side |
-| Notes, one-time code, password, token, passkey (field 17) | The current versions have other values. Not if that of the copy is empty |
+| Notes, one-time code, password, token, passkey (field 17), recovery codes (field 18) | The current versions have other values. Not if that of the copy is empty |
 | The same | Also each version of the copy that is not replaced and not current there, is not empty, and whose value is in no version here. Of equal ones, the newest |
+| Used recovery codes (field 258) | The copy has an id that is missing here |
 
 Field 257 is not compared for an entry that is here: a passkey never changes, and so the two cannot differ unless somebody forged one.
 
@@ -818,6 +822,7 @@ Then, all or nothing:
 1. Notes 3 becomes the greatest of itself and every tick in the shared contents of the copy, as after merging it (section 2). Otherwise the values of the device that made the copy could win over later edits here.
 2. An entry in the trash is restored (section 6).
 3. Each field is written with the value of the copy, and a new tick: a single value also if it is `null`, or as `null` if it is missing. A website that the copy does not have gets `null`.
+   Field 258 gets every id that is missing here. So it does if the user picks only a version of field 18: a list never comes back without what is known about its codes.
 4. A version is written with `write` (section 6). Then the stamp that it has in the copy is added to the seen list of the new version, because the user has seen that one too. Without this, the value would show as "Changed on two devices" when the device that made the copy syncs. The stamp is not added to the included list: the user has not seen what else that device changed. A value that is written once more (below) names the current version of the copy as seen, if the value is from there. If it is from here, there is nothing to add.
 
 Each pick is done as a whole before the next one, in the order in which they were given. All of them are compared with the vault as it was before the call. In a pick, fields are written in ascending order of field number, then address, then stamp in the copy.
@@ -861,7 +866,7 @@ Each entry of the open vault that is not in the trash is one of these. The first
 | Answer | Meaning |
 |---|---|
 | Important | Its id is not in the mark: it is new, or was erased or in the trash in the file |
-| Important | A version in its fields 5 to 8 or 17 has a stamp that the list of the mark does not cover. It need not be the current one |
+| Important | A version in its fields 5 to 8, 17 or 18 has a stamp that the list of the mark does not cover. It need not be the current one |
 | Important | It cannot be taken by this version (above), because of its type or a field, and the list of the mark does not cover its included list: the change can be a new secret |
 | Another change | The list of the mark does not cover its included list |
 | No change | None of these |
@@ -891,7 +896,7 @@ The checks are these, in this order. A failed copy changes nothing:
 
 **Each other entry** becomes a new entry of the target (section 6), with a new random id, or its own if ids are kept, and the type of the source. The entries are written in the order in which they were picked, or by ascending id if all are taken. Every value gets a new tick of the target, in ascending order of field number, then address, then stamp in the source:
 
-- Single values and websites are written as they are. What is `null` is left out. A version is not, whatever its value is.
+- Single values, websites and the marks of used recovery codes are written as they are. The ids of recovery codes stay. What is `null` is left out. A version is not, whatever its value is.
 - Of each history, at most 11 versions go along: first the current one, then those that are not replaced in the source, then the newest (section 12). Each is written with `write` (section 6). So the current value stays current, the others are earlier versions, and there is no conflict any more.
 - An entry in the trash gets key 4: its trash date in the source, and a copy of its new included list. Every other entry has no key 4.
 

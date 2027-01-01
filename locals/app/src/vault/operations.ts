@@ -24,6 +24,7 @@ import { entriesOf } from './entries'
 import { saveForm } from './forms'
 import { editEntry, keyOf, revealSome, valueOf } from './locks'
 import { codeOf, VaultError } from './protocol'
+import { markRecoveryCode } from './recovery-codes'
 import { chooseVersion, versionsOf, versionText } from './versions'
 
 // What pages can do with an open vault. Each function runs in the vault worker, and gets and gives plain data. What needs
@@ -86,6 +87,12 @@ export const shows = {
       throw new VaultError('NotFound')
     return {
       text: valueOf(version),
+      ...version.recoveryCodes && {
+        codes: version.recoveryCodes.map(code => ({
+          ...code,
+          id: code.id.toHex(),
+        })),
+      },
     }
   },
 
@@ -154,6 +161,9 @@ export const edits = {
     chooseVersion(vault, id, field, version, lost)
     return sealAfter(saving, before, [id])
   },
+
+  /** For `used: false`, the code gets another id: nothing takes a mark from one. Only that needs the key. */
+  markRecoveryCode,
 
   /** Also if another page allowed it meanwhile: then its choice about subdomains stays. */
   addWebsite(saving: Saving, id: string, address: string): Promise<Unsealed> | undefined {

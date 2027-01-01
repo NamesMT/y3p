@@ -84,6 +84,8 @@ export interface PlainParts {
   passwords: number
   /** Passkeys left out of the chosen format, excluding the trash. */
   omittedPasskeys: number
+  /** Entries whose recovery codes the chosen format lacks, excluding the trash. */
+  omittedRecoveryCodes: number
   /** Names of entries whose passkeys cannot be written to JSON. */
   unreadablePasskeys: string[]
   /** How many of the entries in the file of the chosen format have the extra lock */

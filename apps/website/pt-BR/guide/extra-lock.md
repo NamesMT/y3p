@@ -1,6 +1,6 @@
 # O bloqueio extra
 
-Ele é para os itens que mais importam, como os do seu banco e do seu e-mail. O y3p criptografa mais uma vez os segredos deles: senha, chave de acesso, chave de configuração, token e notas. Depois, ele pergunta toda vez antes de usá-los, mesmo com o cofre aberto. Assim, quem encontrar seu cofre aberto não consegue lê-los.
+Ele é para os itens que mais importam, como os do seu banco e do seu e-mail. O y3p criptografa mais uma vez os segredos deles: senha, chave de acesso, chave de configuração, token, códigos de recuperação e notas. Depois, ele pergunta toda vez antes de usá-los, mesmo com o cofre aberto. Assim, quem encontrar seu cofre aberto não consegue lê-los.
 
 Nenhum item tem o bloqueio até você adicioná-lo.
 
@@ -31,7 +31,7 @@ Toda vez que você mostra, copia, preenche ou altera um segredo do item, também
 
 ## O que continua legível {#readable}
 
-Enquanto o cofre está aberto: o nome, a conta, o ícone e os sites, quando um token expira e quando cada segredo foi alterado. De uma chave de acesso, também o site, a conta e quando foi criada. Você precisa deles para encontrar o item, e o y3p, para preenchê-lo. Por isso, não coloque nada secreto no nome nem na conta.
+Enquanto o cofre está aberto: o nome, a conta, o ícone e os sites, quando um token expira e quando cada segredo foi alterado. De uma chave de acesso, também o site, a conta e quando foi criada. Dos códigos de recuperação, quantos foram usados. Você precisa deles para encontrar o item, e o y3p, para preenchê-lo. Por isso, não coloque nada secreto no nome nem na conta.
 
 ## Do que ele não protege {#limits}
 

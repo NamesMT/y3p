@@ -20,6 +20,7 @@ import Pane from '../vault/Pane.vue'
 
 import { algorithmNames, daysOf, isoDay, optionOf, secretName, secretOf } from '../vault/texts'
 import IconPicker from './IconPicker.vue'
+import { fits, tidyCodes } from './tidy-codes'
 import UnsavedChanges from './UnsavedChanges.vue'
 import { newValues } from './values'
 import WebsiteList from './WebsiteList.vue'
@@ -51,7 +52,7 @@ const {
   entry?: EntryView | null
   generate?: boolean
   companions?: readonly EntryView[]
-  /** As they are saved, or `newValues()`. For an entry that exists, `secret` and `notes` are empty. */
+  /** As they are saved, or `newValues()`. For an entry that exists, `secret`, `notes` and `recoveryCodes` are empty. */
   values: FormValues
   /** Changes to begin with: of a draft, or what was scanned. */
   changes?: FormChanges
@@ -80,11 +81,11 @@ const emit = defineEmits<{
   'close': []
   'update:vault': [number: number]
   /**
-   * The saved secret or notes. The app gives them to `done`, and an empty text if there are none. With the extra lock,
+   * The saved secret, notes or recovery codes. The app gives them to `done`, and an empty text if there are none. With the extra lock,
    * it asks the user first, and keeps the key until the form is closed: from then on, the form takes a new secret. Only
    * then does the app know the settings of a code.
    */
-  'show': [what: 'secret' | 'notes', done: (text: string, settings?: CodeSettings) => void]
+  'show': [what: 'secret' | More, done: (text: string, settings?: CodeSettings) => void]
   /**
    * A new password. The app calls `done` when it is on the clipboard, and not before it is in the draft. If the
    * form is gone by then, the app makes `secretCopied` true in the draft, if the draft has that key.
@@ -98,15 +99,17 @@ const emit = defineEmits<{
   'trash': []
 }>()
 
+type More = 'notes' | 'recoveryCodes'
 type CodeSettings = Pick<FormValues, 'algorithm' | 'digits' | 'period'>
 
 const isNew = entry === null
 const passkeyOnly = isPasskeyOnly(entry)
 
-/** What is saved. The notes are `null` as long as nobody has seen them. */
-const saved = reactive<Omit<FormValues, 'notes'> & { notes: string | null }>({
+/** What is saved. The notes and recovery codes are `null` as long as nobody has seen them. */
+const saved = reactive<Omit<FormValues, More> & Record<More, string | null>>({
   ...values,
   notes: isNew ? values.notes : null,
+  recoveryCodes: isNew ? values.recoveryCodes : null,
 })
 const { copied: copiedBefore = [], secretCopied: wasCopied, ...typedBefore } = before
 const form = reactive({
@@ -116,10 +119,16 @@ const form = reactive({
 /** As typed */
 const period = ref(String(form.period))
 const website = ref('')
-/** Whether the notes are open. */
-const hasNotes = ref(isNew
-  ? form.notes !== ''
-  : before.notes !== undefined)
+function isOpen(key: More) {
+  return isNew
+    ? form[key] !== ''
+    : before[key] !== undefined
+}
+/** Which of these have a field now */
+const opened = reactive<Record<More, boolean>>({
+  notes: isOpen('notes'),
+  recoveryCodes: isOpen('recoveryCodes'),
+})
 
 // A new entry has the colour of its name until the user picks one.
 const hasOwnHue = ref(!isNew || before.hue !== undefined)
@@ -161,8 +170,8 @@ const changes = computed<FormChanges>(() => {
     // An empty field is one that nobody has filled. The saved secret stays.
     if (key === 'secret')
       return now.secret !== '' && now.secret !== saved.secret
-    if (key === 'notes')
-      return hasNotes.value && now.notes !== saved.notes
+    if (key === 'notes' || key === 'recoveryCodes')
+      return opened[key] && now[key] !== saved[key]
     return JSON.stringify(now[key]) !== JSON.stringify(saved[key])
   })
   return Object.fromEntries(keys.map(key => [key, now[key]]))
@@ -226,13 +235,14 @@ watch(forDraft, (now, old) => {
     emit('change', now)
 }, { flush: 'post' })
 
-// The secret and the notes
+// The secret, the notes and the recovery codes
 
 const shown = ref(false)
 /** Nobody has shown anything of this form yet that has the extra lock. A draft with any of it needed the key to open. */
 const isLocked = ref(!!entry && (entry.locked || isSealed(entry)) && ([
   'secret',
   'notes',
+  'recoveryCodes',
   'algorithm',
   'digits',
   'period',
@@ -271,24 +281,39 @@ function hide() {
 }
 useHiding(() => shown.value, hide)
 
-function openNotes() {
-  const focus = () => focusAfterDialogs(() => document.getElementById('entry-notes'))
+function openField(key: More) {
+  const focus = () => focusAfterDialogs(() => document.getElementById(`entry-${key}`))
   if (isNew) {
-    hasNotes.value = true
+    opened[key] = true
     return focus()
   }
-  emit('show', 'notes', (text, settings) => {
-    form.notes = saved.notes = text
-    hasNotes.value = true
+  emit('show', key, (text, settings) => {
+    form[key] = saved[key] = text
+    opened[key] = true
     unlock(settings)
     focus()
   })
 }
-useHiding(() => !isNew && hasNotes.value && !('notes' in changes.value), () => {
-  hasNotes.value = false
-  form.notes = ''
-  saved.notes = null
-})
+for (const key of ['notes', 'recoveryCodes'] as const) {
+  useHiding(() => !isNew && opened[key] && !(key in changes.value), () => {
+    opened[key] = false
+    form[key] = ''
+    saved[key] = null
+  })
+}
+
+/** What the button under the recovery codes makes of them. `null` if they look like one code per line. */
+const tidied = computed(() => tidyCodes(form.recoveryCodes))
+const untidied = ref<{ before: string, after: string } | null>(null)
+const canUndo = computed(() => untidied.value?.after === form.recoveryCodes)
+function tidyList() {
+  untidied.value = { before: form.recoveryCodes, after: tidied.value! }
+  form.recoveryCodes = tidied.value!
+}
+function undoTidy() {
+  form.recoveryCodes = untidied.value!.before
+  untidied.value = null
+}
 
 const generating = ref(generate && isNew && kind === 'password')
 function use(password: string) {
@@ -341,6 +366,7 @@ const fields: (keyof FormValues)[] = [
   'digits',
   'period',
   'icon',
+  'recoveryCodes',
   'notes',
 ]
 const idOf = (key: keyof FormValues) => ({ websites: 'entry-website', expiresOn: 'entry-expiry' } as Record<string, string>)[key] ?? `entry-${key}`
@@ -378,6 +404,8 @@ function submit(): boolean {
     wrong.secret = t('form.enterSecret', { kind })
   if (kind === 'code' && !isPeriod(period.value))
     wrong.period = t('form.wrongPeriod')
+  if (opened.recoveryCodes && !fits(form.recoveryCodes))
+    wrong.recoveryCodes = t('form.tooManyCodes')
   const isTaken = websites.value?.take() ?? true
   if (!isTaken && !Object.keys(wrong).length)
     focusAfterDialogs(() => document.getElementById('entry-website'))
@@ -484,6 +512,9 @@ function stopWhileSaving(event: Event) {
 onMounted(() => document.getElementById('entry-name')?.focus())
 
 // Texts and choices
+
+/** A token is for programs, which have no second step. */
+const canHaveCodes = kind !== 'token' || !!entry?.hasRecoveryCodes
 
 const title = computed(() => {
   if (!isNew) {
@@ -613,16 +644,30 @@ const digits = [6, 7, 8].map(number => ({
     </details>
 
     <IconPicker v-if="picking" ref="picker" v-model:icon="form.icon" v-model:hue="hue" :name="form.name" />
-    <div v-if="!picking || !hasNotes" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
+    <div v-if="!picking || !opened.notes || (canHaveCodes && !opened.recoveryCodes)" class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
       <EntryTile v-if="!picking" :entry="{ name: form.name, icon: form.icon, hue }" />
       <Button v-if="!picking" id="entry-icon" kind="link" @click="openPicker">
         {{ t('form.changeIcon') }}
       </Button>
-      <Button v-if="!hasNotes" kind="link" @click="openNotes">
+      <Button v-if="canHaveCodes && !opened.recoveryCodes" kind="link" @click="openField('recoveryCodes')">
+        {{ entry?.hasRecoveryCodes ? t('entry.showRecoveryCodes') : t('form.addRecoveryCodes') }}
+      </Button>
+      <Button v-if="!opened.notes" kind="link" @click="openField('notes')">
         {{ isNew ? t('form.addNotes') : t('entry.showNotes') }}
       </Button>
     </div>
-    <Field v-if="hasNotes" id="entry-notes" :label="t('field.notes')" :error="errors.notes">
+    <div v-if="opened.recoveryCodes">
+      <Field id="entry-recoveryCodes" :label="t('field.siteRecoveryCodes')" :hint="t('form.recoveryCodesHint')" :error="errors.recoveryCodes">
+        <Textarea v-model="form.recoveryCodes" />
+      </Field>
+      <Button v-if="canUndo" kind="link" @click="undoTidy">
+        {{ t('form.undoTidy') }}
+      </Button>
+      <Button v-else-if="tidied !== null" kind="link" @click="tidyList">
+        {{ t('form.tidyCodes') }}
+      </Button>
+    </div>
+    <Field v-if="opened.notes" id="entry-notes" :label="t('field.notes')" :error="errors.notes">
       <Textarea v-model="form.notes" />
     </Field>
 

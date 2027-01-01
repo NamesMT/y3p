@@ -14,5 +14,6 @@ export function newValues(): FormValues {
     icon: null,
     hue: null,
     notes: '',
+    recoveryCodes: '',
   }
 }

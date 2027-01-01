@@ -3,12 +3,19 @@ import { Label } from 'reka-ui'
 import { computed, useId } from 'vue'
 
 /** A small control with its label and hint beside it. All of them can be clicked. */
-const { label, hint } = defineProps<{ label: string, hint?: string }>()
+const { label, hint, spoken } = defineProps<{
+  label: string
+  hint?: string
+  /** For screen readers, where the label alone doesn't say what it is about */
+  spoken?: string
+}>()
 
 const id = useId()
 const control = computed(() => ({
   'id': id,
-  'aria-labelledby': `${id}-label`,
+  ...spoken
+    ? { 'aria-label': spoken }
+    : { 'aria-labelledby': `${id}-label` },
   'aria-describedby': hint
     ? `${id}-hint`
     : undefined,

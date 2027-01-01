@@ -26,7 +26,7 @@ mod twofas;
 
 pub use found::{
     Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Lack, Look, Otp, Part, Reason,
-    Refused, Secret,
+    RecoveryCode, Refused, Secret,
 };
 pub use passkey::Passkey;
 pub use picture::{Kind, pixels, read_picture};

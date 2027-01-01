@@ -7,10 +7,10 @@ import type { List, Stamp } from './shapes.ts'
 import type { Vault } from './vault.ts'
 import { equal, hex } from './bytes.ts'
 import { compareValues, decode, encode } from './cbor.ts'
-import { greatestTick, nextTick, noteTime } from './clock.ts'
-import { putEntry, putField, putWebsite, restored, setLocked, writeVersion } from './edit.ts'
+import { greatestTick, noteTime } from './clock.ts'
+import { itemsOf, newStamp, putEntry, putField, putItem, restored, setLocked, writeVersion } from './edit.ts'
 import { check, VaultError } from './errors.ts'
-import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, isReservedForSecrets, joinLists, PASSKEY, PASSKEY_INFO, readHistory, versionsOf } from './fields.ts'
+import { canHave, compareStamps, covers, coversList, isHistory, isKnownType, isReservedForSecrets, joinLists, PASSKEY, PASSKEY_INFO, readHistory, RECOVERY_CODES, USED_CODES, versionsOf } from './fields.ts'
 import { entryLock, hasSealed, isLocked, isLockedInCopies, openEntry, sealEntry, secretFields, SECRETS } from './lock.ts'
 import { bytes, list, must, sorted } from './shapes.ts'
 import { checkSize, checkTakesEdits, copyOf, devicesOf, entriesOf, erasedOf, included, isInTrash, lookUp, recordOf } from './vault.ts'
@@ -21,7 +21,7 @@ const MAX_WRITES = 10
 
 export type Here = 'live' | 'trash' | 'erased' | 'missing'
 
-/** What can be taken of an entry. */
+/** What can be taken of an entry. The value of field 258 is the list of ids that are missing here. */
 export type Difference
   = | { field: bigint, value: Value }
     | { address: string, value: Value }
@@ -74,10 +74,23 @@ function isSame(a: Value | undefined, b: Value | undefined): boolean {
 const singleOf = (record: CborMap, field: bigint): Value | undefined => (record.get(field) as Value[] | undefined)?.[2]
 function websitesOf(record: CborMap): Map<string, Value> {
   return new Map(
-    (((record.get(WEBSITES) as Value[] | undefined)?.[1] ?? []) as Item[])
+    itemsOf(record)
       .filter(([, , value]) => value !== null)
       .map(([key, , value]) => [key as string, value]),
   )
+}
+
+/** The used recovery codes of the copy that have no mark here: as a difference, or nothing. */
+function missingMarks(here: CborMap, copy: CborMap): { field: bigint, value: Value }[] {
+  const mine = itemsOf(here, USED_CODES)
+  const ids = itemsOf(copy, USED_CODES)
+    .map(([id]) => id)
+    .filter(id => !mine.some(([other]) => compareValues(other, id) === 0))
+  return ids.length === 0
+    ? []
+    : [
+        { field: USED_CODES, value: ids },
+      ]
 }
 
 /** The versions of a history that nothing replaced, and the current one. */
@@ -152,7 +165,9 @@ function differencesOf(here: CborMap, copy: CborMap): Difference[] {
     if (mine.get(address) !== theirs.get(address))
       differences.push({ address, value: theirs.get(address) ?? null })
   }
-  differences.push(...historyDifferences(here, copy, PASSKEY, false))
+  for (const field of [PASSKEY, RECOVERY_CODES])
+    differences.push(...historyDifferences(here, copy, field, false))
+  differences.push(...missingMarks(here, copy))
   return differences
 }
 
@@ -163,7 +178,15 @@ export function hasOnlyItsFields(entry: CborMap): boolean {
   ].every(field => canHave(type, field))
 }
 
-const unknownFields = (record: CborMap): [bigint, Value][] => [...record].filter(([field]) => field < 1n || (field > 10n && ![16n, PASSKEY, PASSKEY_INFO].includes(field)))
+function unknownFields(record: CborMap): [bigint, Value][] {
+  return [...record].filter(([field]) => field < 1n || (field > 10n && ![
+    16n,
+    PASSKEY,
+    PASSKEY_INFO,
+    RECOVERY_CODES,
+    USED_CODES,
+  ].includes(field)))
+}
 
 /** Whether the copy has a type or an unknown field with another value than here. */
 function hasOtherParts(here: CborMap, copy: CborMap): boolean {
@@ -270,7 +293,7 @@ function lastWrite(here: CborMap, copy: CborMap, field: bigint, writes: Write[])
     versionsOf(copy, field).at(-1),
     versionsOf(here, field).at(-1),
   ]
-  const wanted: Write | undefined = mine && !isEmpty(mine[1]) && isEmpty(theirs?.[1])
+  const wanted: Write | undefined = mine && !isEmptyVersion(field, mine[1]) && isEmptyVersion(field, theirs?.[1])
     ? { field, value: mine[1] }
     : theirs && { field, value: theirs[1], version: theirs[0] }
   const last = writes.at(-1)
@@ -343,12 +366,14 @@ export function bringBack(vault: Vault, copy: Copy, picks: Picked[], input: Comp
     if (isInTrash(entry) || (compared.here === 'erased' && !included(entry).length))
       entry = restored(result, entry)
     for (const write of writes) {
-      const stamp: Stamp = [
-        nextTick(result.notes, result.clock),
-        result.deviceId,
-      ]
+      if ('field' in write && write.field === USED_CODES) {
+        for (const used of write.value as Uint8Array[])
+          entry = putItem(entry, USED_CODES, used, newStamp(result), 1n)
+        continue
+      }
+      const stamp = newStamp(result)
       if ('address' in write) {
-        entry = putWebsite(entry, write.address, stamp, write.value)
+        entry = putItem(entry, WEBSITES, write.address, stamp, write.value)
       }
       else if (isHistory(write.field)) {
         const old = recordOf(entry).get(write.field)
@@ -384,13 +409,16 @@ function inWriteOrder({ isWhole, writes }: Plan, here: CborMap, copy: CborMap): 
   const fieldOf = (write: Write): bigint => 'address' in write
     ? WEBSITES
     : write.field
-  const sortedWrites = [...writes].sort((a, b) => {
+  const sortedWrites: Write[] = [...writes].sort((a, b) => {
     if ('address' in a && 'address' in b)
       return compareValues(a.address, b.address)
     if ('version' in a && 'version' in b && a.field === b.field)
       return compareStamps(a.version!, b.version!)
     return Number(fieldOf(a) - fieldOf(b))
   })
+  // A list never comes back without the marks of its codes.
+  if (writes.some(write => fieldOf(write) === RECOVERY_CODES) && !writes.some(write => fieldOf(write) === USED_CODES))
+    sortedWrites.push(...missingMarks(here, copy))
   if (!isWhole)
     return sortedWrites
   return [
@@ -429,10 +457,7 @@ export function copyEntry(target: Vault, source: CborMap, { withNulls, seesSourc
       new Map(),
     ],
   ])
-  const stampNow = (): Stamp => [
-    nextTick(target.notes, target.clock),
-    target.deviceId,
-  ]
+  const stampNow = (): Stamp => newStamp(target)
   const record = recordOf(source)
   for (const field of [
     ...record.keys(),
@@ -449,10 +474,10 @@ export function copyEntry(target: Vault, source: CborMap, { withNulls, seesSourc
         entry = putField(entry, field, history, stamp)
       }
     }
-    else if (field === WEBSITES) {
-      for (const [address, , covered] of (value as [bigint, Item[]])[1]) {
-        if (withNulls || covered !== null)
-          entry = putWebsite(entry, address as string, stampNow(), covered)
+    else if (field === WEBSITES || field === USED_CODES) {
+      for (const [key, , item] of itemsOf(record, field)) {
+        if (withNulls || item !== null)
+          entry = putItem(entry, field, key, stampNow(), item)
       }
     }
     else {

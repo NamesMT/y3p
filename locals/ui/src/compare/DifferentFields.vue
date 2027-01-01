@@ -97,6 +97,7 @@ function choose(key: string, side: 'there' | 'here' | undefined) {
         <RadioCard v-for="{ side, label } in sides" :key="side" :value="side" :label="label" :hint="from(field, side)">
           <!-- Nobody ever sees the key itself. -->
           <bdi v-if="field.field === 'sitePasskey'" class="wrap-anywhere">{{ entryOf(side)?.sitePasskey?.userName }}</bdi>
+          <span v-else-if="field.field === 'usedRecoveryCodes'">{{ t(side === 'there' ? 'compare.moreUsed' : 'compare.asMarked') }}</span>
           <ShownValue
             v-else-if="isSecret(field)"
             :name="`${fieldTitle(field)}, ${from(field, side)}`"

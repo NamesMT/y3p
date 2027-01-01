@@ -106,9 +106,9 @@ function nested(depth: number): Value {
       ]
 }
 
-it('checks byte strings only in histories 18 to 255 of an entry', () => {
+it('checks byte strings only in histories 19 to 255 of an entry', () => {
   const short = `h:${'00'.repeat(103)}`
-  for (const field of [18, 255]) {
+  for (const field of [19, 255]) {
     for (const bytes of ['h:', short, `h:${'00'.repeat(105)}`]) {
       expect(() => read({
         [field]: history(version(1, bytes)),
@@ -152,7 +152,7 @@ it('checks byte strings only in histories 18 to 255 of an entry', () => {
     })
   }
   const outside = {
-    18: history(version(1, short)),
+    19: history(version(1, short)),
   }
   readBody(encode(mapFromJson({
     ...sharedJson({}),
@@ -190,12 +190,12 @@ it('opens any value except for bytes, empty text and one that is too deep', () =
     new Uint8Array(104),
     nested(9),
   ] as Value[])
-    expect(() => openValue(key, 18n, forged(18, encode(value)))).toThrow('InvalidContents')
-  expect(() => openValue(key, 18n, forged(18, Uint8Array.of(0x18, 0x01)))).toThrow('InvalidContents')
+    expect(() => openValue(key, 19n, forged(19, encode(value)))).toThrow('InvalidContents')
+  expect(() => openValue(key, 19n, forged(19, Uint8Array.of(0x18, 0x01)))).toThrow('InvalidContents')
 })
 
 it('keeps the sealed value when joining, but only in a secret', () => {
-  const bytes = sealed(18, 't:x')
+  const bytes = sealed(19, 't:x')
   const greater = `t:${'x'.repeat(300)}` // Its encoded bytes are greater than those of the sealed value.
   const joined = (field: number, a: Json, b: Json, type = 2): Json => {
     const [x, y] = [a, b].map(one => mapFromJson(entryJson({ [field]: one }, type)))
@@ -208,18 +208,18 @@ it('keeps the sealed value when joining, but only in a secret', () => {
     history(version(5, greater)),
   ]
   for (const type of [2, 77]) {
-    expect(joined(18, locked, plain, type)).toEqual(locked)
+    expect(joined(19, locked, plain, type)).toEqual(locked)
     expect(joined(255, locked, plain, type)).toEqual(locked)
   }
   expect(joined(16 + 240, locked, plain)).toEqual(plain)
   const mark = ['2', '1']
-  expect(joined(18, locked, mark)).toEqual(mark)
+  expect(joined(19, locked, mark)).toEqual(mark)
   const single = [
     '0',
     ['5', A],
     greater,
   ]
-  expect(joined(18, [
+  expect(joined(19, [
     '0',
     ['5', A],
     bytes,
@@ -229,17 +229,17 @@ it('keeps the sealed value when joining, but only in a secret', () => {
 it('seals unknown secrets last, by field and stamp', () => {
   const record = after('lock', {
     255: history(version(9, null)),
-    18: history(version(6, 't:same'), version(7, 't:', [
+    19: history(version(6, 't:same'), version(7, 't:', [
       [A, '6'],
     ]), version(8, 't:same', [
       [A, '7'],
     ])),
-    19: [
+    20: [
       '0',
       ['5', A],
       't:no secret',
     ],
-    20: [
+    21: [
       '3',
       [
         [
@@ -263,13 +263,13 @@ it('seals unknown secrets last, by field and stamp', () => {
   expect(valuesOf(record[8])).toEqual([
     sealed(8, 't:not of this type', 2),
   ])
-  const same = sealed(18, 't:same', 3)
-  expect(valuesOf(record[18])).toEqual([same, 't:', same])
+  const same = sealed(19, 't:same', 3)
+  expect(valuesOf(record[19])).toEqual([same, 't:', same])
   expect(valuesOf(record[255])).toEqual([
     sealed(255, null, 4),
   ])
-  expect(record[19][2]).toBe('t:no secret')
-  expect(record[20][1][0][2]).toBe('t:no secret')
+  expect(record[20][2]).toBe('t:no secret')
+  expect(record[21][1][0][2]).toBe('t:no secret')
   expect(valuesOf(record[256])).toEqual(['t:no secret'])
   expect(record[16]).toEqual([
     '0',
@@ -290,10 +290,10 @@ it('counts as locked because of the current unknown secret alone', () => {
     },
   }
   const current = {
-    18: history(version(5, sealed(18, 't:x'))),
+    19: history(version(5, sealed(19, 't:x'))),
   }
   const earlier = {
-    18: history(version(5, sealed(18, 't:x')), version(6, 't:y', [
+    19: history(version(5, sealed(19, 't:x')), version(6, 't:y', [
       [A, '5'],
     ])),
   }
@@ -316,11 +316,11 @@ it('counts as locked because of the current unknown secret alone', () => {
 })
 
 it('unlocks unknown secrets for good, each with a tick before that of field 16', () => {
-  const old = sealed(18, 't:old')
-  const now = sealed(18, ['h:0102', null])
+  const old = sealed(19, 't:old')
+  const now = sealed(19, ['h:0102', null])
   const record = after('lock', {
     7: history(version(3, sealed(7, 't:pass'))),
-    18: history(version(4, old), version(5, now, [
+    19: history(version(4, old), version(5, now, [
       [A, '4'],
     ])),
     200: history(version(6, sealed(200, {}))),
@@ -332,7 +332,7 @@ it('unlocks unknown secrets for good, each with a tick before that of field 16',
   expect(record[7][2].at(-1)).toEqual(version(61, 't:pass', [
     [A, '3'],
   ]))
-  expect(record[18][2]).toEqual([
+  expect(record[19][2]).toEqual([
     version(4, old),
     version(5, now, [
       [A, '4'],
@@ -357,28 +357,28 @@ it('does not unlock for good while an unknown secret is in conflict or does not 
     do: { unlock: id },
     lock_key,
   }
-  const conflict = history(version(5, sealed(18, 't:x')), version(6, sealed(18, 't:y'), [], B))
-  expect(() => run('lock', { 18: conflict }, input)).toThrow('NeedsNewerVersion')
+  const conflict = history(version(5, sealed(19, 't:x')), version(6, sealed(19, 't:y'), [], B))
+  expect(() => run('lock', { 19: conflict }, input)).toThrow('NeedsNewerVersion')
   // Before the key is asked for, and after everything that this version can say itself.
-  expect(() => run('lock', { 18: conflict }, {
+  expect(() => run('lock', { 19: conflict }, {
     do: { unlock: id },
   })).toThrow('NeedsNewerVersion')
   const known = history(version(5, sealed(7, 't:x')), version(6, sealed(7, 't:y'), [], B))
-  expect(() => run('lock', { 7: known, 18: conflict }, input)).toThrow('NotAllowedForType')
+  expect(() => run('lock', { 7: known, 19: conflict }, input)).toThrow('NotAllowedForType')
   const open = history(version(5, 't:x'), version(6, 't:y', [], B))
-  expect(() => run('lock', { 18: open }, input)).toThrow('NotAllowedForType')
+  expect(() => run('lock', { 19: open }, input)).toThrow('NotAllowedForType')
   expect(() => run('lock', {
-    18: history(version(5, sealed(19, 't:x'))),
+    19: history(version(5, sealed(20, 't:x'))),
   }, input)).toThrow('Damaged')
-  const deep = `h:${hex(forged(18, encode(nested(9))))}`
+  const deep = `h:${hex(forged(19, encode(nested(9))))}`
   expect(() => run('lock', {
-    18: history(version(5, deep)),
+    19: history(version(5, deep)),
   }, input)).toThrow('InvalidContents')
 })
 
 it('does not edit or show an unknown secret', () => {
   const record = {
-    18: history(version(5, 't:x'), version(6, 't:y', [
+    19: history(version(5, 't:x'), version(6, 't:y', [
       [A, '5'],
     ])),
   }
@@ -387,22 +387,22 @@ it('does not edit or show an unknown secret', () => {
       change: {
         id,
         changes: [
-          { field: 18, value: 't:z' },
+          { field: 19, value: 't:z' },
         ],
       },
     },
     {
       pick: {
         id,
-        field: 18,
+        field: 19,
         version: ['5', A],
       },
     },
     {
-      clear: { id, field: 18 },
+      clear: { id, field: 19 },
     },
     {
-      show: { id, field: 18 },
+      show: { id, field: 19 },
     },
   ])
     expect(() => run('lock', record, { do: edit, lock_key })).toThrow('NotAllowedForType')
@@ -410,17 +410,17 @@ it('does not edit or show an unknown secret', () => {
 
 it('compares what is inside of unknown secrets, and takes none', () => {
   const compare = (here: Json, copy: Json, keys: Fields = { lock_key, copy_lock_key: lock_key }): Fields[] =>
-    run('compare', { 18: here }, {
+    run('compare', { 19: here }, {
       copy: {
-        ...vaultJson({ 18: copy }),
+        ...vaultJson({ 19: copy }),
         device_id: 'd1'.repeat(8),
       },
       ...keys,
     }).differences
-  const here = history(version(5, sealed(18, 't:x', 1)))
-  expect(compare(here, history(version(5, sealed(18, 't:x', 2))))).toEqual([])
+  const here = history(version(5, sealed(19, 't:x', 1)))
+  expect(compare(here, history(version(5, sealed(19, 't:x', 2))))).toEqual([])
   expect(compare(here, history(version(5, 't:x')))).toEqual([])
-  expect(compare(here, history(version(5, sealed(18, 't:y'))))).toEqual([
+  expect(compare(here, history(version(5, sealed(19, 't:y'))))).toEqual([
     {
       id,
       here: 'live',
@@ -428,7 +428,7 @@ it('compares what is inside of unknown secrets, and takes none', () => {
       fields: [],
     },
   ])
-  const damaged = history(version(5, sealed(19, 't:x')))
+  const damaged = history(version(5, sealed(20, 't:x')))
   expect(compare(damaged, damaged)).toEqual([])
   expect(compare(here, damaged)).toHaveLength(1)
   expect(() => compare(here, here, { lock_key })).toThrow('Locked')
@@ -465,16 +465,16 @@ it('lists an entry in the trash of the copy for a lost unknown secret, without a
   const listed = (fields: Json[] = []): Fields[] => [
     expect.objectContaining({ id, can_take: false, fields }) as Fields,
   ]
-  expect(compare({}, { 18: x })).toEqual(listed())
-  expect(compare({ 18: single }, { 18: x })).toEqual(listed())
+  expect(compare({}, { 19: x })).toEqual(listed())
+  expect(compare({ 19: single }, { 19: x })).toEqual(listed())
   expect(compare({}, {
-    18: history(version(5, null)),
+    19: history(version(5, null)),
   })).toEqual(listed())
   expect(compare({}, {
-    18: history(version(5, 't:')),
+    19: history(version(5, 't:')),
   })).toEqual([])
-  expect(compare({ 18: xThenY }, { 18: x })).toEqual([])
-  expect(compare({}, { 18: single })).toEqual([])
+  expect(compare({ 19: xThenY }, { 19: x })).toEqual([])
+  expect(compare({}, { 19: single })).toEqual([])
   expect(compare({}, { 256: x })).toEqual([])
 })
 
@@ -488,7 +488,7 @@ it('leaves an entry with an unknown secret when copying, without asking for a ke
     },
     source: {
       ...vaultJson({
-        18: history(version(5, sealed(18, 't:x'))),
+        19: history(version(5, sealed(19, 't:x'))),
       }),
       vault_id: '99'.repeat(16),
     },
@@ -499,7 +499,7 @@ it('leaves an entry with an unknown secret when copying, without asking for a ke
 
 it('names a new version of an unknown secret as important, but not one that was sealed in place', () => {
   const lacks = (tick: string): Fields => run('compare', {
-    18: history(version(5, sealed(18, 't:x'))),
+    19: history(version(5, sealed(19, 't:x'))),
   }, {
     mark: [
       '1',
@@ -546,7 +546,7 @@ it('seals the entry in an earlier copy', () => {
   // The entry is not locked there. Equal values share their bytes.
   const record = {
     7: history(version(1, 't:pass')),
-    18: history(version(2, 't:x'), version(3, 't:x', [
+    19: history(version(2, 't:x'), version(3, 't:x', [
       [A, '2'],
     ]), version(4, 't:', [
       [A, '3'],
@@ -555,10 +555,10 @@ it('seals the entry in an earlier copy', () => {
   const before = readVaultFile(copy(contentsOf(record)), vaultKey)
   const file = readVaultFile(run(copy(contentsOf(record)))!, vaultKey)
   expect(used).toBe(2)
-  const same = sealed(18, 't:x', 2)
+  const same = sealed(19, 't:x', 2)
   expect(toJson(file.shared)).toEqual(sharedJson({
     7: history(version(1, sealed(7, 't:pass', 1))),
-    18: history(version(2, same), version(3, same, [
+    19: history(version(2, same), version(3, same, [
       [A, '2'],
     ]), version(4, 't:', [
       [A, '3'],
@@ -597,9 +597,9 @@ it('seals the entry in an earlier copy', () => {
 })
 
 it('recovers both codes and their independent usage marks from a merged backup', () => {
-  const sample = readCases('merge').find(c => c.name === 'future recovery codes: retain the seal and both offline uses')!
+  const sample = readCases('merge').find(c => c.name === 'recovery codes: retain the seal and both offline uses')!
   const shared = mergeShared(mapFromJson(sample.input.a), mapFromJson(sample.input.b))
-  const backup = readCases('restore').find(c => c.name === 'restore future recovery codes with the kit')!
+  const backup = readCases('restore').find(c => c.name === 'restore recovery codes with the kit')!
   expect(backup.input.backup.shared[3]).toEqual((toJson(shared) as Fields)[3])
   const restored = vaultAreas.restore!(backup.input)
   expect(restored.shared[3]).toEqual(sample.expect.merged[3])

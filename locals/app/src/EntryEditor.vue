@@ -148,15 +148,17 @@ function scan(from: 'picture' | 'link') {
 
 // Secrets
 
-async function show(what: 'secret' | 'notes', done: (text: string, settings?: Pick<FormValues, 'algorithm' | 'digits' | 'period'>) => void) {
+async function show(what: 'secret' | 'notes' | 'recoveryCodes', done: (text: string, settings?: Pick<FormValues, 'algorithm' | 'digits' | 'period'>) => void) {
   try {
     const { text, settings } = await withLock(() => form.show(what))
     done(text ?? '', settings)
     if (text === null) {
       errors.value = {
-        [what]: unreadableText(what === 'notes'
-          ? what
-          : secretFields[form.kind], entry?.name ?? '').title,
+        [what]: unreadableText(({
+          secret: secretFields[form.kind],
+          notes: 'notes',
+          recoveryCodes: 'siteRecoveryCodes',
+        } as const)[what], entry?.name ?? '').title,
       }
     }
   }

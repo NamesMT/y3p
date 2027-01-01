@@ -1367,7 +1367,7 @@
       }
     },
     {
-      "name": "restore future recovery codes with the kit",
+      "name": "restore recovery codes with the kit",
       "input": {
         "device_id": "f1f1f1f1f1f1f1f1",
         "recovery_code": "01010101010101010101010101010101",

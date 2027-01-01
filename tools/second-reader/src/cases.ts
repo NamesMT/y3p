@@ -19,7 +19,7 @@ import { bringBack, compareWith, hasUnknownOutsideEntries, lacks, markOf, readMa
 import { copyEntries } from './copy.ts'
 import * as edits from './edit.ts'
 import { VaultError } from './errors.ts'
-import { PASSKEY, PASSKEY_INFO } from './fields.ts'
+import { PASSKEY, PASSKEY_INFO, RECOVERY_CODES } from './fields.ts'
 import { openFile, writeFile } from './file.ts'
 import { findKey, joinVault, restoreBackup } from './join.ts'
 import { fromJson, joinParts, mapFromJson, toJson } from './json.ts'
@@ -228,8 +228,30 @@ export function clockCase(input: Fields): Fields {
 
 const isText = (value: Json): boolean => typeof value === 'object' && value !== null && !Array.isArray(value)
 
-/** A passkey is written into two fields: its first four parts are the same in both. */
+/**
+ * A passkey is written into two fields: its first four parts are the same in both.
+ * So are recovery codes: the list, and a mark for each that was used.
+ */
 function changesOf(json: Fields): Change[] {
+  if (json.used_code !== undefined) {
+    return [
+      {
+        usedCode: fromJson(json.used_code) as Uint8Array,
+      },
+    ]
+  }
+  if (json.codes !== undefined) {
+    const codes = fromJson(json.codes) as [Uint8Array, string, boolean][]
+    return [
+      {
+        field: RECOVERY_CODES,
+        value: codes.length === 0
+          ? ''
+          : codes.map(([id, text]) => [id, text]),
+      },
+      ...codes.filter(([, , isUsed]) => isUsed).map(([usedCode]) => ({ usedCode })),
+    ]
+  }
   if (json.passkey === undefined) {
     return [
       changeOf(json),

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { HistoryField } from '@y3p/core'
-import type { EntryView, Shown } from '../model'
+import type { EntryView, RecoveryCodeView, Shown } from '../model'
 import { t } from '@local/locales'
 import { computed } from 'vue'
 import EntryTile from '../entry/EntryTile.vue'
@@ -15,6 +15,7 @@ import { isPasskeyOnly } from '../site-passkeys/entry'
 import PasskeyPart from '../site-passkeys/PasskeyPart.vue'
 import PasskeyTrash from '../site-passkeys/PasskeyTrash.vue'
 import { useHiding } from './hiding'
+import RecoveryCodes from './RecoveryCodes.vue'
 import { expiryText, websiteWithMatch } from './texts'
 
 /**
@@ -22,7 +23,7 @@ import { expiryText, websiteWithMatch } from './texts'
  * also comes after 30 seconds and before the entry goes from the screen. Give it the id of the entry as `key`.
  * Those in `entry.sealed` have the extra lock: the app asks the user before each `show` and `copy` of them.
  */
-const { entry, shown = null, notes = null, code = null, unreadable = [] } = defineProps<{
+const { entry, shown = null, notes = null, code = null, recoveryCodes = null, unreadable = [] } = defineProps<{
   entry: EntryView
   companions?: readonly EntryView[]
   /** The code, password or token. For a code, the app gives the next one when it is due. */
@@ -31,6 +32,8 @@ const { entry, shown = null, notes = null, code = null, unreadable = [] } = defi
   notes?: string | null
   /** The one-time code beside a password */
   code?: Shown | null
+  /** Of a website. `null` while they are hidden */
+  recoveryCodes?: readonly RecoveryCodeView[] | null
   /** The secrets that did not open the last time, although the key was right */
   unreadable?: HistoryField[]
   /** Of a vault that cannot be changed. */
@@ -40,8 +43,11 @@ const { entry, shown = null, notes = null, code = null, unreadable = [] } = defi
 }>()
 const emit = defineEmits<{
   copy: [what?: 'code']
-  show: [what: 'secret' | 'notes' | 'code']
-  hide: [what: 'secret' | 'notes' | 'code']
+  show: [what: 'secret' | 'notes' | 'code' | 'recoveryCodes']
+  hide: [what: 'secret' | 'notes' | 'code' | 'recoveryCodes']
+  /** One that is on the screen */
+  copyRecoveryCode: [text: string]
+  markRecoveryCode: [id: string, used: boolean]
   open: [entry: EntryView]
   edit: []
   versions: []
@@ -58,6 +64,7 @@ const emit = defineEmits<{
 useHiding(() => !!shown, () => emit('hide', 'secret'))
 useHiding(() => notes !== null, () => emit('hide', 'notes'))
 useHiding(() => !!code, () => emit('hide', 'code'))
+useHiding(() => !!recoveryCodes, () => emit('hide', 'recoveryCodes'))
 
 const passkeyOnly = computed(() => isPasskeyOnly(entry))
 const about = computed(() => [
@@ -169,6 +176,16 @@ const secret = computed(() => {
           {{ websiteWithMatch(website) }}
         </dd>
       </div>
+      <RecoveryCodes
+        v-if="entry.kind && entry.hasRecoveryCodes"
+        :codes="recoveryCodes"
+        :sealed="entry.sealed.includes('siteRecoveryCodes')"
+        :read-only="readOnly || !entry.canEdit"
+        @show="$emit('show', 'recoveryCodes')"
+        @hide="$emit('hide', 'recoveryCodes')"
+        @copy="text => $emit('copyRecoveryCode', text)"
+        @mark="(id, used) => $emit('markRecoveryCode', id, used)"
+      />
       <div v-if="entry.kind">
         <dt>{{ t('field.notes') }}</dt>
         <dd class="mt-0.5 flex flex-wrap items-center gap-x-2.5">

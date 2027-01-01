@@ -34,7 +34,14 @@ export interface Values {
   notes: Uint8Array | null
   websites: string[]
   expiry: bigint | null
+  /** As the vault gives them */
+  recoveryCodes: string
 }
+
+// A mark at the start of a text belongs to it, as in the core.
+const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
+const textOf = (notes: Uint8Array | null) => notes && decoder.decode(notes)
+const textsOf = ({ codes }: Extract<Edit, { type: 'siteRecoveryCodes' }>) => codes.map(({ text }) => textOf(text)).join('\n')
 
 export function valuesOf({ edits }: NewEntry): Values {
   const values: Values = {
@@ -43,6 +50,7 @@ export function valuesOf({ edits }: NewEntry): Values {
     notes: null,
     websites: [],
     expiry: null,
+    recoveryCodes: '',
   }
   for (const edit of edits) {
     switch (edit.type) {
@@ -56,6 +64,9 @@ export function valuesOf({ edits }: NewEntry): Values {
       case 'tokenExpiry':
         values.expiry = edit.value
         break
+      case 'siteRecoveryCodes':
+        values.recoveryCodes = textsOf(edit)
+        break
       case 'addWebsite':
         values.websites.push(edit.address)
     }
@@ -63,16 +74,14 @@ export function valuesOf({ edits }: NewEntry): Values {
   return values
 }
 
-// A mark at the start of a text belongs to it, as in the core.
-const decoder = new TextDecoder('utf-8', { ignoreBOM: true })
-const textOf = (notes: Uint8Array | null) => notes && decoder.decode(notes)
-
 /** Whether the vault lacks one that the file has, or nobody can tell without a key. An empty one is no loss. */
 function lacksEarlier(vault: Vault, id: string, earlier: readonly Edit[]): boolean {
   const held = new Set<string>()
   for (const field of new Set(earlier.map(({ type }) => type as HistoryField)))
     revealSome(vault, id, field).forEach(({ value, otp }) => held.add(versionKey(field, value, otp)))
   return earlier.some((edit) => {
+    if (edit.type === 'siteRecoveryCodes')
+      return edit.codes.length > 0 && !held.has(versionKey(edit.type, textsOf(edit), null))
     if (edit.type === 'otp')
       return !held.has(versionKey('otp', toBase32(edit.secret), edit))
     const { type, value } = edit as { type: HistoryField, value: Uint8Array }
@@ -87,9 +96,14 @@ function versionKey(field: HistoryField, value: string, otp: OtpInfo | null): st
   ])
 }
 
+/** What is in use, or `null` if it needs a key that is not there. */
+function readable(vault: Vault, id: string, field: HistoryField): string | null {
+  return revealSome(vault, id, field).find(({ current, locked }) => current && !locked)?.value ?? null
+}
+
 /** What would stay behind if only the other one is kept. The list says the name in any case. */
 function differences(entry: NewEntry, other: Omit<Values, 'notes'> & { notes: string | null }): ImportRow['differs'] {
-  const { account, notes, websites, expiry } = valuesOf(entry)
+  const { account, notes, websites, expiry, recoveryCodes } = valuesOf(entry)
   const differs: ImportRow['differs'] = []
   if (account !== null && account !== other.account)
     differs.push('account')
@@ -99,6 +113,8 @@ function differences(entry: NewEntry, other: Omit<Values, 'notes'> & { notes: st
     differs.push('websites')
   if (expiry !== null && expiry !== other.expiry)
     differs.push('expiry')
+  if (recoveryCodes && recoveryCodes !== other.recoveryCodes)
+    differs.push('recoveryCodes')
   return differs
 }
 
@@ -154,9 +170,10 @@ export function lookFor(vault: Vault, entries: ImportEntry[]): Looked[] {
                 ...differences(entries[index]!, {
                   name,
                   account,
-                  notes: revealSome(vault, id, 'notes').find(({ current, locked }) => current && !locked)?.value ?? null,
+                  notes: readable(vault, id, 'notes'),
                   websites: websites.map(({ address }) => address),
                   expiry: tokenExpiry,
+                  recoveryCodes: readable(vault, id, 'siteRecoveryCodes') ?? '',
                 }),
                 ...lacksEarlier(vault, id, earlier)
                   ? ['earlier' as const]
@@ -179,6 +196,9 @@ function stepsOf({ edits, earlier = [] }: ImportEntry): Edit[][] {
     const versions = earlier.filter(edit => edit.type === type)
     if (now) {
       versions.push(now)
+    }
+    else if (type === 'siteRecoveryCodes') {
+      versions.push({ type, codes: [] })
     }
     // An empty text is a version too. A code cannot be empty.
     else if (type === 'password' || type === 'token' || type === 'notes') {

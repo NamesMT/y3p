@@ -23,6 +23,8 @@ interface AnyItem {
 export interface Extra {
   /** A login can have one even without a password. */
   passkey: Passkey | null
+  /** Of the website, in its order. Only from our own export. */
+  recoveryCodes: RecoveryCode[]
   /** For each of `websites`, whether its subdomains count too. */
   subdomains: boolean[]
   /** `null` if the file says nothing about it: then the client chooses. */
@@ -33,8 +35,8 @@ export interface Extra {
   /** The user has put it aside in the other app. */
   archived: boolean
   /**
-   * Versions that are not in use any more: at most 10 of the notes, and 10 of the secret that the entry has.
-   * Newest first for each of the two. A text can be empty.
+   * Versions that are not in use any more: at most 10 of the notes, 10 of the recovery codes, and 10 of the
+   * secret that the entry has. Newest first for each of these. A text can be empty.
    */
   earlier: Earlier[]
   /** How many more there were in the file. The client says so. */
@@ -56,6 +58,13 @@ export interface Passkey {
   createdMs: bigint
 }
 
+/** A code of a website for signing in without the second step. */
+export interface RecoveryCode {
+  /** UTF-8, 1 to 256 bytes. */
+  text: Bytes
+  used: boolean
+}
+
 /** The picture of an entry. */
 export interface Look {
   icon: Bytes | null
@@ -72,7 +81,7 @@ export interface Look {
  */
 export type Lack = 'fields' | 'passkeys' | 'websiteRules'
 
-export type Earlier = Otp | { password: Bytes } | { token: Bytes } | { notes: Bytes }
+export type Earlier = Otp | { password: Bytes } | { token: Bytes } | { notes: Bytes } | { recoveryCodes: RecoveryCode[] }
 
 export interface Otp {
   /** The secret itself, not in base32: 1 to 128 bytes. */

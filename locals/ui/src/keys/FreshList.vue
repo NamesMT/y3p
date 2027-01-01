@@ -76,7 +76,7 @@ async function more() {
         <Checkbox
           class="min-w-0 flex-1 basis-50"
           :label="nameOf(entry)"
-          :hint="hint(entry)"
+          :hint="entry.hasRecoveryCodes ? `${hint(entry)}\n${t('fresh.newCodes')}` : hint(entry)"
           :model-value="done.has(entry.id)"
           @update:model-value="isDone => $emit('tick', entry.id, isDone)"
         />

@@ -52,3 +52,6 @@ pub const MAX_NOTES_BYTES: usize = 64 * 1024;
 pub const MAX_TOKEN_BYTES: usize = 64 * 1024;
 pub const MAX_ADDRESS_BYTES: usize = 2 * 1024;
 pub const MAX_WEBSITES: usize = 100;
+/// The recovery codes of a website in one entry, and the text of each.
+pub const MAX_SITE_RECOVERY_CODES: usize = 100;
+pub const MAX_SITE_RECOVERY_CODE_BYTES: usize = 256;

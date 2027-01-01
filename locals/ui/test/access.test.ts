@@ -108,7 +108,9 @@ it('of passkeys for websites', async () => {
 const phone: Record<string, string[]> = {
   'the list': [],
   'an entry': ['[data-open]'],
+  'recovery codes': ['[data-open]', 'main dl > div:nth-child(2) button'],
   'a form': ['[data-open]', 'main [data-focus]'],
+  'a form with recovery codes': ['[data-open]', 'main [data-focus]', '#entry-icon + button'],
   'earlier versions': ['[data-open]', 'main dl > div:last-child button'],
   'the trash': ['nav [aria-label]:nth-of-type(1)'],
   'the lock screen': ['nav [aria-label]:nth-of-type(3)'],

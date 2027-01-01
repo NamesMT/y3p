@@ -2,7 +2,7 @@
 //! the codes). Every edit makes its checks in the order of the spec, takes the
 //! ticks it needs only after that, and changes nothing if it fails.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::mem::take;
 
@@ -14,8 +14,9 @@ use crate::limits::{
     MAX_ACCOUNT_BYTES, MAX_ADDRESS_BYTES, MAX_ICON_BYTES, MAX_NAME_BYTES, MAX_NOTES_BYTES,
     MAX_PASSWORD_BYTES, MAX_TOKEN_BYTES, MAX_USER_NAME_BYTES, MAX_WEBSITES,
 };
-use crate::lock::{EntryLock, LOCKED, is_sealed, needs_seal};
+use crate::lock::{EntryLock, LOCKED, is_empty, is_sealed, needs_seal};
 use crate::site_passkey::{can_be_written, fit, names};
+use crate::site_recovery_codes::{self, SiteRecoveryCode};
 use crate::totp::{Algorithm, OtpSettings, base32, totp};
 use crate::{
     DeviceId, Entry, EntryId, Error, Field, History, ItemKey, Record, Seen, Shared, SitePasskey,
@@ -34,8 +35,11 @@ const TOKEN: u64 = 8;
 pub(crate) const TOKEN_EXPIRY: u64 = 9;
 pub(crate) const WEBSITES: u64 = 10;
 pub(crate) const SITE_PASSKEY: u64 = 17;
+pub(crate) const SITE_RECOVERY_CODES: u64 = 18;
 /// What is needed to find the passkey. Readable in a locked entry.
 pub(crate) const SITE_PASSKEY_INFO: u64 = 257;
+/// Which of the recovery codes were used.
+pub(crate) const USED_RECOVERY_CODES: u64 = 258;
 
 /// The entry type with one-time codes.
 const CODE: u64 = 1;
@@ -73,6 +77,11 @@ pub enum Edit {
     /// The passkey of a website. Only in a new password entry: it never changes, so none can get
     /// lost in a merge.
     SitePasskey(SitePasskey),
+    /// All recovery codes of a website, in the order that it gave them. Also marks those that are
+    /// used. An empty list leaves none.
+    SiteRecoveryCodes(Vec<SiteRecoveryCode>),
+    /// Marks one as used, by its id. This needs no key: the marks of a locked entry stay readable.
+    SiteRecoveryCodeUsed([u8; 16]),
 }
 
 /// Shows only what is edited.
@@ -91,6 +100,8 @@ impl fmt::Debug for Edit {
             Self::AddWebsite { .. } => "AddWebsite",
             Self::RemoveWebsite(_) => "RemoveWebsite",
             Self::SitePasskey(_) => "SitePasskey",
+            Self::SiteRecoveryCodes(_) => "SiteRecoveryCodes",
+            Self::SiteRecoveryCodeUsed(_) => "SiteRecoveryCodeUsed",
         })
     }
 }
@@ -104,6 +115,8 @@ pub enum HistoryField {
     Token,
     /// All its versions are the same passkey, unless somebody forged one.
     SitePasskey,
+    /// The codes that a website gave for signing in without the second step.
+    SiteRecoveryCodes,
 }
 
 /// Gives the stamp of the next change, or `ClockExhausted`. An edit calls it once
@@ -138,6 +151,8 @@ pub struct EntrySummary {
     pub has_code: bool,
     /// Whether it has a password: an entry with the passkey of a website can be without one.
     pub has_password: bool,
+    /// Whether the website gave it recovery codes. Also of a locked entry.
+    pub has_recovery_codes: bool,
     /// The fields that were changed on two devices, of those that its type can have.
     pub conflicts: Vec<HistoryField>,
     /// Whether it has fields that only a later version understands.
@@ -192,17 +207,20 @@ impl fmt::Debug for Code {
 pub struct RevealedVersion {
     /// Picks this version in [`Shared::choose_version`].
     pub stamp: Stamp,
-    /// The text, or the secret of a one-time code in base32. Empty for a passkey: nothing shows its
-    /// private key.
+    /// The text, or the secret of a one-time code in base32. Recovery codes are one per line. Empty
+    /// for a passkey: nothing shows its private key.
     pub value: Zeroizing<String>,
     /// Algorithm, digits and period of a one-time code.
     pub otp: Option<(Algorithm, u8, u16)>,
     pub site_passkey: Option<SitePasskeyInfo>,
+    /// Each with what is known about it now, also in an earlier version.
+    pub recovery_codes: Option<Vec<SiteRecoveryCode>>,
     /// Whether it is the newest version, the one in use.
     pub current: bool,
     /// Whether it is one of the versions that were changed on two devices.
     pub conflicting: bool,
-    /// Its sealed value does not open, or it is a passkey that cannot be used. `value` is empty.
+    /// Its sealed value does not open, or it is a passkey or a list of recovery codes
+    /// without the right form. `value` is empty.
     pub unreadable: bool,
     /// It has the extra lock and nobody gave the key, so `value` is empty.
     pub locked: bool,
@@ -221,12 +239,13 @@ impl fmt::Debug for RevealedVersion {
 
 impl HistoryField {
     /// By ascending number.
-    pub(crate) const ALL: [Self; 5] = [
+    pub(crate) const ALL: [Self; 6] = [
         Self::Notes,
         Self::Otp,
         Self::Password,
         Self::Token,
         Self::SitePasskey,
+        Self::SiteRecoveryCodes,
     ];
 
     pub(crate) fn number(self) -> u64 {
@@ -236,6 +255,7 @@ impl HistoryField {
             Self::Password => PASSWORD,
             Self::Token => TOKEN,
             Self::SitePasskey => SITE_PASSKEY,
+            Self::SiteRecoveryCodes => SITE_RECOVERY_CODES,
         }
     }
 }
@@ -243,7 +263,7 @@ impl HistoryField {
 /// One value that an edit writes.
 pub(crate) struct Write {
     pub field: u64,
-    /// The website, in that field.
+    /// The website, in that field, or the id of a used recovery code.
     pub address: Option<ItemKey>,
     /// `Null` removes a website.
     pub value: Value,
@@ -287,6 +307,14 @@ impl Edit {
                     .map(|(field, value)| Write::new(field, value))
                     .collect();
             }
+            Edit::SiteRecoveryCodes(codes) => {
+                let used = codes.iter().filter(|code| code.used);
+                let mut writes: Vec<_> = used.map(|code| Write::used_code(code.id)).collect();
+                let codes = site_recovery_codes::to_value(codes);
+                writes.push(Write::new(SITE_RECOVERY_CODES, codes));
+                return writes;
+            }
+            Edit::SiteRecoveryCodeUsed(id) => return vec![Write::used_code(id)],
         };
         vec![Write {
             address: address.map(ItemKey),
@@ -306,6 +334,13 @@ impl Write {
         }
     }
 
+    fn used_code(id: [u8; 16]) -> Self {
+        Self {
+            address: Some(site_recovery_codes::mark_key(id)),
+            ..Self::new(USED_RECOVERY_CODES, Value::Uint(1))
+        }
+    }
+
     /// What it writes to. An entry gets its values in this order.
     fn place(&self) -> (u64, Option<&ItemKey>) {
         (self.field, self.address.as_ref())
@@ -321,6 +356,7 @@ impl Write {
             TOKEN => MAX_TOKEN_BYTES,
             WEBSITES => MAX_ADDRESS_BYTES,
             SITE_PASSKEY_INFO => MAX_USER_NAME_BYTES,
+            SITE_RECOVERY_CODES => return site_recovery_codes::are_too_long(&self.value),
             _ => return false,
         };
         let is_too_long = |text: &Value| matches!(text, Value::Text(text) if text.len() > limit);
@@ -338,7 +374,10 @@ impl Write {
 pub(crate) fn is_known(field: u64) -> bool {
     matches!(
         field,
-        NAME..=WEBSITES | LOCKED | SITE_PASSKEY | SITE_PASSKEY_INFO
+        NAME..=WEBSITES
+            | LOCKED
+            | SITE_PASSKEY..=SITE_RECOVERY_CODES
+            | SITE_PASSKEY_INFO..=USED_RECOVERY_CODES
     )
 }
 
@@ -357,8 +396,14 @@ pub(crate) fn can_have_any_value(field: u64) -> bool {
 /// The table of section 6 of merging: which fields of an entry of a type can get a new value.
 pub(crate) fn fits(kind: u64, field: u64) -> bool {
     match kind {
-        CODE => matches!(field, 1..=6 | 10),
-        LOGIN => matches!(field, 1..=5 | 7 | 10),
+        CODE => matches!(
+            field,
+            1..=6 | 10 | SITE_RECOVERY_CODES | USED_RECOVERY_CODES
+        ),
+        LOGIN => matches!(
+            field,
+            1..=5 | 7 | 10 | SITE_RECOVERY_CODES | USED_RECOVERY_CODES
+        ),
         TOKEN_ENTRY => matches!(field, 1..=5 | 8 | 9),
         _ => false,
     }
@@ -373,10 +418,10 @@ pub(crate) fn holds(kind: u64, field: u64) -> bool {
         || (field == LOCKED && fits(kind, NAME))
 }
 
-/// Whether the user can pick a version of a field and clear its history. A passkey counts for the
-/// lock of every type, so its conflict can be ended in every known type.
+/// Whether the user can pick a version of a field and clear its history. A secret from 17 on counts
+/// for the lock of every type, so its conflict can be ended in every known type.
 fn can_pick(kind: u64, field: HistoryField) -> bool {
-    holds(kind, field.number()) || (field == HistoryField::SitePasskey && fits(kind, NAME))
+    holds(kind, field.number()) || (can_have_any_value(field.number()) && fits(kind, NAME))
 }
 
 /// The value of a version. `Locked` if it is sealed and there is no key.
@@ -402,9 +447,26 @@ impl Entry {
     /// What these edits write, in the order of [`Entry::put_all`], if all checks allow it.
     fn checked(&self, edits: Vec<Edit>, is_new: bool) -> Result<Vec<Write>, Error> {
         let mut writes: Vec<_> = edits.into_iter().flat_map(Edit::into_writes).collect();
+        writes.retain(|write| !self.has_mark(write));
         writes.sort_by(|a, b| a.place().cmp(&b.place()));
         self.check(&writes, is_new)?;
         Ok(writes)
+    }
+
+    /// Whether this only marks a recovery code that is marked already.
+    fn has_mark(&self, write: &Write) -> bool {
+        let id = write.address.as_ref();
+        let id = id.filter(|_| write.field == USED_RECOVERY_CODES);
+        id.is_some_and(|id| self.used_codes().any(|used| used == id))
+    }
+
+    /// The keys of the recovery codes that were used.
+    pub(crate) fn used_codes(&self) -> impl Iterator<Item = &ItemKey> {
+        let items = match self.fields.get(&USED_RECOVERY_CODES) {
+            Some(Field::Items(items)) => Some(items),
+            _ => None,
+        };
+        items.into_iter().flat_map(|items| items.keys())
     }
 
     /// The versions that nothing replaced, of each secret that these write.
@@ -446,7 +508,7 @@ impl Entry {
 
         let (mut added, mut removed) = (0_usize, 0_usize);
         for write in writes {
-            let Some(address) = &write.address else {
+            let Some(address) = write.address.as_ref().filter(|_| write.field == WEBSITES) else {
                 continue;
             };
             let is_held = self.websites().any(|(held, _)| held == address);
@@ -479,6 +541,7 @@ impl Entry {
     /// page of their own.
     fn needs_key(&self, write: &Write) -> bool {
         match &write.address {
+            Some(_) if write.field == USED_RECOVERY_CODES => false,
             None => is_secret(write.field) && needs_seal(&write.value),
             Some(address) => {
                 let held = self.websites().find(|(held, _)| *held == address);
@@ -622,6 +685,8 @@ impl Entry {
             holds(self.kind, field.number())
                 && self.history(field).and_then(History::current).is_some()
         };
+        let codes = self.history(HistoryField::SiteRecoveryCodes);
+        let codes = codes.and_then(History::current);
         EntrySummary {
             id,
             kind: self.kind,
@@ -634,6 +699,7 @@ impl Entry {
             in_trash: trash.map(|(date, _)| *date),
             has_code: has(HistoryField::Otp),
             has_password: has(HistoryField::Password),
+            has_recovery_codes: codes.is_some_and(|(_, codes)| !is_empty(&codes.value)),
             conflicts: self.conflicts(),
             has_unknown_fields: self.has_unknown_fields(),
             last_change: newest.map(|stamp| (stamp.date_ms(), stamp.device)),
@@ -650,6 +716,18 @@ impl Entry {
         let info = self.single(SITE_PASSKEY_INFO);
         info.filter(|_| holds(self.kind, SITE_PASSKEY_INFO))
             .and_then(SitePasskeyInfo::from_value)
+    }
+
+    /// What a version of its recovery codes has. `None` if that is something else.
+    fn recovery_codes(&self, value: &Value) -> Option<Vec<SiteRecoveryCode>> {
+        let used: BTreeSet<_> = self.used_codes().collect();
+        let codes = site_recovery_codes::from_value(value)?.into_iter();
+        let codes = codes.map(|(id, text)| SiteRecoveryCode {
+            id,
+            text: text.to_owned().into(),
+            used: used.contains(&site_recovery_codes::mark_key(id)),
+        });
+        Some(codes.collect())
     }
 
     /// The websites that are not removed.
@@ -896,6 +974,7 @@ impl Shared {
                 let mut unreadable = opened.is_none() && !locked;
                 let mut otp = None;
                 let mut site_passkey = None;
+                let mut recovery_codes = None;
                 let value = match opened {
                     None => Zeroizing::default(),
                     Some(value) if field == HistoryField::SitePasskey => {
@@ -904,6 +983,13 @@ impl Shared {
                         site_passkey = info.and_then(SitePasskeyInfo::from_value);
                         unreadable = site_passkey.is_none();
                         Zeroizing::default()
+                    }
+                    Some(value) if field == HistoryField::SiteRecoveryCodes => {
+                        recovery_codes = entry.recovery_codes(&value);
+                        unreadable = recovery_codes.is_none();
+                        let codes = recovery_codes.iter().flatten();
+                        let codes: Vec<_> = codes.map(|code| code.text.as_str()).collect();
+                        codes.join("\n").into()
                     }
                     Some(value) => {
                         otp = OtpSettings::from_value(&value);
@@ -918,6 +1004,7 @@ impl Shared {
                     value,
                     otp: otp.map(|otp| (otp.algorithm, otp.digits, otp.period)),
                     site_passkey,
+                    recovery_codes,
                     current: current == Some(stamp),
                     conflicting: conflicting
                         .binary_search_by_key(&stamp, |(stamp, _)| stamp)
@@ -2474,6 +2561,7 @@ mod tests {
             value: string("GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"),
             otp: Some((Algorithm::Sha1, 6, 30)),
             site_passkey: None,
+            recovery_codes: None,
             current,
             conflicting: false,
             unreadable: false,

@@ -128,6 +128,9 @@ const nothingText = computed(() => {
       <p v-if="parts.omittedPasskeys">
         {{ t('plainExport.withoutPasskeys', { number: parts.omittedPasskeys }) }}
       </p>
+      <p v-if="parts.omittedRecoveryCodes">
+        {{ t('plainExport.withoutRecoveryCodes', { number: parts.omittedRecoveryCodes }) }}
+      </p>
       <Notice v-if="parts.unreadablePasskeys.length" warning :title="t('plainExport.unreadablePasskeys')">
         <ul class="list-disc pl-5">
           <li v-for="(name, index) in parts.unreadablePasskeys" :key="index">

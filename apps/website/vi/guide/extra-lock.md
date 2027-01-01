@@ -1,6 +1,6 @@
 # Lớp khóa bổ sung
 
-Lớp khóa này dành cho những mục quan trọng nhất, như ngân hàng và email của bạn. y3p mã hóa thêm một lần nữa các giá trị bí mật của chúng: mật khẩu, khóa truy cập, khóa thiết lập, token và ghi chú. Từ đó, y3p hỏi mỗi lần trước khi dùng các giá trị này, ngay cả khi kho đang mở. Vì vậy, người thấy kho của bạn đang mở cũng không đọc được chúng.
+Lớp khóa này dành cho những mục quan trọng nhất, như ngân hàng và email của bạn. y3p mã hóa thêm một lần nữa các giá trị bí mật của chúng: mật khẩu, khóa truy cập, khóa thiết lập, token, mã khôi phục và ghi chú. Từ đó, y3p hỏi mỗi lần trước khi dùng các giá trị này, ngay cả khi kho đang mở. Vì vậy, người thấy kho của bạn đang mở cũng không đọc được chúng.
 
 Không mục nào có lớp khóa này cho đến khi bạn thêm vào.
 
@@ -31,7 +31,7 @@ Mỗi lần bạn hiện, sao chép, điền hoặc thay đổi một giá trị
 
 ## Những gì vẫn đọc được {#readable}
 
-Khi kho đang mở: tên, tài khoản, biểu tượng và trang web, thời điểm token hết hạn, và thời điểm từng giá trị bí mật được thay đổi. Với khóa truy cập, cả trang web, tài khoản và thời điểm được tạo. Bạn cần chúng để tìm mục, còn y3p cần chúng để điền. Vì vậy, đừng ghi điều gì bí mật vào tên hoặc tài khoản.
+Khi kho đang mở: tên, tài khoản, biểu tượng và trang web, thời điểm token hết hạn, và thời điểm từng giá trị bí mật được thay đổi. Với khóa truy cập, cả trang web, tài khoản và thời điểm được tạo. Với mã khôi phục, có bao nhiêu mã đã dùng. Bạn cần chúng để tìm mục, còn y3p cần chúng để điền. Vì vậy, đừng ghi điều gì bí mật vào tên hoặc tài khoản.
 
 ## Những gì lớp khóa này không bảo vệ được {#limits}
 

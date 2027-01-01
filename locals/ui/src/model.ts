@@ -270,6 +270,8 @@ export interface EntryView {
   sitePasskey?: SitePasskeyView | null
   /** An entry with a site passkey can also have a password. */
   hasPassword?: boolean
+  /** It has recovery codes of a website. */
+  hasRecoveryCodes?: boolean
 }
 
 export interface SitePasskeyView {
@@ -306,7 +308,14 @@ export interface FittingPasskey {
 
 /** A secret that is on the screen. It was fetched for that, and is hidden again after 30 seconds. */
 /** `otp` is there with the setup key of a one-time code. */
-export type Shown = { code: string, until: number } | { text: string, otp?: OtpInfo | null }
+export type Shown = { code: string, until: number } | { text: string, otp?: OtpInfo | null, /** Only of recovery codes: `text` has one per line. */ codes?: RecoveryCodeView[] }
+
+/** A code that a website gave for signing in without the second step */
+export interface RecoveryCodeView {
+  id: string
+  text: string
+  used: boolean
+}
 
 /**
  * `withCtrl`: Ctrl was held, or Command on a Mac, which means something only while an entry is chosen for a page.
@@ -380,6 +389,8 @@ export interface FormValues {
   icon: string | null
   hue: number | null
   notes: string
+  /** Of a website, one per line */
+  recoveryCodes: string
 }
 
 /** What the user changed. A key that is absent is unchanged. */
@@ -412,7 +423,7 @@ export interface DifferentFieldView {
   /** Names it among those of the entry, in what the page gives back. */
   key: string
   /** Which value of the two entries it is. One of `HistoryField` is a secret, and the page asks for it. */
-  field: 'name' | 'account' | 'icon' | 'hue' | 'expiresOn' | 'website' | HistoryField
+  field: 'name' | 'account' | 'icon' | 'hue' | 'expiresOn' | 'website' | 'usedRecoveryCodes' | HistoryField
   /** Which of several with the same `field` it is, from 1, or 0 if it is the only one. */
   number: number
   /** Only of a website */
@@ -546,7 +557,7 @@ export interface ImportRow {
   /** Those that it gets, in their written form. */
   websites: string[]
   /** What this one has and the entry that it is the same as does not. It stays behind if it is not chosen. */
-  differs: ('account' | 'notes' | 'websites' | 'expiry' | 'earlier')[]
+  differs: ('account' | 'notes' | 'websites' | 'expiry' | 'recoveryCodes' | 'earlier')[]
   /** Websites that a vault cannot take. */
   leftOut: string[]
   /** It was in the trash of the vault that the file is from. */

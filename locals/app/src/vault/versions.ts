@@ -40,6 +40,7 @@ function fieldsOf({ kind, hasCode, conflicts }: EntrySummary): HistoryField[] {
       ...conflicts.includes('sitePasskey')
         ? ['sitePasskey' as const]
         : [],
+      'siteRecoveryCodes',
       'notes',
     ]),
   ]

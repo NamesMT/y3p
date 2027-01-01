@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { EntryView, Shown, VersionsView } from '@local/ui'
+import type { EntryView, RecoveryCodeView, Shown, VersionsView } from '@local/ui'
 import type { EntryType, HistoryField } from '@y3p/core'
 import type { ReadOnlyPreview } from '../../useBackup'
 import type { Locked } from '../../useLocked'
@@ -33,7 +33,8 @@ const companions = useCompanions(inUse, computed(() => entry.value?.inTrashSince
 const secret = ref<Shown | null>(null)
 const notes = ref<string | null>(null)
 const code = ref<Shown | null>(null)
-type What = 'secret' | 'notes' | 'code'
+const recoveryCodes = ref<RecoveryCodeView[] | null>(null)
+type What = 'secret' | 'notes' | 'code' | 'recoveryCodes'
 const timers: Partial<Record<What, ReturnType<typeof setTimeout>>> = {}
 function hide(what: What) {
   clearTimeout(timers[what])
@@ -41,6 +42,8 @@ function hide(what: What) {
     notes.value = null
   else if (what === 'code')
     code.value = null
+  else if (what === 'recoveryCodes')
+    recoveryCodes.value = null
   else
     secret.value = null
 }
@@ -48,6 +51,7 @@ function hideAll() {
   hide('secret')
   hide('notes')
   hide('code')
+  hide('recoveryCodes')
 }
 watch(id, hideAll, { flush: 'sync' })
 onBeforeUnmount(hideAll)
@@ -106,14 +110,20 @@ function copyVersion(field: HistoryField, one: string) {
 
 async function show(what: What, from = entry.value!) {
   try {
-    const value = what === 'notes'
-      ? await withLock(() => preview.show(from.id, 'notes'))
+    const value = what === 'notes' || what === 'recoveryCodes'
+      ? await withLock(() => preview.show(from.id, fieldOf(from, what)))
       : await fetchValue(from, what)
     if (preview.signal.aborted || id.value !== from.id)
       return
     if (what === 'notes') {
       notes.value = 'text' in value
         ? value.text
+        : null
+      return
+    }
+    if (what === 'recoveryCodes') {
+      recoveryCodes.value = 'codes' in value
+        ? value.codes ?? []
         : null
       return
     }
@@ -136,13 +146,15 @@ async function show(what: What, from = entry.value!) {
   }
 }
 function fieldOf({ kind }: EntryView, what?: What): HistoryField {
+  if (what === 'recoveryCodes')
+    return 'siteRecoveryCodes'
   return what === 'notes'
     ? what
     : kind === 'code' || what === 'code'
       ? 'otp'
       : kind!
 }
-async function copyOut(text: Promise<string>, field: HistoryField) {
+async function copyOut(text: string | Promise<string>, field: HistoryField) {
   const isCopied = await copyText(text)
   try {
     await text
@@ -234,9 +246,11 @@ function choose(type: EntryType | 'trash') {
         :shown="secret"
         :notes="notes"
         :code="code"
+        :recovery-codes="recoveryCodes"
         read-only
         @open="other => id = other.id"
         @copy="copy"
+        @copy-recovery-code="text => copyOut(text, 'siteRecoveryCodes')"
         @show="what => show(what)"
         @hide="hide"
         @versions="openVersions"

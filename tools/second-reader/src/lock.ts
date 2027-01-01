@@ -1,16 +1,18 @@
 // lock.md, sections 3 to 7: sealed values and locked entries.
 
 import type { CborMap, Value } from './cbor.ts'
-import type { Version } from './fields.ts'
+import type { Item, Version } from './fields.ts'
+import type { RecoveryCode } from './recovery-codes.ts'
 import type { List } from './shapes.ts'
 import { isEntryValue } from './body.ts'
 import { bigEndian, hex, isZero, join, label, readNumber } from './bytes.ts'
 import { compareValues, decode, encode } from './cbor.ts'
 import { deriveKey, open, seal } from './crypto.ts'
 import { check, VaultError } from './errors.ts'
-import { canHave, isHistory, isReservedForSecrets, isUnknownSecret, PASSKEY, PASSKEY_INFO, versionsOf } from './fields.ts'
+import { canHave, isHistory, isReservedForSecrets, isUnknownSecret, PASSKEY, PASSKEY_INFO, RECOVERY_CODES, USED_CODES, versionsOf } from './fields.ts'
 import { readHeader, writeFile } from './file.ts'
-import { fits } from './site-passkey.ts'
+import { recoveryCodesOrNone } from './recovery-codes.ts'
+import { fits, hasShape } from './site-passkey.ts'
 import { writeSlots } from './slots.ts'
 import { entriesOf, lookUp, readVaultFile, recordOf, valueOf, withPair } from './vault.ts'
 
@@ -20,7 +22,14 @@ export interface LockInput {
 }
 
 /** The secret fields that this version knows. */
-export const SECRETS = [5n, 6n, 7n, 8n, PASSKEY]
+export const SECRETS = [
+  5n,
+  6n,
+  7n,
+  8n,
+  PASSKEY,
+  RECOVERY_CODES,
+]
 
 /** The deepest nesting inside of a sealed value that can be anything. */
 const MAX_DEPTH_INSIDE = 8
@@ -151,6 +160,18 @@ export function openEntry(entry: CborMap, vaultId: Uint8Array, id: Uint8Array, l
   return mapSecrets(entry, (field, [, value]) => tryOpen(key, field, value))
 }
 
+/** Each code with whether it was used. `null` for a list that has not its form. */
+function withMarks(record: CborMap, codes: Value): Value {
+  if (!hasShape(codes, recoveryCodesOrNone))
+    return null
+  const used = ((record.get(USED_CODES) as Value[] | undefined)?.[1] ?? []) as Item[]
+  return ((codes || []) as RecoveryCode[]).map(([id, text]) => [
+    id,
+    text,
+    used.some(([key]) => compareValues(key, id) === 0),
+  ])
+}
+
 export function showVersions(shared: CborMap, id: Uint8Array, field: bigint, key?: Uint8Array): Value[] {
   const entry = lookUp(entriesOf(shared), id)
   check(entry !== undefined, 'NotFound')
@@ -161,6 +182,12 @@ export function showVersions(shared: CborMap, id: Uint8Array, field: bigint, key
       : value
     if (opened instanceof Uint8Array)
       return [stamp, null]
+    if (field === RECOVERY_CODES) {
+      return [
+        stamp,
+        withMarks(recordOf(entry), opened),
+      ]
+    }
     if (field !== PASSKEY)
       return [stamp, opened]
     // Never the private key.

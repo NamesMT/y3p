@@ -19,10 +19,10 @@ import { codeOf, lock, openApp, PASSWORD, unlock } from './vault-help'
 // A vault in which a later version of y3p has put secrets that this one does not know: nothing that this app does may
 // lose them, and it says where it has to leave them out. The second reader is that later version.
 
-const NAME = 'With recovery codes'
+const NAME = 'With secrets from later'
 const KNOWN = 'invented password'
-/** The fields of the example in docs/vault-compatibility.md: secret codes, and which ones were used */
-const [CODES, USED] = [18n, 258n]
+/** As fields 18 and 258 once were for the first release: secret codes, and which ones were used */
+const [CODES, USED] = [19n, 259n]
 const codes: Value = [
   [
     Uint8Array.of(1),

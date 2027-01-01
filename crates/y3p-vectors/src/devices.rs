@@ -578,7 +578,7 @@ fn backups(cases: &mut Cases) {
     future["backup"]["shared"]["3"] = merged["3"].clone();
     cases.runs(
         RESTORE,
-        "restore future recovery codes with the kit",
+        "restore recovery codes with the kit",
         future,
         json!({ "/shared/3": merged["3"] }),
     );

@@ -18,9 +18,9 @@ use y3p_core::{
     Edit, EntryId, EntryRemoval, EntryType, Env, Error, FieldName, FinishedUpload, Here,
     HistoryField, Join, KitKind, Lock, Locks, NewEntry, NewHeader, NewVault, Notice, OtherCopy,
     OtpSettings, Pairing, Pick, Report, Restored, RoundOutcome, Saved, SavedState, SitePasskey,
-    SitePasskeyInfo, Slots, Stamp, Storage, StoredFile, ToSave, UploadCheck, UploadMark,
-    UploadNeed, UploadStart, Vault, VaultId, check_clock, decode_body, fingerprint, next_tick,
-    open_file, seal_file,
+    SitePasskeyInfo, SiteRecoveryCode, Slots, Stamp, Storage, StoredFile, ToSave, UploadCheck,
+    UploadMark, UploadNeed, UploadStart, Vault, VaultId, check_clock, decode_body, fingerprint,
+    next_tick, open_file, seal_file,
 };
 
 use crate::notation::{bytes, value};
@@ -572,12 +572,30 @@ fn passkey_info(info: &SitePasskeyInfo) -> Json {
     ])
 }
 
-/// One change of an entry: `{field, value}`, `{address, value}` or `{passkey}`.
+/// One change of an entry: `{field, value}`, `{address, value}`, `{passkey}`, `{codes}` with
+/// `[id, text, used]` for each recovery code, or `{used_code}` with an id.
 fn edit(json: Json) -> Edit {
     let mut fields = object(json);
     if let Some(parts) = fields.remove("passkey") {
         assert!(fields.is_empty(), "{fields:?}");
         return Edit::SitePasskey(site_passkey(field_value(&parts)));
+    }
+    let code_id = |id: &Json| match &field_value(id) {
+        Value::Bytes(id) => <[u8; 16]>::try_from(&id[..]).unwrap(),
+        _ => panic!("no id"),
+    };
+    if let Some(codes) = fields.remove("codes") {
+        assert!(fields.is_empty(), "{fields:?}");
+        let code = |code: Json| SiteRecoveryCode {
+            id: code_id(&code[0]),
+            text: field_value(&code[1]).into_text().unwrap(),
+            used: code[2].as_bool().unwrap(),
+        };
+        return Edit::SiteRecoveryCodes(items(codes).into_iter().map(code).collect());
+    }
+    if let Some(id) = fields.remove("used_code") {
+        assert!(fields.is_empty(), "{fields:?}");
+        return Edit::SiteRecoveryCodeUsed(code_id(&id));
     }
     let new = field_value(&take(&mut fields, "value"));
     let string = |value: Value| value.into_text().unwrap();
@@ -634,6 +652,7 @@ fn history_field(json: &Json) -> HistoryField {
         7 => HistoryField::Password,
         8 => HistoryField::Token,
         17 => HistoryField::SitePasskey,
+        18 => HistoryField::SiteRecoveryCodes,
         field => panic!("no history in field {field}"),
     }
 }
@@ -763,7 +782,16 @@ fn edit_case(fields: &mut Fields) -> Result<Json, Error> {
             let is_shown = !version.unreadable && !version.locked;
             let value = is_shown.then(|| match &version.site_passkey {
                 Some(info) => passkey_info(info),
-                None => format!("t:{}", *version.value).into(),
+                None => match &version.recovery_codes {
+                    Some(codes) => {
+                        let code = |code: &SiteRecoveryCode| {
+                            let id = format!("h:{}", hex(&code.id));
+                            json!([id, format!("t:{}", *code.text), code.used])
+                        };
+                        codes.iter().map(code).collect()
+                    }
+                    None => format!("t:{}", *version.value).into(),
+                },
             });
             json!([stamp_json(version.stamp), value])
         });
@@ -1306,6 +1334,8 @@ fn field_json(field: &FieldName) -> (&'static str, Json) {
         FieldName::Secret(HistoryField::Password) => 7,
         FieldName::Secret(HistoryField::Token) => 8,
         FieldName::Secret(HistoryField::SitePasskey) => 17,
+        FieldName::Secret(HistoryField::SiteRecoveryCodes) => 18,
+        FieldName::UsedRecoveryCodes => 258,
     };
     ("field", number.into())
 }
@@ -1319,6 +1349,7 @@ fn field_name(json: &Json) -> (FieldName, Option<Stamp>) {
             3 => FieldName::Icon,
             4 => FieldName::IconHue,
             9 => FieldName::TokenExpiry,
+            258 => FieldName::UsedRecoveryCodes,
             _ => FieldName::Secret(history_field(&json["field"])),
         },
     };

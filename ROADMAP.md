@@ -32,7 +32,6 @@ The [web app](https://y3p.app/guide/web) works on phones today. Install it befor
 Smaller improvements can ship while we work on the phone apps.
 
 - **Get to a code faster.** Pin frequent accounts, see the next code just before the current one expires and use a default shortcut that avoids switching keyboard languages on Windows.
-- **Save a website’s recovery codes** with its entry. Mark each one as used and keep those marks when two devices sync.
 - **Save or update a login** from the extension. If you want automatic offers, turn on access to all websites. This is off by default.
 - **Find weak or reused passwords and duplicate entries** on your device. Warn before a token expires.
 

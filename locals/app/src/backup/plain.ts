@@ -12,7 +12,13 @@ import { fileTime, pickFile, saveFile } from './export'
 // The export without encryption: `spec/export.md`. `partsOf` and `plainFile` run in the vault worker.
 
 /** All that an entry can have: after a merge of two types, also what its own type does not have. */
-const FIELDS = ['otp', 'password', 'token', 'notes'] as const
+const FIELDS = [
+  'otp',
+  'password',
+  'token',
+  'notes',
+  'siteRecoveryCodes',
+] as const
 
 /** Whether a later version put something into it that this one does not understand. */
 const isPartly = ({ kind, hasUnknownFields }: EntrySummary): boolean => !kind || hasUnknownFields
@@ -92,6 +98,9 @@ export function partsOf(vault: Vault, format: PlainFormat): PlainParts {
     omittedPasskeys: format === 'json'
       ? 0
       : here.filter(entry => entry.sitePasskey || reveal(vault, entry.id.toHex(), 'sitePasskey').length).length,
+    omittedRecoveryCodes: format === 'json'
+      ? 0
+      : here.filter(entry => has(vault, entry, 'siteRecoveryCodes')).length,
     unreadablePasskeys: format === 'json'
       ? meant.filter(entry => passkeyOf(vault, entry) === null).map(({ name }) => name)
       : [],
@@ -153,6 +162,7 @@ function entryOf(vault: Vault, entry: EntrySummary) {
       }))
     : []
   const inUse = (field: HistoryField) => versions.find(one => one.field === field)?.all.find(({ current }) => current)
+  const earlierVersions = versions.flatMap(({ field, all }) => all.filter(({ current, unreadable }) => !current && !unreadable).map(version => ({ field, version })))
   const otp = inUse('otp')
   const passkey = passkeyOf(vault, entry)
   return {
@@ -183,7 +193,13 @@ function entryOf(vault: Vault, entry: EntrySummary) {
     inTrashSince: inTrash === null
       ? null
       : dateOf(Number(inTrash)),
-    earlier: versions.flatMap(({ field, all }) => all.filter(({ current, unreadable }) => !current && !unreadable).map(version => earlierOf(field, version))),
+    recoveryCodes: codesOf(inUse('siteRecoveryCodes')),
+    earlierRecoveryCodes: earlierVersions.filter(({ field }) => field === 'siteRecoveryCodes').map(({ version }) => ({
+      codes: codesOf(version) ?? [],
+      changedAt: dateOf(Number(version.stamp.tick / TICKS)),
+      conflicting: version.conflicting,
+    })),
+    earlier: earlierVersions.filter(({ field }) => field !== 'siteRecoveryCodes').map(({ field, version }) => earlierOf(field, version)),
   }
 }
 
@@ -201,6 +217,12 @@ function encoded({ credentialId, privateKey, prfSecret, countsByTime, rpId, user
     userDisplayName: displayName,
     createdAt: dateOf(Number(createdMs)),
   }
+}
+
+function codesOf(version: RevealedVersion | undefined) {
+  return version?.recoveryCodes?.length
+    ? version.recoveryCodes.map(({ text, used }) => ({ code: text, used }))
+    : null
 }
 
 function earlierOf(field: HistoryField, { value, otp, stamp, conflicting }: RevealedVersion) {

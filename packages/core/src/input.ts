@@ -370,6 +370,21 @@ function editAdder(edit: Edit): (edits: raw.Edits) => void {
       const createdMs = uint64(edit.createdMs)
       return edits => edits.sitePasskey(credentialId, algorithm, privateKey, prfSecret, countsByTime, rpId, userHandle, userName, displayName, createdMs)
     }
+    case 'siteRecoveryCodes': {
+      const codes = edit.codes.map(({ id, text, used }) => [
+        bytes(id),
+        bytes(text),
+        boolean(used),
+      ] as const)
+      return (edits) => {
+        edits.siteRecoveryCodes()
+        codes.forEach(code => edits.siteRecoveryCode(...code))
+      }
+    }
+    case 'siteRecoveryCodeUsed': {
+      const id = bytes(edit.id)
+      return edits => edits.siteRecoveryCodeUsed(id)
+    }
     default:
       throw new Y3pError('InvalidValue')
   }

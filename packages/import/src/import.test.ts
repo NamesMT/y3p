@@ -180,6 +180,7 @@ describe('readFile', () => {
     ])
     expect(plain.entries[0]!.extra).toEqual({
       passkey: null,
+      recoveryCodes: [],
       subdomains: [
         false,
         true,

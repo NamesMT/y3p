@@ -11,11 +11,15 @@ use zeroize::Zeroizing;
 use crate::cbor::{Value, bytes, compare, decode, encode, encode_parts, items};
 use crate::codes::is_kit_id;
 use crate::crypto::{LABEL_PREFIX, clear_stack_after};
-use crate::edit::{SITE_PASSKEY, SITE_PASSKEY_INFO, can_have_any_value, is_known, is_secret};
+use crate::edit::{
+    SITE_PASSKEY, SITE_PASSKEY_INFO, SITE_RECOVERY_CODES, USED_RECOVERY_CODES, can_have_any_value,
+    is_known, is_secret,
+};
 use crate::limits::{MAX_KNOWN_UPLOADS, MAX_OTP_SECRET_BYTES, MAX_OWN_UPLOADS, MAX_TICK};
 use crate::lock::{LOCKED, can_be_sealed, is_sealed};
 use crate::shared::is_erased;
 use crate::site_passkey::{is_info, is_secret_value};
+use crate::site_recovery_codes::{self, is_mark};
 use crate::{DeviceId, Entry, EntryId, Error, Field, Record, Seen, Shared, Slots, Stamp, Version};
 
 /// A file with a greater minimum reader version has parts that this version does
@@ -500,6 +504,10 @@ impl Table {
                 .iter()
                 .all(|(address, (_, value))| is_text(&address.0) && is_entry_value(number, value)),
 
+            (Self::Entry, USED_RECOVERY_CODES, Field::Items(codes)) => {
+                codes.iter().all(|(id, (_, value))| is_mark(id, value))
+            }
+
             (Self::Entry, LOCKED, Field::Single(_, value)) => is_uint(value, ..=1),
 
             _ => !self.knows(number),
@@ -538,6 +546,8 @@ pub(crate) fn is_entry_value(number: u64, value: &Value) -> bool {
         10 => is_null_or(value, |value| is_uint(value, ..=1)),
         SITE_PASSKEY => is_secret_value(value),
         SITE_PASSKEY_INFO => is_info(value),
+        SITE_RECOVERY_CODES => site_recovery_codes::from_value(value).is_some(),
+        USED_RECOVERY_CODES => *value == Value::Uint(1),
         _ => false,
     }
 }

@@ -140,6 +140,14 @@ async function entriesOf(page: Page, number: number, password = PASSWORD): Promi
   return rest
 }
 
+/** With what the export of a later version says of every entry */
+function asNow(file: unknown) {
+  return {
+    ...file as object,
+    entries: (file as { entries: object[] }).entries.map(entry => ({ recoveryCodes: null, earlierRecoveryCodes: [], ...entry })),
+  }
+}
+
 /** The export does not say that an entry has the extra lock. `entriesOf` has to come after this: it holds the keys. */
 async function hasLock(page: Page, number: number): Promise<void> {
   const locked = await page.eval(number => vaults.entries(number).value.filter(({ locked }) => locked).map(({ id, name }) => ({ id, name })), number)
@@ -357,7 +365,7 @@ describe.each(version
     for (const [at, { kit, entries }] of released.vaults.entries()) {
       expect(await unlock(page, at + 1, released.password)).toEqual({ type: 'open' })
       await hasLock(page, at + 1)
-      expect(await entriesOf(page, at + 1, released.password)).toEqual(entries)
+      expect(await entriesOf(page, at + 1, released.password)).toEqual(asNow(entries))
       expect(await page.eval(number => vaults.kit(number).value?.kind, at + 1)).toBe(kit.kind)
     }
     expect(await page.eval(async () => (await vaults.run(1, 'listDrafts')).map(({ name, opens }) => ({ name, opens })))).toEqual([
@@ -396,7 +404,7 @@ describe.each(version
         return { state, type }
       }, at + 1, released.password)).toEqual({ state: 'missing', type: 'open' })
       await hasLock(page, at + 1)
-      expect(await entriesOf(page, at + 1, released.password)).toEqual(entries)
+      expect(await entriesOf(page, at + 1, released.password)).toEqual(asNow(entries))
     }
   })
 
@@ -418,7 +426,7 @@ describe.each(version
         return made.number
       }, backup, kit, released.password)
       await hasLock(page, number)
-      expect(await entriesOf(page, number, released.password)).toEqual(entries)
+      expect(await entriesOf(page, number, released.password)).toEqual(asNow(entries))
     }
   })
 })

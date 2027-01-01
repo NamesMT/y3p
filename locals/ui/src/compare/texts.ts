@@ -60,6 +60,8 @@ export function fieldTitle({ field, number }: Pick<DifferentFieldView, 'field' |
     password: t('field.password'),
     token: t('field.token'),
     sitePasskey: t('field.sitePasskey'),
+    siteRecoveryCodes: t('field.siteRecoveryCodes'),
+    usedRecoveryCodes: t('compare.usedCodes'),
   }
   return number
     ? t('compare.numbered', { name: names[field], number })
@@ -73,6 +75,7 @@ export function isSecret({ field }: Pick<DifferentFieldView, 'field'>): boolean 
     'password',
     'sitePasskey',
     'token',
+    'siteRecoveryCodes',
     'notes',
   ].includes(field)
 }

@@ -1,6 +1,6 @@
 # The extra lock
 
-It is for the entries that matter most, such as your bank and your email. y3p encrypts their secrets once more: password, passkey, setup key, token and notes. It then asks each time before it uses them, even while the vault is open. So whoever finds your vault open can’t read them.
+It is for the entries that matter most, such as your bank and your email. y3p encrypts their secrets once more: password, passkey, setup key, token, recovery codes and notes. It then asks each time before it uses them, even while the vault is open. So whoever finds your vault open can’t read them.
 
 No entry has it until you add it.
 
@@ -31,7 +31,7 @@ Each time you show, copy, fill in or change a secret of the entry, also for each
 
 ## What stays readable {#readable}
 
-While the vault is open: the name, account, icon and websites, when a token expires, and when each secret was changed. Of a passkey, also the website, the account and when it was created. You need them to find the entry, and y3p to fill it in. So put nothing secret into the name or the account.
+While the vault is open: the name, account, icon and websites, when a token expires, and when each secret was changed. Of a passkey, also the website, the account and when it was created. Of recovery codes, how many are used. You need them to find the entry, and y3p to fill it in. So put nothing secret into the name or the account.
 
 ## What it doesn’t protect against {#limits}
 

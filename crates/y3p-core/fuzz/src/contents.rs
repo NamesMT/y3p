@@ -83,6 +83,7 @@ pub(crate) fn look_at(shared: &Shared) {
             HistoryField::Password,
             HistoryField::Token,
             HistoryField::SitePasskey,
+            HistoryField::SiteRecoveryCodes,
         ] {
             shared.reveal(entry.id, field).unwrap();
         }

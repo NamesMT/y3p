@@ -69,6 +69,18 @@ Bạn cũng có thể [quét mã QR](./import.md#qr-code) hoặc [chuyển mã v
 
 Để sao chép một mục, hãy nhấp vào mục đó trong cửa sổ bật lên của tiện ích, hoặc chạm vào mục đó trong danh sách trên điện thoại. Ở cửa sổ rộng, hãy nhấp vào mục đó rồi nhấn **Sao chép**.
 
+## Lưu mã khôi phục của một trang web {#recovery-codes}
+
+Nhiều trang web cho bạn các mã để đăng nhập khi không có bước xác minh thứ hai. Hãy giữ chúng cùng với mục:
+
+1. Mở mục trong trang đầy đủ, nhấn **Sửa** rồi nhấn **Thêm mã khôi phục**.
+2. Dán các mã, mỗi dòng một mã. Nếu chúng có số thứ tự hoặc nằm thành nhiều cột, hãy nhấn **Bỏ số thứ tự và tách cột**.
+3. Nhấn **Lưu**.
+
+Để xem và sao chép, hãy nhấn **Hiện** bên dưới **Mã khôi phục**. Đánh dấu **Đã dùng** bên cạnh mỗi mã bạn đã dùng.
+
+**Hãy giữ thêm một bản ở nơi khác,** chẳng hạn trên giấy. Nếu bạn mất kho, những mã chỉ nằm trong đó sẽ không giúp được bạn. Chúng không phải là [bộ khôi phục](./backup.md#save-your-kit) dùng để mở y3p.
+
 ## Tạo bản sao lưu {#make-a-backup}
 
 Hãy [xuất bản sao lưu](./backup.md#export) ngay bây giờ, trước khi bạn dựa vào y3p. Bạn làm xong khi thấy **Đã lưu bản sao lưu**. Hãy cất tệp và bộ khôi phục ở hai nơi khác nhau, tách khỏi thiết bị này.

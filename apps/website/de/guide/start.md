@@ -69,6 +69,18 @@ Du kannst auch [einen QR-Code scannen](./import.md#qr-code) oder [deine Codes un
 
 Um einen Eintrag zu kopieren, klicke ihn im Popup der Erweiterung an oder tippe ihn auf einem Smartphone in der Liste an. In einem breiten Fenster klickst du ihn an und dann auf **Kopieren**.
 
+## Wiederherstellungscodes einer Website speichern {#recovery-codes}
+
+Viele Websites geben dir Codes, mit denen du dich ohne deinen zweiten Schritt anmelden kannst. Bewahre sie beim Eintrag auf:
+
+1. Öffne den Eintrag auf der ganzen Seite, und klicke auf **Bearbeiten**, dann auf **Wiederherstellungscodes hinzufügen**.
+2. Füge die Codes ein, einen pro Zeile. Wenn Nummern davorstehen oder sie in Spalten stehen, klicke auf **Nummern entfernen und Spalten trennen**.
+3. Klicke auf **Speichern**.
+
+Um sie zu sehen und zu kopieren, klicke unter **Wiederherstellungscodes** auf **Anzeigen**. Setze bei jedem Code, den du verwendet hast, ein Häkchen bei **Benutzt**.
+
+**Bewahre auch anderswo eine Kopie auf,** zum Beispiel auf Papier. Wenn du deinen Tresor verlierst, helfen dir Codes nicht, die nur darin sind. Sie sind nicht dein [Wiederherstellungs-Kit](./backup.md#save-your-kit), das y3p öffnet.
+
 ## Ein Backup erstellen {#make-a-backup}
 
 [Exportiere jetzt ein Backup](./backup.md#export), bevor du dich auf y3p verlässt. Du bist fertig, wenn du **Backup gespeichert** siehst. Bewahre die Datei und das Kit an verschiedenen Orten auf, entfernt von diesem Gerät.
