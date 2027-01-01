@@ -1,7 +1,7 @@
 {
   "name": "@y3p/core",
   "type": "module",
-  "version": "0.0.0",
+  "version": "0.1.0",
   "description": "The y3p vault core for JavaScript: opens, edits, merges and seals encrypted vaults in WebAssembly",
   "license": "MIT",
   "homepage": "https://y3p.app",
@@ -10,7 +10,16 @@
     "url": "git+https://github.com/NamesMT/y3p.git",
     "directory": "packages/core"
   },
-  "keywords": ["y3p", "vault", "2fa", "totp", "authenticator", "password-manager", "passkeys", "webassembly"],
+  "keywords": [
+    "y3p",
+    "vault",
+    "2fa",
+    "totp",
+    "authenticator",
+    "password-manager",
+    "passkeys",
+    "webassembly"
+  ],
   "sideEffects": false,
   "exports": {
     ".": {
