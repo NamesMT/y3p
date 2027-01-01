@@ -1,13 +1,13 @@
 # Packages
 
-Packages for npm. One with `"private": true` in its `package.json` is not on npm yet. Each has its own version, changelog and release.
+Packages for npm. One with `"private": true` in its `package.json` is never published. Each has its own version, changelog and release.
 
 [tsdown](https://tsdown.dev/) builds them, [publint](https://publint.dev/) then checks what would be published, and [Vitest](https://vitest.dev/) tests behaviour and types.
 
 | Package | What it is |
 |---|---|
-| [`@y3p/core`](./core/README.md) | The vault core for JavaScript. Not on npm yet |
-| [`@y3p/import`](./import/README.md) | Reads QR codes, setup links and other apps' backups. Not on npm yet |
+| [`@y3p/core`](./core/README.md) | The vault core for JavaScript |
+| [`@y3p/import`](./import/README.md) | Reads QR codes, setup links and other apps' backups |
 
 ## Add a package
 
@@ -21,7 +21,16 @@ Another package here uses it with `"<name>": "workspace:*"` in its dependencies.
 
 ## Release the apps
 
-**Actions → Release the apps → Run workflow** ([`release-apps.yml`](../.github/workflows/release-apps.yml)) makes a draft release `v<version>` with the extension, the web app, the server for Linux and their SHA-256 sums. The version is in `apps/extension/package.json` and must be that of the server too. Look at the draft, then publish it: that also puts the server on GitHub’s registry, as `ghcr.io/namesmt/y3p-server` ([`release-image.yml`](../.github/workflows/release-image.yml)). The packages below and the Chrome Web Store are separate steps.
+**Actions → Release the apps → Run workflow** ([`release-apps.yml`](../.github/workflows/release-apps.yml)) makes a draft release `v<version>` with the extension, the web app, the server for Linux, their SHA-256 sums and a [signed build record](../docs/verify.md). The version is in `apps/extension/package.json` and must be that of the server too. Look at the draft, then publish it: that also puts the server on GitHub’s registry, as `ghcr.io/namesmt/y3p-server` ([`release-image.yml`](../.github/workflows/release-image.yml)). The packages below and the Chrome Web Store are separate steps.
+
+Before that, keep what this version writes, so that every later one is tested with it. On the commit of the release:
+
+```sh
+pnpm exec turbo run build:test --filter=@local/extension
+Y3P_RELEASED=<version> pnpm -F @local/extension exec vitest run --project browser released
+```
+
+Commit the new file in `apps/extension/test/released`, and never change it again.
 
 ## Release a package
 

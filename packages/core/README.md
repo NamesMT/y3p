@@ -1,8 +1,12 @@
 # @y3p/core
 
-The y3p vault core for JavaScript: it creates, opens, edits, merges and seals encrypted vaults. The work is done by the Rust crate [`y3p-core`](../../crates/y3p-core), compiled to WebAssembly. This package does no other I/O than loading that, and stores nothing.
+The y3p vault core for JavaScript: it creates, opens, edits, merges and seals encrypted vaults. The work is done by the Rust crate [`y3p-core`](https://github.com/NamesMT/y3p/tree/main/crates/y3p-core), compiled to WebAssembly. This package does no other I/O than loading that, and stores nothing.
 
-It is not on npm yet, and its functions can still change. The extension and the web app of y3p use it.
+```sh
+npm install @y3p/core
+```
+
+The extension and the web app of y3p use it. Before 1.0, its functions can still change in a minor version.
 
 It runs in Node.js 26 or newer, and in Chrome in a page, a worker, an extension page and an extension service worker. An extension needs two things:
 
@@ -45,11 +49,11 @@ vault.confirmSaved(saved)
 - Give the address of a website the form of `websiteAddress` before you store it. `coversWebsite` says whether a stored one belongs to a page. Neither needs a vault or the loaded core.
 - All calls run to their end at once. The ones that hash a password take long enough to freeze a page, so make them in a worker.
 
-[`spec/merging.md`](../../spec/merging.md) says what a client has to do to sync: rounds in section 7, questions in section 8, uploads in section 9 and new devices in section 10. The end of section 6 is about adding the entries of another app, section 12 about comparing with a backup or another copy, bringing values back, and what a backup lacks, and section 13 about copying entries to another vault.
+[`spec/merging.md`](https://github.com/NamesMT/y3p/blob/main/spec/merging.md) says what a client has to do to sync: rounds in section 7, questions in section 8, uploads in section 9 and new devices in section 10. The end of section 6 is about adding the entries of another app, section 12 about comparing with a backup or another copy, bringing values back, and what a backup lacks, and section 13 about copying entries to another vault.
 
 ## Locked entries
 
-The user can put an extra lock on an entry. Its secrets are then encrypted once more, with a key that an open vault does not have: [`spec/lock.md`](../../spec/lock.md). A call that needs this key gives `Locked`, and has a counterpart that takes it.
+The user can put an extra lock on an entry. Its secrets are then encrypted once more, with a key that an open vault does not have: [`spec/lock.md`](https://github.com/NamesMT/y3p/blob/main/spec/lock.md). A call that needs this key gives `Locked`, and has a counterpart that takes it.
 
 ```ts
 // For one action, after the user has typed the master password
@@ -80,7 +84,7 @@ These sign in to a website. A device passkey that opens the vault has a separate
 - `vault.createSitePasskey` makes a new entry. Save it before returning the attestation to the website. `vault.signIn` returns an assertion without changing the vault. Wipe PRF results after delivery.
 - A `sitePasskey` edit imports a passkey into a new entry. Only `vault.exportSitePasskeys` returns private keys. It needs fresh approval even for an open vault. Check each result before reporting a complete export and wipe the key and PRF secret after use.
 
-See [the protocol](../../spec/passkeys.md) and [the JSON export](../../spec/export.md).
+See [the protocol](https://github.com/NamesMT/y3p/blob/main/spec/passkeys.md) and [the JSON export](https://github.com/NamesMT/y3p/blob/main/spec/export.md).
 
 ## Secrets
 
@@ -95,7 +99,7 @@ The core wipes keys, passwords and contents from its own memory: after a call wh
 
 ## Errors
 
-Every error of a call is a `Y3pError` with a `code`, and never has anything from a vault in it. [`spec/README.md`](../../spec/README.md) explains the codes of the core. Two more are from this package:
+Every error of a call is a `Y3pError` with a `code`, and never has anything from a vault in it. [`spec/README.md`](https://github.com/NamesMT/y3p/blob/main/spec/README.md) explains the codes of the core. Two more are from this package:
 
 | Code | Meaning |
 |---|---|
@@ -104,7 +108,7 @@ Every error of a call is a `Y3pError` with a `code`, and never has anything from
 
 ## Develop
 
-`pnpm build:core` compiles `crates/y3p-wasm` into `pkg/`. The tests and the build do that by themselves. It needs Rust: see [CONTRIBUTING.md](../../CONTRIBUTING.md#set-up).
+`pnpm build:core` compiles `crates/y3p-wasm` into `pkg/`. The tests and the build do that by themselves. It needs Rust: see [CONTRIBUTING.md](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#set-up).
 
 ```sh
 pnpm -F @y3p/core test
@@ -113,4 +117,4 @@ pnpm run test:browser # the built package in a Chrome extension
 
 `test:browser` needs Chromium once: `pnpm -F @y3p/core exec playwright install chromium`.
 
-[How fast it is](../../docs/speed.md), measured in December 2026.
+[How fast it is](https://github.com/NamesMT/y3p/blob/main/docs/speed.md), measured in December 2026.
