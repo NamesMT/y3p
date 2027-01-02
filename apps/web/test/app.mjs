@@ -321,6 +321,9 @@ async function run() {
       await page.evaluate(() => navigator.serviceWorker.ready.then(() => {}))
       await page.reload()
       await page.waitForFunction(() => !!navigator.serviceWorker.controller)
+      // Leaving a page that still loads its modules is an error in WebKit.
+      await page.locator('input[type=password]').first().waitFor()
+      await page.waitForLoadState('networkidle')
       site.offline = true
       await page.goto(site.origin)
       await unlock()
