@@ -79,7 +79,7 @@ pub struct AppCeremony<'a> {
 #[derive(Clone, Copy)]
 pub struct BrowserCeremony<'a> {
     pub rp_id: &'a str,
-    /// Of the page, as the browser says.
+    /// Of the page, as the browser says, but without the final `/` that Chrome adds.
     pub origin: &'a str,
     /// SHA-256 of its client data. Nothing here can tell what is in them.
     pub client_data_hash: &'a [u8; 32],
@@ -293,10 +293,8 @@ impl SiteRequest<'_> {
             if !related {
                 return can_have_passkeys(self.rp_id, host);
             }
-            origin.starts_with("https://")
-                && host.contains('.')
-                && can_have_passkeys(host, host)
-                && self.has_domain()
+            // So it is no host of this device, and only these may use `http`.
+            host.contains('.') && can_have_passkeys(host, host) && self.has_domain()
         })
     }
 
@@ -462,9 +460,13 @@ fn can_have_passkeys(rp_id: &str, host: &str) -> bool {
         rp_id.contains('.') && below.is_some_and(|below| below.ends_with('.'))
     };
     let mut parts = rp_id.rsplit('.');
-    let is_address = parts
-        .next()
-        .is_some_and(|last| last.bytes().all(|byte| byte.is_ascii_digit()));
+    // Browsers read `127.0.0.0x1` as an address too.
+    let is_address = parts.next().is_some_and(|last| {
+        last.bytes().all(|byte| byte.is_ascii_digit())
+            || last
+                .strip_prefix("0x")
+                .is_some_and(|hex| hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    });
     rp_id.len() <= MAX_RP_ID_BYTES && (rp_id == host || is_parent()) && !is_address
 }
 
@@ -603,6 +605,7 @@ mod tests {
             "https://intranet",
             "https://127.0.0.1",
             "http://localhost",
+            "http://127.0.0.1",
         ] {
             assert_eq!(related(origin, None), Err(Error::InvalidValue));
         }
@@ -610,6 +613,35 @@ mod tests {
             related("https://shop.example.com", Some("https://example.org")),
             Err(Error::InvalidValue)
         );
+    }
+
+    /// Nothing else looks at the RP ID there.
+    #[test]
+    fn related_origins_require_a_domain_as_rp_id() {
+        let origin = "https://shop.example.com";
+        let check = |rp_id| {
+            let page = Ceremony {
+                rp_id,
+                origin,
+                ..request(b"x", None)
+            };
+            let browser = BrowserCeremony {
+                rp_id,
+                origin,
+                client_data_hash: &[7; 32],
+                open_vault_verifies: false,
+                backed_up: false,
+                prf: None,
+            };
+            [
+                SiteRequest::related(page).check(),
+                SiteRequest::related_in_known_browser(browser).check(),
+            ]
+        };
+        assert_eq!(check("example.org"), [Ok(()); 2]);
+        for rp_id in ["", "com", "localhost", "127.0.0.1", "Example.org"] {
+            assert_eq!(check(rp_id), [Err(Error::InvalidValue); 2], "{rp_id}");
+        }
     }
 
     /// Without random bytes it is the signature of the RFC.
@@ -764,7 +796,7 @@ mod tests {
     #[test]
     fn an_app_needs_a_domain() {
         let long = format!("{}.example", "a".repeat(245));
-        for rp_id in ["example.org", "login.example.org", &long] {
+        for rp_id in ["example.org", "login.example.org", "example.0xhost", &long] {
             assert_eq!(app(rp_id, b"x").check(), Ok(()), "{rp_id}");
         }
         for rp_id in [
@@ -773,6 +805,9 @@ mod tests {
             "localhost",
             "intranet",
             "127.0.0.1",
+            "127.0.0.0x1",
+            "1.0x7f",
+            "1.0x",
             "Example.org",
             "example.org.",
             "example.org:8443",

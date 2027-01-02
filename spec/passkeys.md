@@ -28,7 +28,7 @@ A request is **valid** if all of this is true, and gives `InvalidValue` otherwis
    - The scheme is `https`. It is `http` only for the hosts `localhost` and `127.0.0.1`.
    - The port is a number from 1 to 65,535 without a zero in front, and not 443 with `https` or 80 with `http`.
 3. The RP ID has at most 253 bytes. It is the same as the host of the origin, or it has a `.` inside and the host ends in `.` and the RP ID.
-4. The last part of the RP ID does not consist of digits alone. So it is no IP address.
+4. The last part of the RP ID does not consist of digits alone and is not `0x` followed by zero or more hexadecimal digits. This excludes IP addresses even when written as `127.0.0.0x1`.
 
 An origin that a browser reports in another form, such as one with an IPv6 address, is refused. The client then leaves the request to the browser.
 
@@ -56,6 +56,7 @@ android:apk-key-hash:CERTIFICATE
 **A browser** makes the client data itself and gives only their hash. In place of the challenge and the top origin, the request has the **client data hash**: 32 bytes, from the browser. The core cannot see what they are the hash of.
 
 - It always has an origin too, and that says for which website the browser asks. The client takes both only from a browser that it knows by package name and certificate. From any other app, a hash counts for nothing: the request is that of a native app.
+- **The client takes one final `/` away from the origin**, also if there is no hash, before it compares the origin with anything or gives it to the core: [Chrome](https://chromium.googlesource.com/chromium/src/+/main/net/android/gurl_utils.cc) gives `https://example.com/`. Any other form is refused, as above.
 - Rules 2 to 4 stay, and so does “Related origins”. Whether there is a top origin is not known here.
 
 ### Who is there

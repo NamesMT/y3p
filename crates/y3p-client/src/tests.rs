@@ -9,12 +9,15 @@ use serde_json::Value;
 use y3p_core::crypto::HashSetting;
 use y3p_core::test_tools::skip_argon2id;
 use y3p_core::{
-    ClockReport, Credential, Edit, EntryId, EntryType, Env, HistoryField, Kit, KitKind, NewHeader,
-    NewVault, Restored, Vault, VaultId, open_file, read_kit, seal_file,
+    AppCeremony, Ceremony, ClockReport, Credential, Edit, EntryId, EntryType, Env, HistoryField,
+    Kit, KitKind, NewHeader, NewSitePasskey, NewVault, PrfInputs, Restored, Vault, VaultId,
+    open_file, read_kit, seal_file,
 };
 
 use crate::second::Alone;
-use crate::{Client, Error, Form, Notes, Store, System, Typed, Unsettled};
+use crate::{
+    Client, Error, Form, Notes, Store, System, Typed, Unsettled, app_request, browser_request,
+};
 
 const PASSWORD: &str = "invented words for a test";
 
@@ -1439,4 +1442,102 @@ fn what_is_left_of_a_database_keeps_its_name() {
         assert_eq!(fs::read(aside).unwrap(), [number]);
     }
     assert!(!folder.open().store.wipe());
+}
+
+#[test]
+fn a_browser_and_a_linked_app_share_a_saved_passkey() {
+    let (folder, mut client, id) = device();
+    let page = Ceremony {
+        rp_id: "example.com",
+        origin: "https://login.example.com/",
+        top_origin: None,
+        challenge: b"register",
+        open_vault_verifies: true,
+        backed_up: false,
+        prf: Some(PrfInputs {
+            first: b"one",
+            second: None,
+        }),
+    };
+    let hash = &[7; 32];
+    for supplied in [None, Some(hash)] {
+        let other = Ceremony {
+            rp_id: "github.io",
+            origin: "https://alex.github.io/",
+            ..page
+        };
+        assert!(browser_request(other, supplied).is_none());
+    }
+    let (entry, made) = client
+        .change(id, None, |vault, env| {
+            let request = browser_request(page, Some(hash)).unwrap();
+            let user = NewSitePasskey {
+                user_handle: b"1",
+                user_name: "alex",
+                display_name: "Alex",
+            };
+            vault.create_site_passkey(env, vec![], request, &user, None)
+        })
+        .unwrap();
+    assert!(made.client_data.is_empty());
+    assert!(made.prf.is_some());
+    drop(client);
+    let mut client = folder.open();
+    unlock(&mut client, id, Typed::Password(PASSWORD)).unwrap();
+    let app = AppCeremony {
+        rp_id: page.rp_id,
+        challenge: b"sign in",
+        certificate: &[2; 32],
+        open_vault_verifies: true,
+        backed_up: false,
+        prf: page.prf,
+    };
+    let links = serde_json::json!([{
+        "relation": ["delegate_permission/common.get_login_creds"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "com.example",
+            "sha256_cert_fingerprints": [("01:".repeat(31) + "01")],
+        },
+    }])
+    .to_string();
+    let request =
+        |package: &str, history: &[[u8; 32]]| app_request(app, package, history, links.as_bytes());
+    let history = &[[1; 32], [2; 32]];
+    assert!(request("com.other", history).is_none());
+    assert!(request("com.example", &[[1; 32]]).is_none());
+    assert!(request("com.example", &[[2; 32]]).is_none());
+    let mut sign = |asked| {
+        client
+            .read(id, |vault, _| {
+                vault.sign_in(&mut System, entry, asked, None)
+            })
+            .unwrap()
+    };
+    let signed = sign(request("com.example", history).unwrap());
+    assert_eq!(signed.credential_id, made.credential_id);
+    assert_eq!(signed.user_handle, b"1");
+    assert_eq!(signed.prf, made.prf);
+    let data: Value = serde_json::from_slice(&signed.client_data).unwrap();
+    assert_eq!(
+        data["origin"],
+        "android:apk-key-hash:AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+    );
+    let page = Ceremony {
+        challenge: b"sign in",
+        ..page
+    };
+    let frame = Ceremony {
+        top_origin: Some("https://shop.example.com/"),
+        ..page
+    };
+    assert!(browser_request(frame, Some(hash)).is_none());
+    let signed = sign(browser_request(frame, None).unwrap());
+    let data: Value = serde_json::from_slice(&signed.client_data).unwrap();
+    assert_eq!(data["origin"], "https://login.example.com");
+    assert_eq!(data["topOrigin"], "https://shop.example.com");
+    assert_eq!(signed.prf, made.prf);
+    let signed = sign(browser_request(page, Some(hash)).unwrap());
+    assert!(signed.client_data.is_empty());
+    assert_eq!(signed.prf, made.prf);
 }

@@ -22,8 +22,7 @@ const SUFFIXES: &str = include_str!(concat!(env!("OUT_DIR"), "/public-suffixes.t
 pub fn website_address(text: &str) -> Option<String> {
     let url = parse(text)?;
     let host = host_of(&url);
-    // Chrome writes a space and some other characters with `%`. No website has one.
-    if host.is_empty() || host.ends_with('.') || host.contains('%') {
+    if host.is_empty() || host.ends_with('.') {
         return None;
     }
     let scheme = url.scheme();
@@ -34,8 +33,15 @@ pub fn website_address(text: &str) -> Option<String> {
     Some(format!("{scheme}://{host}{}", port.unwrap_or_default()))
 }
 
+/// The origin that a browser on Android gives with a request, in the form that everything here and the
+/// core want. Chrome adds a final `/`. `None` for any other form: then the client leaves the request to the browser.
+pub fn browser_origin(given: &str) -> Option<&str> {
+    let origin = given.strip_suffix('/').unwrap_or(given);
+    written(origin).map(|_| origin)
+}
+
 /// Whether one of these websites of an entry covers an origin. The origin has to come from the browser,
-/// never from the page.
+/// never from the page: see [`browser_origin`].
 pub fn fits_website(websites: &[(Zeroizing<String>, bool)], origin: &str) -> bool {
     let mut websites = websites.iter();
     websites.any(|(address, subdomains)| covers(address, *subdomains, origin))
@@ -76,8 +82,7 @@ fn covers(address: &str, subdomains: bool, origin: &str) -> bool {
 
 /// Whether a host is below another one, and both have the same owner.
 fn is_below(host: &str, parent: &str) -> bool {
-    // `localhost` and other names without a dot have nothing below them.
-    if !parent.contains('.') || !host.ends_with(&format!(".{parent}")) {
+    if !host.ends_with(&format!(".{parent}")) {
         return false;
     }
     // Also between the two: `render.com` is no public suffix, but `app.render.com` is one.
@@ -95,7 +100,8 @@ fn is_below(host: &str, parent: &str) -> bool {
 }
 
 /// Whether different people can have names below a host, by the Public Suffix List with its private part.
-/// `true` if the list cannot tell: then only exact addresses match.
+/// `true` if the list cannot tell, also for `localhost` and other names without a dot: then only exact
+/// addresses match.
 fn is_public_suffix(host: &str) -> bool {
     static RULES: OnceLock<BTreeSet<&str>> = OnceLock::new();
     let rules = RULES.get_or_init(|| SUFFIXES.lines().collect());
@@ -150,7 +156,8 @@ mod tests {
     use serde_json::Value as Json;
 
     use super::{
-        build, can_cover_subdomains, covers_rp_id, fits_website, is_public_suffix, website_address,
+        browser_origin, build, can_cover_subdomains, covers_rp_id, fits_website, is_public_suffix,
+        website_address,
     };
 
     /// The same file as `match.test.ts` reads.
@@ -201,11 +208,46 @@ mod tests {
         });
     }
 
-    /// Browsers refuse these, and Node does not. So they are no cases of both sides.
+    /// Firefox refuses these too, as the URL standard wants. Chrome and Node take them, so they are no
+    /// cases of both sides: what the extension saved for one in Chrome fits nothing here. The last is a
+    /// name that could exist, with a digit in front under a domain that is written from right to left.
     #[test]
     fn punycode_has_to_be_valid() {
-        for host in ["xn--a.example", "xn--.example", "xn--example-.example"] {
+        for host in [
+            "xn--a.example",
+            "xn--.example",
+            "xn--example-.example",
+            "24.xn--mgberp4a5d4ar",
+        ] {
             assert_eq!(website_address(host), None, "{host}");
+        }
+    }
+
+    #[test]
+    fn a_browser_may_add_one_slash_to_its_origin() {
+        for origin in [
+            "https://github.com",
+            "https://a.example:8443",
+            "http://localhost:3000",
+        ] {
+            assert_eq!(browser_origin(origin), Some(origin));
+            assert_eq!(browser_origin(&format!("{origin}/")), Some(origin));
+        }
+        for given in [
+            "",
+            "/",
+            "null",
+            "github.com/",
+            "https://github.com//",
+            "https://github.com/login",
+            "https://github.com/login/",
+            "https://github.com./",
+            "https://GitHub.com/",
+            "https://github.com:443/",
+            "http://github.com/",
+            "android:apk-key-hash:abc",
+        ] {
+            assert_eq!(browser_origin(given), None, "{given}");
         }
     }
 

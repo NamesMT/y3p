@@ -248,8 +248,9 @@ mod tests {
     use crate::edit::{SITE_PASSKEY, SITE_PASSKEY_INFO};
     use crate::testing::example_slots;
     use crate::{
-        Approval, Assertion, Attestation, Ceremony, ClockReport, Edit, EntryId, EntryType, Error,
-        Field, HistoryField, Lock, NewSitePasskey, PrfInputs, SitePasskey, VaultId,
+        AppCeremony, Approval, Assertion, Attestation, BrowserCeremony, Ceremony, ClockReport,
+        Edit, EntryId, EntryType, Error, Field, HistoryField, Lock, NewSitePasskey, PrfInputs,
+        SitePasskey, SiteRequest, VaultId,
     };
     #[cfg(target_arch = "wasm32")]
     use wasm_bindgen_test::wasm_bindgen_test as test;
@@ -446,6 +447,61 @@ mod tests {
             let signed = sign(&vault, id, &backed_up, lock).unwrap();
             assert_eq!(signed.authenticator_data[32], 0x19 | flag);
             verify(&made.public_key, &signed);
+        }
+    }
+
+    /// What the client says about the user and the backup reaches the website from Android too, and
+    /// nothing more.
+    #[test]
+    fn requests_from_android_say_only_what_the_client_says() {
+        let app = |open_vault_verifies, backed_up, prf| {
+            SiteRequest::linked_app(AppCeremony {
+                rp_id: "example.com",
+                challenge: b"challenge",
+                certificate: &[7; 32],
+                open_vault_verifies,
+                backed_up,
+                prf,
+            })
+        };
+        let browser = |open_vault_verifies, backed_up, prf| {
+            SiteRequest::known_browser(BrowserCeremony {
+                rp_id: "example.com",
+                origin: "https://example.com",
+                client_data_hash: &[7; 32],
+                open_vault_verifies,
+                backed_up,
+                prf,
+            })
+        };
+        type Request = fn(bool, bool, Option<PrfInputs<'static>>) -> SiteRequest<'static>;
+        let kinds: [Request; 2] = [app, browser];
+        let vault = &mut example();
+        for request in kinds {
+            for (verifies, backed_up, new, signed) in [
+                (false, false, 0x49, 0x09),
+                (false, true, 0x49, 0x19),
+                (true, false, 0x4d, 0x0d),
+                (true, true, 0x4d, 0x1d),
+            ] {
+                let env = &mut machine(vault);
+                let asked = request(verifies, backed_up, None);
+                let (id, made) = vault
+                    .create_site_passkey(env, vec![], asked, &USER, None)
+                    .unwrap();
+                assert_eq!(made.authenticator_data[32], new);
+                let asked = request(verifies, backed_up, None);
+                let found = vault.sign_in(env, id, asked, None).unwrap();
+                assert_eq!(found.authenticator_data[32], signed);
+
+                let asked = request(verifies, backed_up, Some(PRF));
+                let found = vault.sign_in(env, id, asked, None);
+                let asked = request(verifies, backed_up, Some(PRF));
+                let env = &mut machine(vault);
+                let made = vault.create_site_passkey(env, vec![], asked, &USER, None);
+                let refused = (!verifies).then_some(Error::Locked);
+                assert_eq!((found.err(), made.err()), (refused, refused));
+            }
         }
     }
 
