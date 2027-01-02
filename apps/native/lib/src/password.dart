@@ -51,7 +51,7 @@ class _NewPasswordState extends State<NewPassword> {
   });
 
   Future<void> _suggest() async {
-    final words = await randomWords();
+    final words = await randomWords(count: 5);
     if (!mounted) return;
     _password.text = words;
     // Who types the words once remembers them better.

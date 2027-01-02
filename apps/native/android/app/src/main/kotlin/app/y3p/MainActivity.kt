@@ -8,6 +8,8 @@ import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
 import app.y3p.rust.Secret
+import app.y3p.rust.draftPassword
+import app.y3p.rust.recoveryCode
 import app.y3p.rust.secret
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -54,7 +56,15 @@ class MainActivity : FlutterActivity() {
                     choose(create, CREATE, result)
                 }
                 "write" -> answer(result) { writeAndRead(call) }
-                "copy" -> copy(call, result)
+                "copy" -> copy(result) {
+                    secret(call.argument("vault")!!, call.argument("entry")!!, Secret.valueOf(call.argument("what")!!))
+                }
+                "copyRecoveryCode" -> copy(result) {
+                    recoveryCode(call.argument("vault")!!, call.argument("entry")!!, call.argument("code")!!)
+                }
+                "copyFromDraft" -> copy(result) {
+                    draftPassword(call.argument("vault")!!, call.argument("draft")!!)
+                }
                 "language" -> {
                     keepLanguage(call.arguments())
                     result.success(null)
@@ -118,12 +128,8 @@ class MainActivity : FlutterActivity() {
         return read(file)
     }
 
-    private fun copy(call: MethodCall, result: MethodChannel.Result) {
-        val copied = runCatching {
-            val what = Secret.valueOf(call.argument<String>("what")!!)
-            copySecret(secret(call.argument("vault")!!, call.argument("entry")!!, what))
-        }
-        if (copied.isSuccess) result.success(null) else result.error("unavailable", null, null)
+    private fun copy(result: MethodChannel.Result, secret: () -> String) {
+        if (runCatching { copySecret(secret()) }.isSuccess) result.success(null) else result.error("unavailable", null, null)
     }
 
     private fun read(file: Uri): ByteArray? = contentResolver.openInputStream(file)?.use { input ->

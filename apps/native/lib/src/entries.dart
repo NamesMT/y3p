@@ -10,7 +10,9 @@ import 'form.dart';
 import 'look.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
-import 'rust/dart/entries.dart';
+import 'rust/dart/entries.dart' hide EntryForm;
+import 'tile.dart';
+
 import 'seconds.dart';
 import 'settings.dart';
 import 'shell.dart';
@@ -88,7 +90,7 @@ class _EntriesState extends State<Entries> with Follow {
     bool fits(Entry entry) =>
         entry.name.toLowerCase().contains(wanted) ||
         (entry.account?.toLowerCase().contains(wanted) ?? false) ||
-        entry.websites.any((website) => website.contains(wanted));
+        entry.websites.any((website) => website.address.toLowerCase().contains(wanted));
     // A search looks everywhere. What is not of the kind on the screen comes after the rest.
     final found = wanted.isEmpty ? _all.where(_isHere) : _all.where(fits);
     setState(() => _shown = [...found.where(_isHere), ...found.where((entry) => !_isHere(entry))]);
@@ -107,7 +109,7 @@ class _EntriesState extends State<Entries> with Follow {
     await refresh();
   }
 
-  Future<void> _add() => _open(EntryForm(vault: widget.vault, start: FormStart.create(_kind)));
+  Future<void> _add() => _open(EntryForm.add(vault: widget.vault, kind: _kind));
 
   Future<void> _discard(Draft draft) async {
     final isSure = await ask(
@@ -154,12 +156,20 @@ class _EntriesState extends State<Entries> with Follow {
   }
 
   Widget _draftNotice(Draft draft) {
-    final start = FormStart.ofDraft(draft);
+    final kind = draft.kind?.name;
+    final name = draft.name.trim();
+    final title = kind == null
+        ? t('form.draftDamaged')
+        : draft.isNew
+        ? (name.isEmpty ? t('form.draftNew', {'kind': kind}) : t('form.draftNewOf', {'kind': kind, 'name': name}))
+        : (name.isEmpty
+              ? t('form.draftEdited', {'kind': kind})
+              : t('form.draftEditedOf', {'kind': kind, 'name': name}));
     return Warning(
       title: t('form.draftsTitle'),
-      text: start == null ? t('form.draftDamaged') : start.draftName,
-      button: start == null ? t('form.discard') : t('common.goOn'),
-      onPressed: () => start == null ? _discard(draft) : _open(EntryForm(vault: widget.vault, start: start)),
+      text: title,
+      button: kind == null ? t('form.discard') : t('common.goOn'),
+      onPressed: () => kind == null ? _discard(draft) : _open(EntryForm.draft(vault: widget.vault, draft: draft.id)),
     );
   }
 
@@ -324,6 +334,8 @@ class _Row extends StatelessWidget {
           padding: EdgeInsets.fromLTRB(16, shapes.row, 4, shapes.row),
           child: Row(
             children: [
+              EntryTile(name: entry.name, icon: entry.icon, hue: entry.hue),
+              const SizedBox(width: 12),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,7 +346,11 @@ class _Row extends StatelessWidget {
                     ),
                     if (account != null && account.isNotEmpty)
                       Text(account, style: TextStyle(color: colours.onSurfaceVariant)),
-                    if (entry.hasCode && !entry.isLocked) RunningCode(vault: vault, entry: entry.id),
+                    if (entry.expiresOn case final day?) Text(expiry(day)),
+                    if (entry.hasConflicts) Text(t('versions.conflict')),
+                    if (entry.isLocked) Text(t('locked.name')),
+                    if (entry.hasCode && !entry.isLocked && Shell.of(context).settings.showsCodes)
+                      RunningCode(key: ValueKey(entry.changedMs), vault: vault, entry: entry.id),
                   ],
                 ),
               ),
@@ -459,4 +475,12 @@ class _Ring extends CustomPainter {
 
   @override
   bool shouldRepaint(_Ring old) => old.code != code || old.colour != colour || old.behind != behind;
+}
+
+String expiry(int day) {
+  final now = DateTime.now();
+  final today = DateTime.utc(now.year, now.month, now.day);
+  return dateOfDay(day).isBefore(today)
+      ? t('entry.expired', {'date': dayText(day)})
+      : t('entry.expires', {'date': dayText(day)});
 }

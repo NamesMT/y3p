@@ -12,10 +12,18 @@ class FormPage extends StatelessWidget {
     this.step,
     this.onBack,
     this.actions = const [],
+    this.picture,
+    this.bottom,
     required this.children,
   });
 
   final String title;
+
+  /// Beside the title
+  final Widget? picture;
+
+  /// Always in sight, also above the keyboard
+  final Widget? bottom;
 
   /// A line above the title
   final String? step;
@@ -40,12 +48,21 @@ class FormPage extends StatelessWidget {
           spacing: 16,
           children: [
             if (step case final step?) Text(step, style: TextStyle(color: quiet)),
-            Semantics(header: true, child: Text(title, style: texts.headlineMedium)),
+            Row(
+              spacing: 12,
+              children: [
+                ?picture,
+                Expanded(
+                  child: Semantics(header: true, child: Text(title, style: texts.headlineMedium)),
+                ),
+              ],
+            ),
             ...children,
           ],
         ),
       ),
     );
+    final place = hasBar ? Align(alignment: Alignment.topCenter, child: content) : Center(child: content);
     final page = Scaffold(
       appBar: hasBar
           ? AppBar(
@@ -55,7 +72,20 @@ class FormPage extends StatelessWidget {
             )
           : null,
       body: SafeArea(
-        child: hasBar ? Align(alignment: Alignment.topCenter, child: content) : Center(child: content),
+        child: bottom == null
+            ? place
+            : Column(
+                children: [
+                  Expanded(child: place),
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(24, 8, 24, 8),
+                      child: SizedBox(width: double.infinity, child: bottom),
+                    ),
+                  ),
+                ],
+              ),
       ),
     );
     if (onBack == null) return page;
@@ -108,12 +138,23 @@ class Hint extends StatelessWidget {
 
 /// Something can get lost. Or, if it [isQuiet], the user only has to know it.
 class Warning extends StatelessWidget {
-  const Warning({super.key, required this.title, this.text, this.onPressed, this.button, this.isQuiet = false});
+  const Warning({
+    super.key,
+    required this.title,
+    this.text,
+    this.onPressed,
+    this.button,
+    this.child,
+    this.isQuiet = false,
+  });
 
   final String title;
   final String? text;
   final VoidCallback? onPressed;
   final String? button;
+
+  /// What else belongs to it
+  final Widget? child;
   final bool isQuiet;
 
   @override
@@ -135,6 +176,7 @@ class Warning extends StatelessWidget {
             children: [
               Text(title, style: const TextStyle(fontWeight: FontWeight.w600)),
               if (text case final text?) Text(text),
+              ?child,
               if (button case final button?)
                 Align(
                   alignment: Alignment.centerRight,
@@ -194,6 +236,7 @@ class PasswordField extends StatefulWidget {
     this.error,
     this.isShown,
     this.onShown,
+    this.placeholder,
     this.onChanged,
     this.onSubmitted,
     this.autofocus = false,
@@ -209,6 +252,9 @@ class PasswordField extends StatefulWidget {
   /// If two fields are shown together. Otherwise the field keeps it.
   final bool? isShown;
   final ValueChanged<bool>? onShown;
+
+  /// While nothing is typed
+  final String? placeholder;
   final VoidCallback? onChanged;
   final VoidCallback? onSubmitted;
   final bool autofocus;
@@ -223,10 +269,11 @@ class _PasswordFieldState extends State<PasswordField> {
   @override
   Widget build(BuildContext context) {
     final isShown = widget.isShown ?? _isShown;
-    return TextField(
+    final field = TextField(
       controller: widget.controller,
       autofocus: widget.autofocus,
       obscureText: !isShown,
+      contextMenuBuilder: pasteMenu,
       // No keyboard may learn it or send it away.
       enableSuggestions: false,
       autocorrect: false,
@@ -234,6 +281,8 @@ class _PasswordFieldState extends State<PasswordField> {
       textInputAction: TextInputAction.done,
       decoration: InputDecoration(
         labelText: widget.label ?? t('common.masterPassword'),
+        hintText: widget.placeholder,
+        floatingLabelBehavior: widget.placeholder == null ? null : FloatingLabelBehavior.always,
         helperText: widget.hint,
         errorText: widget.error,
         suffixIcon: IconButton(
@@ -248,7 +297,28 @@ class _PasswordFieldState extends State<PasswordField> {
       onChanged: (_) => widget.onChanged?.call(),
       onSubmitted: (_) => widget.onSubmitted?.call(),
     );
+    return NoCopy(child: field);
   }
+}
+
+/// The menu of a field with a secret: what is in it goes neither to the clipboard nor to another app, where nothing
+/// would clear it. See `copySecret`.
+Widget pasteMenu(BuildContext context, EditableTextState field) => AdaptiveTextSelectionToolbar.buttonItems(
+  anchors: field.contextMenuAnchors,
+  buttonItems: [
+    for (final item in field.contextMenuButtonItems)
+      if (const [ContextMenuButtonType.paste, ContextMenuButtonType.selectAll].contains(item.type)) item,
+  ],
+);
+
+/// The same for the keys of a keyboard.
+class NoCopy extends StatelessWidget {
+  const NoCopy({super.key, required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Actions(actions: {CopySelectionTextIntent: DoNothingAction()}, child: child);
 }
 
 /// What went wrong. A screen reader says it when it appears.

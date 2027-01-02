@@ -77,9 +77,15 @@ pub enum FormField {
 /// What [`Client::save_form`] did. Only for `Saved`, something has changed, and the draft is gone.
 pub enum FormAnswer {
     Saved(EntryId),
-    /// These fields were changed in the form and elsewhere. The form is the entry as it is now, for the
-    /// other values and for its `start`, with which the form can be saved after the user has chosen.
-    ChangedElsewhere(Vec<FormField>, Box<Form>),
+    /// These fields were changed in the form and elsewhere, so the user has to choose.
+    ChangedElsewhere {
+        fields: Vec<FormField>,
+        /// As they are saved now. Without secrets: see [`saved_secret`]
+        theirs: Box<Values>,
+        /// The form with all values of the user, and what else was changed meanwhile. It can be saved once those
+        /// that the user does not want are replaced by `theirs`: a secret by `None`.
+        form: Box<Form>,
+    },
     /// The entry was put in the trash or erased. The user can save it again with [`IfGone`].
     Gone {
         in_trash: bool,
@@ -435,8 +441,16 @@ fn save(
         let is_both = |field: &FormField| !field.is_same(now, &then) && !field.is_same(now, mine);
         let both: Vec<_> = changed.iter().copied().filter(is_both).collect();
         if !both.is_empty() {
-            let theirs = Box::new(Form::read(vault, old)?);
-            return Ok(FormAnswer::ChangedElsewhere(both, theirs));
+            let mut form = Form::read(vault, old)?;
+            let theirs = Box::new(form.values.clone());
+            for field in changed {
+                field.take(&mut form.values, mine);
+            }
+            return Ok(FormAnswer::ChangedElsewhere {
+                fields: both,
+                theirs,
+                form: Box::new(form),
+            });
         }
     }
 
@@ -616,6 +630,26 @@ impl<E: Env> Client<E> {
         let found = drafts.into_iter().find(|found| found.id == draft);
         let found = found.ok_or(Error::NoDraft)?;
         Ok((found.form.ok_or(Error::NoDraft)?, found.copied))
+    }
+
+    /// The form of a draft goes on in another open vault, as a new entry there.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::keep_form`], for both vaults. The draft is always in one of them.
+    pub fn move_draft(
+        &mut self,
+        id: VaultId,
+        draft: DraftId,
+        to: VaultId,
+    ) -> Result<DraftId, Error> {
+        let (form, copied) = self.raw_draft(id, draft)?;
+        if form.entry.is_some() {
+            return Err(CoreError::NotAllowedForType.into());
+        }
+        let moved = self.add_draft(to, &write_draft(&form, &copied)?)?;
+        self.drop_draft(id, draft)?;
+        Ok(moved)
     }
 
     /// The password in a draft, for the clipboard. It is noted there first: from then on, a website may have it, so

@@ -2,7 +2,7 @@ use y3p_core::{EntryId, EntryType, HistoryField, VaultId};
 use zeroize::Zeroizing;
 
 use super::{FormAnswer, FormField, IfGone, hue_of, saved_secret};
-use crate::tests::device;
+use crate::tests::{NEW, device};
 use crate::{
     Client, Error, Form, LinkProblem, System, mark_recovery_code, read_setup_link, recovery_codes,
 };
@@ -138,17 +138,22 @@ fn what_was_changed_twice_is_for_the_user_to_choose() {
     mine.values.notes = Some(text("Mine"));
     device.saved(&other);
 
-    let FormAnswer::ChangedElsewhere(fields, theirs) = device.save(&mine, None) else {
+    let answer = device.save(&mine, None);
+    let FormAnswer::ChangedElsewhere {
+        fields,
+        theirs,
+        mut form,
+    } = answer
+    else {
         panic!("no question");
     };
     // Both have the same account.
     assert_eq!(fields, [FormField::Secret, FormField::Notes]);
     assert_eq!(device.passwords(entry), ["two", "one"]);
-    assert!(theirs.values.secret.is_none());
-    mine.start = theirs.start;
-    mine.values.name = theirs.values.name;
-    mine.values.secret = None;
-    device.saved(&mine);
+    assert!(theirs.secret.is_none());
+    assert!(form.values.secret == mine.values.secret);
+    form.values.secret = None;
+    device.saved(&form);
     assert_eq!(*device.form(entry).values.name, "The forum");
     assert_eq!(device.passwords(entry), ["two", "one"]);
     assert_eq!(device.secret(entry, FormField::Notes), "Mine");
@@ -238,7 +243,7 @@ fn a_draft_goes_on_with_what_is_saved_now() {
     device.0.keep_form(id, Some(draft), &form).unwrap();
     let answer = device.0.save_form(id, draft, None).unwrap();
     assert!(
-        matches!(answer, FormAnswer::ChangedElsewhere(fields, _) if fields == [FormField::Notes])
+        matches!(answer, FormAnswer::ChangedElsewhere { fields, .. } if fields == [FormField::Notes])
     );
 
     let (mut form, _) = device.0.form_draft(id, draft).unwrap();
@@ -290,6 +295,21 @@ fn a_copied_password_is_never_lost() {
     device.0.keep_form(id, Some(draft), &form).unwrap();
     device.0.save_form(id, draft, None).unwrap();
     assert_eq!(device.passwords(entry)[..3], ["4", "5", "4"]);
+}
+
+#[test]
+fn a_draft_can_go_to_another_vault() {
+    let (_folder, mut client, id) = device();
+    let (other, _) =
+        y3p_core::Vault::create(&mut System, &NEW, y3p_core::ClockReport::default()).unwrap();
+    let other = client.keep(other).unwrap();
+    let draft = client.keep_form(id, None, &login("Forum", "1")).unwrap();
+    client.copy_from_draft(id, draft).unwrap();
+    let moved = client.move_draft(id, draft, other).unwrap();
+    assert!(client.form_drafts(id).unwrap().is_empty());
+    let (form, copied) = client.form_draft(other, moved).unwrap();
+    assert!(form == login("Forum", "1"));
+    assert_eq!(copied, [text("1")]);
 }
 
 #[test]

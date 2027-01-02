@@ -286,6 +286,45 @@ impl<E: Env> Client<E> {
         self.change_at(id, None, draft, work)
     }
 
+    /// Copies one entry with its history. Returns whether the original went to the trash
+    /// and whether conflicts became earlier versions. Never trash a newer revision.
+    ///
+    /// # Errors
+    ///
+    /// Those of [Self::ask] and [Self::change]. After `MaybeSaved`, check both vaults.
+    pub fn move_entry(
+        &mut self,
+        from: VaultId,
+        entry: y3p_core::EntryId,
+        to: VaultId,
+    ) -> Result<(bool, bool), Error> {
+        if from == to {
+            return Err(y3p_core::Error::InvalidValue.into());
+        }
+        let source = self.ask(from)?;
+        let conflicts = self.change(to, None, |target, env| {
+            let copied = source.vault.copy_to(
+                env,
+                target,
+                Some(&[entry]),
+                false,
+                false,
+                y3p_core::Locks::default(),
+            )?;
+            if copied.entries.is_empty() {
+                return Err(y3p_core::Error::NeedsNewerVersion);
+            }
+            Ok(!copied.conflicts.is_empty())
+        })?;
+        let trashed = self.change_at(from, Some(source.revision), None, |vault, env| {
+            vault.trash(env, entry)
+        });
+        match trashed {
+            Err(Error::MaybeSaved) => Err(Error::MaybeSaved),
+            result => Ok((result.is_ok(), conflicts)),
+        }
+    }
+
     /// Saves a new password, which took its time. `SavedSince` if something else was saved meanwhile.
     ///
     /// # Errors

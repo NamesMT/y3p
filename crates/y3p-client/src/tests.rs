@@ -52,7 +52,7 @@ impl Drop for Folder {
     }
 }
 
-const NEW: NewVault<'_> = NewVault {
+pub(crate) const NEW: NewVault<'_> = NewVault {
     password: PASSWORD,
     setting: HashSetting::LowMemory,
     vault_name: "Home",
@@ -86,6 +86,32 @@ fn login(name: &str, password: &str) -> Vec<Edit> {
         Edit::Name(name.to_owned().into()),
         Edit::Password(password.to_owned().into()),
     ]
+}
+
+#[test]
+fn moving_keeps_the_original_until_the_destination_is_saved() {
+    let (folder, mut client, from) = device();
+    let entry = add(&mut client, from, "Forum").unwrap();
+    let (target, _) = Vault::create(&mut System, &NEW, ClockReport::default()).unwrap();
+    let to = client.keep(target).unwrap();
+    assert!(client.move_entry(from, entry, from).is_err());
+    client.lock(to);
+    assert_eq!(client.move_entry(from, entry, to), Err(Error::NotOpen));
+    assert_eq!(names(&mut client, from), ["Forum"]);
+    unlock(&mut client, to, Typed::Password(PASSWORD)).unwrap();
+    assert_eq!(client.move_entry(from, entry, to), Ok((true, false)));
+    let trashed = || {
+        folder
+            .open_with(from)
+            .read(from, |vault, _| Ok(vault.list()[0].in_trash.is_some()))
+            .unwrap()
+    };
+    assert!(trashed());
+    assert_eq!(names(&mut folder.open_with(to), to), ["Forum"]);
+    client
+        .change(from, None, |vault, env| vault.restore(env, entry))
+        .unwrap();
+    assert!(!trashed());
 }
 
 fn names(client: &mut Client<System>, id: VaultId) -> Vec<String> {

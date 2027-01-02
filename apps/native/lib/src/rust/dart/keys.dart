@@ -90,12 +90,21 @@ Future<void> eraseVault({required String vault}) =>
 Future<PasswordStrength> passwordStrength({required String password}) =>
     RustLib.instance.api.crateDartKeysPasswordStrength(password: password);
 
-/// 5 random words for a master password.
-Future<String> randomWords() => RustLib.instance.api.crateDartKeysRandomWords();
+/// Random words. 5 are good for a master password.
+Future<String> randomWords({required int count}) =>
+    RustLib.instance.api.crateDartKeysRandomWords(count: count);
 
-/// A password for a website.
-Future<String> randomPassword() =>
-    RustLib.instance.api.crateDartKeysRandomPassword();
+/// A password for a website. One kind at least has to be on.
+Future<String> randomPassword({
+  required int length,
+  required PasswordKinds kinds,
+}) => RustLib.instance.api.crateDartKeysRandomPassword(
+  length: length,
+  kinds: kinds,
+);
+
+/// All symbols that a password can have
+String passwordSymbols() => RustLib.instance.api.crateDartKeysPasswordSymbols();
 
 /// Makes a vault, saves it and leaves it open. It has no kit yet. Gives its id, and takes about a second.
 Future<String> create({
@@ -163,6 +172,35 @@ class NewKit {
           code == other.code &&
           squares == other.squares &&
           size == other.size;
+}
+
+/// What a password can have
+class PasswordKinds {
+  final bool lower;
+  final bool upper;
+  final bool digits;
+  final bool symbols;
+
+  const PasswordKinds({
+    required this.lower,
+    required this.upper,
+    required this.digits,
+    required this.symbols,
+  });
+
+  @override
+  int get hashCode =>
+      lower.hashCode ^ upper.hashCode ^ digits.hashCode ^ symbols.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is PasswordKinds &&
+          runtimeType == other.runtimeType &&
+          lower == other.lower &&
+          upper == other.upper &&
+          digits == other.digits &&
+          symbols == other.symbols;
 }
 
 enum PasswordStrength {
