@@ -1,12 +1,20 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'follow.dart';
 import 'kit.dart';
 import 'look.dart';
 import 'parts.dart';
+import 'password.dart';
 import 'rust/dart.dart';
+import 'rust/dart/settings.dart';
 import 'rust/problem.dart';
+import 'rust/settings.dart';
+import 'shell.dart';
 import 'start.dart';
+import 'system.dart';
+import 'texts.dart';
 import 'unlock.dart';
 import 'vault.dart';
 
@@ -21,9 +29,16 @@ class App extends StatefulWidget {
   State<App> createState() => _AppState();
 }
 
-class _AppState extends State<App> with Follow {
+class _AppState extends State<App> with Follow, WidgetsBindingObserver {
   List<VaultState>? _vaults;
+  Settings? _settings;
   Object? _problem;
+
+  /// The vault on the screen
+  String? _current;
+
+  /// The user makes or restores one more.
+  bool _isAdding = false;
 
   /// Of devices that count again after a restore, until the user has read them.
   List<String> _cameBack = const [];
@@ -31,24 +46,78 @@ class _AppState extends State<App> with Follow {
   /// Of a vault that is made now, until its kit is saved or skipped.
   String? _newPassword;
 
+  /// The vault and the kit that opened it, until there is a new password.
+  (String, String)? _forgotten;
+  Timer? _touched;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) => unawaited(refresh());
+
   @override
   Future<void> read() async {
     List<VaultState>? now;
+    Settings? chosen;
     Object? problem;
     try {
       await start(folder: widget.folder);
-      now = await vaults();
+      chosen = await settings();
+      now = [
+        for (final vault in await vaults())
+          if (vault.removedMs == null) vault,
+      ];
     } catch (error) {
       problem = error;
     }
+    final wanted = chosen?.language;
+    final language = languages.containsKey(wanted)
+        ? wanted!
+        : languageFor(WidgetsBinding.instance.platformDispatcher.locales);
+    if (language != _language) {
+      await useLanguage(language);
+      unawaited(keepLanguage(languages.containsKey(wanted) ? wanted : null));
+    }
     if (!mounted) return;
     setState(() {
+      _language = language;
       _vaults = now;
+      _settings = chosen;
       _problem = problem;
+      if (now == null) return;
+      bool isOpen(String id) => now!.any((vault) => vault.id == id && vault.isOpen);
+      if (!now.any((vault) => vault.id == _current)) {
+        _current = (now.where((vault) => vault.isOpen).firstOrNull ?? now.firstOrNull)?.id;
+      }
       // Once it is locked, the user types it again.
-      if (now?.firstOrNull?.isOpen == false) _newPassword = null;
+      if (_current case final current? when !isOpen(current)) _newPassword = null;
+      if (_forgotten case (final id, _) when !isOpen(id)) _forgotten = null;
     });
   }
+
+  String? _language;
+
+  /// The vaults stay open while somebody uses them. Many touches come at once.
+  void _touch() {
+    if (_touched?.isActive ?? false) return;
+    touch();
+    _touched = Timer(const Duration(seconds: 2), () {});
+  }
+
+  void _show(String vault) => setState(() {
+    _current = vault;
+    _isAdding = false;
+  });
 
   Widget _page() {
     final problem = _problem;
@@ -58,33 +127,72 @@ class _AppState extends State<App> with Follow {
     }
     final vaults = _vaults;
     if (problem == null && vaults == null) return const Scaffold();
-    return switch (vaults?.firstOrNull) {
-      null => Start(
+    final current = vaults?.where((vault) => vault.id == _current).firstOrNull;
+    if (current == null || _isAdding) {
+      return Start(
         isLost: problem != null,
+        isFirst: vaults?.isEmpty ?? true,
         deviceName: widget.deviceName,
         onCreating: (password) => _newPassword = password,
-        onRestored: (restored) {
-          if (mounted) setState(() => _cameBack = restored.cameBack);
+        onDone: _show,
+        onRestored: (restored, kit) {
+          _show(restored.vault);
+          setState(() {
+            _cameBack = restored.cameBack;
+            if (kit != null) _forgotten = (restored.vault, kit);
+          });
         },
-      ),
-      VaultState(isOpen: false, :final id) => Unlock(vault: id),
-      VaultState(isOpen: true, :final id) when _newPassword != null => KitSteps(
-        vault: id,
-        password: _newPassword,
-        onDone: () => setState(() => _newPassword = null),
-      ),
-      // Everything on the screen goes with the lock.
-      VaultState(isOpen: true, :final id) => OpenVault(key: ValueKey(id), vault: id),
-    };
+        onBack: _isAdding ? () => setState(() => _isAdding = false) : null,
+      );
+    }
+    final VaultState(:id, :isOpen) = current;
+    if (!isOpen) return Unlock(key: ValueKey(id), vault: current);
+    if (_newPassword case final password?) {
+      return KitSteps(vault: id, password: password, onDone: () => setState(() => _newPassword = null));
+    }
+    if (_forgotten case (final forgotten, final kit) when forgotten == id) {
+      return SetPassword(vault: id, kit: kit, onDone: () => setState(() => _forgotten = null));
+    }
+    // Everything on the screen goes with the lock.
+    return OpenVault(key: ValueKey(id), vault: id);
   }
 
   @override
   Widget build(BuildContext context) {
+    final settings = _settings;
+    final design = settings?.look ?? 'calm';
     return MaterialApp(
       title: 'y3p',
-      theme: look(Brightness.light),
-      darkTheme: look(Brightness.dark),
-      builder: (context, page) => AnnotatedRegion(value: bars(Theme.of(context).brightness), child: page!),
+      locale: locale,
+      supportedLocales: [locale],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
+      theme: look(design, Brightness.light),
+      darkTheme: look(design, Brightness.dark),
+      themeMode: switch (settings?.mode) {
+        'light' => ThemeMode.light,
+        'dark' => ThemeMode.dark,
+        _ => ThemeMode.system,
+      },
+      builder: (context, page) => AnnotatedRegion(
+        value: bars(Theme.of(context).brightness),
+        child: settings == null
+            ? page!
+            : Shell(
+                vaults: _vaults ?? const [],
+                settings: settings,
+                deviceName: widget.deviceName,
+                language: _language ?? 'en',
+                choose: _show,
+                addVault: () => setState(() => _isAdding = true),
+                forgotPassword: (vault, kit) => setState(() => _forgotten = kit == null ? null : (vault, kit)),
+                child: Listener(
+                  onPointerDown: (_) => _touch(),
+                  onPointerSignal: (_) => _touch(),
+                  behavior: HitTestBehavior.translucent,
+                  child: page,
+                ),
+              ),
+      ),
       home: _page(),
     );
   }

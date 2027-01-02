@@ -10,6 +10,7 @@ import android.view.View
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import app.y3p.R
+import app.y3p.inChosenLanguage
 import app.y3p.rust.isOpen
 import app.y3p.rust.login
 import app.y3p.rust.logins
@@ -29,7 +30,7 @@ fun Context.answer(form: Form): FillResponse? {
     if (!isOpen()) {
         if (vaults().isEmpty()) return null
         return FillResponse.Builder()
-            .setAuthentication(fields, ask { putExtra(FORM, form) }, row(getString(R.string.unlock), null))
+            .setAuthentication(fields, ask { putExtra(FORM, form) }, row(inChosenLanguage().getString(R.string.native_unlock), null))
             .build()
     }
     val fitting = logins(form.origin).filter { form.password != null || !it.account.isNullOrEmpty() }

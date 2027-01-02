@@ -1,6 +1,7 @@
 package app.y3p.fill
 
 import android.app.Activity
+import android.content.Context
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcelable
@@ -11,7 +12,9 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
+import app.y3p.Finger
 import app.y3p.R
+import app.y3p.inChosenLanguage
 import app.y3p.rust.Problem
 import app.y3p.rust.isOpen
 import app.y3p.rust.start
@@ -23,6 +26,8 @@ import kotlin.concurrent.thread
 class FillActivity : Activity() {
     private lateinit var form: Form
 
+    override fun attachBaseContext(context: Context) = super.attachBaseContext(context.inChosenLanguage())
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
@@ -33,7 +38,7 @@ class FillActivity : Activity() {
             val isOpen = isOpen()
             isOpen to if (isOpen) answer() else null
         }) { done ->
-            val (isOpen, answer) = done.getOrElse { return@later say(R.string.failed) }
+            val (isOpen, answer) = done.getOrElse { return@later say(R.string.native_failed) }
             if (isOpen) finish(answer) else ask()
         }
     }
@@ -63,8 +68,8 @@ class FillActivity : Activity() {
                 button.isEnabled = true
                 when (done.exceptionOrNull()) {
                     null -> finish(done.getOrNull())
-                    is Problem.WrongCredential -> problem.setText(R.string.wrong_password)
-                    else -> problem.setText(R.string.failed)
+                    is Problem.WrongCredential -> problem.setText(R.string.lock_wrong)
+                    else -> problem.setText(R.string.native_failed)
                 }
             }
         }
@@ -93,7 +98,7 @@ class FillActivity : Activity() {
     }
 
     private fun finish(answer: Parcelable?) {
-        if (answer == null) return say(R.string.no_login)
+        if (answer == null) return say(R.string.native_noLogin)
         val result = Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, answer)
         // Otherwise Android keeps the password in the row, and fills it in again after y3p was locked.
         // Android 10 and 11 do not know this, and keep it until the page is left.

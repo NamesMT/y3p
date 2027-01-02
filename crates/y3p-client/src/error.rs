@@ -22,6 +22,8 @@ pub enum Error {
     NoVault,
     /// This vault is saved here already, and nothing replaces it.
     HasVault(VaultId),
+    /// The user removed this vault, and can put it back.
+    Removed,
     /// The vault is locked.
     NotOpen,
     /// This earlier copy is not there any more.
@@ -33,6 +35,8 @@ pub enum Error {
     /// The database and the second copy have different states of this vault, and the user has to
     /// choose: [`Client::unsettled`](crate::Client::unsettled).
     TwoStates,
+    /// Another process or screen has saved the vault since. Nothing was changed: try again.
+    SavedSince,
     /// This draft is gone, because what was in it is saved, or because the user dropped it.
     NoDraft,
     /// The disk failed while this was saved, and it can be there after the next start. So the app says
@@ -57,11 +61,13 @@ impl fmt::Display for Error {
             Self::NewerDatabase => "the database needs a newer version of y3p",
             Self::NoVault => "no such vault",
             Self::HasVault(_) => "the vault is here already",
+            Self::Removed => "the vault was removed",
             Self::NotOpen => "the vault is locked",
             Self::NoCopy => "no such copy",
             Self::NoBackup => "the backup does not count",
             Self::OtherKit => "another recovery kit",
             Self::TwoStates => "two states of the vault",
+            Self::SavedSince => "saved since",
             Self::NoDraft => "no such draft",
             Self::MaybeSaved => "nobody knows whether it was saved",
             Self::Full => "no space left",

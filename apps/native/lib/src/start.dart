@@ -1,28 +1,49 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 
 import 'parts.dart';
+import 'password.dart';
 import 'restore.dart';
 import 'rust/dart.dart';
+import 'rust/dart/keys.dart';
+import 'rust/dart/settings.dart';
+import 'settings.dart';
+import 'shell.dart';
+import 'texts.dart';
+import 'vaults.dart';
 
-enum _Step { welcome, create, restore }
+enum _Step { welcome, create, restore, removed }
 
-/// There is no vault here yet, or none any more.
+/// The steps for a new vault, or for one from a backup: for the first one, for one more, or if all are gone.
 class Start extends StatefulWidget {
   const Start({
     super.key,
     required this.isLost,
+    required this.isFirst,
     required this.deviceName,
     required this.onCreating,
+    required this.onDone,
     required this.onRestored,
+    this.onBack,
   });
 
   /// There were vaults here before.
   final bool isLost;
+  final bool isFirst;
   final String deviceName;
 
   /// With the password of the vault that is made now, and with nothing if that fails.
   final ValueChanged<String?> onCreating;
-  final ValueChanged<Restored> onRestored;
+
+  /// With the id of the new vault
+  final ValueChanged<String> onDone;
+
+  /// With the kit, if the password was not typed
+  final void Function(Restored restored, String? kit) onRestored;
+
+  /// Nothing for the first vault
+  final VoidCallback? onBack;
 
   @override
   State<Start> createState() => _StartState();
@@ -30,193 +51,152 @@ class Start extends StatefulWidget {
 
 class _StartState extends State<Start> {
   _Step _step = _Step.welcome;
+  int _removed = 0;
 
-  void _go(_Step step) => setState(() => _step = step);
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_count());
+  }
+
+  Future<void> _count() async {
+    try {
+      final all = await vaults();
+      if (mounted) setState(() => _removed = all.where((vault) => vault.removedMs != null).length);
+    } catch (_) {
+      // There is no database yet.
+    }
+  }
+
+  void _go(_Step step) {
+    setState(() => _step = step);
+    unawaited(_count());
+  }
+
+  void _toWelcome() => _go(_Step.welcome);
+
+  Widget _welcome(BuildContext context) {
+    final shell = Shell.of(context);
+    final create = (_Step.create, t('start.create'));
+    final restore = (_Step.restore, t('start.restore'));
+    final [first, second] = widget.isLost ? [restore, create] : [create, restore];
+    return FormPage(
+      title: widget.isLost
+          ? t('native.lost')
+          : widget.isFirst
+          ? t('start.welcome')
+          : t('native.oneMore'),
+      onBack: widget.onBack,
+      children: [
+        if (widget.isLost)
+          Text(t('native.lostAbout'))
+        else if (widget.isFirst) ...[
+          Text(t('start.about')),
+          LookChoice(
+            value: shell.settings.look,
+            onChanged: (look) => changeSettings(settings: shell.settings.but(look: look)),
+          ),
+          Warning(title: t('start.keepCopy'), text: t('start.keepCopyAbout')),
+        ],
+        FilledButton(onPressed: () => _go(first.$1), child: Text(first.$2)),
+        OutlinedButton(onPressed: () => _go(second.$1), child: Text(second.$2)),
+        if (_removed > 0)
+          TextButton(onPressed: () => _go(_Step.removed), child: Text(t('vaults.stillHere', {'number': _removed}))),
+      ],
+    );
+  }
 
   @override
   Widget build(BuildContext context) => switch (_step) {
-    _Step.welcome => FormPage(
-      title: widget.isLost ? 'Your vaults are gone' : 'Welcome to y3p',
-      children: [
-        Text(
-          widget.isLost
-              ? 'The vaults that were saved on this device are gone. Restore them from your last backup.'
-              : 'Keep your codes, passwords and tokens in an encrypted vault on this device. There is no account, '
-                    'and nothing is sent anywhere.',
-        ),
-        if (widget.isLost) ...[
-          FilledButton(onPressed: () => _go(_Step.restore), child: const Text('Restore a backup')),
-          OutlinedButton(onPressed: () => _go(_Step.create), child: const Text('Create a vault')),
-        ] else ...[
-          FilledButton(onPressed: () => _go(_Step.create), child: const Text('Create a vault')),
-          OutlinedButton(onPressed: () => _go(_Step.restore), child: const Text('Restore a backup')),
-        ],
-        const Hint('This version has no sync yet, so it can’t join a synced vault.'),
-      ],
-    ),
+    _Step.welcome => _welcome(context),
     _Step.create => _CreateVault(
+      isFirst: widget.isFirst,
       deviceName: widget.deviceName,
       onCreating: widget.onCreating,
-      onBack: () => _go(_Step.welcome),
+      onDone: widget.onDone,
+      onBack: _toWelcome,
     ),
-    _Step.restore => Restore(
-      deviceName: widget.deviceName,
-      onRestored: widget.onRestored,
-      onBack: () => _go(_Step.welcome),
-    ),
+    _Step.restore => Restore(deviceName: widget.deviceName, onRestored: widget.onRestored, onBack: _toWelcome),
+    _Step.removed => RemovedVaults(onBack: _toWelcome),
   };
 }
 
 class _CreateVault extends StatefulWidget {
-  const _CreateVault({required this.deviceName, required this.onCreating, required this.onBack});
+  const _CreateVault({
+    required this.isFirst,
+    required this.deviceName,
+    required this.onCreating,
+    required this.onDone,
+    required this.onBack,
+  });
 
+  final bool isFirst;
   final String deviceName;
   final ValueChanged<String?> onCreating;
+  final ValueChanged<String> onDone;
   final VoidCallback onBack;
 
   @override
   State<_CreateVault> createState() => _CreateVaultState();
 }
 
-class _CreateVaultState extends State<_CreateVault> {
-  final _name = TextEditingController(text: 'Personal');
+class _CreateVaultState extends State<_CreateVault> with Try {
+  late final _name = TextEditingController(text: widget.isFirst ? t('start.personal') : t('start.passwords'));
   late final _device = TextEditingController(text: widget.deviceName);
-  final _password = TextEditingController();
-  final _again = TextEditingController();
-  bool _isShown = false;
-  bool _isBusy = false;
-
-  /// The user was told that the password is weak, and it is still the same.
-  bool _isWeak = false;
-  bool _wasSuggested = false;
   bool _isChecked = false;
-  String? _passwordError;
-  String? _againError;
-  Object? _problem;
 
-  @override
-  void initState() {
-    super.initState();
-    _password.addListener(_forget);
-    _again.addListener(_forget);
+  bool _check() {
+    setState(() => _isChecked = true);
+    return _name.text.trim().isNotEmpty && _device.text.trim().isNotEmpty;
   }
 
-  void _forget() => setState(() {
-    _isWeak = false;
-    _passwordError = null;
-    _againError = null;
-  });
-
-  Future<void> _suggest() async {
-    final words = await randomWords();
-    if (!mounted) return;
-    _password.text = words;
-    // Who types the words once remembers them better.
-    _again.clear();
-    setState(() {
-      _isShown = true;
-      _wasSuggested = true;
-    });
-  }
-
-  Future<void> _create({bool isSure = false}) async {
-    if (_isBusy) return;
-    final password = _password.text;
-    final strength = await passwordStrength(password: password);
-    if (!mounted || password != _password.text) return;
-    setState(() {
-      _isChecked = true;
-      _problem = null;
-      if (strength == PasswordStrength.refused) {
-        _passwordError = 'Use at least 8 characters.';
-      } else if (password != _again.text) {
-        _againError = 'This is not the same password. Type it again.';
-      } else {
-        _isWeak = strength == PasswordStrength.weak && !isSure;
-      }
-    });
-    if (_passwordError != null || _againError != null || _isWeak) return;
-    final [name, device] = [_name.text.trim(), _device.text.trim()];
-    if (name.isEmpty || device.isEmpty) return;
-    setState(() => _isBusy = true);
-    final onCreating = widget.onCreating;
+  void _create(String password) => attempt(() async {
+    final (:onCreating, :onDone) = (onCreating: widget.onCreating, onDone: widget.onDone);
     // Before the vault is there: the kit comes next, and not its empty list.
     onCreating(password);
     try {
-      await create(name: name, deviceName: device, password: password);
-    } catch (problem) {
+      onDone(await create(name: _name.text.trim(), deviceName: _device.text.trim(), password: password));
+    } catch (_) {
       onCreating(null);
-      if (mounted) setState(() => _problem = problem);
+      rethrow;
     }
-    if (mounted) setState(() => _isBusy = false);
-  }
+  });
 
   @override
   void dispose() {
-    for (final field in [_name, _device, _password, _again]) {
-      field.dispose();
-    }
+    _name.dispose();
+    _device.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    String? missing(TextEditingController field, String text) => _isChecked && field.text.trim().isEmpty ? text : null;
+    Widget field(TextEditingController field, String label, String missing) => TextField(
+      controller: field,
+      maxLength: 100,
+      decoration: InputDecoration(
+        labelText: label,
+        counterText: '',
+        errorText: _isChecked && field.text.trim().isEmpty ? missing : null,
+      ),
+      onChanged: (_) => setState(() {}),
+    );
     return FormPage(
-      title: 'Your first vault',
-      step: 'Step 1 of 3',
-      onBack: _isBusy ? null : widget.onBack,
+      title: t('start.title', {'kind': widget.isFirst ? 'first' : 'other'}),
+      step: t('start.step', {'number': 1}),
+      onBack: isBusy ? null : widget.onBack,
       children: [
-        TextField(
-          controller: _name,
-          decoration: InputDecoration(labelText: 'Vault name', errorText: missing(_name, 'Give the vault a name.')),
-          onChanged: (_) => setState(() {}),
-        ),
-        TextField(
-          controller: _device,
-          decoration: InputDecoration(
-            labelText: 'Device name',
-            errorText: missing(_device, 'Give this device a name.'),
-          ),
-          onChanged: (_) => setState(() {}),
-        ),
-        PasswordField(
-          controller: _password,
-          isShown: _isShown,
-          onShown: (isShown) => setState(() => _isShown = isShown),
-          error: _passwordError,
-          hint: _wasSuggested
-              ? 'Write these words down and keep them safe until you know them by heart. Nobody can reset this '
-                    'password. Then type them again below.'
-              : 'At least 8 characters. We recommend 5 random words.',
-        ),
-        OutlinedButton(onPressed: _isBusy ? null : _suggest, child: const Text('Suggest 5 random words')),
-        PasswordField(
-          controller: _again,
-          label: 'Confirm password',
-          isShown: _isShown,
-          onShown: (isShown) => setState(() => _isShown = isShown),
-          error: _againError,
+        if (!widget.isFirst) Text(t('start.otherPassword')),
+        field(_name, t('start.vaultName'), t('start.needsName')),
+        field(_device, t('common.deviceName'), t('common.giveDeviceName')),
+        NewPassword(
+          button: t('start.createVault'),
+          isBusy: isBusy,
+          check: _check,
           onSubmitted: _create,
+          problem: problem,
+          problemTitle: t('start.notCreated'),
         ),
-        if (_problem case final problem?) ProblemText(problem),
-        if (_isWeak) ...[
-          const Warning(
-            title: 'This password is easy to guess.',
-            text:
-                'If someone gets a copy of your vault, they can keep guessing without limit. We recommend 5 random '
-                'words, or at least 10 random characters.',
-          ),
-          FilledButton(
-            onPressed: () {
-              _password.clear();
-              _again.clear();
-            },
-            child: const Text('Choose a longer one'),
-          ),
-          OutlinedButton(onPressed: () => _create(isSure: true), child: const Text('Use it anyway')),
-        ] else
-          FilledButton(onPressed: _isBusy ? null : _create, child: Text(_isBusy ? 'Creating…' : 'Create vault')),
       ],
     );
   }

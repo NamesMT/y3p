@@ -2,6 +2,9 @@
 
 use y3p_core::{EntryId, EntrySummary, Error, HistoryField, Vault};
 
+use y3p_client::Typed;
+use zeroize::Zeroizing;
+
 use crate::Problem;
 use crate::state::{self, entry_id, vault_id, write_id};
 
@@ -44,7 +47,48 @@ pub fn vaults() -> Result<Vec<String>, Problem> {
 /// See `dart::unlock`.
 #[uniffi::export]
 pub fn unlock(vault: &str, password: &str) -> Result<(), Problem> {
-    state::unlock(vault_id(vault)?, password)
+    state::unlock(vault_id(vault)?, Typed::Password(password))
+}
+
+#[uniffi::export]
+pub fn lock() {
+    state::lock();
+}
+
+/// The screen is off.
+#[uniffi::export]
+pub fn screen_off() {
+    state::screen_off();
+}
+
+/// Seconds until a copied secret leaves the clipboard, if it ever does.
+#[uniffi::export]
+pub fn clear_after() -> Option<i32> {
+    state::settings().ok()?.clear_after
+}
+
+/// What the key of the new fingerprint has to seal: see `dart::keys::start_fingerprint`.
+#[uniffi::export]
+pub fn finger_secret() -> Result<Vec<u8>, Problem> {
+    Ok(state::finger_secret()?.to_vec())
+}
+
+#[uniffi::export]
+pub fn finish_fingerprint(sealed: Vec<u8>) -> Result<(), Problem> {
+    state::finish_fingerprint(&sealed)
+}
+
+/// What the fingerprint has to open, if it unlocks this vault now.
+#[uniffi::export]
+pub fn fingerprint(vault: &str) -> Result<Option<Vec<u8>>, Problem> {
+    state::fingerprint(vault_id(vault)?)
+}
+
+#[uniffi::export]
+pub fn unlock_with_fingerprint(vault: &str, secret: Vec<u8>) -> Result<(), Problem> {
+    let secret = Zeroizing::new(secret);
+    let secret = <[u8; 64]>::try_from(secret.as_slice()).map_err(|_| Problem::WrongCredential)?;
+    state::unlock_with_fingerprint(vault_id(vault)?, &Zeroizing::new(secret))
 }
 
 /// Those of all open vaults for exactly this origin, such as `https://example.com`. Entries that count

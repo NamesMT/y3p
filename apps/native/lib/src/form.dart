@@ -4,8 +4,10 @@ import 'dart:convert';
 import 'package:material_ui/material_ui.dart';
 
 import 'parts.dart';
-import 'rust/dart.dart';
+import 'rust/dart/entries.dart';
+import 'rust/dart/keys.dart';
 import 'rust/problem.dart';
+import 'texts.dart';
 
 /// What a form begins with.
 class FormStart {
@@ -38,6 +40,14 @@ class FormStart {
   /// As the user left it
   final EntryValues? now;
   final String? draft;
+
+  /// Of what the user has not saved
+  String get draftName {
+    final EntryValues(:kind, :name) = now ?? before;
+    final values = {'kind': kind.name, 'name': name};
+    if (entry != null) return t('form.draftEditedOf', {...values, 'name': before.name});
+    return name.isEmpty ? t('form.draftNew', {'kind': kind.name}) : t('form.draftNewOf', {...values});
+  }
 
   String write(EntryValues now) => jsonEncode({'entry': entry, 'before': _json(before), 'now': _json(now)});
 }
@@ -208,7 +218,7 @@ class _EntryFormState extends State<EntryForm> {
     if (_website.text.trim().isEmpty) return true;
     final address = websiteOf(_website.text);
     if (address == null) {
-      setState(() => _websiteError = 'Enter a website address, such as github.com.');
+      setState(() => _websiteError = t('form.enterWebsite'));
       return false;
     }
     if (!_websites.any((website) => website.address == address)) {
@@ -226,11 +236,7 @@ class _EntryFormState extends State<EntryForm> {
       _isChecked = true;
       // An entry with only a passkey has no password.
       if (_secret.text.trim().isEmpty && (_isNew || widget.start.before.secret.isNotEmpty)) {
-        _secretError = switch (_kind) {
-          Kind.password => 'Enter the password.',
-          Kind.token => 'Enter the token.',
-          _ => 'Enter the setup key.',
-        };
+        _secretError = t('form.enterSecret', {'kind': _kind.name});
       }
     });
     if (!_addWebsite() || _secretError != null || _name.text.trim().isEmpty) return;
@@ -257,7 +263,7 @@ class _EntryFormState extends State<EntryForm> {
       setState(() {
         _isBusy = false;
         if (problem == Problem.typingMistake) {
-          _secretError = 'This is not a setup key. It has only letters and the digits 2 to 7.';
+          _secretError = t('errors.notSetupKey');
         } else {
           _problem = problem;
         }
@@ -270,10 +276,10 @@ class _EntryFormState extends State<EntryForm> {
     if (_isChanged) {
       final isSure = await ask(
         context,
-        title: 'Discard these changes?',
-        text: 'If you already set a new password on the website, it may be only here. You can’t undo this.',
-        yes: 'Discard',
-        no: 'Keep editing',
+        title: t('form.discardTitle'),
+        text: sentences([t('form.discardPassword'), t('form.noUndo')]),
+        yes: t('form.discard'),
+        no: t('form.keepEditing'),
       );
       if (!isSure || !mounted) return;
     }
@@ -303,19 +309,16 @@ class _EntryFormState extends State<EntryForm> {
   Widget build(BuildContext context) {
     final period = int.tryParse(_period.text.trim()) ?? 0;
     return FormPage(
-      title: switch (_kind) {
-        _ when !_isNew => 'Edit ${widget.start.before.name}',
-        Kind.password => 'Add password',
-        Kind.token => 'Add token',
-        _ => 'Add code',
-      },
+      title: _isNew
+          ? t('form.addTitle', {'kind': _kind.name})
+          : t('form.editTitle', {'name': widget.start.before.name}),
       onBack: () => unawaited(_leave()),
       children: [
         TextField(
           controller: _name,
           decoration: InputDecoration(
-            labelText: 'Name',
-            errorText: _isChecked && _name.text.trim().isEmpty ? 'Give this entry a name.' : null,
+            labelText: t('field.name'),
+            errorText: _isChecked && _name.text.trim().isEmpty ? t('form.giveName') : null,
           ),
           onChanged: (_) => _changed(),
         ),
@@ -323,32 +326,32 @@ class _EntryFormState extends State<EntryForm> {
           controller: _account,
           autocorrect: false,
           enableIMEPersonalizedLearning: false,
-          decoration: const InputDecoration(labelText: 'Account'),
+          decoration: InputDecoration(labelText: t('field.account')),
           onChanged: (_) => _changed(),
         ),
         PasswordField(
           controller: _secret,
           label: switch (_kind) {
-            Kind.password => 'Password',
-            Kind.token => 'Token',
-            _ => 'Setup key',
+            Kind.password => t('field.password'),
+            Kind.token => t('field.token'),
+            _ => t('field.otp'),
           },
-          hint: _kind == Kind.code ? 'The website shows it beside the QR code.' : null,
+          hint: _kind == Kind.code ? t('native.setupKeyHint') : null,
           error: _secretError,
           isShown: _isShown,
           onShown: (isShown) => setState(() => _isShown = isShown),
           onChanged: _changed,
         ),
         if (_kind == Kind.password)
-          OutlinedButton(onPressed: _isBusy ? null : _generate, child: const Text('Generate a password')),
+          OutlinedButton(onPressed: _isBusy ? null : _generate, child: Text(t('generator.title'))),
         if (_kind == Kind.code)
           ExpansionTile(
-            title: const Text('Advanced'),
-            subtitle: const Text('Most websites use the usual ones.'),
+            title: Text(t('form.advanced')),
+            subtitle: Text(t('form.advancedAbout')),
             childrenPadding: const EdgeInsets.symmetric(vertical: 12),
             children: [
               DropdownMenu<Hash>(
-                label: const Text('Algorithm'),
+                label: Text(t('field.algorithm')),
                 expandedInsets: EdgeInsets.zero,
                 initialSelection: _hash,
                 dropdownMenuEntries: const [
@@ -363,7 +366,7 @@ class _EntryFormState extends State<EntryForm> {
               ),
               const SizedBox(height: 16),
               DropdownMenu<int>(
-                label: const Text('Digits'),
+                label: Text(t('field.digitsOfCode')),
                 expandedInsets: EdgeInsets.zero,
                 initialSelection: _digits,
                 dropdownMenuEntries: [
@@ -379,8 +382,8 @@ class _EntryFormState extends State<EntryForm> {
                 controller: _period,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
-                  labelText: 'Period in seconds',
-                  errorText: period < 1 || period > 300 ? 'Enter a whole number from 1 to 300.' : null,
+                  labelText: t('field.period'),
+                  errorText: period < 1 || period > 300 ? t('form.wrongPeriod') : null,
                 ),
                 onChanged: (_) => _changed(),
               ),
@@ -396,7 +399,7 @@ class _EntryFormState extends State<EntryForm> {
                   _changed();
                 },
                 icon: const Icon(Icons.close),
-                tooltip: 'Remove ${website.address}',
+                tooltip: t('form.removeWebsite', {'website': website.address}),
               ),
             ],
           ),
@@ -405,10 +408,10 @@ class _EntryFormState extends State<EntryForm> {
           keyboardType: TextInputType.url,
           autocorrect: false,
           decoration: InputDecoration(
-            labelText: _websites.isEmpty ? 'Website' : 'Another website',
-            helperText: _kind == Kind.password ? 'y3p fills in the login only there.' : null,
+            labelText: _websites.isEmpty ? t('form.website') : t('form.anotherWebsite'),
+            helperText: _kind == Kind.password ? t('form.httpsOnly') : null,
             errorText: _websiteError,
-            suffixIcon: IconButton(onPressed: _addWebsite, icon: const Icon(Icons.add), tooltip: 'Add website'),
+            suffixIcon: IconButton(onPressed: _addWebsite, icon: const Icon(Icons.add), tooltip: t('form.addWebsite')),
           ),
           onChanged: (_) => _changed(),
           onSubmitted: (_) => _addWebsite(),
@@ -418,11 +421,11 @@ class _EntryFormState extends State<EntryForm> {
           minLines: 2,
           maxLines: 8,
           enableIMEPersonalizedLearning: false,
-          decoration: const InputDecoration(labelText: 'Notes'),
+          decoration: InputDecoration(labelText: t('field.notes')),
           onChanged: (_) => _changed(),
         ),
-        if (_problem case final problem?) ProblemText(problem, other: 'Your changes are not saved.'),
-        FilledButton(onPressed: _isBusy ? null : _save, child: Text(_isBusy ? 'Saving…' : 'Save')),
+        if (_problem case final problem?) ProblemText(problem, title: t('common.notSaved')),
+        FilledButton(onPressed: _isBusy ? null : _save, child: Text(_isBusy ? t('common.saving') : t('common.save'))),
       ],
     );
   }

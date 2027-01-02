@@ -409,6 +409,10 @@ impl Store {
         Ok(Change(transaction, &self.path))
     }
 
+    pub(crate) fn is_removed(&self, vault: VaultId) -> Result<bool, Error> {
+        is_removed(&self.connection, vault)
+    }
+
     pub(crate) fn revision(&self, vault: VaultId) -> Result<i64, Error> {
         self.connection
             .prepare("SELECT revision FROM vault WHERE id = ?")?
@@ -442,10 +446,32 @@ impl Change<'_> {
         Ok(found.exists([vault.0])?)
     }
 
+    pub fn is_removed(&self, vault: VaultId) -> Result<bool, Error> {
+        is_removed(&self.0, vault)
+    }
+
     /// As [`Store::two_states`]. Nobody else can settle them until this ends.
     pub fn two_states(&self, vault: VaultId) -> Result<Option<TwoStates>, Error> {
         let second = Second::open(self.1, &Alone::wait(self.1)?)?;
         look_for_two(&self.0, &second, vault)
+    }
+
+    /// Nobody else writes the second copy meanwhile.
+    pub fn with_second(
+        &self,
+        work: impl FnOnce(&Second) -> Result<(), Error>,
+    ) -> Result<(), Error> {
+        let alone = Alone::wait(self.1)?;
+        work(&Second::open(self.1, &alone)?)
+    }
+
+    pub fn run(&self, sql: &str, values: impl rusqlite::Params) -> Result<(), Error> {
+        self.count(sql, values).map(drop)
+    }
+
+    /// Gives how many rows it changed.
+    pub fn count(&self, sql: &str, values: impl rusqlite::Params) -> Result<usize, Error> {
+        Ok(self.0.execute(sql, values)?)
     }
 
     pub fn read(&self, vault: VaultId) -> Result<Kept, Error> {
@@ -462,12 +488,19 @@ impl Change<'_> {
         saved: &Saved,
         now_ms: u64,
     ) -> Result<i64, Error> {
+        if !self.has(vault)? {
+            self.run("UPDATE numbers SET last = last + 1", [])?;
+        }
+        // If the vault was here before and erased, no revision of that time comes again.
         self.0.execute(
             "INSERT INTO vault
-             (id, device, secret, revision, saved_at, digest, file, mark_file, mark, removed)
-             VALUES (?, ?, ?, 0, 0, x'', x'', x'', 0, 0)
+             (id, device, secret, number, revision, saved_at, digest, file, mark_file, mark, removed)
+             VALUES (?, ?, ?, (SELECT last FROM numbers),
+             (SELECT coalesce(max(seq), 0) FROM sqlite_sequence WHERE name = 'sent'),
+             0, x'', x'', x'', 0, 0)
              ON CONFLICT (id) DO UPDATE SET device = excluded.device, secret = excluded.secret,
-             backup_mark = NULL, backup_begun = NULL",
+             backup_mark = NULL, backup_begun = NULL, finger_secret = NULL, finger_key = NULL,
+             finger_lock = NULL, removed_at = NULL",
             params![vault.0, device.0, secret.as_bytes()],
         )?;
         self.save(vault, saved, now_ms)
@@ -680,6 +713,12 @@ fn look_for_two(
 fn knows(connection: &Connection, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
     let mut found = connection.prepare("SELECT 1 FROM sent WHERE vault = ? AND digest = ?")?;
     Ok(found.exists(params![vault.0, digest])?)
+}
+
+fn is_removed(connection: &Connection, vault: VaultId) -> Result<bool, Error> {
+    let mut found =
+        connection.prepare("SELECT 1 FROM vault WHERE id = ? AND removed_at IS NOT NULL")?;
+    Ok(found.exists([vault.0])?)
 }
 
 fn copies(connection: &Connection, vault: VaultId) -> Result<Vec<EarlierCopy>, Error> {

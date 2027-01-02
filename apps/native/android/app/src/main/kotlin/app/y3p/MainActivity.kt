@@ -1,13 +1,10 @@
 package app.y3p
 
 import android.app.Activity
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.os.PersistableBundle
 import android.provider.Settings
 import android.view.WindowManager
 import app.y3p.rust.Secret
@@ -47,6 +44,7 @@ class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
         MethodChannel(flutterEngine.dartExecutor, "app.y3p/system").setMethodCallHandler { call, result ->
+            val finger = { done: Finger -> result.success(done.name) }
             when (call.method) {
                 "open" -> choose(Intent(Intent.ACTION_OPEN_DOCUMENT), OPEN, result)
                 // Gives where the new file is, for `write`.
@@ -57,6 +55,28 @@ class MainActivity : FlutterActivity() {
                 }
                 "write" -> answer(result) { writeAndRead(call) }
                 "copy" -> copy(call, result)
+                "language" -> {
+                    keepLanguage(call.arguments())
+                    result.success(null)
+                }
+                "print" -> {
+                    val kit = Kit(
+                        call.argument("title")!!,
+                        call.argument("texts")!!,
+                        call.argument("code")!!,
+                        call.argument("squares")!!,
+                        call.argument("size")!!,
+                    )
+                    printKit(kit)
+                    result.success(null)
+                }
+                "hasFinger" -> result.success(hasFinger())
+                "addFinger" -> addFinger(call.arguments<String>()!!, finger)
+                "unlock" -> unlockWithFinger(call.argument("vault")!!, call.argument("title")!!, finger)
+                "forgetFinger" -> {
+                    forgetFinger(call.arguments<String>()!!)
+                    result.success(null)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -101,12 +121,7 @@ class MainActivity : FlutterActivity() {
     private fun copy(call: MethodCall, result: MethodChannel.Result) {
         val copied = runCatching {
             val what = Secret.valueOf(call.argument<String>("what")!!)
-            val clip = ClipData.newPlainText("", secret(call.argument("vault")!!, call.argument("entry")!!, what))
-            // Android shows no preview of it then. Before 13, only some keyboards know this name.
-            clip.description.extras = PersistableBundle().apply {
-                putBoolean("android.content.extra.IS_SENSITIVE", true)
-            }
-            getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+            copySecret(secret(call.argument("vault")!!, call.argument("entry")!!, what))
         }
         if (copied.isSuccess) result.success(null) else result.error("unavailable", null, null)
     }

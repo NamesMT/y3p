@@ -7,13 +7,14 @@ import 'kit.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
 import 'system.dart';
+import 'texts.dart';
 
 /// What is missing before the vault could come back, or nothing.
 String? dangerOf(Safety safety) => switch (safety) {
-  Safety(hasKit: false) => 'Save a recovery kit',
-  Safety(backupMs: null) => 'Not backed up',
-  Safety(missing: null) => 'Export a new backup',
-  Safety(:final int missing) when missing > 0 => '$missing ${missing == 1 ? 'change' : 'changes'} not in your backup',
+  Safety(hasKit: false) => t('common.saveKit'),
+  Safety(backupMs: null) => t('backup.none'),
+  Safety(missing: null) => t('common.exportNew'),
+  Safety(:final int missing) when missing > 0 => t('backup.changesBehind', {'number': missing}),
   _ => null,
 };
 
@@ -27,11 +28,11 @@ class BackupPage extends StatefulWidget {
   State<BackupPage> createState() => _BackupPageState();
 }
 
-class _BackupPageState extends State<BackupPage> with Follow {
+class _BackupPageState extends State<BackupPage> with Follow, Try {
   Safety? _safety;
-  bool _isBusy = false;
-  bool _isSaved = false;
-  Object? _problem;
+
+  /// The name of the file that was just saved
+  String? _saved;
 
   @override
   Future<void> read() async {
@@ -43,34 +44,25 @@ class _BackupPageState extends State<BackupPage> with Follow {
     }
   }
 
-  Future<void> _export(String kit) async {
+  Future<void> _export(String kit) => attempt(() async {
+    setState(() => _saved = null);
     final now = DateTime.now();
     String two(int number) => number.toString().padLeft(2, '0');
     final day = '${now.year}-${two(now.month)}-${two(now.day)}';
-    setState(() {
-      _isBusy = true;
-      _isSaved = false;
-      _problem = null;
-    });
-    try {
-      final place = await createFile('y3p-$day-${two(now.hour)}${two(now.minute)}-$kit.y3p');
-      if (place != null) {
-        final written = await writeFile(place, await startBackup(vault: widget.vault));
-        await finishBackup(vault: widget.vault, read: written);
-        if (mounted) setState(() => _isSaved = true);
-      }
-    } catch (problem) {
-      if (mounted) setState(() => _problem = problem);
-    }
-    if (mounted) setState(() => _isBusy = false);
-  }
+    final name = 'y3p-$day-${two(now.hour)}${two(now.minute)}-$kit.y3p';
+    final place = await createFile(name);
+    if (place == null) return;
+    final written = await writeFile(place, await startBackup(vault: widget.vault));
+    await finishBackup(vault: widget.vault, read: written);
+    if (mounted) setState(() => _saved = name);
+  });
 
   void _makeKit() {
     final navigator = Navigator.of(context);
     unawaited(
       navigator.push(
         MaterialPageRoute<void>(
-          builder: (_) => KitSteps(vault: widget.vault, onDone: navigator.pop),
+          builder: (_) => KitSteps(vault: widget.vault, old: _safety, onDone: navigator.pop),
         ),
       ),
     );
@@ -80,48 +72,53 @@ class _BackupPageState extends State<BackupPage> with Follow {
   Widget build(BuildContext context) {
     final now = _safety;
     if (now == null) return const Scaffold();
-    final Safety(:kit, :hasKit, :backupMs) = now;
-    final day = backupMs == null
-        ? null
-        : MaterialLocalizations.of(context).formatMediumDate(DateTime.fromMillisecondsSinceEpoch(backupMs));
+    final Safety(:kit, :hasKit, :backupMs, :missing, :isStrict) = now;
+    final day = backupMs == null ? '' : dateText(backupMs);
     return FormPage(
-      title: 'Backup and recovery',
-      step: now.vaultName,
-      onBack: () => Navigator.of(context).pop(),
+      title: t('backup.title'),
+      step: isolated(now.vaultName),
+      onBack: isBusy ? null : () => Navigator.of(context).pop(),
       children: [
         if (!hasKit)
           Warning(
-            title: 'Save a recovery kit first',
-            text: kit == null
-                ? 'Without a kit, a backup opens only on this device, not even with your master password elsewhere.'
-                : 'Kit $kit was made, but you did not confirm that you saved it. Make a new one.',
+            title: t('backup.noKitTitle'),
+            text: kit == null ? t('backup.noKitAbout') : t('backup.kitNotSaved', {'kit': kit}),
           )
         else ...[
-          Text('You have kit $kit${now.isStrict ? ', a strict one. It also needs your master password' : ''}.'),
           if (dangerOf(now) case final danger?)
             Warning(
               title: danger,
-              text: day == null
-                  ? 'This vault is only on this device. If the device is lost or y3p is uninstalled, it is gone.'
-                  : 'Your last backup is from $day. What is new since then is only on this device.',
+              text: backupMs == null
+                  ? t('backup.onlyKit', {'kit': kit!})
+                  : missing == null
+                  ? t('backup.unknownAbout', {'date': day})
+                  : t('backup.behindAbout', {'date': day}),
             )
           else
-            Text('Everything is in your backup from $day.'),
+            Text(
+              sentences([
+                t('native.allInBackup', {'date': day}),
+                t('backup.kitOpens', {'kit': kit!}),
+              ]),
+            ),
         ],
-        if (_isSaved)
-          const Hint(
-            'Backup saved. y3p has read it back, and it is complete. Now put the file somewhere else than on this '
-            'device, and not beside your kit.',
+        if (_saved case final file?)
+          Warning(
+            isQuiet: true,
+            title: t('backup.saved'),
+            text: sentences([
+              t('backup.savedAbout', {'file': file}),
+              t('backup.putAway', {'kind': isStrict ? 'strict' : 'normal', 'kit': kit!}),
+            ]),
           ),
-        if (_problem case final problem?) ProblemText(problem, other: 'The backup was not saved.'),
+        if (problem case final problem?) ProblemText(problem, title: t('backup.notSaved')),
         if (hasKit) ...[
-          FilledButton(
-            onPressed: _isBusy ? null : () => _export(kit!),
-            child: Text(_isBusy ? 'Saving…' : 'Export encrypted backup'),
-          ),
-          OutlinedButton(onPressed: _isBusy ? null : _makeKit, child: const Text('Make a new kit')),
+          Text(t('backup.keepAway')),
+          BusyButton(text: t('common.exportNow'), isBusy: isBusy, onPressed: () => _export(kit!)),
+          OutlinedButton(onPressed: isBusy ? null : _makeKit, child: Text(t('common.newKit'))),
         ] else
-          FilledButton(onPressed: _makeKit, child: const Text('Make a recovery kit')),
+          FilledButton(onPressed: _makeKit, child: Text(kit == null ? t('kit.choose') : t('common.newKit'))),
+        Hint(t('backup.whatOpens')),
       ],
     );
   }

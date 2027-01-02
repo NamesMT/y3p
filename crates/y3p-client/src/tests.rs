@@ -37,6 +37,13 @@ impl Folder {
     fn open(&self) -> Client<System> {
         Client::new(Store::open(&self.file()).unwrap(), System)
     }
+
+    /// Another process that has this vault open.
+    fn open_with(&self, id: VaultId) -> Client<System> {
+        let mut client = self.open();
+        unlock(&mut client, id, Typed::Password(PASSWORD)).unwrap();
+        client
+    }
 }
 
 impl Drop for Folder {
@@ -756,7 +763,7 @@ fn a_vault_damaged_inside_comes_from_the_second_copy_and_others_too() {
             .windows(64)
             .step_by(64)
             .any(|part| old[100..].starts_with(part))
-            && page % 9 != 0
+            && page % 5 != 0
         {
             continue;
         }
@@ -1439,4 +1446,120 @@ fn what_is_left_of_a_database_keeps_its_name() {
         assert_eq!(fs::read(aside).unwrap(), [number]);
     }
     assert!(!folder.open().store.wipe());
+}
+
+fn place(client: &Client<System>, id: VaultId) -> crate::Place {
+    let places = client.places().unwrap();
+    places.into_iter().find(|place| place.id == id).unwrap()
+}
+
+#[test]
+fn a_new_password_is_saved_unless_something_else_was_since() {
+    let (folder, mut client, id) = device();
+    let change = |client: &Client<System>| {
+        let asked = client.ask(id).unwrap();
+        let approval = asked.approve(Typed::Password(PASSWORD)).unwrap();
+        asked.change_password(&mut System, approval, "another one for the test")
+    };
+    let changed = change(&client).unwrap();
+    add(&mut folder.open_with(id), id, "meanwhile").unwrap();
+    assert_eq!(client.take_password(changed), Err(Error::SavedSince));
+    let changed = change(&client).unwrap();
+    client.take_password(changed).unwrap();
+    assert_eq!(names(&mut client, id), ["meanwhile"]);
+
+    let mut client = folder.open();
+    let wrong = unlock(&mut client, id, Typed::Password(PASSWORD));
+    assert_eq!(wrong, Err(y3p_core::Error::WrongCredential.into()));
+    unlock(&mut client, id, Typed::Password("another one for the test")).unwrap();
+}
+
+#[test]
+fn a_fingerprint_opens_the_vault_until_there_is_a_new_password() {
+    let (folder, mut client, id) = device();
+    let new = |client: &mut Client<System>, password| {
+        let approval = client.ask(id).unwrap().approve(Typed::Password(password));
+        client.new_fingerprint(id, approval.unwrap()).unwrap()
+    };
+    let first = new(&mut client, PASSWORD);
+    client.keep_fingerprint(id, &first, b"sealed").unwrap();
+    assert!(place(&client, id).has_fingerprint);
+
+    let mut client = folder.open();
+    assert_eq!(client.fingerprint(id), Ok(Some(b"sealed".to_vec())));
+    let other = crate::FingerSecret::new([1; 64]);
+    let wrong = Err(y3p_core::Error::WrongCredential.into());
+    assert_eq!(client.open_with_fingerprint(id, &other), wrong);
+    client.open_with_fingerprint(id, first.secret()).unwrap();
+    let lock = client.lock_with_fingerprint(id, first.secret());
+    assert!(lock.is_ok());
+
+    let late = new(&mut client, PASSWORD);
+    change_password(&mut client, id);
+    assert_eq!(client.keep_fingerprint(id, &late, b"late"), wrong);
+    assert!(!place(&client, id).has_fingerprint);
+    client.lock(id);
+    assert_eq!(client.open_with_fingerprint(id, first.secret()), wrong);
+}
+
+#[test]
+fn a_removed_vault_can_come_back_until_it_is_erased() {
+    let (folder, mut client, id) = device();
+    add(&mut client, id, "one").unwrap();
+    let Ok(Restored::New(backup)) = Vault::restore_backup(
+        &mut System,
+        client.start_backup(id).unwrap().file(),
+        Credential::Password {
+            password: PASSWORD,
+            secret: &client.read(id, |vault, _| Ok(vault.secret())).unwrap(),
+        },
+        "Phone",
+        ClockReport::default(),
+    ) else {
+        panic!();
+    };
+    client.show_name(id, true).unwrap();
+    let before = place(&client, id);
+    assert_eq!((before.number, before.name.as_deref()), (1, Some("Home")));
+    assert_eq!(client.erase_vault(id), Err(Error::NoVault));
+
+    client.remove_vault(id).unwrap();
+    assert!(!client.is_open(id));
+    assert_eq!(client.vaults(), Ok(vec![]));
+    let closed = client.closed(id).map(drop);
+    assert_eq!(closed, Err(Error::Removed));
+    client.put_back_vault(id).unwrap();
+    unlock(&mut client, id, Typed::Password(PASSWORD)).unwrap();
+    let revision = client.store.revision(id).unwrap();
+
+    client.remove_vault(id).unwrap();
+    client.erase_vault(id).unwrap();
+    assert!(client.places().unwrap().is_empty());
+    let mut client = folder.open();
+    assert!(client.unsettled().unwrap().is_empty());
+    assert!(client.take_notes() == Notes::default());
+
+    // The same vault again: whoever still has it open from before sees that it is another save.
+    assert_eq!(client.keep(backup.vault), Ok(id));
+    assert!(client.store.revision(id).unwrap() > revision);
+    assert_eq!(place(&client, id).number, 2);
+}
+
+#[test]
+fn remembers_what_belongs_to_this_device() {
+    let (folder, mut client, id) = device();
+    for value in [Some("fr"), None, Some("de")] {
+        let value = value.map(str::to_owned);
+        client.save_settings(&[("language", value)]).unwrap();
+    }
+    for _ in 0..3 {
+        client.count_try(id, false).unwrap();
+    }
+    client.password_typed(id).unwrap();
+    let mut client = folder.open();
+    assert_eq!(client.settings().unwrap()["language"], "de");
+    assert_eq!(place(&client, id).tries, 3);
+    assert!(place(&client, id).typed_at_ms > 0);
+    client.count_try(id, true).unwrap();
+    assert_eq!(place(&client, id).tries, 0);
 }

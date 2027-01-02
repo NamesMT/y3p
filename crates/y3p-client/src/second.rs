@@ -207,6 +207,12 @@ impl Second {
         Ok(())
     }
 
+    /// The user wants nothing of this vault any more.
+    pub fn drop_vault(connection: &Connection, vault: VaultId) -> Result<(), Error> {
+        connection.execute("DELETE FROM vault WHERE id = ?", [vault.0])?;
+        Self::drop_others(connection, vault)
+    }
+
     /// Puts a damaged second copy aside, and makes a new one with `states` and `others`.
     pub fn replace(
         path: &Path,

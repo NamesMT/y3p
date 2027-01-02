@@ -12,7 +12,9 @@ pub mod dart;
 #[rustfmt::skip]
 mod frb_generated;
 pub mod kotlin;
+mod locking;
 mod problem;
+mod settings;
 mod state;
 #[cfg(test)]
 mod tests;

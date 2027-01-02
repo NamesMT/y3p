@@ -7,10 +7,25 @@ import 'backup.dart';
 import 'entry.dart';
 import 'follow.dart';
 import 'form.dart';
+import 'look.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
+import 'rust/dart/entries.dart';
 import 'seconds.dart';
+import 'settings.dart';
+import 'shell.dart';
 import 'system.dart';
+import 'texts.dart';
+
+/// In the order of the tabs
+const kinds = [Kind.code, Kind.password, Kind.token];
+
+IconData iconOf(Kind kind) => switch (kind) {
+  Kind.code => Icons.timer_outlined,
+  Kind.password => Icons.password,
+  Kind.token => Icons.key_outlined,
+  Kind.unknown => Icons.help_outline,
+};
 
 /// The list of an open vault, with the codes of now.
 class Entries extends StatefulWidget {
@@ -28,6 +43,7 @@ class _EntriesState extends State<Entries> with Follow {
   List<Entry> _shown = const [];
   Safety? _safety;
   List<Draft> _drafts = const [];
+  Kind _kind = Kind.code;
 
   /// What went wrong in Rust without stopping anything
   Notes? _notes;
@@ -70,8 +86,19 @@ class _EntriesState extends State<Entries> with Follow {
   void _filter() {
     final wanted = _search.text.trim().toLowerCase();
     bool fits(Entry entry) =>
-        entry.name.toLowerCase().contains(wanted) || (entry.account?.toLowerCase().contains(wanted) ?? false);
-    setState(() => _shown = wanted.isEmpty ? _all : _all.where(fits).toList());
+        entry.name.toLowerCase().contains(wanted) ||
+        (entry.account?.toLowerCase().contains(wanted) ?? false) ||
+        entry.websites.any((website) => website.contains(wanted));
+    // A search looks everywhere. What is not of the kind on the screen comes after the rest.
+    final found = wanted.isEmpty ? _all.where(_isHere) : _all.where(fits);
+    setState(() => _shown = [...found.where(_isHere), ...found.where((entry) => !_isHere(entry))]);
+  }
+
+  bool _isHere(Entry entry) => entry.kind == _kind || (entry.kind == Kind.unknown && _kind == Kind.code);
+
+  void _choose(int index) {
+    _kind = kinds[index];
+    _filter();
   }
 
   Future<void> _open(Widget page) async {
@@ -80,38 +107,15 @@ class _EntriesState extends State<Entries> with Follow {
     await refresh();
   }
 
-  Future<void> _add() async {
-    final kind = await showModalBottomSheet<Kind>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            for (final (kind, icon, title, about) in const [
-              (Kind.password, Icons.password, 'Password', 'A login that y3p can fill in'),
-              (Kind.code, Icons.timer_outlined, 'Code', 'The second step of a login, from a setup key'),
-              (Kind.token, Icons.key_outlined, 'Token', 'An API key or another secret'),
-            ])
-              ListTile(
-                leading: Icon(icon),
-                title: Text(title),
-                subtitle: Text(about),
-                onTap: () => Navigator.of(context).pop(kind),
-              ),
-          ],
-        ),
-      ),
-    );
-    if (kind != null && mounted) await _open(EntryForm(vault: widget.vault, start: FormStart.create(kind)));
-  }
+  Future<void> _add() => _open(EntryForm(vault: widget.vault, start: FormStart.create(_kind)));
 
   Future<void> _discard(Draft draft) async {
     final isSure = await ask(
       context,
-      title: 'Discard these changes?',
-      text: 'If you already set a new password on the website, it may be only here. You can’t undo this.',
-      yes: 'Discard',
-      no: 'Keep them',
+      title: t('form.discardTitle'),
+      text: sentences([t('form.discardPassword'), t('form.noUndo')]),
+      yes: t('form.discard'),
+      no: t('common.keepThem'),
     );
     if (!isSure) return;
     try {
@@ -126,19 +130,16 @@ class _EntriesState extends State<Entries> with Follow {
     final notes = _notes;
     return [
       if (notes != null && notes.secondCopyFailed)
-        const Warning(
-          title: 'The second copy of your vault is not up to date',
-          text: 'Your changes are saved. But y3p could not write its second copy, perhaps because space is short.',
-        ),
+        Warning(title: t('native.copyFailed'), text: t('native.copyFailedAbout')),
       if (notes != null && (notes.secondCopyDamaged || notes.deletedCopies > 0 || notes.oldAccessLeft))
         Warning(
-          title: 'Something on this device was damaged',
-          text: [
-            if (notes.secondCopyDamaged) 'The second copy of your vaults was damaged. y3p made a new one.',
-            if (notes.deletedCopies > 0) 'Some earlier copies could not be read and are gone.',
-            if (notes.oldAccessLeft) 'An old file on this device still opens with your old password or kit.',
-          ].join(' '),
-          button: 'OK',
+          title: t('native.damageHere'),
+          text: sentences([
+            if (notes.secondCopyDamaged) t('native.copyDamaged'),
+            if (notes.deletedCopies > 0) t('keys.copiesDeleted', {'number': notes.deletedCopies}),
+            if (notes.oldAccessLeft) t('native.oldAccess'),
+          ]),
+          button: t('common.gotIt'),
           onPressed: () => setState(() => _notes = null),
         ),
       for (final draft in _drafts) _draftNotice(draft),
@@ -146,7 +147,7 @@ class _EntriesState extends State<Entries> with Follow {
         if (dangerOf(safety) case final danger?)
           Warning(
             title: danger,
-            button: 'Backup and recovery',
+            button: t('backup.title'),
             onPressed: () => _open(BackupPage(vault: widget.vault)),
           ),
     ];
@@ -154,11 +155,10 @@ class _EntriesState extends State<Entries> with Follow {
 
   Widget _draftNotice(Draft draft) {
     final start = FormStart.ofDraft(draft);
-    final name = start?.now?.name ?? '';
     return Warning(
-      title: 'Your changes are not saved yet',
-      text: start == null ? 'This draft can’t be read.' : (name.isEmpty ? 'An entry without a name' : name),
-      button: start == null ? 'Discard' : 'Go on',
+      title: t('form.draftsTitle'),
+      text: start == null ? t('form.draftDamaged') : start.draftName,
+      button: start == null ? t('form.discard') : t('common.goOn'),
       onPressed: () => start == null ? _discard(draft) : _open(EntryForm(vault: widget.vault, start: start)),
     );
   }
@@ -169,9 +169,45 @@ class _EntriesState extends State<Entries> with Follow {
     super.dispose();
   }
 
+  Widget _menu(BuildContext context) {
+    final shell = Shell.of(context);
+    PopupMenuItem<VoidCallback> item(String title, VoidCallback run) => PopupMenuItem(value: run, child: Text(title));
+    final vault = widget.vault;
+    return PopupMenuButton<VoidCallback>(
+      tooltip: t('native.more'),
+      onSelected: (run) => run(),
+      itemBuilder: (_) => [
+        if (shell.vaults.length > 1) ...[
+          for (final other in shell.vaults)
+            CheckedPopupMenuItem(
+              value: () => shell.choose(other.id),
+              checked: other.id == vault,
+              child: Text(other.isOpen ? nameOf(other) : t('vault.locked', {'name': nameOf(other)})),
+            ),
+          const PopupMenuDivider(),
+        ],
+        item(t('backup.title'), () => _open(BackupPage(vault: vault))),
+        item(t('trash.title'), () => _open(TrashPage(vault: vault))),
+        item(t('settings.title'), () => _open(SettingsPage(vault: vault))),
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: FloatingActionButton(onPressed: _add, tooltip: 'Add an entry', child: const Icon(Icons.add)),
+    floatingActionButton: FloatingActionButton(
+      onPressed: _add,
+      tooltip: t('entry.add', {'kind': _kind.name}),
+      child: const Icon(Icons.add),
+    ),
+    bottomNavigationBar: NavigationBar(
+      selectedIndex: kinds.indexOf(_kind),
+      onDestinationSelected: _choose,
+      destinations: [
+        for (final kind in kinds)
+          NavigationDestination(icon: Icon(iconOf(kind)), label: t('entry.titles', {'kind': kind.name})),
+      ],
+    ),
     body: SafeArea(
       bottom: false,
       child: Column(
@@ -184,24 +220,22 @@ class _EntriesState extends State<Entries> with Follow {
                   child: TextField(
                     controller: _search,
                     enableIMEPersonalizedLearning: false,
-                    decoration: const InputDecoration(hintText: 'Search', prefixIcon: Icon(Icons.search)),
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: t('entry.search', {'kind': _kind.name}),
+                      prefixIcon: const Icon(Icons.search),
+                      suffixIcon: _search.text.isEmpty
+                          ? null
+                          : IconButton(
+                              onPressed: _search.clear,
+                              icon: const Icon(Icons.close),
+                              tooltip: t('entry.clearSearch'),
+                            ),
+                    ),
                   ),
                 ),
-                const IconButton(onPressed: lock, icon: Icon(Icons.lock_outline), tooltip: 'Lock'),
-                PopupMenuButton<Widget>(
-                  tooltip: 'More',
-                  onSelected: _open,
-                  itemBuilder: (_) => [
-                    PopupMenuItem(
-                      value: BackupPage(vault: widget.vault),
-                      child: const Text('Backup and recovery'),
-                    ),
-                    PopupMenuItem(
-                      value: TrashPage(vault: widget.vault),
-                      child: const Text('Trash'),
-                    ),
-                  ],
-                ),
+                IconButton(onPressed: lock, icon: const Icon(Icons.lock_outline), tooltip: t('native.lock')),
+                _menu(context),
               ],
             ),
           ),
@@ -220,7 +254,15 @@ class _EntriesState extends State<Entries> with Follow {
                 if (_shown.isEmpty)
                   SliverFillRemaining(
                     hasScrollBody: false,
-                    child: Center(child: Text(_all.isEmpty ? 'This vault is empty.' : 'Nothing found.')),
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Center(
+                        child: Text(
+                          _search.text.trim().isEmpty ? t('native.none', {'kind': _kind.name}) : t('native.noMatch'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
                   )
                 else
                   SliverPadding(
@@ -258,6 +300,7 @@ class _Row extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colours = Theme.of(context).colorScheme;
+    final shapes = Shapes.of(context);
     final account = entry.account;
     final what = entry.isLocked
         ? null
@@ -271,21 +314,24 @@ class _Row extends StatelessWidget {
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
+        borderRadius: BorderRadius.circular(shapes.corner),
         side: BorderSide(color: colours.outlineVariant),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: onOpen,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          padding: EdgeInsets.fromLTRB(16, shapes.row, 4, shapes.row),
           child: Row(
             children: [
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(entry.name.isEmpty ? 'No name' : entry.name, style: Theme.of(context).textTheme.titleMedium),
+                    Text(
+                      entry.name.isEmpty ? t('entry.noName') : entry.name,
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
                     if (account != null && account.isNotEmpty)
                       Text(account, style: TextStyle(color: colours.onSurfaceVariant)),
                     if (entry.hasCode && !entry.isLocked) RunningCode(vault: vault, entry: entry.id),
@@ -296,7 +342,7 @@ class _Row extends StatelessWidget {
                 IconButton(
                   onPressed: () => copyAndSay(context, vault, entry, what),
                   icon: const Icon(Icons.copy_outlined),
-                  tooltip: 'Copy ${what.name} for ${entry.name}',
+                  tooltip: t('entry.copyFor', {'kind': what.name, 'name': entry.name}),
                 ),
             ],
           ),
@@ -356,7 +402,8 @@ class _RunningCodeState extends State<RunningCode> {
   @override
   Widget build(BuildContext context) {
     final code = _code;
-    if (code == null) return const SizedBox(height: 36);
+    final size = Shapes.of(context).code;
+    if (code == null) return SizedBox(height: size * 1.4);
     final digits = code.digits;
     final half = digits.length ~/ 2;
     final colours = Theme.of(context).colorScheme;
@@ -368,10 +415,10 @@ class _RunningCodeState extends State<RunningCode> {
         Text(
           '${digits.substring(0, half)} ${digits.substring(half)}',
           semanticsLabel: digits.split('').join(' '),
-          style: const TextStyle(
-            fontSize: 26,
+          style: TextStyle(
+            fontSize: size,
             fontWeight: FontWeight.w600,
-            fontFeatures: [FontFeature.tabularFigures()],
+            fontFeatures: const [FontFeature.tabularFigures()],
           ),
         ),
         ExcludeSemantics(

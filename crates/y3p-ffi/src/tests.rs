@@ -7,7 +7,7 @@ use serde_json::Value;
 use y3p_client::System;
 use y3p_core::Env;
 
-use crate::{Problem, dart, kotlin, state};
+use crate::{Problem, dart, kotlin, locking, state};
 
 /// One test, because the state is that of the process.
 #[allow(clippy::arithmetic_side_effects)]
@@ -34,7 +34,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     let changes = Arc::new(AtomicU32::new(0));
     let changed = || changes.swap(0, Ordering::SeqCst);
 
-    assert_eq!(dart::vaults().err(), Some(Problem::NoDatabase));
+    assert!(dart::vaults().unwrap().is_empty());
     kotlin::start(&path()).unwrap();
     let count = Arc::clone(&changes);
     state::watch(Arc::new(move || {
@@ -59,7 +59,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     assert_eq!(restore().err(), Some(Problem::HasVault));
     assert_eq!(dart::vaults().unwrap().len(), 1);
     assert!(!kotlin::is_open());
-    dart::unlock(id.clone(), password.clone()).unwrap();
+    dart::keys::unlock(id.clone(), password.clone()).unwrap();
     changed();
     assert!(dart::safety(id.clone()).unwrap().has_kit);
     let logins = kotlin::logins("https://forum.example").unwrap();
@@ -77,12 +77,12 @@ fn dart_and_kotlin_share_the_open_vaults() {
         filling("https://a.forum.example").err(),
         Some(Problem::NotFound)
     );
-    let entries = dart::entries(id.clone()).unwrap();
+    let entries = dart::entries::entries(id.clone()).unwrap();
     let with_code = entries
         .iter()
         .find(|entry| entry.has_code && !entry.is_locked && !entry.in_trash)
         .unwrap();
-    let code = dart::code(id.clone(), with_code.id.clone()).unwrap();
+    let code = dart::entries::code(id.clone(), with_code.id.clone()).unwrap();
     assert!(code.digits.bytes().all(|digit| digit.is_ascii_digit()));
     let left = code.end_ms - i64::try_from(System.now_ms()).unwrap();
     assert!((-1000..=i64::from(code.period) * 1000).contains(&left));
@@ -94,14 +94,14 @@ fn dart_and_kotlin_share_the_open_vaults() {
         filling("https://forum.example").err(),
         Some(Problem::NotOpen)
     );
-    let wrong = dart::unlock(id.clone(), "another one".to_owned());
+    let wrong = dart::keys::unlock(id.clone(), "another one".to_owned());
     assert_eq!(wrong, Err(Problem::WrongCredential));
     assert_eq!(changed(), 0);
 
     // Locking does not wait for the hashing, and wins.
     let unlocking = {
         let (id, password) = (id.clone(), password.clone());
-        thread::spawn(move || dart::unlock(id, password))
+        thread::spawn(move || dart::keys::unlock(id, password))
     };
     while !unlocking.is_finished() {
         dart::lock();
@@ -110,14 +110,17 @@ fn dart_and_kotlin_share_the_open_vaults() {
     assert_eq!(unlocking.join().unwrap(), Err(Problem::NotOpen));
     changed();
 
-    dart::unlock(id.clone(), password.clone()).unwrap();
+    dart::keys::unlock(id.clone(), password.clone()).unwrap();
     assert_eq!(changed(), 1);
     assert!(kotlin::is_open());
     dart::lock();
-    assert_eq!(dart::entries(id.clone()).err(), Some(Problem::NotOpen));
+    assert_eq!(
+        dart::entries::entries(id.clone()).err(),
+        Some(Problem::NotOpen)
+    );
 
     // After a panic, everything is locked and works.
-    dart::unlock(id.clone(), password.clone()).unwrap();
+    dart::keys::unlock(id.clone(), password.clone()).unwrap();
     changed();
     let panicked = std::panic::catch_unwind(|| {
         state::read::<()>(state::vault_id(&id).unwrap(), |_, _| panic!("on purpose"))
@@ -125,53 +128,54 @@ fn dart_and_kotlin_share_the_open_vaults() {
     assert!(panicked.is_err());
     assert_eq!(changed(), 1);
     assert!(!kotlin::is_open());
-    dart::unlock(id, password.clone()).unwrap();
+    dart::keys::unlock(id, password.clone()).unwrap();
     a_new_vault_gets_a_kit_an_entry_and_a_backup();
+    a_vault_locks_by_itself_and_opens_in_each_way();
     fs::remove_dir_all(&folder).unwrap();
 }
 
 fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
-    let password = dart::random_words().unwrap();
-    let id = dart::create("Home".to_owned(), "Phone".to_owned(), password.clone()).unwrap();
+    let password = dart::keys::random_words().unwrap();
+    let id = dart::keys::create("Home".to_owned(), "Phone".to_owned(), password.clone()).unwrap();
     let safety = || dart::safety(id.clone()).unwrap();
     assert_eq!(safety().vault_name, "Home");
     assert!(safety().kit.is_none());
-    let kit = |password: &str| dart::make_kit(id.clone(), password.to_owned(), false);
+    let kit = |password: &str| dart::keys::make_kit(id.clone(), password.to_owned(), false);
     assert_eq!(kit("another one").err(), Some(Problem::WrongCredential));
     let kit = kit(&password).unwrap();
     assert_eq!(kit.code.split('-').count(), 6);
     assert_eq!(kit.squares.len(), usize::try_from(kit.size.pow(2)).unwrap());
     assert!(!safety().has_kit);
-    dart::confirm_kit(id.clone(), kit.id).unwrap();
+    dart::keys::confirm_kit(id.clone(), kit.id).unwrap();
     assert!(safety().has_kit);
 
-    let values = |name: &str, secret: &str| dart::EntryValues {
-        kind: dart::Kind::Password,
+    let values = |name: &str, secret: &str| dart::entries::EntryValues {
+        kind: dart::entries::Kind::Password,
         name: name.to_owned(),
         account: String::new(),
         secret: secret.to_owned(),
-        hash: dart::Hash::Sha1,
+        hash: dart::entries::Hash::Sha1,
         digits: 6,
         period: 30,
         websites: Vec::new(),
         notes: String::new(),
     };
-    let draft = dart::add_draft(id.clone(), "first".to_owned()).unwrap();
-    dart::save_draft(id.clone(), draft.clone(), "second".to_owned()).unwrap();
-    let drafts = dart::drafts(id.clone()).unwrap();
+    let draft = dart::entries::add_draft(id.clone(), "first".to_owned()).unwrap();
+    dart::entries::save_draft(id.clone(), draft.clone(), "second".to_owned()).unwrap();
+    let drafts = dart::entries::drafts(id.clone()).unwrap();
     assert_eq!(drafts[0].contents.as_deref(), Some("second"));
     let save = |entry, draft: &Option<String>, before, now| {
-        dart::save_entry(id.clone(), entry, draft.clone(), before, now)
+        dart::entries::save_entry(id.clone(), entry, draft.clone(), before, now)
     };
     let draft = Some(draft);
     save(None, &draft, values("", ""), values("Forum", "one")).unwrap();
     let again = save(None, &draft, values("", ""), values("Forum", "one"));
     assert_eq!(again, Err(Problem::NoDraft));
-    assert!(dart::drafts(id.clone()).unwrap().is_empty());
-    let entries = || dart::entries(id.clone()).unwrap();
+    assert!(dart::entries::drafts(id.clone()).unwrap().is_empty());
+    let entries = || dart::entries::entries(id.clone()).unwrap();
     assert_eq!(entries().len(), 1);
     let entry = entries()[0].id.clone();
-    let now = || dart::entry_values(id.clone(), entry.clone());
+    let now = || dart::entries::entry_values(id.clone(), entry.clone());
     save(Some(entry.clone()), &None, now().unwrap(), now().unwrap()).unwrap();
     save(
         Some(entry.clone()),
@@ -193,12 +197,86 @@ fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
     dart::finish_backup(id.clone(), file).unwrap();
     assert!(safety().backup_ms.is_some());
     assert_eq!(safety().missing, Some(0));
-    dart::trash_entry(id.clone(), entry.clone()).unwrap();
+    dart::entries::trash_entry(id.clone(), entry.clone()).unwrap();
     assert!(entries()[0].in_trash);
     assert_eq!(now().err(), Some(Problem::NotFound));
-    dart::put_back_entry(id.clone(), entry.clone()).unwrap();
+    dart::entries::put_back_entry(id.clone(), entry.clone()).unwrap();
     assert!(!entries()[0].in_trash);
-    dart::trash_entry(id.clone(), entry.clone()).unwrap();
-    dart::erase_entry(id.clone(), entry.clone()).unwrap();
+    dart::entries::trash_entry(id.clone(), entry.clone()).unwrap();
+    dart::entries::erase_entry(id.clone(), entry.clone()).unwrap();
     assert!(entries().is_empty());
+}
+
+fn a_vault_locks_by_itself_and_opens_in_each_way() {
+    let first = "invented words for a test".to_owned();
+    let id = dart::keys::create("Work".to_owned(), "Phone".to_owned(), first.clone()).unwrap();
+    let kit = dart::keys::make_kit(id.clone(), first.clone(), false).unwrap();
+    let here = || {
+        let all = dart::vaults().unwrap();
+        all.into_iter().find(|vault| vault.id == id).unwrap()
+    };
+    let wrong = Err(Problem::WrongCredential);
+
+    // Nobody can read it any more, and the thread locks it too.
+    locking::forget_use();
+    assert_eq!(
+        dart::entries::entries(id.clone()).err(),
+        Some(Problem::NotOpen)
+    );
+    dart::keys::unlock(id.clone(), first.clone()).unwrap();
+    locking::forget_use();
+    dart::settings::change_settings(dart::settings::settings().unwrap()).unwrap();
+    assert!(!here().is_open);
+
+    kotlin::screen_off();
+    dart::keys::unlock(id.clone(), first.clone()).unwrap();
+    let mut settings = dart::settings::settings().unwrap();
+    settings.lock_with_screen = false;
+    dart::settings::change_settings(settings.clone()).unwrap();
+    kotlin::screen_off();
+    assert!(here().is_open);
+    settings.lock_with_screen = true;
+    dart::settings::change_settings(settings).unwrap();
+    kotlin::screen_off();
+    assert!(!here().is_open);
+    assert_eq!(here().name, None);
+
+    // The kit, for who forgot the password.
+    let second = "other invented words".to_owned();
+    dart::keys::unlock_with_kit(id.clone(), kit.code.clone(), String::new()).unwrap();
+    dart::keys::set_password(id.clone(), kit.code, second.clone()).unwrap();
+    dart::keys::show_name(id.clone(), true).unwrap();
+    dart::keys::rename_vault(id.clone(), "Office".to_owned()).unwrap();
+    dart::lock();
+    assert_eq!(here().name.as_deref(), Some("Office"));
+
+    // Each wrong one counts, and from the fifth on the next has to wait, also a right one.
+    for _ in 0..5 {
+        assert_eq!(dart::keys::unlock(id.clone(), first.clone()), wrong);
+    }
+    let too_soon = dart::keys::unlock(id.clone(), second.clone());
+    assert_eq!(too_soon, Err(Problem::TooSoon));
+    let wait = dart::keys::wait_ms(id.clone()).unwrap();
+    assert!((1..=2000).contains(&wait));
+    thread::sleep(std::time::Duration::from_millis(
+        wait.unsigned_abs().saturating_add(10),
+    ));
+    dart::keys::unlock(id.clone(), second.clone()).unwrap();
+    assert_eq!(dart::keys::wait_ms(id.clone()), Ok(0));
+
+    assert_eq!(dart::keys::start_fingerprint(id.clone(), first), wrong);
+    dart::keys::start_fingerprint(id.clone(), second.clone()).unwrap();
+    let secret = kotlin::finger_secret().unwrap();
+    kotlin::finish_fingerprint(b"sealed".to_vec()).unwrap();
+    dart::lock();
+    assert_eq!(kotlin::fingerprint(&id).unwrap().unwrap(), b"sealed");
+    assert_eq!(kotlin::unlock_with_fingerprint(&id, vec![0; 64]), wrong);
+    kotlin::unlock_with_fingerprint(&id, secret).unwrap();
+    dart::keys::change_password(id.clone(), second, "a third one for it".to_owned()).unwrap();
+    assert!(!here().has_fingerprint);
+
+    dart::keys::remove_vault(id.clone()).unwrap();
+    assert!(here().removed_ms.is_some());
+    dart::keys::erase_vault(id.clone()).unwrap();
+    assert!(dart::vaults().unwrap().iter().all(|vault| vault.id != id));
 }

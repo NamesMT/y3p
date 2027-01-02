@@ -5,91 +5,107 @@ import 'package:material_ui/material_ui.dart';
 
 import 'parts.dart';
 import 'rust/dart.dart';
+import 'rust/dart/keys.dart';
+import 'rust/problem.dart';
 import 'system.dart';
+import 'texts.dart';
+import 'unlock.dart';
 
 /// A vault from a backup, with its recovery kit.
 class Restore extends StatefulWidget {
   const Restore({super.key, required this.deviceName, required this.onRestored, required this.onBack});
 
   final String deviceName;
-  final ValueChanged<Restored> onRestored;
+
+  /// With the kit, if the password was not typed
+  final void Function(Restored restored, String? kit) onRestored;
   final VoidCallback onBack;
 
   @override
   State<Restore> createState() => _RestoreState();
 }
 
-class _RestoreState extends State<Restore> {
+class _RestoreState extends State<Restore> with Try {
   final _kit = TextEditingController();
   final _password = TextEditingController();
+  late final _device = TextEditingController(text: widget.deviceName);
   Uint8List? _backup;
-  bool _isBusy = false;
-  Object? _problem;
+  bool _isStrict = false;
 
-  Future<void> _choose() async {
+  Future<void> _choose() => attempt(() async {
+    // The one from before would look as if it were this one.
+    final before = _backup;
+    setState(() => _backup = null);
     try {
-      final backup = await openFile();
-      if (mounted && backup != null) {
-        setState(() {
-          _backup = backup;
-          _problem = null;
-        });
-      }
-    } on PlatformException catch (problem) {
-      // The one from before would look as if it were this one.
-      if (mounted) {
-        setState(() {
-          _backup = null;
-          _problem = problem;
-        });
-      }
+      final chosen = await openFile();
+      if (mounted) setState(() => _backup = chosen ?? before);
+    } on PlatformException {
+      throw Problem.damaged;
     }
-  }
+  });
 
-  Future<void> _restore() async {
-    setState(() {
-      _isBusy = true;
-      _problem = null;
-    });
+  Future<void> _restore() => attempt(() async {
     final onRestored = widget.onRestored;
-    try {
-      final restored = await restore(
-        backup: _backup!,
-        kit: _kit.text,
-        password: _password.text,
-        deviceName: widget.deviceName,
-      );
-      onRestored(restored);
-    } catch (problem) {
-      if (mounted) setState(() => _problem = problem);
-    }
-    if (mounted) setState(() => _isBusy = false);
-  }
+    final kit = _kit.text;
+    final isStrict = await isStrictKit(kit: kit);
+    if (!mounted) return;
+    // It needs the password too, so it is asked for now.
+    if (isStrict && !_isStrict) return setState(() => _isStrict = true);
+    final restored = await restore(
+      backup: _backup!,
+      kit: kit,
+      password: _password.text,
+      deviceName: _device.text.trim(),
+    );
+    onRestored(restored, isStrict ? null : kit);
+  });
 
   @override
   void dispose() {
-    _kit.dispose();
-    _password.dispose();
+    for (final field in [_kit, _password, _device]) {
+      field.dispose();
+    }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) => FormPage(
-    title: 'Restore a vault',
-    onBack: _isBusy ? null : widget.onBack,
+    title: t('start.restore'),
+    onBack: isBusy ? null : widget.onBack,
     children: [
-      const Text('Choose the backup file. Its name ends in .y3p. You also need the recovery kit from that time.'),
-      OutlinedButton(
-        onPressed: _isBusy ? null : _choose,
-        child: Text(_backup == null ? 'Choose a backup file' : 'Backup file chosen'),
+      Text(t('backup.chooseAbout')),
+      if (_backup != null) Text(t('native.chosen')),
+      OutlinedButton.icon(
+        onPressed: isBusy ? null : _choose,
+        icon: const Icon(Icons.folder_open_outlined),
+        label: Text(_backup == null ? t('backup.choose') : t('backup.chooseOther')),
       ),
-      PasswordField(controller: _kit, label: 'Code of the recovery kit'),
-      PasswordField(controller: _password, label: 'Master password, for a strict kit'),
-      if (_problem case final problem?) ProblemText(problem),
-      FilledButton(
-        onPressed: _isBusy || _backup == null ? null : _restore,
-        child: Text(_isBusy ? 'Restoring…' : 'Restore'),
-      ),
+      if (_backup != null) ...[
+        KitField(
+          controller: _kit,
+          onChanged: () => setState(() {
+            _isStrict = false;
+            problem = null;
+          }),
+        ),
+        if (_isStrict) ...[
+          Text(t('native.strictBackup')),
+          PasswordField(
+            controller: _password,
+            autofocus: true,
+            onChanged: () => setState(() => problem = null),
+            onSubmitted: _restore,
+          ),
+        ],
+        TextField(
+          controller: _device,
+          maxLength: 100,
+          decoration: InputDecoration(labelText: t('common.deviceName'), counterText: ''),
+        ),
+      ],
+      if (problem case final problem?)
+        problem == Problem.wrongCredential ? ProblemText.text(t('native.wrongBackupKit')) : ProblemText(problem),
+      if (_backup != null) BusyButton(text: t('start.restore'), isBusy: isBusy, onPressed: _restore),
     ],
   );
 }

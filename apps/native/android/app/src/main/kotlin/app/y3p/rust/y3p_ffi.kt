@@ -741,17 +741,31 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_y3p_ffi_checksum_func_clear_after(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_finger_secret(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_fingerprint(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_finish_fingerprint(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_is_open(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_lock(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_login(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_screen_off(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_secret(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_start(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_unlock(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_unlock_with_fingerprint(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_vaults(
     ): Int
@@ -771,17 +785,31 @@ internal object UniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_y3p_ffi_fn_func_clear_after(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_finger_secret(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_fingerprint(`vault`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_finish_fingerprint(`sealed`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_is_open(uniffi_out_err: Pointer, 
     ): Byte
+    external fun uniffi_y3p_ffi_fn_func_lock(uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`withPassword`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_screen_off(uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_secret(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`what`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_start(`folder`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_unlock(`vault`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(`vault`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_vaults(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -997,6 +1025,29 @@ object NoHandle
 /**
  * @suppress
  */
+public object FfiConverterInt: FfiConverter<Int, Int> {
+    override fun lift(value: Int): Int {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Int {
+        return buf.getInt()
+    }
+
+    override fun lower(value: Int): Int {
+        return value
+    }
+
+    override fun allocationSize(value: Int) = 4UL
+
+    override fun write(value: Int, buf: ByteBuffer) {
+        buf.putInt(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
     override fun lift(value: Byte): Boolean {
         return value.toInt() != 0
@@ -1071,6 +1122,25 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
         val byteBuf = toUtf8(value)
         buf.putInt(byteBuf.limit())
         buf.put(byteBuf)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
+    override fun read(buf: ByteBuffer): ByteArray {
+        val len = buf.getInt()
+        val byteArr = ByteArray(len)
+        buf.get(byteArr)
+        return byteArr
+    }
+    override fun allocationSize(value: ByteArray): ULong {
+        return 4UL + value.size.toULong()
+    }
+    override fun write(value: ByteArray, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        buf.put(value)
     }
 }
 
@@ -1236,11 +1306,21 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         
         class ReadOnly(message: String) : Problem(message)
         
+    /**
+     * The user removed the vault, and can put it back.
+     */
+        class Removed(message: String) : Problem(message)
+        
         class SavedVaultChanged(message: String) : Problem(message)
         
         class StorageChanged(message: String) : Problem(message)
         
         class TooLarge(message: String) : Problem(message)
+        
+    /**
+     * After several wrong passwords, the next try has to wait.
+     */
+        class TooSoon(message: String) : Problem(message)
         
         class TwoStates(message: String) : Problem(message)
         
@@ -1295,16 +1375,18 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
             24 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
             25 -> Problem.RandomFailed(FfiConverterString.read(buf))
             26 -> Problem.ReadOnly(FfiConverterString.read(buf))
-            27 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
-            28 -> Problem.StorageChanged(FfiConverterString.read(buf))
-            29 -> Problem.TooLarge(FfiConverterString.read(buf))
-            30 -> Problem.TwoStates(FfiConverterString.read(buf))
-            31 -> Problem.TypingMistake(FfiConverterString.read(buf))
-            32 -> Problem.Unavailable(FfiConverterString.read(buf))
-            33 -> Problem.UnknownFormat(FfiConverterString.read(buf))
-            34 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
-            35 -> Problem.WrongCredential(FfiConverterString.read(buf))
-            36 -> Problem.WrongPlace(FfiConverterString.read(buf))
+            27 -> Problem.Removed(FfiConverterString.read(buf))
+            28 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
+            29 -> Problem.StorageChanged(FfiConverterString.read(buf))
+            30 -> Problem.TooLarge(FfiConverterString.read(buf))
+            31 -> Problem.TooSoon(FfiConverterString.read(buf))
+            32 -> Problem.TwoStates(FfiConverterString.read(buf))
+            33 -> Problem.TypingMistake(FfiConverterString.read(buf))
+            34 -> Problem.Unavailable(FfiConverterString.read(buf))
+            35 -> Problem.UnknownFormat(FfiConverterString.read(buf))
+            36 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
+            37 -> Problem.WrongCredential(FfiConverterString.read(buf))
+            38 -> Problem.WrongPlace(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -1420,44 +1502,52 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
                 buf.putInt(26)
                 Unit
             }
-            is Problem.SavedVaultChanged -> {
+            is Problem.Removed -> {
                 buf.putInt(27)
                 Unit
             }
-            is Problem.StorageChanged -> {
+            is Problem.SavedVaultChanged -> {
                 buf.putInt(28)
                 Unit
             }
-            is Problem.TooLarge -> {
+            is Problem.StorageChanged -> {
                 buf.putInt(29)
                 Unit
             }
-            is Problem.TwoStates -> {
+            is Problem.TooLarge -> {
                 buf.putInt(30)
                 Unit
             }
-            is Problem.TypingMistake -> {
+            is Problem.TooSoon -> {
                 buf.putInt(31)
                 Unit
             }
-            is Problem.Unavailable -> {
+            is Problem.TwoStates -> {
                 buf.putInt(32)
                 Unit
             }
-            is Problem.UnknownFormat -> {
+            is Problem.TypingMistake -> {
                 buf.putInt(33)
                 Unit
             }
-            is Problem.WrongCodeKind -> {
+            is Problem.Unavailable -> {
                 buf.putInt(34)
                 Unit
             }
-            is Problem.WrongCredential -> {
+            is Problem.UnknownFormat -> {
                 buf.putInt(35)
                 Unit
             }
-            is Problem.WrongPlace -> {
+            is Problem.WrongCodeKind -> {
                 buf.putInt(36)
+                Unit
+            }
+            is Problem.WrongCredential -> {
+                buf.putInt(37)
+                Unit
+            }
+            is Problem.WrongPlace -> {
+                buf.putInt(38)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -1509,6 +1599,38 @@ public object FfiConverterTypeSecret: FfiConverterRustBuffer<Secret> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalInt: FfiConverterRustBuffer<kotlin.Int?> {
+    override fun read(buf: ByteBuffer): kotlin.Int? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterInt.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.Int?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterInt.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.Int?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterInt.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -1531,6 +1653,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
         } else {
             buf.put(1)
             FfiConverterString.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
         }
     }
 }
@@ -1589,7 +1743,60 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
             FfiConverterTypeLogin.write(it, buf)
         }
     }
-} fun `isOpen`(): kotlin.Boolean {
+}
+        /**
+         * Seconds until a copied secret leaves the clipboard, if it ever does.
+         */ fun `clearAfter`(): kotlin.Int? {
+            return FfiConverterOptionalInt.lift(
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_clear_after(
+    
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * What the key of the new fingerprint has to seal: see `dart::keys::start_fingerprint`.
+         */
+    @Throws(Problem::class) fun `fingerSecret`(): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_finger_secret(
+    
+        _status)
+}
+    )
+    }
+    
+
+        /**
+         * What the fingerprint has to open, if it unlocks this vault now.
+         */
+    @Throws(Problem::class) fun `fingerprint`(`vault`: kotlin.String): kotlin.ByteArray? {
+            return FfiConverterOptionalByteArray.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_fingerprint(
+    
+        
+        FfiConverterString.lower(`vault`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `finishFingerprint`(`sealed`: kotlin.ByteArray)
+        = 
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_finish_fingerprint(
+    
+        
+        FfiConverterByteArray.lower(`sealed`),_status)
+}
+    
+    
+ fun `isOpen`(): kotlin.Boolean {
             return FfiConverterBoolean.lift(
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_is_open(
@@ -1598,6 +1805,15 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
 }
     )
     }
+    
+ fun `lock`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_lock(
+    
+        _status)
+}
+    
     
 
         /**
@@ -1632,6 +1848,18 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
 }
     )
     }
+    
+
+        /**
+         * The screen is off.
+         */ fun `screenOff`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_screen_off(
+    
+        _status)
+}
+    
     
 
         /**
@@ -1676,6 +1904,18 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
         
         FfiConverterString.lower(`vault`),
         FfiConverterString.lower(`password`),_status)
+}
+    
+    
+
+    @Throws(Problem::class) fun `unlockWithFingerprint`(`vault`: kotlin.String, `secret`: kotlin.ByteArray)
+        = 
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterByteArray.lower(`secret`),_status)
 }
     
     

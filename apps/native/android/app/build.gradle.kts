@@ -64,3 +64,13 @@ val rust = tasks.register<Exec>("rust") {
 }
 android.sourceSets["main"].jniLibs.srcDir(rustLibraries.get().asFile)
 tasks.named("preBuild") { dependsOn(rust) }
+
+// The words, for Dart and for Android. Their sheets are in `locals/locales`, which pnpm builds.
+val texts = layout.buildDirectory.dir("texts")
+val writeTexts = tasks.register<Exec>("texts") {
+    commandLine("node", rootDir.resolve("../scripts/texts.mjs").path, texts.get().asFile.path)
+}
+android.sourceSets["main"].res.srcDir(texts.get().asFile)
+tasks.named("preBuild") { dependsOn(writeTexts) }
+// Flutter packs its part before.
+tasks.matching { it.name.startsWith("compileFlutterBuild") }.configureEach { dependsOn(writeTexts) }

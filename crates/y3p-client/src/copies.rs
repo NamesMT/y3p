@@ -2,9 +2,7 @@
 
 use std::collections::BTreeSet;
 
-use y3p_core::{
-    ClockReport, Credential, Env, Locks, NewDevice, Restored, Vault, VaultId, read_header,
-};
+use y3p_core::{ClockReport, Env, Locks, NewDevice, Restored, Vault, VaultId, read_header};
 
 use crate::second::State;
 use crate::store::{Change, Kept, TwoStates};
@@ -230,11 +228,7 @@ impl Saved {
     /// Those of [`Vault::restore_backup`], and `NeedsNewerVersion` for a vault of a later version.
     pub fn open(&self, env: &mut impl Env, typed: Typed<'_>) -> Result<NewDevice, Error> {
         let State { file, secret, .. } = &self.0;
-        let credential = match typed {
-            Typed::Password(password) => Credential::Password { password, secret },
-            Typed::Kit(code) => Credential::Recovery(code),
-        };
-        let clock = ClockReport::default();
+        let (credential, clock) = (typed.credential(secret), ClockReport::default());
         let Restored::New(mut new) = Vault::restore_backup(env, file, credential, "", clock)?
         else {
             return Err(y3p_core::Error::NeedsNewerVersion.into());

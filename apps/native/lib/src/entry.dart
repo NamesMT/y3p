@@ -6,9 +6,10 @@ import 'entries.dart';
 import 'follow.dart';
 import 'form.dart';
 import 'parts.dart';
-import 'rust/dart.dart';
+import 'rust/dart/entries.dart';
 import 'rust/problem.dart';
 import 'system.dart';
+import 'texts.dart';
 
 /// One entry. Its secrets come here only when the user shows them.
 class EntryPage extends StatefulWidget {
@@ -73,9 +74,10 @@ class _EntryPageState extends State<EntryPage> with Follow {
 
   Future<void> _trash() => _try(() async {
     final bar = ScaffoldMessenger.of(context);
+    final text = t('page.trashed', {'name': _entry!.name});
     // The page goes with the answer of `read`.
     await trashEntry(vault: widget.vault, entry: widget.entry);
-    bar.showSnackBar(const SnackBar(content: Text('Moved to the trash.')));
+    bar.showSnackBar(SnackBar(content: Text(text)));
   });
 
   @override
@@ -90,44 +92,34 @@ class _EntryPageState extends State<EntryPage> with Follow {
     };
     final canRead = !entry.isLocked && entry.kind != Kind.unknown;
     return FormPage(
-      title: entry.name.isEmpty ? 'No name' : entry.name,
+      title: entry.name.isEmpty ? t('entry.noName') : entry.name,
       onBack: () => Navigator.of(context).pop(),
       actions: [
-        if (canRead) IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined), tooltip: 'Edit'),
-        IconButton(onPressed: _trash, icon: const Icon(Icons.delete_outline), tooltip: 'Move to trash'),
+        if (canRead) IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined), tooltip: t('entry.edit')),
+        IconButton(onPressed: _trash, icon: const Icon(Icons.delete_outline), tooltip: t('entry.toTrash')),
       ],
       children: [
-        if (entry.account case final account? when account.isNotEmpty) _Value(label: 'Account', text: account),
-        if (!canRead)
-          Hint(
-            entry.isLocked
-                ? 'This entry has the extra lock. This version can’t open it yet.'
-                : 'Made by a newer version of y3p. Update y3p to see and edit this entry.',
-          ),
+        if (entry.account case final account? when account.isNotEmpty) _Value(label: t('field.account'), text: account),
+        if (!canRead) Hint(entry.isLocked ? t('locked.askUnnamed') : t('entry.newerSee')),
         if (canRead && entry.hasCode) ...[
           RunningCode(vault: widget.vault, entry: entry.id),
           OutlinedButton(
             onPressed: () => copyAndSay(context, widget.vault, entry, Secret.code),
-            child: const Text('Copy code'),
+            child: Text(t('entry.copyOneTime')),
           ),
         ],
         if (canRead && secret != null)
           FilledButton(
             onPressed: () =>
                 copyAndSay(context, widget.vault, entry, secret == 'token' ? Secret.token : Secret.password),
-            child: Text('Copy $secret'),
+            child: Text('${t('common.copy')} · ${t('entry.title', {'kind': secret})}'),
           ),
-        if (canRead)
-          OutlinedButton(
-            onPressed: _show,
-            child: Text(shown == null ? (secret == null ? 'Show notes' : 'Show $secret and notes') : 'Hide'),
-          ),
+        if (canRead) OutlinedButton(onPressed: _show, child: Text(shown == null ? t('common.show') : t('common.hide'))),
         if (shown != null) ...[
-          if (secret != null)
-            _Value(label: secret == 'token' ? 'Token' : 'Password', text: shown.secret, isSecret: true),
-          _Value(label: 'Notes', text: shown.notes.isEmpty ? 'No notes' : shown.notes),
+          if (secret != null) _Value(label: t('entry.title', {'kind': secret}), text: shown.secret, isSecret: true),
+          _Value(label: t('field.notes'), text: shown.notes.isEmpty ? t('entry.noNotes') : shown.notes),
         ],
-        if (entry.websites.isNotEmpty) _Value(label: 'Can be filled on', text: entry.websites.join('\n')),
+        if (entry.websites.isNotEmpty) _Value(label: t('entry.fillsOn'), text: entry.websites.join('\n')),
         if (_problem case final problem?) ProblemText(problem),
       ],
     );
@@ -140,13 +132,9 @@ Future<void> copyAndSay(BuildContext context, String vault, Entry entry, Secret 
   String text;
   try {
     await copySecret(vault, entry.id, what);
-    text = switch (what) {
-      Secret.code => 'Code copied.',
-      Secret.password => 'Password copied.',
-      Secret.token => 'Token copied.',
-    };
+    text = t('entry.copied', {'kind': what.name});
   } catch (_) {
-    text = 'This could not be copied.';
+    text = t('entry.copyFailed', {'kind': what.name});
   }
   bar
     ..hideCurrentSnackBar()
@@ -207,33 +195,33 @@ class _TrashPageState extends State<TrashPage> with Follow {
   Future<void> _erase(Entry entry) async {
     final isSure = await ask(
       context,
-      title: 'Erase ${entry.name}?',
-      text: 'It is gone for good then, with its earlier versions.',
-      yes: 'Erase',
-      no: 'Keep it',
+      title: t('trash.eraseTitle', {'number': 1}),
+      text: t('trash.eraseAbout'),
+      yes: t('trash.erase', {'number': 1}),
+      no: t('trash.keep'),
     );
     if (isSure) await _try(() => eraseEntry(vault: widget.vault, entry: entry.id));
   }
 
   @override
   Widget build(BuildContext context) => FormPage(
-    title: 'Trash',
+    title: t('trash.title'),
     onBack: () => Navigator.of(context).pop(),
     children: [
-      if (_all.isEmpty) const Text('The trash is empty.'),
+      if (_all.isEmpty) Text(t('trash.empty')),
       if (_problem case final problem?) ProblemText(problem),
       for (final entry in _all)
         Row(
           children: [
-            Expanded(child: Text(entry.name.isEmpty ? 'No name' : entry.name)),
+            Expanded(child: Text(entry.name.isEmpty ? t('entry.noName') : entry.name)),
             TextButton(
               onPressed: () => _try(() => putBackEntry(vault: widget.vault, entry: entry.id)),
-              child: const Text('Put back'),
+              child: Text(t('common.putBack')),
             ),
             IconButton(
               onPressed: () => _erase(entry),
               icon: const Icon(Icons.delete_forever_outlined),
-              tooltip: 'Erase ${entry.name}',
+              tooltip: t('trash.eraseOne', {'name': entry.name}),
             ),
           ],
         ),

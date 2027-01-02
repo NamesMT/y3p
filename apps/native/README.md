@@ -19,7 +19,9 @@ flutter build apk --release --target-platform android-x64    # the emulator
 (cd android && ./gradlew :app:testDebugUnitTest)             # which fields of a page are a login
 ```
 
-After a change of `dart.rs`, `kotlin.rs` or `problem.rs` in `crates/y3p-ffi`, run `node scripts/bindings.mjs` in the root of the repository.
+After a change of `dart/`, `settings.rs`, `kotlin.rs` or `problem.rs` in `crates/y3p-ffi`, run `node scripts/bindings.mjs` in the root of the repository.
+
+The texts are in `locals/locales/src/sheets`. The build takes them from there, and stops if one is missing. `node apps/native/scripts/texts.mjs` only checks them.
 
 ## Try it out
 

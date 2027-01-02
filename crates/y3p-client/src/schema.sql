@@ -2,6 +2,8 @@
 -- `revision` goes up with each save, so that whoever has the vault open sees that it is old.
 CREATE TABLE vault (
   id BLOB PRIMARY KEY NOT NULL,
+  -- For "Vault 01", as long as the name is not known. No other one ever gets it.
+  number INTEGER NOT NULL UNIQUE,
   device BLOB NOT NULL,
   secret BLOB NOT NULL,
   revision INTEGER NOT NULL,
@@ -23,7 +25,29 @@ CREATE TABLE vault (
   backup_kit TEXT,
   backup_mark BLOB,
   -- The revision with which the last one began
-  backup_begun INTEGER
+  backup_begun INTEGER,
+  -- The name, if the user wants to see it while the vault is locked
+  shown_name TEXT,
+  -- How many wrong passwords were typed in a row
+  tries INTEGER NOT NULL DEFAULT 0,
+  -- When the master password was typed last
+  typed_at INTEGER NOT NULL DEFAULT 0,
+  -- The keys, sealed for a fingerprint: see `fingerprint.rs`
+  finger_secret BLOB,
+  finger_key BLOB,
+  finger_lock BLOB,
+  -- The user removed the vault, and can still put it back.
+  removed_at INTEGER
+) STRICT;
+
+-- The last number that a vault got, also if that one is gone.
+CREATE TABLE numbers (last INTEGER NOT NULL) STRICT;
+INSERT INTO numbers VALUES (0);
+
+-- What the user has chosen for this device, as the app writes it. Nothing here is secret.
+CREATE TABLE setting (
+  name TEXT PRIMARY KEY NOT NULL,
+  value TEXT NOT NULL
 ) STRICT;
 
 -- What is in a form that is not saved, sealed for this vault and device id. A device can take another id.

@@ -48,3 +48,6 @@ app.*.map.json
 .widget_preview/
 
 /android/build/
+
+# scripts/texts.mjs
+/assets/texts/

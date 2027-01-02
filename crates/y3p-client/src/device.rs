@@ -1,0 +1,375 @@
+//! What this device keeps beside the contents of a vault, and its settings. None of it is in a backup.
+
+use std::collections::BTreeMap;
+
+use rusqlite::{OptionalExtension, params};
+use y3p_core::{Approval, Env, Lock, SealedForPasskey, VaultId, open_with_passkey};
+use zeroize::Zeroizing;
+
+use crate::client::{Closed, Opened};
+use crate::second::Second;
+use crate::store::Change;
+use crate::{Client, Error, Store};
+
+/// A saved vault, as it can be named while it is locked.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Place {
+    pub id: VaultId,
+    /// For "Vault 01"
+    pub number: i64,
+    /// Only if the user wants to see it
+    pub name: Option<String>,
+    /// How many wrong passwords were typed in a row
+    pub tries: u32,
+    /// When the master password was typed last, in milliseconds since 1970
+    pub typed_at_ms: u64,
+    pub has_fingerprint: bool,
+    pub saved_at_ms: u64,
+    /// The user removed it, and can still put it back.
+    pub removed_at_ms: Option<u64>,
+    /// What is known of the last backup without the keys
+    pub backup: Option<BackupNote>,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BackupNote {
+    pub written_at_ms: u64,
+    /// The kit that opens it. Without one, it opens only here.
+    pub kit: Option<String>,
+    /// The user has confirmed that kit, or a later one.
+    pub has_kit: bool,
+    /// Nobody has begun to write over it since.
+    pub is_whole: bool,
+}
+
+/// What a fingerprint gives: one secret for the vault, and one for the entries with the extra lock.
+pub type FingerSecret = Zeroizing<[u8; 64]>;
+
+/// For [`Client::keep_fingerprint`], once the system has sealed the secret of it.
+pub struct NewFingerprint {
+    /// The vault of that time
+    file: Vec<u8>,
+    sealed: SealedForPasskey,
+    secret: FingerSecret,
+}
+
+impl NewFingerprint {
+    /// The system seals it with a key that only a fingerprint frees.
+    pub fn secret(&self) -> &FingerSecret {
+        &self.secret
+    }
+}
+
+fn halves(secret: &FingerSecret) -> Result<(&[u8; 32], &[u8; 32]), Error> {
+    let (vault, lock) = secret
+        .split_first_chunk()
+        .ok_or(y3p_core::Error::InvalidValue)?;
+    let lock = lock.first_chunk().ok_or(y3p_core::Error::InvalidValue)?;
+    Ok((vault, lock))
+}
+
+impl Store {
+    fn places(&self) -> Result<Vec<Place>, Error> {
+        let mut found = self.connection.prepare(
+            "SELECT id, number, shown_name, tries, typed_at, finger_secret IS NOT NULL, saved_at,
+             removed_at, backup_at, backup_kit, saved_kit IS NOT NULL, backup_mark IS NOT NULL
+             FROM vault ORDER BY number",
+        )?;
+        let places = found.query_map([], |row| {
+            let backup = match row.get::<_, Option<i64>>(8)? {
+                Some(at) => Some(BackupNote {
+                    written_at_ms: at.cast_unsigned(),
+                    kit: row.get(9)?,
+                    has_kit: row.get(10)?,
+                    is_whole: row.get(11)?,
+                }),
+                None => None,
+            };
+            Ok(Place {
+                backup,
+                id: VaultId(row.get(0)?),
+                number: row.get(1)?,
+                name: row.get(2)?,
+                tries: row.get(3)?,
+                typed_at_ms: row.get::<_, i64>(4)?.cast_unsigned(),
+                has_fingerprint: row.get(5)?,
+                saved_at_ms: row.get::<_, i64>(6)?.cast_unsigned(),
+                removed_at_ms: row.get::<_, Option<i64>>(7)?.map(i64::cast_unsigned),
+            })
+        })?;
+        Ok(places.collect::<Result<_, _>>()?)
+    }
+
+    /// Nothing if there is none, or if it was removed.
+    fn finger(&self, id: VaultId, column: &str) -> Result<Option<Vec<u8>>, Error> {
+        let found = self
+            .connection
+            .prepare(&format!(
+                "SELECT {column} FROM vault WHERE id = ? AND removed_at IS NULL"
+            ))?
+            .query_row([id.0], |row| row.get(0));
+        Ok(found.optional()?.flatten())
+    }
+
+    fn update(&self, id: VaultId, what: &str, value: impl rusqlite::ToSql) -> Result<(), Error> {
+        let text = format!("UPDATE vault SET {what} WHERE id = ?");
+        match self.connection.execute(&text, params![value, id.0])? {
+            1 => Ok(()),
+            _ => Err(Error::NoVault),
+        }
+    }
+}
+
+impl Change<'_> {
+    /// A new password ends it: the user would forget the new one, and whoever knew the old one could have added a
+    /// finger of their own.
+    pub fn drop_fingerprint(&self, id: VaultId) -> Result<(), Error> {
+        self.run(
+            "UPDATE vault SET finger_secret = NULL, finger_key = NULL, finger_lock = NULL WHERE id = ?",
+            params![id.0],
+        )
+    }
+}
+
+impl<E: Env> Client<E> {
+    /// All that are saved here but for those that the user removed, locked or open.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn vaults(&self) -> Result<Vec<VaultId>, Error> {
+        let here = self.places()?.into_iter();
+        let here = here.filter(|place| place.removed_at_ms.is_none());
+        Ok(here.map(|place| place.id).collect())
+    }
+
+    /// All that are saved here, also those that the user removed.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn places(&self) -> Result<Vec<Place>, Error> {
+        self.store.places()
+    }
+
+    /// What the user has chosen for this device. The app gives each its name and its form.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn settings(&self) -> Result<BTreeMap<String, String>, Error> {
+        let mut found = self
+            .store
+            .connection
+            .prepare("SELECT name, value FROM setting")?;
+        let all = found.query_map([], |row| Ok((row.get(0)?, row.get(1)?)))?;
+        Ok(all.collect::<Result<_, _>>()?)
+    }
+
+    /// Without a value, one is not chosen any more.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn save_settings(&mut self, all: &[(&str, Option<String>)]) -> Result<(), Error> {
+        let change = self.store.change()?;
+        for (name, value) in all {
+            match value {
+                Some(value) => change.run(
+                    "INSERT OR REPLACE INTO setting (name, value) VALUES (?, ?)",
+                    [name, value.as_str()],
+                )?,
+                None => change.run("DELETE FROM setting WHERE name = ?", [name])?,
+            }
+        }
+        change.commit()
+    }
+
+    /// Whether the name can be read while the vault is locked.
+    ///
+    /// # Errors
+    ///
+    /// `NotOpen`, and those of the core and the database.
+    pub fn show_name(&mut self, id: VaultId, is_shown: bool) -> Result<(), Error> {
+        let name = self.read(id, |vault, _| Ok(vault.name()))?;
+        let name = is_shown.then(|| name.to_string());
+        self.store.update(id, "shown_name = ?", name)
+    }
+
+    /// Somebody typed a wrong password or a right one.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn count_try(&mut self, id: VaultId, is_right: bool) -> Result<(), Error> {
+        let what = if is_right {
+            "tries = ? * 0"
+        } else {
+            "tries = tries + ?"
+        };
+        self.store.update(id, what, 1)
+    }
+
+    /// The user has just typed the master password.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn password_typed(&mut self, id: VaultId) -> Result<(), Error> {
+        let now = self.env().now_ms().cast_signed();
+        self.store.update(id, "typed_at = ?", now)
+    }
+
+    /// Takes a vault away. Nothing of it is deleted until [`Client::erase_vault`].
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn remove_vault(&mut self, id: VaultId) -> Result<(), Error> {
+        self.lock(id);
+        let now = self.env().now_ms().cast_signed();
+        self.store.update(id, "removed_at = ?", now)
+    }
+
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn put_back_vault(&mut self, id: VaultId) -> Result<(), Error> {
+        self.store.update(id, "removed_at = ?", None::<i64>)
+    }
+
+    /// Deletes a removed vault for good, with its second copy, earlier copies and drafts.
+    ///
+    /// # Errors
+    ///
+    /// `NoVault` if it is not there or not removed, and those of the database.
+    pub fn erase_vault(&mut self, id: VaultId) -> Result<(), Error> {
+        let change = self.store.change()?;
+        change.erase(id)?;
+        // First: a vault that only the second copy has would look lost. If this is cut off, all is still there.
+        change.erase_second(id)?;
+        change.commit()?;
+        self.store.behind.remove(&id);
+        let is_wiped = self.store.wipe();
+        self.notes.old_access_left |= !is_wiped;
+        Ok(())
+    }
+
+    /// Makes the keys for a fingerprint. The user has just typed the master password or the kit.
+    ///
+    /// # Errors
+    ///
+    /// `NotOpen`, and those of the core.
+    pub fn new_fingerprint(
+        &mut self,
+        id: VaultId,
+        approval: Approval,
+    ) -> Result<NewFingerprint, Error> {
+        let file = self.store.read(id)?.saved.file;
+        let mut secret = FingerSecret::new([0; 64]);
+        let (vault, env) = self.open_vault(id)?;
+        env.fill_random(&mut *secret)?;
+        let (first, second) = halves(&secret)?;
+        let sealed = vault.seal_for_passkey(env, approval, first, second)?;
+        Ok(NewFingerprint {
+            file,
+            sealed,
+            secret,
+        })
+    }
+
+    /// `secret`: as the system has sealed it.
+    ///
+    /// # Errors
+    ///
+    /// `WrongCredential` if the vault got a new password meanwhile. `NotOpen`, and those of the core and the
+    /// database.
+    pub fn keep_fingerprint(
+        &mut self,
+        id: VaultId,
+        new: &NewFingerprint,
+        secret: &[u8],
+    ) -> Result<(), Error> {
+        self.edit(id, |change, open, _, _| {
+            if open.vault.old_slots(&new.file)?.password {
+                return Err(y3p_core::Error::WrongCredential.into());
+            }
+            change.run(
+                "UPDATE vault SET finger_secret = ?, finger_key = ?, finger_lock = ? WHERE id = ?",
+                params![secret, new.sealed.key, new.sealed.lock, id.0],
+            )
+        })
+    }
+
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn drop_fingerprint(&mut self, id: VaultId) -> Result<(), Error> {
+        let change = self.store.change()?;
+        change.drop_fingerprint(id)?;
+        change.commit()
+    }
+
+    /// The secret as the system has sealed it, if a fingerprint opens this vault.
+    ///
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn fingerprint(&self, id: VaultId) -> Result<Option<Vec<u8>>, Error> {
+        self.store.finger(id, "finger_secret")
+    }
+
+    /// Opens a vault with what the fingerprint gave. Quick: nothing is hashed.
+    ///
+    /// # Errors
+    ///
+    /// `WrongCredential` if a new password ended it, and those of [`Client::closed`].
+    pub fn open_with_fingerprint(
+        &mut self,
+        id: VaultId,
+        secret: &FingerSecret,
+    ) -> Result<(), Error> {
+        let closed: Closed = self.closed(id)?;
+        let sealed = self.store.finger(id, "finger_key")?;
+        let sealed = sealed.ok_or(y3p_core::Error::WrongCredential)?;
+        let key = open_with_passkey(id, halves(secret)?.0, &sealed)?;
+        let opened: Opened = closed.open_with_key(self.env(), &key)?;
+        self.enter(opened)
+    }
+
+    /// The key of the entries with the extra lock, for one action.
+    ///
+    /// # Errors
+    ///
+    /// `NotOpen`, `WrongCredential` if a new password ended the fingerprint, and those of the database.
+    pub fn lock_with_fingerprint(
+        &mut self,
+        id: VaultId,
+        secret: &FingerSecret,
+    ) -> Result<Lock, Error> {
+        self.check_open(id)?;
+        let sealed = self.store.finger(id, "finger_lock")?;
+        let sealed = sealed.ok_or(y3p_core::Error::WrongCredential)?;
+        let (_, second) = halves(secret)?;
+        self.read(id, |vault, _| vault.open_lock_with_passkey(second, &sealed))
+    }
+}
+
+impl Change<'_> {
+    fn erase(&self, id: VaultId) -> Result<(), Error> {
+        let sql = "DELETE FROM vault WHERE id = ? AND removed_at IS NOT NULL";
+        match self.count(sql, params![id.0])? {
+            1 => Ok(()),
+            _ => Err(Error::NoVault),
+        }
+    }
+
+    fn erase_second(&self, id: VaultId) -> Result<(), Error> {
+        self.with_second(|second| {
+            let change = second.change()?;
+            Second::drop_vault(&change, id)?;
+            change.commit()?;
+            Ok(())
+        })
+    }
+}

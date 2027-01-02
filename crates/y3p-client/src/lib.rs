@@ -8,6 +8,7 @@
 mod backup;
 mod client;
 mod copies;
+mod device;
 mod env;
 mod error;
 mod form;
@@ -18,8 +19,9 @@ mod store;
 mod tests;
 
 pub use backup::{Backup, NewBackup};
-pub use client::{Asked, Client, Closed, Draft, DraftId, Opened, Typed};
+pub use client::{Asked, Changed, Client, Closed, Draft, DraftId, Opened, Typed};
 pub use copies::{CopyId, EarlierCopy, Notes, Saved, Unsettled};
+pub use device::{BackupNote, FingerSecret, NewFingerprint, Place};
 pub use env::System;
 pub use error::Error;
 pub use form::Form;

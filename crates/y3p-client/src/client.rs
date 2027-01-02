@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use y3p_core::crypto::{RecoveryCode, SecretKey};
+use y3p_core::crypto::{HashSetting, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::{
     Approval, ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, Vault, VaultId,
     open_local, seal_local,
@@ -20,6 +20,8 @@ use crate::{Error, Store};
 pub enum Typed<'a> {
     Password(&'a str),
     Kit(&'a RecoveryCode),
+    /// A strict kit, and the password
+    StrictKit(&'a SecretKey, &'a str),
 }
 
 /// One form that is not saved.
@@ -59,6 +61,13 @@ pub struct Opened {
 pub struct Asked {
     vault: Vault,
     secret: SecretKey,
+    revision: i64,
+}
+
+/// A vault with a new password, for [`Client::take_password`].
+pub struct Changed {
+    vault: Vault,
+    revision: i64,
 }
 
 pub(crate) struct Open {
@@ -100,13 +109,14 @@ impl<E: Env> Client<E> {
         }
     }
 
-    /// All that are saved here, locked or open, from the oldest to the newest.
-    ///
-    /// # Errors
-    ///
-    /// Those of the database.
-    pub fn vaults(&self) -> Result<Vec<VaultId>, Error> {
-        self.store.vaults()
+    pub(crate) fn env(&self) -> &E {
+        &self.env
+    }
+
+    /// As it is in memory. Nothing may depend on what is saved.
+    pub(crate) fn open_vault(&mut self, id: VaultId) -> Result<(&Vault, &mut E), Error> {
+        let open = self.open.get(&id).ok_or(Error::NotOpen)?;
+        Ok((&open.vault, &mut self.env))
     }
 
     /// Saves a vault that exists only in memory, from [`Vault::create`] or
@@ -126,7 +136,12 @@ impl<E: Env> Client<E> {
         // If nobody can read the second copy, that is no reason to refuse a good backup.
         let two = change.two_states(id).ok().flatten();
         if change.has(id)? && two.is_none() {
-            return Err(Error::HasVault(id));
+            let is_removed = change.is_removed(id)?;
+            return Err(if is_removed {
+                Error::Removed
+            } else {
+                Error::HasVault(id)
+            });
         }
         let saved = vault.seal(&mut self.env, None)?;
         let now = self.env.now_ms();
@@ -173,6 +188,9 @@ impl<E: Env> Client<E> {
     ///
     /// `TwoStates` if the user has to choose first, and those of the database.
     pub fn closed(&self, id: VaultId) -> Result<Closed, Error> {
+        if self.store.is_removed(id)? {
+            return Err(Error::Removed);
+        }
         match self.store.two_states(id) {
             Ok(Some(_)) => return Err(Error::TwoStates),
             Err(Error::Busy) => return Err(Error::Busy),
@@ -195,6 +213,10 @@ impl<E: Env> Client<E> {
         }
         self.open.insert(opened.id, opened.open);
         Ok(())
+    }
+
+    pub fn has_open(&self) -> bool {
+        !self.open.is_empty()
     }
 
     pub fn is_open(&self, id: VaultId) -> bool {
@@ -259,9 +281,36 @@ impl<E: Env> Client<E> {
         draft: Option<DraftId>,
         work: impl FnOnce(&mut Vault, &mut E) -> Result<T, y3p_core::Error>,
     ) -> Result<T, Error> {
+        self.change_at(id, None, draft, work)
+    }
+
+    /// Saves a new password, which took its time. `SavedSince` if something else was saved meanwhile.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::change`].
+    pub fn take_password(&mut self, changed: Changed) -> Result<(), Error> {
+        let Changed { vault, revision } = changed;
+        self.change_at(vault.id(), Some(revision), None, |open, _| {
+            *open = vault;
+            Ok(())
+        })
+    }
+
+    /// `revision`: the one that has to be saved now.
+    fn change_at<T>(
+        &mut self,
+        id: VaultId,
+        revision: Option<i64>,
+        draft: Option<DraftId>,
+        work: impl FnOnce(&mut Vault, &mut E) -> Result<T, y3p_core::Error>,
+    ) -> Result<T, Error> {
         let open = self.open.get_mut(&id).ok_or(Error::NotOpen)?;
         let change = self.store.change()?;
         let kept = change.read(id)?;
+        if revision.is_some_and(|revision| revision != kept.revision) {
+            return Err(Error::SavedSince);
+        }
         if open.revision != Some(kept.revision) {
             open.follow(&self.env, id, &kept)?;
         }
@@ -282,6 +331,9 @@ impl<E: Env> Client<E> {
             if old.password && kit.is_some_and(|kit| kit.kind == KitKind::Strict) {
                 // This kit opens a file only with the password of its time.
                 change.drop_backup(id)?;
+            }
+            if old.password {
+                change.drop_fingerprint(id)?;
             }
             change.commit()?;
             open.vault.confirm_saved(&sealed)?;
@@ -343,6 +395,7 @@ impl<E: Env> Client<E> {
         Ok(Asked {
             vault: now.vault,
             secret: kept.secret,
+            revision: kept.revision,
         })
     }
 
@@ -421,10 +474,11 @@ impl<E: Env> Client<E> {
 }
 
 impl Typed<'_> {
-    fn credential<'a>(&'a self, secret: &'a SecretKey) -> Credential<'a> {
+    pub(crate) fn credential<'a>(&'a self, secret: &'a SecretKey) -> Credential<'a> {
         match self {
             Self::Password(password) => Credential::Password { password, secret },
             Self::Kit(code) => Credential::Recovery(code),
+            Self::StrictKit(secret, password) => Credential::Password { password, secret },
         }
     }
 }
@@ -438,6 +492,26 @@ impl Asked {
     pub fn approve(&self, typed: Typed<'_>) -> Result<Approval, Error> {
         Ok(self.vault.approve(typed.credential(&self.secret), None)?)
     }
+
+    /// The vault with a new master password. Takes about two seconds.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Vault::change_password`].
+    pub fn change_password(
+        mut self,
+        env: &mut impl Env,
+        approval: Approval,
+        password: &str,
+    ) -> Result<Changed, Error> {
+        let setting = HashSetting::Standard;
+        self.vault
+            .change_password(env, approval, password, setting)?;
+        Ok(Changed {
+            vault: self.vault,
+            revision: self.revision,
+        })
+    }
 }
 
 impl Closed {
@@ -447,7 +521,14 @@ impl Closed {
     ///
     /// Those of [`Vault::unlock`].
     pub fn open(&self, env: &impl Env, typed: Typed<'_>) -> Result<Opened, Error> {
-        let credential = typed.credential(&self.kept.secret);
+        self.open_as(env, typed.credential(&self.kept.secret))
+    }
+
+    pub(crate) fn open_with_key(&self, env: &impl Env, key: &VaultKey) -> Result<Opened, Error> {
+        self.open_as(env, Credential::Key(key))
+    }
+
+    fn open_as(&self, env: &impl Env, credential: Credential<'_>) -> Result<Opened, Error> {
         Ok(Opened {
             id: self.id,
             open: opened(env, self.id, &self.kept, credential)?,

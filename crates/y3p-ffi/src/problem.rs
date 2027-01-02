@@ -31,9 +31,13 @@ pub enum Problem {
     PasswordTooShort,
     RandomFailed,
     ReadOnly,
+    /// The user removed the vault, and can put it back.
+    Removed,
     SavedVaultChanged,
     StorageChanged,
     TooLarge,
+    /// After several wrong passwords, the next try has to wait.
+    TooSoon,
     TwoStates,
     TypingMistake,
     Unavailable,
@@ -91,6 +95,8 @@ impl From<y3p_client::Error> for Problem {
             Error::NewerDatabase => Self::NewerDatabase,
             Error::NoVault => Self::NoVault,
             Error::HasVault(_) => Self::HasVault,
+            Error::Removed => Self::Removed,
+            Error::SavedSince | Error::Busy => Self::Busy,
             Error::NotOpen => Self::NotOpen,
             Error::NoDraft => Self::NoDraft,
             Error::NoCopy => Self::NotFound,
@@ -99,7 +105,6 @@ impl From<y3p_client::Error> for Problem {
             Error::TwoStates => Self::TwoStates,
             Error::MaybeSaved => Self::MaybeSaved,
             Error::Full => Self::Full,
-            Error::Busy => Self::Busy,
             Error::Unavailable => Self::Unavailable,
         }
     }

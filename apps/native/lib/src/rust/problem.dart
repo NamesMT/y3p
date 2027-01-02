@@ -36,9 +36,15 @@ enum Problem {
   passwordTooShort,
   randomFailed,
   readOnly,
+
+  /// The user removed the vault, and can put it back.
+  removed,
   savedVaultChanged,
   storageChanged,
   tooLarge,
+
+  /// After several wrong passwords, the next try has to wait.
+  tooSoon,
   twoStates,
   typingMistake,
   unavailable,

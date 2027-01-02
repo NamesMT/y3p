@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'look.dart';
 import 'rust/problem.dart';
+import 'texts.dart';
 
 /// A page with a few fields, in the middle of a large screen and scrolling on a small one.
 class FormPage extends StatelessWidget {
@@ -28,8 +30,9 @@ class FormPage extends StatelessWidget {
     final onBack = this.onBack;
     final texts = Theme.of(context).textTheme;
     final quiet = Theme.of(context).colorScheme.onSurfaceVariant;
+    final hasBar = onBack != null || actions.isNotEmpty;
     final content = SingleChildScrollView(
-      padding: const EdgeInsets.all(24),
+      padding: EdgeInsets.fromLTRB(24, hasBar ? 8 : 24, 24, 24),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 420),
         child: Column(
@@ -43,7 +46,6 @@ class FormPage extends StatelessWidget {
         ),
       ),
     );
-    final hasBar = onBack != null || actions.isNotEmpty;
     final page = Scaffold(
       appBar: hasBar
           ? AppBar(
@@ -104,14 +106,15 @@ class Hint extends StatelessWidget {
   );
 }
 
-/// Something can get lost.
+/// Something can get lost. Or, if it [isQuiet], the user only has to know it.
 class Warning extends StatelessWidget {
-  const Warning({super.key, required this.title, this.text, this.onPressed, this.button});
+  const Warning({super.key, required this.title, this.text, this.onPressed, this.button, this.isQuiet = false});
 
   final String title;
   final String? text;
   final VoidCallback? onPressed;
   final String? button;
+  final bool isQuiet;
 
   @override
   Widget build(BuildContext context) {
@@ -121,8 +124,8 @@ class Warning extends StatelessWidget {
       child: Material(
         color: colours.surface,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: BorderSide(color: colours.error),
+          borderRadius: BorderRadius.circular(Shapes.of(context).corner),
+          side: BorderSide(color: isQuiet ? colours.outlineVariant : colours.error),
         ),
         child: Padding(
           padding: const EdgeInsets.all(16),
@@ -154,11 +157,11 @@ class Failed extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FormPage(
-    title: 'y3p can’t open your vaults',
+    title: t('native.cantOpen'),
     children: [
       ProblemText(problem),
-      const Text('Nothing was changed or deleted.'),
-      FilledButton(onPressed: onRetry, child: const Text('Try again')),
+      Text(t('native.nothingLost')),
+      FilledButton(onPressed: onRetry, child: Text(t('common.tryAgain'))),
     ],
   );
 }
@@ -172,12 +175,12 @@ class CameBack extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => FormPage(
-    title: 'Look at your devices',
+    title: t('native.cameBack'),
     children: [
-      const Text('These devices were removed from the vault, and can come back with the next sync:'),
-      for (final name in devices) Text(name.isEmpty ? 'A device without a name' : name),
-      const Text('After that, remove those that don’t belong there.'),
-      FilledButton(onPressed: onRead, child: const Text('OK')),
+      Text(t('native.cameBackAbout')),
+      for (final name in devices) Text(name.isEmpty ? t('native.noDeviceName') : isolated(name)),
+      Text(t('native.cameBackNext')),
+      FilledButton(onPressed: onRead, child: Text(t('common.gotIt'))),
     ],
   );
 }
@@ -186,17 +189,20 @@ class PasswordField extends StatefulWidget {
   const PasswordField({
     super.key,
     required this.controller,
-    this.label = 'Master password',
+    this.label,
     this.hint,
     this.error,
     this.isShown,
     this.onShown,
     this.onChanged,
     this.onSubmitted,
+    this.autofocus = false,
   });
 
   final TextEditingController controller;
-  final String label;
+
+  /// Nothing for the master password
+  final String? label;
   final String? hint;
   final String? error;
 
@@ -205,6 +211,7 @@ class PasswordField extends StatefulWidget {
   final ValueChanged<bool>? onShown;
   final VoidCallback? onChanged;
   final VoidCallback? onSubmitted;
+  final bool autofocus;
 
   @override
   State<PasswordField> createState() => _PasswordFieldState();
@@ -218,6 +225,7 @@ class _PasswordFieldState extends State<PasswordField> {
     final isShown = widget.isShown ?? _isShown;
     return TextField(
       controller: widget.controller,
+      autofocus: widget.autofocus,
       obscureText: !isShown,
       // No keyboard may learn it or send it away.
       enableSuggestions: false,
@@ -225,18 +233,16 @@ class _PasswordFieldState extends State<PasswordField> {
       enableIMEPersonalizedLearning: false,
       textInputAction: TextInputAction.done,
       decoration: InputDecoration(
-        labelText: widget.label,
+        labelText: widget.label ?? t('common.masterPassword'),
         helperText: widget.hint,
-        helperMaxLines: 6,
         errorText: widget.error,
-        errorMaxLines: 4,
         suffixIcon: IconButton(
           onPressed: () {
             final onShown = widget.onShown;
             onShown == null ? setState(() => _isShown = !isShown) : onShown(!isShown);
           },
           icon: Icon(isShown ? Icons.visibility_off_outlined : Icons.visibility_outlined),
-          tooltip: isShown ? 'Hide' : 'Show',
+          tooltip: isShown ? t('common.hide') : t('common.show'),
         ),
       ),
       onChanged: (_) => widget.onChanged?.call(),
@@ -247,31 +253,150 @@ class _PasswordFieldState extends State<PasswordField> {
 
 /// What went wrong. A screen reader says it when it appears.
 class ProblemText extends StatelessWidget {
-  const ProblemText(this.problem, {super.key, this.other = 'That did not work.'});
+  const ProblemText(Object this.problem, {super.key, this.title}) : text = null;
+  const ProblemText.text(String this.text, {super.key, this.title}) : problem = null;
 
-  final Object problem;
+  final Object? problem;
 
-  /// If there is nothing better to say
-  final String other;
+  /// What to say, if the problem alone does not say it
+  final String? text;
+
+  /// What did not work. A whole sentence, without a dot.
+  final String? title;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    liveRegion: true,
-    child: Text(switch (problem) {
-      Problem.wrongCredential => 'This is not right. Check what you typed.',
-      Problem.typingMistake => 'There is a typing mistake in the code.',
-      Problem.damaged || Problem.unknownFormat => 'This file is not a y3p backup, or it is damaged.',
-      Problem.hasVault => 'This vault is already here.',
-      Problem.needsNewerVersion => 'This needs a newer version of y3p.',
-      Problem.damagedDatabase => 'The file with your vaults is damaged.',
-      Problem.newerDatabase => 'A newer version of y3p has changed your vaults. Update y3p.',
-      Problem.twoStates => 'Two different states of this vault were found. This version can’t open it yet.',
-      Problem.full => 'There is no space left on this device.',
-      Problem.passwordTooShort => 'This password is too short.',
-      Problem.maybeSaved => 'The storage failed. Perhaps it was saved: look at the list first.',
-      Problem.notFound => 'This is not there any more.',
-      final Problem problem => '$other (${problem.name})',
-      _ => other,
-    }, style: TextStyle(color: Theme.of(context).colorScheme.error)),
+  Widget build(BuildContext context) {
+    final colour = Theme.of(context).colorScheme.error;
+    return Semantics(
+      liveRegion: true,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (title case final title?)
+            Text(
+              title,
+              style: TextStyle(color: colour, fontWeight: FontWeight.w600),
+            ),
+          Text(text ?? problemText(problem!), style: TextStyle(color: colour)),
+        ],
+      ),
+    );
+  }
+}
+
+/// A whole sentence.
+String problemText(Object problem) => switch (problem) {
+  Problem.wrongCredential => t('lock.wrong'),
+  Problem.typingMistake || Problem.wrongCodeKind => t('errors.typingMistake'),
+  Problem.damaged || Problem.unknownFormat || Problem.invalidContents => t('backup.damaged'),
+  Problem.hasVault => t('native.hasVault'),
+  Problem.removed => t('native.isRemoved'),
+  Problem.needsNewerVersion => t('errors.newerVersion'),
+  Problem.damagedDatabase => t('native.damagedDatabase'),
+  Problem.newerDatabase => t('native.newerDatabase'),
+  Problem.twoStates => t('native.twoStates'),
+  Problem.full => t('common.noSpace'),
+  Problem.passwordTooShort => t('start.tooShort'),
+  Problem.maybeSaved => t('errors.notKnown'),
+  Problem.notFound => t('errors.entryGone'),
+  Problem.noDraft => t('errors.noDraft'),
+  Problem.tooLarge => t('errors.tooLarge'),
+  Problem.notOpen => t('errors.locked'),
+  Problem.readOnly => t('errors.readOnly'),
+  Problem.busy => t('native.busy'),
+  _ => t('errors.other'),
+};
+
+/// A long thing that cannot be stopped goes on.
+class BusyButton extends StatelessWidget {
+  const BusyButton({super.key, required this.text, required this.isBusy, required this.onPressed, this.isMain = true});
+
+  final String text;
+  final bool isBusy;
+  final VoidCallback? onPressed;
+  final bool isMain;
+
+  @override
+  Widget build(BuildContext context) {
+    final onPressed = isBusy ? null : this.onPressed;
+    final child = isBusy
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            spacing: 12,
+            children: [
+              const SizedBox.square(dimension: 18, child: CircularProgressIndicator(strokeWidth: 2)),
+              Flexible(child: Text(text)),
+            ],
+          )
+        : Text(text);
+    return isMain
+        ? FilledButton(onPressed: onPressed, child: child)
+        : OutlinedButton(onPressed: onPressed, child: child);
+  }
+}
+
+/// A choice from a few, with what it is for.
+class Choose<T> extends StatelessWidget {
+  const Choose({
+    super.key,
+    required this.label,
+    this.hint,
+    required this.value,
+    required this.all,
+    required this.onChanged,
+  });
+
+  final String label;
+  final String? hint;
+  final T value;
+  final Map<T, String> all;
+  final ValueChanged<T>? onChanged;
+
+  @override
+  Widget build(BuildContext context) => DropdownMenuFormField<T>(
+    label: Text(label),
+    helperText: hint,
+    enabled: onChanged != null,
+    expandedInsets: EdgeInsets.zero,
+    initialSelection: value,
+    dropdownMenuEntries: [
+      for (final MapEntry(:key, :value) in all.entries) DropdownMenuEntry(value: key, label: value),
+    ],
+    onSelected: (chosen) {
+      if (chosen is T && chosen != value) onChanged?.call(chosen);
+    },
   );
+}
+
+/// A part of a page with a title of its own
+class Section extends StatelessWidget {
+  const Section(this.title, {super.key});
+
+  final String title;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(top: 12),
+    child: Semantics(header: true, child: Text(title, style: Theme.of(context).textTheme.titleMedium)),
+  );
+}
+
+/// Runs what a button does, and keeps what went wrong for [problem]. One at a time.
+mixin Try<T extends StatefulWidget> on State<T> {
+  bool isBusy = false;
+  Object? problem;
+
+  Future<void> attempt(Future<void> Function() work) async {
+    if (isBusy) return;
+    setState(() {
+      isBusy = true;
+      problem = null;
+    });
+    try {
+      await work();
+    } catch (error) {
+      if (mounted) setState(() => problem = error);
+    }
+    if (mounted) setState(() => isBusy = false);
+  }
 }

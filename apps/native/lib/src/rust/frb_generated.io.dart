@@ -4,6 +4,9 @@
 // ignore_for_file: unused_import, unused_element, unnecessary_import, duplicate_ignore, invalid_use_of_internal_member, annotate_overrides, non_constant_identifier_names, curly_braces_in_flow_control_structures, prefer_const_literals_to_create_immutables, unused_field
 
 import 'dart.dart';
+import 'dart/entries.dart';
+import 'dart/keys.dart';
+import 'dart/settings.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -14,6 +17,7 @@ import 'frb_generated.dart';
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated_io.dart';
 
 import 'problem.dart';
+import 'settings.dart';
 
 abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   RustLibApiImplPlatform({
@@ -42,6 +46,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryValues dco_decode_box_autoadd_entry_values(dynamic raw);
 
   @protected
+  int dco_decode_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  LastBackup dco_decode_box_autoadd_last_backup(dynamic raw);
+
+  @protected
+  Settings dco_decode_box_autoadd_settings(dynamic raw);
+
+  @protected
   Code dco_decode_code(dynamic raw);
 
   @protected
@@ -64,6 +77,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Kind dco_decode_kind(dynamic raw);
+
+  @protected
+  LastBackup dco_decode_last_backup(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
@@ -99,6 +115,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  LastBackup? dco_decode_opt_box_autoadd_last_backup(dynamic raw);
+
+  @protected
   PasswordStrength dco_decode_password_strength(dynamic raw);
 
   @protected
@@ -109,6 +131,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Safety dco_decode_safety(dynamic raw);
+
+  @protected
+  Settings dco_decode_settings(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -146,6 +171,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryValues sse_decode_box_autoadd_entry_values(SseDeserializer deserializer);
 
   @protected
+  int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  LastBackup sse_decode_box_autoadd_last_backup(SseDeserializer deserializer);
+
+  @protected
+  Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
+
+  @protected
   Code sse_decode_code(SseDeserializer deserializer);
 
   @protected
@@ -168,6 +202,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Kind sse_decode_kind(SseDeserializer deserializer);
+
+  @protected
+  LastBackup sse_decode_last_backup(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
@@ -203,6 +240,14 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  LastBackup? sse_decode_opt_box_autoadd_last_backup(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PasswordStrength sse_decode_password_strength(SseDeserializer deserializer);
 
   @protected
@@ -213,6 +258,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Safety sse_decode_safety(SseDeserializer deserializer);
+
+  @protected
+  Settings sse_decode_settings(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -257,6 +305,18 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_last_backup(
+    LastBackup self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
+
+  @protected
   void sse_encode_code(Code self, SseSerializer serializer);
 
   @protected
@@ -279,6 +339,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_kind(Kind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_last_backup(LastBackup self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
@@ -320,6 +383,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_last_backup(
+    LastBackup? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_password_strength(
     PasswordStrength self,
     SseSerializer serializer,
@@ -333,6 +405,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_safety(Safety self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_settings(Settings self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);

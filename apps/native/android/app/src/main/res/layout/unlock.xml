@@ -10,7 +10,7 @@
         android:id="@+id/password"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:hint="@string/master_password"
+        android:hint="@string/common_masterPassword"
         android:imeOptions="actionDone|flagNoPersonalizedLearning"
         android:importantForAutofill="no"
         android:inputType="textPassword"
@@ -28,5 +28,5 @@
         android:id="@+id/unlock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/unlock" />
+        android:text="@string/native_unlock" />
 </LinearLayout>

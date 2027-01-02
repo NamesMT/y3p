@@ -1,9 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<resources>
-    <string name="unlock">Unlock y3p</string>
-    <string name="master_password">Master password</string>
-    <string name="wrong_password">This is not the right password.</string>
-    <string name="no_login">There is no login for this website in y3p.</string>
-    <string name="close">Close</string>
-    <string name="failed">That did not work.</string>
-</resources>

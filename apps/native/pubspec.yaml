@@ -10,6 +10,7 @@ dependencies:
   flutter:
     sdk: flutter
   flutter_rust_bridge: 2.13.0
+  intl: ^0.20.3
   material_ui: ^1.1.0
 
 dev_dependencies:
@@ -19,3 +20,6 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    # scripts/texts.mjs writes them.
+    - assets/texts/

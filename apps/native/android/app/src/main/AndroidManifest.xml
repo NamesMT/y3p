@@ -4,9 +4,11 @@
         <package android:name="com.android.chrome" />
     </queries>
 
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+
     <application
         android:label="y3p"
-        android:name="${applicationName}"
+        android:name=".Y3p"
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
         android:icon="@mipmap/ic_launcher">
@@ -46,6 +48,7 @@
             android:taskAffinity=""
             android:theme="@style/Fill"
             android:windowSoftInputMode="adjustResize|stateVisible" />
+        <receiver android:name=".Clear" android:exported="false" />
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />

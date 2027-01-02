@@ -127,6 +127,9 @@ it('are all used', () => {
   ]
     .flatMap(folder => globSync(`${folder}/**/*.{ts,vue}`, { cwd: root }))
     .map(file => readFileSync(path.join(root, file), 'utf8'))
+    .concat(globSync('apps/native/lib/**/*.dart', { cwd: root }).map(file => readFileSync(path.join(root, file), 'utf8')))
+    // There, `trash.title` is `trash_title`.
+    .concat(globSync('apps/native/android/app/src/main/**/*.{kt,xml}', { cwd: root }).map(file => readFileSync(path.join(root, file), 'utf8').replaceAll(/(?:R\.string\.|@string\/)([a-z]+)_(\w+)/gi, '\'$1.$2\'')))
     .concat(readFileSync(path.join(root, 'apps/extension/scripts/chrome-texts.mjs'), 'utf8'))
     .concat(readFileSync(path.join(root, 'apps/web/scripts/build.mjs'), 'utf8'))
     .concat(readFileSync(path.join(root, 'apps/website/.vitepress/theme/EveryDay.vue'), 'utf8'))
