@@ -8,7 +8,7 @@ use std::time::Duration;
 
 use y3p_client::{
     Backup, BothStates, Client, Comparison, DraftId, FingerSecret, FormAnswer, IfGone, KitInHand,
-    NewBackup, NewFingerprint, Pending, Place, Store, System, Typed, Whose,
+    NewBackup, NewFingerprint, Pending, Store, System, Typed, VaultPlace, Whose,
 };
 use y3p_core::crypto::HashSetting;
 use y3p_core::{
@@ -205,7 +205,7 @@ pub fn vaults() -> Result<Vec<(VaultId, bool)>> {
 }
 
 /// All that are saved here, also those that the user removed.
-pub fn places() -> Result<Vec<(Place, bool)>> {
+pub fn places() -> Result<Vec<(VaultPlace, bool)>> {
     with_client(|client| {
         let places = client.places()?.into_iter();
         Ok(places
@@ -215,7 +215,7 @@ pub fn places() -> Result<Vec<(Place, bool)>> {
     })
 }
 
-fn place(client: &Client<System>, id: VaultId) -> Result<Place> {
+fn place(client: &Client<System>, id: VaultId) -> Result<VaultPlace> {
     let places = client.places()?;
     let place = places.into_iter().find(|place| place.id == id);
     place.ok_or(Problem::NoVault)
@@ -794,7 +794,7 @@ pub fn take_answer(
     token: i64,
     input: y3p_client::Input,
     answer: &[u8],
-) -> Result<y3p_client::Outcome> {
+) -> Result<y3p_client::ImportOutcome> {
     // Parsing a large answer must not delay a lock.
     let mut import = transfer(token, |job, _| Ok(std::mem::take(&mut job.import)))?;
     let result = import.take(&mut System, input, answer);

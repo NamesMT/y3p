@@ -79,7 +79,7 @@ pub fn vaults() -> Result<Vec<VaultState>, Problem> {
         copy_ms: found.copy.saved_at_ms().cast_signed(),
     };
     let last = places.iter().map(|(place, _)| place.number).max();
-    let vault = |(place, is_open): (y3p_client::Place, bool)| VaultState {
+    let vault = |(place, is_open): (y3p_client::VaultPlace, bool)| VaultState {
         is_read_only: is_open
             && state::read(place.id, |vault, _| Ok(vault.is_read_only())) == Ok(true),
         came_back: if is_open {

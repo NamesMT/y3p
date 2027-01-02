@@ -19,7 +19,7 @@ use crate::backup::Written;
 use crate::client::DraftId;
 use crate::copies::{Before, Note};
 use crate::second::{Alone, Second, State};
-use crate::{CopyId, EarlierCopy, Error};
+use crate::{CopyId, EarlierCopy, Error, SyncState};
 
 /// "y3p" and 1, in `application_id`.
 const OURS: i64 = 0x7933_7001;
@@ -63,6 +63,7 @@ pub(crate) struct Kept {
     pub saved_at: i64,
     pub saved: Saved,
     pub old: OldAccess,
+    pub sync: Option<SyncState>,
 }
 
 pub(crate) struct SealedDraft {
@@ -448,6 +449,11 @@ impl Store {
         Ok(ids.collect::<Result<_, _>>()?)
     }
 
+    /// Where the database is. The files beside it begin with its name.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Begins a change. Until it ends, nobody else can begin one, so what it reads stays true.
     pub(crate) fn change(&mut self) -> Result<Change<'_>, Error> {
         let transaction = self
@@ -539,6 +545,10 @@ impl Change<'_> {
         read(&self.0, vault)
     }
 
+    pub fn state(&self, vault: VaultId) -> Result<Option<State>, Error> {
+        State::read(&self.0, vault)
+    }
+
     /// Saves a vault for a new device id: a new one, or in place of what is here. Drafts stay, and each
     /// has the id for which it was sealed.
     pub fn put(
@@ -625,6 +635,20 @@ impl Change<'_> {
             params![vault.0, saved_at, now_ms.cast_signed(), before, file],
         )?;
         Ok(CopyId(self.0.last_insert_rowid()))
+    }
+
+    pub fn save_sync(&self, vault: VaultId, sync: Option<&SyncState>) -> Result<(), Error> {
+        let Some(sync) = sync else {
+            self.0
+                .execute("DELETE FROM sync WHERE vault = ?", [vault.0])?;
+            return Ok(());
+        };
+        let state = serde_json::to_string(sync).map_err(|_| Error::Unavailable)?;
+        self.0.execute(
+            "INSERT OR REPLACE INTO sync (vault, state) VALUES (?, ?)",
+            params![vault.0, state],
+        )?;
+        Ok(())
     }
 
     pub fn save_old_access(&self, vault: VaultId, old: OldAccess) -> Result<(), Error> {
@@ -833,7 +857,8 @@ fn read(connection: &Connection, vault: VaultId) -> Result<Kept, Error> {
     connection
         .prepare(
             "SELECT device, secret, revision, file, mark_file, mark, removed, finished_digest,
-             finished_at, finished_repeats, saved_at, old_password, old_kit, removed_at IS NOT NULL FROM vault WHERE id = ?",
+             finished_at, finished_repeats, saved_at, old_password, old_kit, removed_at IS NOT NULL,
+             state FROM vault LEFT JOIN sync ON sync.vault = vault.id WHERE id = ?",
         )?
         .query_row([vault.0], |row| Ok(kept(row)))
         .optional()?
@@ -883,6 +908,10 @@ fn kept(row: &Row<'_>) -> Result<Kept, Error> {
         revision: row.get(2)?,
         saved_at: row.get(10)?,
         old: old_access(row, 11)?,
+        sync: match row.get::<_, Option<String>>(14)? {
+            Some(state) => Some(serde_json::from_str(&state).map_err(|_| Error::DamagedDatabase)?),
+            None => None,
+        },
         saved: Saved {
             file: row.get(3)?,
             state: SavedState {

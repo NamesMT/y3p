@@ -2,19 +2,20 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::path::Path;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use y3p_core::crypto::{HashSetting, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::{
-    Approval, ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, NewDevice, Vault,
-    VaultId, open_local, seal_local,
+    Approval, ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, NewDevice, Saved,
+    Vault, VaultId, open_local, seal_local,
 };
 use zeroize::Zeroizing;
 
 use crate::access::{Known, OldFiles, Shown};
 use crate::copies::{Note, Replacing, keep_damaged, keep_replaced};
 use crate::store::{Change, Kept, SealedDraft, TwoStates};
-use crate::{Error, Store};
+use crate::{Error, Place, Saving, Sent, Store, SyncState};
 
 /// What the user types to open a vault.
 #[derive(Clone, Copy)]
@@ -136,8 +137,10 @@ impl<E: Env> Client<E> {
     ///
     /// But it takes the place of a vault for which the user has to choose ([`Client::unsettled`]).
     /// What is replaced then becomes an earlier copy.
+    ///
+    /// If that one is synced, sync goes on with the new id of this device.
     pub fn keep(&mut self, vault: Vault) -> Result<VaultId, Error> {
-        self.keep_with(vault, &[])
+        self.keep_with(vault, &[], None)
     }
 
     /// The same for one from a backup or another state. The user has to hear which devices count again:
@@ -147,38 +150,81 @@ impl<E: Env> Client<E> {
     ///
     /// As [`Client::keep`].
     pub fn keep_restored(&mut self, new: NewDevice) -> Result<VaultId, Error> {
-        self.keep_with(new.vault, &new.not_removed)
+        self.keep_with(new.vault, &new.not_removed, None)
     }
 
-    fn keep_with(&mut self, mut vault: Vault, not_removed: &[DeviceId]) -> Result<VaultId, Error> {
+    /// The same for a vault that was joined, with the place where it is synced. If another device removed
+    /// this one, it takes the place of the vault that is here. That one becomes an earlier copy, because
+    /// it can have something that is nowhere else.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Client::keep`].
+    pub fn keep_joined(
+        &mut self,
+        vault: Vault,
+        place: &Place,
+        address: String,
+    ) -> Result<VaultId, Error> {
+        let sync = SyncState::new(&mut self.env, &vault, place, address)?;
+        self.keep_with(vault, &[], Some(sync))
+    }
+
+    fn keep_with(
+        &mut self,
+        mut vault: Vault,
+        not_removed: &[DeviceId],
+        joined: Option<SyncState>,
+    ) -> Result<VaultId, Error> {
         let id = vault.id();
         let change = self.store.change()?;
         // If nobody can read the second copy, that is no reason to refuse a good backup.
         let two = change.two_states(id).ok().flatten();
-        if change.has(id)? && two.is_none() {
-            let is_removed = change.is_removed(id)?;
-            return Err(if is_removed {
-                Error::Removed
-            } else {
-                Error::HasVault(id)
-            });
+        let mut states = Vec::new();
+        let has = change.has(id)?;
+        if has && two.is_none() {
+            if change.is_removed(id)? {
+                return Err(Error::Removed);
+            }
+            let kept = change.read(id)?;
+            let is_removed = kept.saved.state.removed
+                || vault
+                    .devices()
+                    .iter()
+                    .any(|device| device.removed && device.id == kept.device);
+            if joined.is_none() || !is_removed {
+                return Err(Error::HasVault(id));
+            }
+            states = change.state(id)?.into_iter().collect();
         }
+        // Read before `put` replaces the device id. If it is damaged, the vault is worth more.
+        let before = if has { change.read(id).ok() } else { None };
+        let sync = match (joined, before) {
+            (Some(joined), _) => Some(joined),
+            (None, Some(Kept { device, sync, .. })) => {
+                sync.and_then(|sync| sync.for_new_device(&mut self.env, &vault, device).ok())
+            }
+            (None, None) => None,
+        };
         let saved = vault.seal(&mut self.env, None)?;
         let now = self.env.now_ms();
         let (device, secret) = (vault.device(), vault.secret());
         let revision = change.put(id, device, &secret, &saved, now)?;
+        change.save_sync(id, sync.as_ref())?;
         change.follow_name(&vault)?;
         change.save_came_back(&vault, &mut self.env, not_removed)?;
         let mut is_new_access = false;
         if let Some(TwoStates { here, copy, .. }) = two {
+            change.learn(id, &copy.digest)?;
+            states = here;
+            states.push(copy);
+        }
+        if !states.is_empty() {
             if vault.kit().is_some_and(|kit| kit.kind == KitKind::Strict) {
                 // Nobody knows whether the last backup opens with the password of now.
                 change.drop_backup(id)?;
             }
-            change.learn(id, &copy.digest)?;
             // The newest last: it stays longest.
-            let mut states = here;
-            states.push(copy);
             states.sort_by_key(|state| state.saved_at);
             is_new_access = states.iter().any(|state| {
                 let old = vault.old_slots(&state.file);
@@ -219,9 +265,10 @@ impl<E: Env> Client<E> {
             // If nobody can read the second copy, the vault opens all the same.
             Ok(None) | Err(_) => {}
         }
+        let kept = self.store.read(id)?;
         Ok(Closed {
             id,
-            kept: self.store.read(id)?,
+            kept,
             old: OldFiles::read(&self.store, id),
             since: self.since,
         })
@@ -315,6 +362,20 @@ impl<E: Env> Client<E> {
         self.change_at(id, None, draft, &Replacing::default(), work)
     }
 
+    /// The same for what a sync changes: also what is saved beside the vault. It can give errors of its
+    /// own, and then nothing of it stays.
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::change`].
+    pub fn save_synced<T, X: From<Error>>(
+        &mut self,
+        id: VaultId,
+        work: impl FnOnce(&mut Saving<'_, E>) -> Result<T, X>,
+    ) -> Result<T, X> {
+        self.save_with(id, None, None, &Replacing::default(), work)
+    }
+
     /// Copies one entry with its history. Returns whether the original went to the trash
     /// and whether conflicts became earlier versions. Never trash a newer revision.
     ///
@@ -388,11 +449,24 @@ impl<E: Env> Client<E> {
         how: &Replacing,
         work: impl FnOnce(&mut Vault, &mut E) -> Result<T, y3p_core::Error>,
     ) -> Result<T, Error> {
+        self.save_with(id, revision, draft, how, |saving| {
+            Ok(work(saving.vault, saving.env)?)
+        })
+    }
+
+    fn save_with<T, X: From<Error>>(
+        &mut self,
+        id: VaultId,
+        revision: Option<i64>,
+        draft: Option<DraftId>,
+        how: &Replacing,
+        work: impl FnOnce(&mut Saving<'_, E>) -> Result<T, X>,
+    ) -> Result<T, X> {
         let open = self.open.get_mut(&id).ok_or(Error::NotOpen)?;
         let change = self.store.change()?;
         let kept = change.read(id)?;
         if revision.is_some_and(|revision| revision != kept.revision) {
-            return Err(Error::SavedSince);
+            return Err(Error::SavedSince.into());
         }
         if open.revision != Some(kept.revision) {
             open.follow(&self.env, id, &kept)?;
@@ -402,37 +476,100 @@ impl<E: Env> Client<E> {
         if let Some(draft) = draft {
             change.drop_draft(id, draft)?;
         }
-        let given = work(&mut open.vault, &mut self.env)?;
-        if open.vault.needs_saving() {
-            let sealed = open.vault.seal(&mut self.env, Some(&kept.saved))?;
-            let revision = change.save(id, &sealed, self.env.now_ms())?;
+        let mut saving = Saving {
+            env: &mut self.env,
+            vault: &mut open.vault,
+            saved: &kept.saved,
+            sync: kept.sync.clone(),
+            state: None,
+            sealed: None,
+            is_from_others: false,
+        };
+        let given = work(&mut saving)?;
+        let Saving {
+            mut sync,
+            state,
+            sealed,
+            ..
+        } = saving;
+        let saved = match sealed.or_else(|| {
+            // A new file of the vault has its own state.
+            let state = state.filter(|_| !open.vault.needs_saving())?;
+            Some(Saved {
+                file: kept.saved.file.clone(),
+                state,
+            })
+        }) {
+            Some(saved) => Some(saved),
+            None if open.vault.needs_saving() => Some(
+                open.vault
+                    .seal(&mut self.env, Some(&kept.saved))
+                    .map_err(Error::from)?,
+            ),
+            None => None,
+        };
+        let mut revision = kept.revision;
+        let (mut is_new_file, mut is_new_access) = (false, false);
+        if let Some(saved) = &saved {
+            let now = self.env.now_ms();
+            revision = if open.vault.device() == kept.device {
+                change.save(id, saved, now)?
+            } else {
+                // A copy of this device was found.
+                sync = sync
+                    .map(|sync| sync.for_new_device(&mut self.env, &open.vault, kept.device))
+                    .transpose()?;
+                change.put(id, open.vault.device(), &open.vault.secret(), saved, now)?
+            };
             change.follow_name(&open.vault)?;
-            let old = open.vault.old_slots(&kept.saved.file)?;
-            let is_new_access = keep_replaced(&change, &open.vault, &mut self.env, &kept, how)?;
-            let kit = open.vault.kit();
-            if old.password && kit.is_some_and(|kit| kit.kind == KitKind::Strict) {
-                // This kit opens a file only with the password of its time.
-                change.drop_backup(id)?;
+            if saved.file != kept.saved.file {
+                is_new_file = true;
+                let old = open
+                    .vault
+                    .old_slots(&kept.saved.file)
+                    .map_err(Error::from)?;
+                is_new_access = keep_replaced(&change, &open.vault, &mut self.env, &kept, how)?;
+                if old.password {
+                    change.drop_fingerprint(id)?;
+                    if open
+                        .vault
+                        .kit()
+                        .is_some_and(|kit| kit.kind == KitKind::Strict)
+                    {
+                        // This kit opens a file only with the password of its time.
+                        change.drop_backup(id)?;
+                        if let Some(sync) = &mut sync {
+                            sync.copy = None;
+                            sync.sent = sync.sent.take().map(|sent| Sent { kit: None, ..sent });
+                        }
+                    }
+                }
             }
-            if old.password {
-                change.drop_fingerprint(id)?;
-            }
-            change.commit()?;
-            open.vault.confirm_saved(&sealed)?;
-            open.revision = Some(revision);
+        }
+        if sync != kept.sync {
+            change.save_sync(id, sync.as_ref())?;
+        }
+        change.commit()?;
+        if let Some(saved) = &saved {
+            open.vault.confirm_saved(saved).map_err(Error::from)?;
+        }
+        open.revision = Some(revision);
+        if is_new_file {
             self.store.copy_out(id);
-            if is_new_access {
-                self.wipe(id);
-            }
-            if self.store.behind.get(&id) == Some(&Error::TwoStates) {
-                // It could not be read before. This change is saved, and the user has to choose now.
-                self.open.remove(&id);
-            }
-        } else {
-            change.commit()?;
-            open.revision = Some(kept.revision);
+        }
+        if is_new_access {
+            self.wipe(id);
+        }
+        if self.store.behind.get(&id) == Some(&Error::TwoStates) {
+            // It could not be read before. This change is saved, and the user has to choose now.
+            self.open.remove(&id);
         }
         Ok(given)
+    }
+
+    /// Where the database is. What else is kept beside it has a name that begins with this one.
+    pub fn path(&self) -> &Path {
+        self.store.path()
     }
 
     /// Nothing opens with the old password or kit any more but what is kept for it, or the user hears of it.
@@ -583,6 +720,9 @@ impl Asked {
     /// # Errors
     ///
     /// `WrongCredential`, and the others of [`Vault::approve`].
+    ///
+    /// The password or kit from before another device changed it is enough as long as it still opens the
+    /// vault here.
     pub fn approve(&self, typed: Typed<'_>) -> Result<Approval, Error> {
         let credential = typed.credential(&self.secret);
         let error = match self.vault.approve(credential, None) {
@@ -612,6 +752,11 @@ impl Asked {
             vault: self.vault,
             revision: self.revision,
         })
+    }
+
+    /// The vault as it is saved, for what is slow and only reads, such as a code with a password.
+    pub fn vault(&self) -> &Vault {
+        &self.vault
     }
 }
 
@@ -661,7 +806,12 @@ fn opened(
     credential: Credential<'_>,
 ) -> Result<Open, y3p_core::Error> {
     let place = (id, kept.device);
-    let vault = Vault::unlock(env, &kept.saved, place, credential, ClockReport::default())?;
+    let ahead = kept.sync.as_ref().and_then(|sync| sync.ahead_ms);
+    let clock = ClockReport {
+        storage_ms: ahead.map(|ahead| env.now_ms().saturating_add_signed(ahead)),
+        ..ClockReport::default()
+    };
+    let vault = Vault::unlock(env, &kept.saved, place, credential, clock)?;
     Ok(Open {
         vault,
         revision: Some(kept.revision),

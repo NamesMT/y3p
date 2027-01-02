@@ -56,6 +56,13 @@ CREATE TABLE setting (
   value TEXT NOT NULL
 ) STRICT;
 
+-- Where else a vault is kept, and what this device knows of that place: `SyncState`, as JSON. The
+-- logins in it are sealed for this vault and device id.
+CREATE TABLE sync (
+  vault BLOB PRIMARY KEY NOT NULL REFERENCES vault (id) ON DELETE CASCADE,
+  state TEXT NOT NULL
+) STRICT;
+
 -- What is in a form that is not saved, sealed for this vault and device id. A device can take another id.
 CREATE TABLE draft (
   vault BLOB NOT NULL REFERENCES vault (id) ON DELETE CASCADE,

@@ -21,7 +21,7 @@ pub struct Damage {
 #[derive(Debug, PartialEq, Eq)]
 pub struct DamagedVault {
     pub id: VaultId,
-    /// As in [`Place`](crate::Place), if it can be read
+    /// As in [`VaultPlace`](crate::VaultPlace), if it can be read
     pub number: Option<i64>,
     pub name: Option<String>,
     pub fate: Fate,

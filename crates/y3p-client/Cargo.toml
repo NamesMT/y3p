@@ -34,8 +34,7 @@ y3p-core.workspace = true
 
 # Only what it gives. What it reads, another process reads.
 y3p-import = { workspace = true, features = [ "answer" ] }
-
-zeroize.workspace = true
+zeroize = { workspace = true, features = [ "serde" ] }
 
 # The Public Suffix List in punycode
 [build-dependencies]

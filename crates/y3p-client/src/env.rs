@@ -3,6 +3,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use y3p_core::{Env, Error};
 
 /// The clock and the random source of this device.
+#[derive(Clone, Copy, Debug)]
 pub struct System;
 
 impl Env for System {
