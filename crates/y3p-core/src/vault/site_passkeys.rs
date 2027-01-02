@@ -10,8 +10,8 @@ use crate::limits::MAX_USER_HANDLE_BYTES;
 use crate::site_passkey::{ES256, fit, private};
 use crate::webauthn::{is_private_key, pkcs8, time_counter};
 use crate::{
-    Assertion, Attestation, Ceremony, Edit, Entry, EntryId, EntryType, Env, Error, History,
-    HistoryField, Lock, NewSitePasskey, SitePasskey, SitePasskeyInfo, cbor::Value,
+    Assertion, Attestation, Edit, Entry, EntryId, EntryType, Env, Error, History, HistoryField,
+    Lock, NewSitePasskey, SitePasskey, SitePasskeyInfo, SiteRequest, cbor::Value,
 };
 
 /// How often a new private key is drawn. One in 4 billion is none.
@@ -49,7 +49,8 @@ impl Vault {
     /// The client saves the vault before the website gets the [`Attestation`].
     ///
     /// The website is told that the user was verified with a `lock`, when they have shown for this
-    /// very request who they are, or if [`Ceremony::open_vault_verifies`]. Without both, it cannot
+    /// very request who they are, or if
+    /// [`Ceremony::open_vault_verifies`](crate::Ceremony::open_vault_verifies). Without both, it cannot
     /// have [`PrfInputs`](crate::PrfInputs): `Locked`. The new entry has no extra lock.
     ///
     /// `InvalidValue` if the RP ID and the origins do not fit, or a length is wrong. Any passkey
@@ -61,18 +62,19 @@ impl Vault {
         &mut self,
         env: &mut dyn Env,
         mut edits: Vec<Edit>,
-        ceremony: impl Into<crate::SiteRequest<'a>>,
+        request: impl Into<SiteRequest<'a>>,
         new: &NewSitePasskey<'_>,
         lock: Option<&Lock>,
     ) -> Result<(EntryId, Attestation), Error> {
         self.check_lock(lock)?;
         self.check_writable()?;
-        let ceremony = ceremony.into().checked()?;
+        let request = request.into();
+        request.check()?;
         if !(1..=MAX_USER_HANDLE_BYTES).contains(&new.user_handle.len()) {
             return Err(Error::InvalidValue);
         }
-        let is_verified = ceremony.is_verified(lock);
-        if ceremony.prf.is_some() && !is_verified {
+        let is_verified = request.is_verified(lock);
+        if request.prf.is_some() && !is_verified {
             return Err(Error::Locked);
         }
 
@@ -84,15 +86,14 @@ impl Vault {
         let id = EntryId::random(env)?;
         let now_ms = env.now_ms();
 
-        let attestation =
-            ceremony.attest(&credential_id, &private_key, &prf_secret, is_verified)?;
+        let attestation = request.attest(&credential_id, &private_key, &prf_secret, is_verified)?;
         edits.push(Edit::SitePasskey(SitePasskey {
             credential_id: credential_id.to_vec(),
             algorithm: ES256,
             private_key,
             prf_secret: Some(prf_secret),
             counts_by_time: false,
-            rp_id: ceremony.rp_id.to_owned(),
+            rp_id: request.rp_id.to_owned(),
             user_handle: new.user_handle.to_vec(),
             user_name: new.user_name.to_owned().into(),
             display_name: new.display_name.to_owned().into(),
@@ -120,15 +121,16 @@ impl Vault {
         &self,
         env: &mut dyn Env,
         id: EntryId,
-        ceremony: impl Into<crate::SiteRequest<'a>>,
+        request: impl Into<SiteRequest<'a>>,
         lock: Option<&Lock>,
     ) -> Result<Assertion, Error> {
         self.check_lock(lock)?;
-        let ceremony = ceremony.into().checked()?;
+        let request = request.into();
+        request.check()?;
         let entry = self.shared.entries.get(&id);
         let entry = entry.filter(|entry| !entry.in_trash());
         let entry = entry.ok_or(Error::NotFound)?;
-        let Usable { info, secret } = usable(id, entry, Some(&ceremony), lock)?;
+        let Usable { info, secret } = usable(id, entry, Some(&request), lock)?;
         let private = private(&secret).ok_or(Error::InvalidContents)?;
 
         let mut random = Zeroizing::new([0; 32]);
@@ -139,8 +141,8 @@ impl Vault {
             0
         };
         let (key, prf_secret) = (private.key, private.prf_secret);
-        let is_verified = ceremony.is_verified(lock);
-        let assertion = ceremony.assert(key, prf_secret, &random, counter, is_verified)?;
+        let is_verified = request.is_verified(lock);
+        let assertion = request.assert(key, prf_secret, &random, counter, is_verified)?;
         Ok(Assertion {
             credential_id: info.credential_id,
             user_handle: info.user_handle,
@@ -186,7 +188,7 @@ impl Vault {
 fn usable(
     id: EntryId,
     entry: &Entry,
-    ceremony: Option<&Ceremony<'_>>,
+    request: Option<&SiteRequest<'_>>,
     lock: Option<&Lock>,
 ) -> Result<Usable, Error> {
     if !holds(entry.kind, SITE_PASSKEY) {
@@ -200,13 +202,13 @@ fn usable(
         _ => return Err(Error::InvalidContents),
     };
     let info = SitePasskeyInfo::from_value(readable).ok_or(Error::InvalidContents)?;
-    if ceremony.is_some_and(|ceremony| ceremony.rp_id != info.rp_id) {
+    if request.is_some_and(|request| request.rp_id != info.rp_id) {
         return Err(Error::NotFound);
     }
     if info.algorithm != ES256 {
         return Err(Error::NeedsNewerVersion);
     }
-    if ceremony.is_some_and(|ceremony| ceremony.prf.is_some() && !ceremony.is_verified(lock)) {
+    if request.is_some_and(|request| request.prf.is_some() && !request.is_verified(lock)) {
         return Err(Error::Locked);
     }
     let key = lock.map(|lock| lock.entry(id));

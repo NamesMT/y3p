@@ -634,5 +634,47 @@ pub fn ceremonies() -> Cases {
             );
         }
     }
+    from_android(&mut cases);
     cases
+}
+
+/// Both of Android's kinds have other parts in place of `origin`, `top_origin` and the challenges.
+fn from_android(cases: &mut Cases) {
+    let input = json!({
+        "vault": file("A", 1, 1, &empty(), &notes_at(0, 0)),
+        "time_ms": "1798761600000",
+        "random": hex(&(0..128).collect::<Vec<u8>>()),
+        "rp_id": "example.com",
+        "user_handle": "00ff", "user_name": "alex", "display_name": "Álex",
+        "verified": true, "backed_up": true, "prf": ["ff00"],
+    });
+    let app = json!({
+        "certificate": "fb".repeat(32), "create": "fbff", "sign_in": "00ff01",
+    });
+    let client_data = |kind: &str, challenge: &str| {
+        let certificate = "-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s";
+        hex(format!(
+            r#"{{"type":"{kind}","challenge":"{challenge}","origin":"android:apk-key-hash:{certificate}","crossOrigin":false}}"#
+        )
+        .as_bytes())
+    };
+    let hand = json!({
+        "/create/client_data": client_data("webauthn.create", "-_8"),
+        "/sign_in/client_data": client_data("webauthn.get", "AP8B"),
+    });
+    let input_of = |kind: Json| with(input.clone(), kind);
+    cases.runs(
+        "site-passkey",
+        "a native app on Android",
+        input_of(app),
+        hand,
+    );
+
+    let browser = json!({
+        "origin": "https://login.example.com",
+        "create_hash": "c1".repeat(32), "sign_in_hash": "c2".repeat(32),
+    });
+    let hand = json!({ "/create/client_data": "", "/sign_in/client_data": "" });
+    let name = "a browser on Android, with its own client data";
+    cases.runs("site-passkey", name, input_of(browser), hand);
 }

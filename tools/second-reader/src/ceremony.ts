@@ -45,14 +45,30 @@ export function ceremony(input: Fields, now: bigint, signature: string): Fields 
     now,
   ])
 
-  function client(type: string, challenge: string): Uint8Array {
-    return utf8(JSON.stringify({
+  // Section 1, "Requests from Android": an app has a certificate and no origin.
+  const origin = input.certificate === undefined
+    ? input.origin
+    : `android:apk-key-hash:${base64(unhex(input.certificate))}`
+
+  /** The client data and their hash. A browser on Android gives only the hash. */
+  function client(type: string, challenge?: string, hash?: string): [Uint8Array, Uint8Array] {
+    if (hash !== undefined) {
+      return [
+        new Uint8Array(),
+        unhex(hash),
+      ]
+    }
+    const data = utf8(JSON.stringify({
       type,
-      challenge: base64(unhex(challenge)),
-      origin: input.origin,
-      crossOrigin: input.top_origin !== null,
+      challenge: base64(unhex(challenge!)),
+      origin,
+      crossOrigin: typeof input.top_origin === 'string',
       topOrigin: input.top_origin ?? undefined,
     }))
+    return [
+      data,
+      sha256(data),
+    ]
   }
 
   const rp = sha256(utf8(input.rp_id))
@@ -79,8 +95,8 @@ export function ceremony(input: Fields, now: bigint, signature: string): Fields 
     encode(registration),
   )
   const assertion = join(rp, Uint8Array.of(flags | (input.backed_up ? 0x10 : 0), 0, 0, 0, 0))
-  const data = client('webauthn.get', input.sign_in)
-  if (!verify('sha256', join(assertion, sha256(data)), publicKey, unhex(signature)))
+  const [data, hash] = client('webauthn.get', input.sign_in, input.sign_in_hash)
+  if (!verify('sha256', join(assertion, hash), publicKey, unhex(signature)))
     throw new Error('Invalid signature')
 
   const prf = input.prf.map((value: string) => {
@@ -93,7 +109,7 @@ export function ceremony(input: Fields, now: bigint, signature: string): Fields 
     info,
     create: {
       credential_id: hex(credential),
-      client_data: hex(client('webauthn.create', input.create)),
+      client_data: hex(client('webauthn.create', input.create, input.create_hash)[0]),
       authenticator_data: hex(registration),
       attestation_object: hex(attestation),
       public_key: hex(publicKey.export({ format: 'der', type: 'spki' })),

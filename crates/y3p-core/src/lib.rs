@@ -58,5 +58,6 @@ pub use vault::{
     UploadStart, Vault, open_with_passkey,
 };
 pub use webauthn::{
-    Assertion, Attestation, Ceremony, NewSitePasskey, PrfInputs, PrfResults, SiteRequest,
+    AppCeremony, Assertion, Attestation, BrowserCeremony, Ceremony, NewSitePasskey, PrfInputs,
+    PrfResults, SiteRequest,
 };

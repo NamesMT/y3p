@@ -8,7 +8,7 @@ The website checks the results by [WebAuthn Level 3](https://www.w3.org/TR/webau
 
 ## 1. What goes in
 
-A **request** has:
+This table is for a request of a web page, with which the client makes the client data. “Requests from Android” below says what is different in the two others. A **request** has:
 
 | Part | Value |
 |---|---|
@@ -40,6 +40,24 @@ For a top-level HTTPS request outside the ordinary RP scope, the client may expl
 
 Only in this case does the core omit the suffix relationship in rule 3. It still checks the RP ID and origin syntax and rejects a top origin. The RP ID identifies the passkey as usual. The client data contains the actual requesting origin. No authorization is saved in the vault.
 
+### Requests from Android
+
+Android asks the client for passkeys in two more ways. Each is a kind of its own: a request is of exactly one kind and has only the parts of that kind. All other parts, and what this text does not say, are as above. If Android gives the origin of a browser but no hash, the request is that of a web page.
+
+**A native app** has no origin of the web. In place of the origin and the top origin, the request has the **certificate**: the SHA-256 of the signing certificate of the app, 32 bytes, from Android. The origin is made from it, in base64url without `=`:
+
+```text
+android:apk-key-hash:CERTIFICATE
+```
+
+- In place of rules 2 and 3 above, the RP ID has to be a host in the form of rule 2, with at most 253 bytes and a `.` inside. Rules 1 and 4 stay.
+- **The client has checked before that the website names this app:** that the [Digital Asset Links](https://developers.google.com/digital-asset-links/v1/statements) of `https://` and the RP ID have a statement for the package name and a certificate of the app, with the relation `delegate_permission/common.get_login_creds`. [Android leaves that to whoever has the passkeys](https://developer.android.com/identity/sign-in/credential-provider). The core cannot check it, as with related origins: without it, every app could ask for the passkeys of every website.
+
+**A browser** makes the client data itself and gives only their hash. In place of the challenge and the top origin, the request has the **client data hash**: 32 bytes, from the browser. The core cannot see what they are the hash of.
+
+- It always has an origin too, and that says for which website the browser asks. The client takes both only from a browser that it knows by package name and certificate. From any other app, a hash counts for nothing: the request is that of a native app.
+- Rules 2 to 4 stay, and so does “Related origins”. Whether there is a top origin is not known here.
+
 ### Who is there
 
 - **User present:** the client asks for nothing here without a click or key of the user for this very request, in a window that no page can reach. The core cannot check that.
@@ -58,7 +76,11 @@ The second case is a choice for convenience. WebAuthn means a check of the user 
 {"type":"T","challenge":"C","origin":"O","crossOrigin":true,"topOrigin":"P"}
 ```
 
-The second form is for a request with a top origin, `P`. `T` is `webauthn.create` for a new passkey and `webauthn.get` for a sign-in. `C` is the challenge in base64url without `=`. `O` is the origin. There are no spaces and no other names. Because of the rules above, nothing in it has to be escaped. The **client data** are the bytes of this text.
+The second form is for a request of a web page with a top origin, `P`. `T` is `webauthn.create` for a new passkey and `webauthn.get` for a sign-in. `C` is the challenge in base64url without `=`. `O` is the origin, for a native app the one of section 1. There are no spaces and no other names. Because of the rules above, nothing in it has to be escaped. The **client data** are the bytes of this text.
+
+For a native app, some add its package name as `androidPackageName`. WebAuthn does not know that name and Android does not ask for it, so it is left out.
+
+**For a browser on Android** there are no client data: it has its own. Where the website gets them below, the result is empty, and wherever their SHA-256 is needed, it is the client data hash of the request. The client sets `clientDataJSON` to this empty value in its answer, and the browser puts its own there.
 
 ## 3. Authenticator data
 
@@ -144,7 +166,7 @@ Checks, first failure wins. They work in a vault that takes no edits, too, becau
 Step 10 makes the RP ID, the credential id and the user handle those that were sealed together with the private key. So nobody who can only change field 257 gets a signature for another website.
 
 ```text
-signed message = authenticator data || SHA-256(client data)
+signed message = authenticator data || SHA-256(client data), or the client data hash
 signature      = ECDSA(private key, SHA-256(signed message), k)
 ```
 
