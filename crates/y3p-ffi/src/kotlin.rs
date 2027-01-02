@@ -19,6 +19,7 @@ pub struct Login {
 pub struct Filling {
     pub name: String,
     pub account: Option<String>,
+    /// Empty if nobody asked for it.
     pub password: String,
 }
 
@@ -31,11 +32,6 @@ pub fn start(folder: &str) -> Result<(), Problem> {
 #[uniffi::export]
 pub fn is_open() -> bool {
     state::vaults().is_ok_and(|vaults| vaults.iter().any(|(_, is_open)| *is_open))
-}
-
-#[uniffi::export]
-pub fn lock() {
-    state::lock();
 }
 
 /// The vaults that are saved here. Empty if there are none yet.
@@ -77,21 +73,30 @@ fn fits(entry: &EntrySummary, origin: &str) -> bool {
         && websites.any(|(address, _)| **address == *origin)
 }
 
-/// One of `logins`, with the password that is in use. `NotFound` if it does not fit any more.
+/// One of `logins`, if asked with the password that is in use. `NotFound` if it does not fit any more.
 #[uniffi::export]
-pub fn login(vault: &str, entry: &str, origin: &str) -> Result<Filling, Problem> {
+pub fn login(
+    vault: &str,
+    entry: &str,
+    origin: &str,
+    with_password: bool,
+) -> Result<Filling, Problem> {
     let id = entry_id(entry)?;
     state::read(vault_id(vault)?, |vault, _| {
         let list = vault.list();
         let mut fitting = list.iter().filter(|entry| fits(entry, origin));
         let entry = fitting.find(|entry| entry.id == id);
         let entry = entry.ok_or(y3p_core::Error::NotFound)?;
-        let versions = vault.reveal(id, HistoryField::Password)?;
-        let current = versions.iter().find(|version| version.current);
+        let mut password = String::new();
+        if with_password {
+            let versions = vault.reveal(id, HistoryField::Password)?;
+            let current = versions.iter().find(|version| version.current);
+            password.push_str(&current.ok_or(y3p_core::Error::NotFound)?.value);
+        }
         Ok(Filling {
             name: entry.name.to_string(),
             account: entry.account.as_deref().cloned(),
-            password: current.ok_or(y3p_core::Error::NotFound)?.value.to_string(),
+            password,
         })
     })
 }

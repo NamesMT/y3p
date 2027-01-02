@@ -66,10 +66,12 @@ fn dart_and_kotlin_share_the_open_vaults() {
     for other in ["http://forum.example", "https://a.forum.example", ""] {
         assert!(kotlin::logins(other).unwrap().is_empty());
     }
-    let filling = |origin| kotlin::login(&login.vault, &login.entry, origin);
+    let filling = |origin| kotlin::login(&login.vault, &login.entry, origin, true);
     let filled = filling("https://forum.example").unwrap();
     assert!(!filled.password.is_empty());
     assert_eq!(filled.account, login.account);
+    let account = kotlin::login(&login.vault, &login.entry, "https://forum.example", false);
+    assert!(account.unwrap().password.is_empty());
     assert_eq!(
         filling("https://a.forum.example").err(),
         Some(Problem::NotFound)
@@ -101,7 +103,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
         thread::spawn(move || dart::unlock(id, password))
     };
     while !unlocking.is_finished() {
-        kotlin::lock();
+        dart::lock();
         thread::yield_now();
     }
     assert_eq!(unlocking.join().unwrap(), Err(Problem::NotOpen));
@@ -110,7 +112,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     dart::unlock(id.clone(), password.clone()).unwrap();
     assert_eq!(changed(), 1);
     assert!(kotlin::is_open());
-    kotlin::lock();
+    dart::lock();
     assert_eq!(dart::entries(id.clone()).err(), Some(Problem::NotOpen));
 
     // After a panic, everything is locked and works.

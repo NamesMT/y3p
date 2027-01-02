@@ -9,27 +9,30 @@ import kotlinx.parcelize.Parcelize
 
 /** The fields to fill in, and the website that they belong to. */
 @Parcelize
-class Form(val origin: String, val account: AutofillId?, val password: AutofillId) : Parcelable
+class Form(val origin: String, val account: AutofillId?, val password: AutofillId?) : Parcelable
 
 fun findForm(structure: AssistStructure, focused: AutofillId?, isBrowser: (String) -> Boolean): Form? {
     // Only a browser can say which website it shows: any other app could claim to be one.
     if (!isBrowser(structure.activityComponent.packageName)) return null
-    val page = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode.part() }
+    val page = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode.part(focused) }
     return findLogin(page, focused)?.let { Form(it.origin, it.account, it.password) }
 }
 
-private fun ViewNode.part(): Part<AutofillId> {
+private fun ViewNode.part(focused: AutofillId?): Part<AutofillId> {
     val isInput = htmlInfo?.tag.equals("input", ignoreCase = true)
     val type = if (isInput) attribute("type").orEmpty() else null
     return Part(
         id = autofillId,
         scheme = webScheme,
         domain = webDomain,
+        isForm = htmlInfo?.tag.equals("form", ignoreCase = true),
         type = type,
         hints = autofillHints.orEmpty().toList(),
-        isShown = visibility == View.VISIBLE && attribute("visibility") != "invisible" &&
-            (type == null || (isEnabled && width >= 2 && height >= 2)),
-        parts = (0 until childCount).map { getChildAt(it).part() },
+        // Chrome keeps the size that a field had first, also if the page has shown it since. What the
+        // user touches is there.
+        isShown = visibility == View.VISIBLE && (type == null || (autofillId != null && autofillId == focused) ||
+            (attribute("visibility") != "invisible" && width >= 2 && height >= 2)),
+        parts = (0 until childCount).map { getChildAt(it).part(focused) },
     )
 }
 

@@ -4,6 +4,7 @@ import android.app.Activity
 import android.content.Intent
 import android.os.Bundle
 import android.os.Parcelable
+import android.service.autofill.Dataset
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.view.inputmethod.EditorInfo
@@ -32,7 +33,7 @@ class FillActivity : Activity() {
             val isOpen = isOpen()
             isOpen to if (isOpen) answer() else null
         }) { done ->
-            val (isOpen, answer) = done.getOrElse { return@later finish() }
+            val (isOpen, answer) = done.getOrElse { return@later say(R.string.failed) }
             if (isOpen) finish(answer) else ask()
         }
     }
@@ -92,9 +93,20 @@ class FillActivity : Activity() {
     }
 
     private fun finish(answer: Parcelable?) {
-        if (answer != null) {
-            setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, answer))
-        }
+        if (answer == null) return say(R.string.no_login)
+        val result = Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, answer)
+        // Otherwise Android keeps the password in the row, and fills it in again after y3p was locked.
+        // Android 10 and 11 do not know this, and keep it until the page is left.
+        if (answer is Dataset) result.putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT_EPHEMERAL_DATASET, true)
+        setResult(RESULT_OK, result)
         finish()
+    }
+
+    /** Nothing is filled in. An answer without anything in it makes Android take the row away. */
+    private fun say(text: Int) {
+        setResult(RESULT_OK, Intent())
+        setContentView(R.layout.say)
+        findViewById<TextView>(R.id.text).setText(text)
+        findViewById<Button>(R.id.close).setOnClickListener { finish() }
     }
 }

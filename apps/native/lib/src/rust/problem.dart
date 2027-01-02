@@ -39,6 +39,7 @@ enum Problem {
   savedVaultChanged,
   storageChanged,
   tooLarge,
+  twoStates,
   typingMistake,
   unavailable,
   unknownFormat,

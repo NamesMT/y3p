@@ -5,13 +5,21 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class LoginTest {
-    private fun field(id: String, type: String, vararg hints: String, domain: String? = null, isShown: Boolean = true) =
-        Part(id, domain?.let { "https" }, domain, type, hints.toList(), isShown)
+    private fun field(
+        id: String,
+        type: String,
+        vararg hints: String,
+        domain: String? = "a.example",
+        isShown: Boolean = true,
+    ) = Part(id, domain?.let { "https" }, domain, type = type, hints = hints.toList(), isShown = isShown)
+
+    private fun form(vararg parts: Part<String>, scheme: String? = "https", domain: String? = "a.example") =
+        Part(null, scheme, domain, isForm = true, parts = parts.toList())
 
     private fun page(vararg parts: Part<String>, scheme: String? = "https", domain: String? = "a.example") =
-        listOf(Part(null, parts = listOf(Part(null, scheme, domain, parts = parts.toList()))))
+        listOf(Part(null, parts = listOf(form(*parts, scheme = scheme, domain = domain))))
 
-    private fun found(account: String?, password: String) = Login("https://a.example", account, password)
+    private fun found(account: String?, password: String?) = Login("https://a.example", account, password)
 
     @Test
     fun `takes the account before the password`() {
@@ -39,7 +47,7 @@ class LoginTest {
 
     @Test
     fun `never takes a new password or a code`() {
-        for (hint in listOf("new-password", "newPassword", "one-time-code")) {
+        for (hint in listOf("new-password", "section-a New-Password")) {
             assertNull(findLogin(page(field("name", "text"), field("password", "password", hint)), "password"))
         }
         val change = { hint: String -> page(field("old", "password", hint), field("new", "password"), field("again", "password")) }
@@ -59,28 +67,65 @@ class LoginTest {
     }
 
     @Test
+    fun `ignores words that no browser knows`() {
+        val page = page(
+            field("company", "text", "organization"),
+            field("name", "username", "nope"),
+            field("password", "password", "false"),
+        )
+        assertEquals(found("name", "password"), findLogin(page, "name"))
+    }
+
+    @Test
+    fun `fills in the account alone where a page asks for it first`() {
+        val name = field("name", "email", "username")
+        assertEquals(found("name", null), findLogin(page(name), "name"))
+        // The password comes later, in the same form.
+        assertEquals(found("name", null), findLogin(page(name, field("password", "password", isShown = false)), "name"))
+        assertNull(findLogin(page(field("name", "email")), "name"))
+        assertNull(findLogin(page(name, field("city", "text")), "name"))
+        assertNull(findLogin(page(name, field("new", "password", "new-password")), "name"))
+    }
+
+    @Test
+    fun `stays in the form that the user touched`() {
+        val page = listOf(
+            Part(
+                null,
+                "https",
+                "a.example",
+                parts = listOf(
+                    form(field("search", "text")),
+                    form(field("password", "password")),
+                    form(field("mail", "email", "email"), field("new", "password", "new-password")),
+                ),
+            ),
+        )
+        assertEquals(found(null, "password"), findLogin(page, "password"))
+        for (focused in listOf("search", "mail", "new")) assertNull(findLogin(page, focused))
+    }
+
+    @Test
     fun `fills only the website of the page`() {
         val login = arrayOf(field("name", "text"), field("password", "password"))
         assertNull(findLogin(page(*login, scheme = "http"), "password"))
         assertNull(findLogin(page(*login, scheme = "https", domain = null), "password"))
-        assertNull(findLogin(page(*login, scheme = null), "password"))
-        assertNull(findLogin(page(*login, scheme = null, domain = null), "password"))
+        assertNull(findLogin(page(*login, domain = "b.example"), "password"))
 
         // A frame of another website, also with the first one in it again.
         val inside = Part(null, "https", "a.example", parts = login.toList())
         val frame = Part(null, "https", "b.example", parts = listOf(inside) + field("mail", "text"))
         for (focused in listOf("password", "mail")) assertNull(findLogin(page(frame), focused))
-        val http = Part(null, "http", "a.example", parts = login.toList())
-        assertNull(findLogin(page(http), "password"))
     }
 
     @Test
-    fun `reads the website of each field`() {
-        val own = { id: String, type: String, domain: String? -> field(id, type, domain = domain) }
-        val same = page(own("name", "text", "a.example"), own("password", "password", "A.example"))
-        assertEquals(found("name", "password"), findLogin(same, "name"))
+    fun `fills no field that does not say its website`() {
+        val upper = page(field("name", "text"), field("password", "password", domain = "A.example"))
+        assertEquals(found("name", "password"), findLogin(upper, "name"))
         for (other in listOf("b.example", null)) {
-            val mixed = page(own("name", "text", "a.example"), own("password", "password", other))
+            val alone = page(field("password", "password", domain = other))
+            assertNull(findLogin(alone, "password"))
+            val mixed = page(field("name", "text"), field("password", "password", domain = other))
             for (focused in listOf("name", "password")) assertNull(findLogin(mixed, focused))
         }
     }

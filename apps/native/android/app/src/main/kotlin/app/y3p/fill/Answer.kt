@@ -49,15 +49,20 @@ fun Context.answer(form: Form): FillResponse? {
     return answer.build()
 }
 
-/** What goes into the form. What the user typed as the account stays if the entry has none. */
-fun Context.filled(form: Form, vault: String, entry: String): Dataset {
-    val login = login(vault, entry, form.origin)
+/**
+ * What goes into the form, or `null` if that is nothing. What the user typed as the account stays if the
+ * entry has none.
+ */
+fun Context.filled(form: Form, vault: String, entry: String): Dataset? {
+    val login = login(vault, entry, form.origin, form.password != null)
     val filled = Dataset.Builder(row(login.name, login.account))
     val account = login.account
     if (form.account != null && !account.isNullOrEmpty()) {
         filled.setValue(form.account, AutofillValue.forText(account))
+    } else if (form.password == null) {
+        return null
     }
-    filled.setValue(form.password, AutofillValue.forText(login.password))
+    form.password?.let { filled.setValue(it, AutofillValue.forText(login.password)) }
     return filled.build()
 }
 

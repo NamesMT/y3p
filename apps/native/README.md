@@ -30,4 +30,5 @@ After a change of `dart.rs`, `kotlin.rs` or `problem.rs` in `crates/y3p-ffi`, ru
   ```
 
 - If the emulator closes as soon as the app opens, start it with `-gpu swiftshader`.
+- y3p fills in logins in Chrome 145 or newer. In an older one, a field doesn't say which website it belongs to.
 - Chrome asks y3p only after you choose **Autofill using another service** in its settings. It forgets that when the app is stopped by force.

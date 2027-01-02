@@ -2,10 +2,12 @@
 
 use std::collections::BTreeSet;
 
-use y3p_core::{ClockReport, Credential, Env, NewDevice, OldSlots, Restored, Vault, VaultId};
+use y3p_core::{
+    ClockReport, Credential, Env, Locks, NewDevice, Restored, Vault, VaultId, read_header,
+};
 
-use crate::second::Copied;
-use crate::store::{Change, Kept};
+use crate::second::State;
+use crate::store::{Change, Kept, TwoStates};
 use crate::{Client, Error, Typed};
 
 const HOUR: u64 = 3_600_000;
@@ -27,18 +29,31 @@ pub struct EarlierCopy {
     pub is_damage: bool,
 }
 
-/// What the user has to hear after something was saved.
+/// What the user has to hear after the start and after something was saved.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Notes {
-    /// The vault is saved, but its second copy is not up to date: it can still have an old password,
-    /// for example. The next save or start tries again.
+    /// Something is saved, but the second copy of it is not up to date. Each save tries again.
     pub second_copy_failed: bool,
+    /// The second copy was damaged, and perhaps had a vault that is nowhere else.
+    pub second_copy_damaged: bool,
     /// So many earlier copies could not be written again for a new password or kit, and are gone.
     pub deleted_copies: usize,
+    /// After a new password or kit, something on this device can still open with the old one: the
+    /// second copy, what the system has not overwritten, or a damaged file that was put aside.
+    pub old_access_left: bool,
 }
 
-/// A vault that only the second copy has. See [`Client::lost`].
-pub struct Lost(Copied);
+/// A vault for which the user has to choose, before it opens: see [`Client::unsettled`].
+pub struct Unsettled {
+    pub vault: VaultId,
+    /// What the database has. `None` if that is lost or damaged.
+    pub here: Option<Saved>,
+    /// What the second copy has.
+    pub copy: Saved,
+}
+
+/// One saved state of such a vault.
+pub struct Saved(State);
 
 /// Chooses which earlier copies stay: the last 2, and for each age the newest that is at least so
 /// old. The oldest that is still younger stays too, because otherwise none would ever become a week
@@ -49,10 +64,10 @@ fn keep(copies: &[EarlierCopy], now: u64) -> BTreeSet<CopyId> {
     let damaged = copies.iter().rev().filter(|copy| copy.is_damage).take(LAST);
     // None from the future: the clock went back.
     let aged = || {
-        let age = |copy| now.checked_sub(EarlierCopy::saved_at(copy));
-        copies
-            .iter()
-            .filter_map(move |copy| age(copy).map(|age| (age, copy)))
+        copies.iter().filter_map(|copy| {
+            let age = now.checked_sub(copy.saved_at_ms)?;
+            Some((age, copy))
+        })
     };
     let by_age = AGES.iter().flat_map(|limit| {
         let old = aged().filter(|(age, _)| age >= limit);
@@ -69,12 +84,6 @@ fn keep(copies: &[EarlierCopy], now: u64) -> BTreeSet<CopyId> {
         .collect()
 }
 
-impl EarlierCopy {
-    fn saved_at(&self) -> u64 {
-        self.saved_at_ms
-    }
-}
-
 /// Keeps the file that is replaced. If the password or the kit is another one now, all earlier copies
 /// get it too, or the old one would still open them. Gives how many are gone because that failed.
 pub(crate) fn keep_replaced(
@@ -82,27 +91,69 @@ pub(crate) fn keep_replaced(
     vault: &Vault,
     env: &mut impl Env,
     replaced: &Kept,
-    old: OldSlots,
+    is_new_access: bool,
 ) -> Result<usize, Error> {
     let id = vault.id();
-    let now = env.now_ms();
+    let mut deleted = 0;
+    let mut file = Some(replaced.saved.file.clone());
+    if is_new_access {
+        deleted = rewrite_all(change, vault, env)?;
+        file = rewritten(vault, env, &replaced.saved.file)?;
+    }
+    match file {
+        Some(file) => change.add_copy(id, &file, replaced.saved_at, false)?,
+        None => deleted = deleted.saturating_add(1),
+    }
+    drop_old(change, id, env.now_ms())?;
+    Ok(deleted)
+}
+
+/// Keeps the states that `vault` takes the place of, for a device that had two of them or lost one.
+/// Gives how many earlier copies are gone.
+pub(crate) fn keep_damaged(
+    change: &Change<'_>,
+    vault: &Vault,
+    env: &mut impl Env,
+    states: &[State],
+) -> Result<usize, Error> {
+    let id = vault.id();
+    let mut deleted = rewrite_all(change, vault, env)?;
+    for State { file, saved_at, .. } in states {
+        // It is the one that was taken.
+        let is_same = vault
+            .open_copy(file)
+            .and_then(|copy| vault.compare(&copy, Locks::default()))
+            .is_ok_and(|differences| differences.is_empty());
+        if is_same {
+            continue;
+        }
+        match rewritten(vault, env, file)? {
+            Some(file) => change.add_copy(id, &file, *saved_at, true)?,
+            None => deleted = deleted.saturating_add(1),
+        }
+    }
+    drop_old(change, id, env.now_ms())?;
+    Ok(deleted)
+}
+
+fn rewrite_all(change: &Change<'_>, vault: &Vault, env: &mut impl Env) -> Result<usize, Error> {
     let mut deleted: usize = 0;
-    change.add_copy(id, &replaced.saved.file, replaced.saved_at, false)?;
-    let copies = change.copies(id)?;
-    let kept = keep(&copies, now);
-    for EarlierCopy { id: copy, .. } in copies {
-        if !kept.contains(&copy) {
-            change.drop_copy(copy)?;
-        } else if old.password || old.kit {
-            if let Some(file) = rewritten(vault, env, &change.copy(id, copy)?)? {
-                change.write_copy(copy, &file)?;
-            } else {
-                change.drop_copy(copy)?;
-                deleted = deleted.saturating_add(1);
-            }
+    for EarlierCopy { id, .. } in change.copies(vault.id())? {
+        if let Some(file) = rewritten(vault, env, &change.copy(vault.id(), id)?)? {
+            change.write_copy(id, &file)?;
+        } else {
+            change.drop_copy(id)?;
+            deleted = deleted.saturating_add(1);
         }
     }
     Ok(deleted)
+}
+
+fn drop_old(change: &Change<'_>, vault: VaultId, now: u64) -> Result<(), Error> {
+    let copies = change.copies(vault)?;
+    let kept = keep(&copies, now);
+    let mut old = copies.iter().filter(|copy| !kept.contains(&copy.id));
+    old.try_for_each(|copy| change.drop_copy(copy.id))
 }
 
 /// `None` if this file cannot be written again.
@@ -116,9 +167,15 @@ fn rewritten(vault: &Vault, env: &mut impl Env, file: &[u8]) -> Result<Option<Ve
 }
 
 impl<E: Env> Client<E> {
-    /// What to tell the user after the last saves. It is said once.
+    /// What to tell the user. Each is said once, but for `second_copy_failed`, which ends when it is
+    /// over.
     pub fn take_notes(&mut self) -> Notes {
-        std::mem::take(&mut self.notes)
+        let notes = std::mem::take(&mut self.notes);
+        Notes {
+            second_copy_failed: !self.store.behind.is_empty(),
+            second_copy_damaged: std::mem::take(&mut self.store.is_copy_damaged),
+            ..notes
+        }
     }
 
     /// The earlier copies of an open vault, from the oldest to the newest.
@@ -126,11 +183,9 @@ impl<E: Env> Client<E> {
     /// # Errors
     ///
     /// `NotOpen`, and those of the database.
-    pub fn copies(&mut self, id: VaultId) -> Result<Vec<EarlierCopy>, Error> {
-        if !self.is_open(id) {
-            return Err(Error::NotOpen);
-        }
-        self.store.change()?.copies(id)
+    pub fn copies(&self, id: VaultId) -> Result<Vec<EarlierCopy>, Error> {
+        self.check_open(id)?;
+        self.store.copies(id)
     }
 
     /// For [`Vault::open_copy`].
@@ -138,58 +193,58 @@ impl<E: Env> Client<E> {
     /// # Errors
     ///
     /// `NotOpen`, `NoCopy` if it is not there any more, and those of the database.
-    pub fn copy(&mut self, id: VaultId, copy: CopyId) -> Result<Vec<u8>, Error> {
-        if !self.is_open(id) {
-            return Err(Error::NotOpen);
-        }
-        self.store.change()?.copy(id, copy)
+    pub fn copy(&self, id: VaultId, copy: CopyId) -> Result<Vec<u8>, Error> {
+        self.check_open(id)?;
+        self.store.copy(id, copy)
     }
 
-    /// The vaults that only the second copy has: the database was lost or damaged. The app says so, and
-    /// the user opens each of them with [`Lost::open`], or has a backup that is newer.
+    /// The vaults for which the user has to choose: the database lost them, or went back to an older
+    /// state. The app asks at the start, also if there is no vault at all. The user takes one of the
+    /// states with [`Saved::open`], or has a better backup. [`Client::keep`] ends it.
     ///
     /// # Errors
     ///
-    /// Those of the database.
-    pub fn lost(&self) -> Result<Vec<Lost>, Error> {
-        Ok(self.store.lost()?.into_iter().map(Lost).collect())
+    /// Why the second copy cannot be read: then there can be some that nobody knows of.
+    pub fn unsettled(&self) -> Result<Vec<Unsettled>, Error> {
+        let found = self.store.unsettled()?.into_iter();
+        let unsettled = |TwoStates { vault, here, copy }| Unsettled {
+            vault,
+            here: here.map(Saved),
+            copy: Saved(copy),
+        };
+        Ok(found.map(unsettled).collect())
     }
 }
 
-impl Lost {
-    pub fn vault(&self) -> VaultId {
-        self.0.id
-    }
-
+impl Saved {
     /// When it was saved.
     pub fn saved_at_ms(&self) -> u64 {
         self.0.saved_at.cast_unsigned()
     }
 
-    /// Takes about a second. The vault is only in memory then: [`Client::keep`] saves it. This
-    /// device gets a new id, because nobody knows what it saved after this copy.
+    /// Takes about a second. The vault is only in memory then: [`Client::keep`] saves it. This device
+    /// gets a new id, because nobody knows what it did after this state. Its name stays.
     ///
     /// # Errors
     ///
     /// Those of [`Vault::restore_backup`], and `NeedsNewerVersion` for a vault of a later version.
-    pub fn open(
-        &self,
-        env: &mut impl Env,
-        typed: Typed<'_>,
-        device_name: &str,
-    ) -> Result<NewDevice, Error> {
+    pub fn open(&self, env: &mut impl Env, typed: Typed<'_>) -> Result<NewDevice, Error> {
+        let State { file, secret, .. } = &self.0;
         let credential = match typed {
-            Typed::Password(password) => Credential::Password {
-                password,
-                secret: &self.0.secret,
-            },
+            Typed::Password(password) => Credential::Password { password, secret },
             Typed::Kit(code) => Credential::Recovery(code),
         };
         let clock = ClockReport::default();
-        match Vault::restore_backup(env, &self.0.file, credential, device_name, clock)? {
-            Restored::New(new) => Ok(*new),
-            Restored::ReadOnly(_) => Err(y3p_core::Error::NeedsNewerVersion.into()),
+        let Restored::New(mut new) = Vault::restore_backup(env, file, credential, "", clock)?
+        else {
+            return Err(y3p_core::Error::NeedsNewerVersion.into());
+        };
+        let device = read_header(file)?.device;
+        let devices = new.vault.devices();
+        if let Some(old) = devices.iter().find(|old| old.id == device) {
+            new.vault.rename_device(env, &old.name)?;
         }
+        Ok(*new)
     }
 }
 

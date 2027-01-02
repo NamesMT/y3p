@@ -107,6 +107,7 @@ class ProblemText extends StatelessWidget {
       Problem.needsNewerVersion => 'This needs a newer version of y3p.',
       Problem.damagedDatabase => 'The file with your vaults is damaged.',
       Problem.newerDatabase => 'A newer version of y3p has changed your vaults. Update y3p.',
+      Problem.twoStates => 'Two different states of this vault were found. This version can’t open it yet.',
       Problem.full => 'There is no space left on this device.',
       final Problem other => 'That did not work (${other.name}).',
       _ => 'That did not work.',

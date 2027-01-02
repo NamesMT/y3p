@@ -7,9 +7,17 @@ use crate::{Client, Error};
 
 /// A backup that is not written yet.
 pub struct NewBackup {
-    /// What to write.
-    pub file: Vec<u8>,
+    file: Vec<u8>,
     kit: Option<Zeroizing<String>>,
+    /// The revision with which it began
+    begun: i64,
+}
+
+impl NewBackup {
+    /// What to write.
+    pub fn file(&self) -> &[u8] {
+        &self.file
+    }
 }
 
 /// The last backup that the saved kit opens.
@@ -22,7 +30,8 @@ pub struct Backup {
 
 /// As the database has it.
 pub(crate) struct Written {
-    pub at: i64,
+    pub saved_kit: Option<String>,
+    pub at: Option<i64>,
     pub kit: Option<String>,
     pub mark: Option<Vec<u8>>,
 }
@@ -48,9 +57,21 @@ impl<E: Env> Client<E> {
     ///
     /// `NotOpen`, and those of the core and the database.
     pub fn has_kit(&mut self, id: VaultId) -> Result<bool, Error> {
-        let kit = self.read(id, |vault, _| Ok(vault.kit()))?;
-        let saved = self.store.saved_kit(id)?;
-        Ok(kit.is_some_and(|kit| saved.as_deref() == Some(&*kit.id)))
+        let (kit, Written { saved_kit, .. }) = self.written(id)?;
+        Ok(kit.is_some() && saved_kit == kit)
+    }
+
+    /// The id of the kit of now, and what is saved about it and the backup, both of the same moment.
+    fn written(&mut self, id: VaultId) -> Result<(Option<String>, Written), Error> {
+        loop {
+            let (revision, written) = self.store.backup(id)?;
+            let kit = self.read(id, |vault, _| Ok(vault.kit()))?;
+            let now = self.open.get(&id).and_then(|open| open.revision);
+            // Another process can save in between.
+            if now == Some(revision) {
+                return Ok((kit.map(|kit| kit.id.to_string()), written));
+            }
+        }
     }
 
     /// Begins a backup, once the user has chosen where. That can be the place of the last one, which
@@ -66,9 +87,11 @@ impl<E: Env> Client<E> {
             } else {
                 open.vault.export_started(&kept.saved)?
             };
-            open.revision = Some(change.save(id, &kept.saved, env.now_ms())?);
-            change.doubt_backup(id)?;
+            let begun = change.save(id, &kept.saved, env.now_ms())?;
+            open.revision = Some(begun);
+            change.begin_backup(id, begun)?;
             Ok(NewBackup {
+                begun,
                 kit: open.vault.kit().map(|kit| kit.id),
                 file: kept.saved.file,
             })
@@ -92,18 +115,18 @@ impl<E: Env> Client<E> {
             let old = vault.old_slots(&new.file)?;
             let kit = vault.kit();
             let is_strict = kit.as_ref().is_some_and(|kit| kit.kind == KitKind::Strict);
-            if read != new.file || kit.map(|kit| kit.id) != new.kit || (is_strict && old.password) {
+            let is_other = old.kit || kit.map(|kit| kit.id) != new.kit;
+            if read != new.file || is_other || (is_strict && old.password) {
                 return Err(Error::NoBackup);
             }
             let mark = Zeroizing::new(vault.mark_of(&new.file)?);
             let purpose = LocalPurpose::Draft;
             let mark = seal_local(env, vault.key(), id, kept.device, purpose, &mark)?;
-            let written = Written {
-                at: env.now_ms().cast_signed(),
-                kit: new.kit.as_ref().map(|kit| kit.to_string()),
-                mark: Some(mark),
-            };
-            change.save_backup(id, &written)
+            // One that began later can be written over this one.
+            let is_last = change.is_last_backup(id, new.begun)?;
+            let kit = new.kit.as_ref().map(|kit| kit.to_string());
+            let mark = is_last.then_some(mark);
+            change.save_backup(id, env.now_ms().cast_signed(), kit, mark)
         })
     }
 
@@ -113,16 +136,15 @@ impl<E: Env> Client<E> {
     ///
     /// `NotOpen`, and those of the core and the database.
     pub fn backup(&mut self, id: VaultId) -> Result<Option<Backup>, Error> {
-        if !self.has_kit(id)? {
-            return Ok(None);
-        }
-        let Some(Written { at, kit, mark }) = self.store.backup(id)? else {
+        let (now, written) = self.written(id)?;
+        let Written { at, kit, mark, .. } = written;
+        let Some(at) = at else {
             return Ok(None);
         };
+        if now.is_none() || written.saved_kit != now || kit != now {
+            return Ok(None);
+        }
         self.read(id, |vault, _| {
-            if vault.kit().map(|kit| kit.id.to_string()) != kit {
-                return Ok(None);
-            }
             let missing = mark.and_then(|mark| {
                 let purpose = LocalPurpose::Draft;
                 let mark = open_local(vault.key(), id, vault.device(), purpose, &mark).ok()?;

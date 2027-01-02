@@ -30,6 +30,9 @@ pub enum Error {
     NoBackup,
     /// The vault has another recovery kit now.
     OtherKit,
+    /// The database and the second copy have different states of this vault, and the user has to
+    /// choose: [`Client::unsettled`](crate::Client::unsettled).
+    TwoStates,
     /// This draft is gone, because what was in it is saved, or because the user dropped it.
     NoDraft,
     /// The disk failed while this was saved, and it can be there after the next start. So the app says
@@ -58,6 +61,7 @@ impl fmt::Display for Error {
             Self::NoCopy => "no such copy",
             Self::NoBackup => "the backup does not count",
             Self::OtherKit => "another recovery kit",
+            Self::TwoStates => "two states of the vault",
             Self::NoDraft => "no such draft",
             Self::MaybeSaved => "nobody knows whether it was saved",
             Self::Full => "no space left",

@@ -17,7 +17,7 @@ mod tests;
 
 pub use backup::{Backup, NewBackup};
 pub use client::{Client, Closed, Draft, DraftId, Opened, Typed};
-pub use copies::{CopyId, EarlierCopy, Lost, Notes};
+pub use copies::{CopyId, EarlierCopy, Notes, Saved, Unsettled};
 pub use env::System;
 pub use error::Error;
 pub use store::Store;

@@ -6,6 +6,8 @@ CREATE TABLE vault (
   secret BLOB NOT NULL,
   revision INTEGER NOT NULL,
   saved_at INTEGER NOT NULL,
+  -- The fingerprint of `file`
+  digest BLOB NOT NULL,
   file BLOB NOT NULL,
   mark_file BLOB NOT NULL,
   mark INTEGER NOT NULL,
@@ -19,7 +21,9 @@ CREATE TABLE vault (
   -- whether that file is still whole
   backup_at INTEGER,
   backup_kit TEXT,
-  backup_mark BLOB
+  backup_mark BLOB,
+  -- The revision with which the last one began
+  backup_begun INTEGER
 ) STRICT;
 
 -- What is in a form that is not saved, sealed for this vault and device id. A device can take another id.
@@ -42,3 +46,12 @@ CREATE TABLE copy (
 ) STRICT;
 
 CREATE INDEX copy_vault ON copy (vault);
+
+-- The fingerprint of each state that the second copy can have: see `second.rs`.
+CREATE TABLE sent (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  vault BLOB NOT NULL REFERENCES vault (id) ON DELETE CASCADE,
+  digest BLOB NOT NULL
+) STRICT;
+
+CREATE INDEX sent_vault ON sent (vault);

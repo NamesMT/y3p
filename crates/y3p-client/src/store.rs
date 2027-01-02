@@ -1,5 +1,6 @@
 //! The database.
 
+use std::collections::BTreeMap;
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -11,11 +12,11 @@ use rusqlite::{
     params,
 };
 use y3p_core::crypto::SecretKey;
-use y3p_core::{DeviceId, FinishedUpload, Saved, SavedState, UploadMark, VaultId};
+use y3p_core::{DeviceId, FinishedUpload, Saved, SavedState, UploadMark, VaultId, fingerprint};
 
 use crate::backup::Written;
 use crate::client::DraftId;
-use crate::second::{Copied, Second};
+use crate::second::{Second, State};
 use crate::{CopyId, EarlierCopy, Error};
 
 /// "y3p" and 1, in `application_id`.
@@ -30,15 +31,27 @@ pub(crate) const FLAGS: OpenFlags =
     OpenFlags::SQLITE_OPEN_READ_WRITE.union(OpenFlags::SQLITE_OPEN_NO_MUTEX);
 
 /// What was saved is still there after the power was cut. Apple needs the two with `fullfsync`.
-/// What is replaced, perhaps with an old password, is overwritten in the file.
+/// What is replaced, perhaps with an old password, is overwritten: see `Store::wipe`.
 pub(crate) const LASTING: &str = "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON;
     PRAGMA checkpoint_fullfsync = ON; PRAGMA secure_delete = ON;";
 
 /// The vaults of this device, in one database.
 pub struct Store {
     pub(crate) connection: Connection,
-    /// `None` if it cannot be used.
-    pub(crate) second: Option<Second>,
+    path: PathBuf,
+    /// Or why it cannot be used. Then the next save tries again.
+    pub(crate) second: Result<Second, Error>,
+    /// The vaults whose second copy is not up to date, and why.
+    pub(crate) behind: BTreeMap<VaultId, Error>,
+    /// The second copy had something that nobody can read any more, and that is not in the database.
+    pub(crate) is_copy_damaged: bool,
+}
+
+/// A vault of which the second copy has a state that the database does not know.
+pub(crate) struct TwoStates {
+    pub vault: VaultId,
+    pub here: Option<State>,
+    pub copy: State,
 }
 
 /// What is saved of one vault.
@@ -82,12 +95,7 @@ impl Store {
                 return Err(Error::HasDatabase);
             }
             for name in [&new, &beside(&new, "-journal")] {
-                match fs::remove_file(name) {
-                    Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                        return Err(error.into());
-                    }
-                    _ => {}
-                }
+                remove(name)?;
             }
             new_file().create_new(true).open(&new)?;
             let mut connection = Connection::open_with_flags(&new, FLAGS)?;
@@ -98,27 +106,30 @@ impl Store {
             start.pragma_update(None, "user_version", VERSION)?;
             start.commit()?;
         }
-        fs::rename(&new, path)?;
-        #[cfg(unix)]
-        if let Some(folder) = path.parent() {
-            let is_here = folder.as_os_str().is_empty();
-            let folder = if is_here { Path::new(".") } else { folder };
-            fs::File::open(folder)?.sync_all()?;
-        }
+        move_file(&new, path)?;
         mark_made(&lock)?;
         drop(lock);
         Self::open(path)
     }
 
-    /// Opens the database. A missing or damaged one never becomes an empty one: that would look as
-    /// if the user had no vaults.
+    /// Opens the database, and brings the second copy up to date. A missing or damaged one never
+    /// becomes an empty one: that would look as if the user had no vaults.
     ///
     /// # Errors
     ///
     /// `NoDatabase`, `LostDatabase`, `DamagedDatabase` or `NewerDatabase`.
     pub fn open(path: &Path) -> Result<Self, Error> {
-        if !fs::exists(path)? {
-            let had_one = fs::metadata(beside(path, ".lock")).is_ok_and(|lock| lock.len() > 0);
+        match Self::inspect(path, None)? {
+            (store, true) => Ok(store),
+            (_, false) => Err(Error::DamagedDatabase),
+        }
+    }
+
+    /// Also says whether all of it can be read. `lock`: if the caller has it already.
+    fn inspect(path: &Path, lock: Option<&fs::File>) -> Result<(Self, bool), Error> {
+        if !exists(path)? {
+            let had_one = fs::metadata(beside(path, ".lock")).is_ok_and(|lock| lock.len() > 0)
+                || exists(&beside(path, ".copy"))?;
             return Err(if had_one {
                 Error::LostDatabase
             } else {
@@ -130,141 +141,247 @@ impl Store {
         connection.execute_batch(
             "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
         )?;
-        let lock = new_file().create(true).open(beside(path, ".lock"))?;
-        if lock.metadata()?.len() == 0 {
-            lock.lock()?;
-            mark_made(&lock)?;
+        let own = new_file().create(true).open(beside(path, ".lock"))?;
+        if own.metadata()?.len() == 0 {
+            if lock.is_none() {
+                own.lock()?;
+            }
+            mark_made(lock.unwrap_or(&own))?;
         }
+        drop(own);
         let mut store = Self {
             connection,
-            second: Second::open(path).ok(),
+            path: path.to_owned(),
+            second: Second::open(path),
+            behind: BTreeMap::new(),
+            is_copy_damaged: false,
         };
-        store.compare()?;
-        Ok(store)
+        let is_whole = store.compare()?;
+        Ok((store, is_whole))
     }
 
     /// Puts a damaged database aside, so that [`Store::create`] can make a new one. It is never
-    /// deleted. The app has told the user that what is in it is lost, except for what
-    /// [`Client::lost`](crate::Client::lost) finds then.
+    /// deleted. What can still be read of its vaults is in the second copy then, and
+    /// [`Client::unsettled`](crate::Client::unsettled) gives it. Drafts and earlier copies are lost, and
+    /// the app has said so.
     ///
     /// # Errors
     ///
-    /// `HasDatabase` if it opens, and those of [`Store::open`] that say nothing about damage.
+    /// `HasDatabase` if nothing is wrong with it. `Unavailable` if it has a vault that could not be
+    /// written into the second copy. And those of [`Store::open`] that say nothing about damage.
     pub fn set_aside(path: &Path) -> Result<(), Error> {
-        match Self::open(path) {
-            Ok(_) => return Err(Error::HasDatabase),
+        let lock = new_file().create(true).open(beside(path, ".lock"))?;
+        lock.lock()?;
+        match Self::inspect(path, Some(&lock)) {
+            Ok((_, true)) => return Err(Error::HasDatabase),
+            Ok((store, false)) => {
+                let is_fine = |error: &Error| *error == Error::TwoStates;
+                if !store.behind.values().all(is_fine) {
+                    return Err(Error::Unavailable);
+                }
+            }
             Err(Error::DamagedDatabase | Error::LostDatabase) => {}
             Err(error) => return Err(error),
         }
-        let lock = new_file().create(true).open(beside(path, ".lock"))?;
-        lock.lock()?;
-        let mut number: u32 = 1;
-        let name = |number| beside(path, &format!(".damaged-{number}"));
-        while fs::exists(name(number))? || fs::exists(beside(&name(number), "-wal"))? {
-            number = number.saturating_add(1);
-        }
+        // If this was cut off before, the database has its name already.
+        let aside = if exists(path)? {
+            free_name(path)?
+        } else {
+            last_name(path)?
+        };
         // The database first. If this is cut off, `create` still refuses, and this can run again.
         for end in ["", "-wal", "-shm"] {
-            match fs::rename(beside(path, end), beside(&name(number), end)) {
-                Err(error) if error.kind() != std::io::ErrorKind::NotFound => {
-                    return Err(error.into());
-                }
-                _ => {}
-            }
+            move_file(&beside(path, end), &beside(&aside, end))?;
         }
         Ok(())
     }
 
-    /// Brings the second copy up to date. If it is ahead, the database lost something: then that
-    /// state becomes an earlier copy, because it can be the only place of it.
-    fn compare(&mut self) -> Result<(), Error> {
-        // Before the database, so that a save in another process only makes this look older.
-        let Some(Ok(copied)) = self.second.as_ref().map(Second::revisions) else {
-            self.second = None;
-            return self.vaults().map(drop);
+    /// Reads all of it, and writes what the second copy lacks. `false` if something is damaged here.
+    fn compare(&mut self) -> Result<bool, Error> {
+        let mut is_whole = self
+            .connection
+            .query_row("PRAGMA quick_check(1)", [], |row| row.get::<_, String>(0))
+            .is_ok_and(|answer| answer == "ok");
+        let Ok(vaults) = self.vaults() else {
+            return Ok(false);
         };
-        for vault in self.vaults()? {
-            let here = self.revision(vault)?;
-            let there = copied.iter().find(|(id, _)| *id == vault);
-            let there = there.map_or(-1, |(_, revision)| *revision);
-            if there > here
-                && let Some(lost) = self.copied(vault)?
+        let check = |second: &Second| {
+            second.vaults()?.into_iter().try_for_each(|vault| {
+                second.read(vault)?;
+                Ok(())
+            })
+        };
+        if self.second.as_ref().map_or_else(|error| Err(*error), check)
+            == Err(Error::DamagedDatabase)
+        {
+            self.replace_second();
+        }
+        for vault in vaults {
+            if self.state(vault).is_ok() {
+                self.copy_out(vault);
+            } else {
+                is_whole = false;
+            }
+        }
+        Ok(is_whole)
+    }
+
+    /// A new second copy in place of a damaged one, with everything that can still be read.
+    fn replace_second(&mut self) {
+        let old = std::mem::replace(&mut self.second, Err(Error::Unavailable));
+        let mut states = Vec::new();
+        let here = self.vaults().unwrap_or_default();
+        match old
+            .as_ref()
+            .map_err(|error| *error)
+            .and_then(Second::vaults)
+        {
+            Ok(vaults) => {
+                for vault in vaults {
+                    let digest = old.as_ref().map(|second| second.digest(vault));
+                    let is_known = matches!(digest, Ok(Ok(Some(digest)))
+                        if self.knows(vault, &digest).unwrap_or(false));
+                    if is_known {
+                        continue;
+                    }
+                    match old.as_ref().map(|second| second.read(vault)) {
+                        Ok(Ok(Some(state))) => states.push(state),
+                        _ => self.is_copy_damaged = true,
+                    }
+                }
+            }
+            Err(_) => self.is_copy_damaged = true,
+        }
+        let has = |states: &[State], id| states.iter().any(|state| state.vault == id);
+        for vault in here {
+            if !has(&states, vault)
+                && let Ok(state) = self.state(vault)
             {
-                let change = self.change()?;
-                // Unless another process did it.
-                if change.raise(vault, lost.revision)? {
-                    change.add_copy(vault, &lost.file, lost.saved_at, true)?;
-                }
-                change.commit()?;
-            }
-            if there != here {
-                // It says itself when it fails again.
-                let _ = self.write_second(vault);
+                states.push(state);
             }
         }
+        drop(old);
+        self.second = Second::replace(&self.path, &states);
+    }
+
+    /// What is saved here of a vault, if it is whole.
+    fn state(&self, vault: VaultId) -> Result<State, Error> {
+        State::read(&self.connection, vault)?.ok_or(Error::NoVault)
+    }
+
+    /// Whether the database has saved this state once.
+    fn knows(&self, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
+        let mut found = self
+            .connection
+            .prepare("SELECT 1 FROM sent WHERE vault = ? AND digest = ?")?;
+        Ok(found.exists(params![vault.0, digest])?)
+    }
+
+    /// Writes what is saved now into the second copy, also of the vaults for which that failed before.
+    /// What goes wrong is in `behind`.
+    pub(crate) fn copy_out(&mut self, vault: VaultId) {
+        self.behind.entry(vault).or_insert(Error::Unavailable);
+        let all: Vec<_> = self.behind.keys().copied().collect();
+        for vault in all {
+            let mut done = self.try_copy_out(vault);
+            if done == Err(Error::DamagedDatabase) {
+                self.replace_second();
+                done = self.try_copy_out(vault);
+            }
+            match done {
+                Ok(()) => self.behind.remove(&vault),
+                Err(error) => self.behind.insert(vault, error),
+            };
+        }
+    }
+
+    fn try_copy_out(&mut self, vault: VaultId) -> Result<(), Error> {
+        if self.second.is_err() {
+            self.second = Second::open(&self.path);
+        }
+        let second = self.second.as_ref().map_err(|error| *error)?;
+        let change = second.change()?;
+        // Damage here is not damage there.
+        let here = self.state(vault).map_err(|_| Error::Unavailable)?;
+        match second.digest(vault)? {
+            Some(there) if there == here.digest => {}
+            Some(there) if !self.knows(vault, &there)? => return Err(Error::TwoStates),
+            _ => Second::write(&change, &here)?,
+        }
+        change.commit()?;
+        // Nobody needs the ones before it any more. If this fails, the next one does it.
+        let _ = self.connection.execute(
+            "DELETE FROM sent WHERE vault = ?1
+             AND id < (SELECT max(id) FROM sent WHERE vault = ?1 AND digest = ?2)",
+            params![vault.0, here.digest],
+        );
         Ok(())
     }
 
-    /// The vaults that are only in the second copy.
-    pub(crate) fn lost(&self) -> Result<Vec<Copied>, Error> {
-        let Some(second) = &self.second else {
-            return Ok(Vec::new());
-        };
-        let copied = second.revisions()?;
-        let here = self.vaults()?;
-        let lost = copied.iter().filter(|(id, _)| !here.contains(id));
-        let lost = lost.map(|(id, _)| second.read(*id));
-        Ok(lost
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .flatten()
-            .collect())
-    }
-
-    /// What the second copy has of this vault.
-    pub(crate) fn copied(&self, vault: VaultId) -> Result<Option<Copied>, Error> {
-        match &self.second {
-            Some(second) => second.read(vault),
-            None => Ok(None),
+    /// The state in the second copy, if the database does not know it.
+    pub(crate) fn unknown(&self, vault: VaultId) -> Result<Option<State>, Error> {
+        let second = self.second.as_ref().map_err(|error| *error)?;
+        match second.digest(vault)? {
+            Some(there) if !self.knows(vault, &there)? => second.read(vault),
+            _ => Ok(None),
         }
     }
 
-    /// Writes what is saved now into the second copy.
-    pub(crate) fn write_second(&self, vault: VaultId) -> Result<(), Error> {
-        let second = self.second.as_ref().ok_or(Error::Unavailable)?;
-        let kept = self.read(vault)?;
-        second.write(&Copied {
-            id: vault,
-            secret: kept.secret,
-            revision: kept.revision,
-            saved_at: kept.saved_at,
-            file: kept.saved.file,
-        })
+    /// All vaults of which the second copy has a state that the database does not know.
+    pub(crate) fn unsettled(&self) -> Result<Vec<TwoStates>, Error> {
+        let second = self.second.as_ref().map_err(|error| *error)?;
+        let mut found = Vec::new();
+        for vault in second.vaults()? {
+            if let Some(copy) = self.unknown(vault)? {
+                found.push(TwoStates {
+                    vault,
+                    here: self.state(vault).ok(),
+                    copy,
+                });
+            }
+        }
+        Ok(found)
     }
 
-    pub(crate) fn saved_kit(&self, vault: VaultId) -> Result<Option<String>, Error> {
+    /// After a new password or kit: nothing of what it replaced stays in the file or beside it. `false` if
+    /// that failed, or if a damaged file was put aside once, which still has it.
+    pub(crate) fn wipe(&self) -> bool {
+        let busy = self
+            .connection
+            .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
+                row.get::<_, i64>(0)
+            });
+        let has_aside = |path: &Path| exists(&numbered(path, 1)).unwrap_or(true);
+        busy == Ok(0) && !has_aside(&self.path) && !has_aside(&beside(&self.path, ".copy"))
+    }
+
+    /// What is saved about kit and backup, and the revision to which it belongs.
+    pub(crate) fn backup(&self, vault: VaultId) -> Result<(i64, Written), Error> {
         self.connection
-            .prepare("SELECT saved_kit FROM vault WHERE id = ?")?
-            .query_row([vault.0], |row| row.get(0))
+            .prepare(
+                "SELECT revision, saved_kit, backup_at, backup_kit, backup_mark FROM vault
+                 WHERE id = ?",
+            )?
+            .query_row([vault.0], |row| {
+                let written = Written {
+                    saved_kit: row.get(1)?,
+                    at: row.get(2)?,
+                    kit: row.get(3)?,
+                    mark: row.get(4)?,
+                };
+                Ok((row.get(0)?, written))
+            })
             .optional()?
             .ok_or(Error::NoVault)
     }
 
-    pub(crate) fn backup(&self, vault: VaultId) -> Result<Option<Written>, Error> {
-        let found = self
-            .connection
-            .prepare(
-                "SELECT backup_at, backup_kit, backup_mark FROM vault
-                 WHERE id = ? AND backup_at IS NOT NULL",
-            )?
-            .query_row([vault.0], |row| {
-                Ok(Written {
-                    at: row.get(0)?,
-                    kit: row.get(1)?,
-                    mark: row.get(2)?,
-                })
-            });
-        Ok(found.optional()?)
+    /// From the oldest to the newest.
+    pub(crate) fn copies(&self, vault: VaultId) -> Result<Vec<EarlierCopy>, Error> {
+        copies(&self.connection, vault)
+    }
+
+    pub(crate) fn copy(&self, vault: VaultId, copy: CopyId) -> Result<Vec<u8>, Error> {
+        read_copy(&self.connection, vault, copy)
     }
 
     /// The ids of the saved vaults.
@@ -321,31 +438,39 @@ impl Change<'_> {
         read(&self.0, vault)
     }
 
-    pub fn add(
+    /// What is saved of a vault now, if it is there and whole.
+    pub fn state(&self, vault: VaultId) -> Option<State> {
+        State::read(&self.0, vault).ok().flatten()
+    }
+
+    /// Saves a vault for a new device id: a new one, or in place of what is here. Drafts stay, and each
+    /// has the id for which it was sealed.
+    pub fn put(
         &self,
         vault: VaultId,
         device: DeviceId,
         secret: &SecretKey,
         saved: &Saved,
-        before: i64,
         now_ms: u64,
     ) -> Result<i64, Error> {
         self.0.execute(
             "INSERT INTO vault
-             (id, device, secret, revision, saved_at, file, mark_file, mark, removed)
-             VALUES (?, ?, ?, ?, 0, x'', x'', 0, 0)",
-            params![vault.0, device.0, secret.as_bytes(), before],
+             (id, device, secret, revision, saved_at, digest, file, mark_file, mark, removed)
+             VALUES (?, ?, ?, 0, 0, x'', x'', x'', 0, 0)
+             ON CONFLICT (id) DO UPDATE SET device = excluded.device, secret = excluded.secret,
+             backup_mark = NULL, backup_begun = NULL",
+            params![vault.0, device.0, secret.as_bytes()],
         )?;
         self.save(vault, saved, now_ms)
     }
 
-    /// Goes above this revision. `false` if it is there already.
-    fn raise(&self, vault: VaultId, revision: i64) -> Result<bool, Error> {
-        let raised = self.0.execute(
-            "UPDATE vault SET revision = ?1 + 1 WHERE id = ?2 AND revision < ?1",
-            params![revision, vault.0],
+    /// The database knows this state from now on, so the second copy of it can be replaced.
+    pub fn learn(&self, vault: VaultId, digest: &[u8; 32]) -> Result<(), Error> {
+        self.0.execute(
+            "INSERT INTO sent (vault, digest) VALUES (?, ?)",
+            params![vault.0, digest],
         )?;
-        Ok(raised == 1)
+        Ok(())
     }
 
     /// Gives the new revision.
@@ -357,14 +482,17 @@ impl Change<'_> {
             UploadMark::Finished => 2,
         };
         let finished = state.last_finished.as_ref();
+        let digest = fingerprint(file);
         let revision = self.0.query_row(
             "UPDATE vault SET revision = revision + 1,
-             saved_at = iif(file = ?1, saved_at, ?2), file = ?1, mark_file = ?, mark = ?,
+             saved_at = iif(digest = ?1, saved_at, ?2), digest = ?1, file = ?, mark_file = ?,
+             mark = ?,
              removed = ?, finished_digest = ?, finished_at = ?, finished_repeats = ? WHERE id = ?
              RETURNING revision",
             params![
-                file,
+                digest,
                 now_ms.cast_signed(),
+                file,
                 state.file,
                 mark,
                 state.removed,
@@ -375,7 +503,9 @@ impl Change<'_> {
             ],
             |row| row.get(0),
         );
-        revision.optional()?.ok_or(Error::NoVault)
+        let revision = revision.optional()?.ok_or(Error::NoVault)?;
+        self.learn(vault, &digest)?;
+        Ok(revision)
     }
 
     pub fn add_copy(
@@ -394,25 +524,11 @@ impl Change<'_> {
 
     /// From the oldest to the newest.
     pub fn copies(&self, vault: VaultId) -> Result<Vec<EarlierCopy>, Error> {
-        let mut found = self
-            .0
-            .prepare("SELECT id, saved_at, is_damage FROM copy WHERE vault = ? ORDER BY id")?;
-        let copies = found.query_map([vault.0], |row| {
-            Ok(EarlierCopy {
-                id: CopyId(row.get(0)?),
-                saved_at_ms: row.get::<_, i64>(1)?.cast_unsigned(),
-                is_damage: row.get(2)?,
-            })
-        })?;
-        Ok(copies.collect::<Result<_, _>>()?)
+        copies(&self.0, vault)
     }
 
     pub fn copy(&self, vault: VaultId, copy: CopyId) -> Result<Vec<u8>, Error> {
-        self.0
-            .prepare("SELECT file FROM copy WHERE vault = ? AND id = ?")?
-            .query_row(params![vault.0, copy.0], |row| row.get(0))
-            .optional()?
-            .ok_or(Error::NoCopy)
+        read_copy(&self.0, vault, copy)
     }
 
     pub fn write_copy(&self, copy: CopyId, file: &[u8]) -> Result<(), Error> {
@@ -436,26 +552,42 @@ impl Change<'_> {
         Ok(())
     }
 
-    pub fn save_backup(&self, vault: VaultId, written: &Written) -> Result<(), Error> {
+    pub fn save_backup(
+        &self,
+        vault: VaultId,
+        at: i64,
+        kit: Option<String>,
+        mark: Option<Vec<u8>>,
+    ) -> Result<(), Error> {
         self.0.execute(
             "UPDATE vault SET backup_at = ?, backup_kit = ?, backup_mark = ? WHERE id = ?",
-            params![written.at, written.kit, written.mark, vault.0],
+            params![at, kit, mark, vault.0],
         )?;
         Ok(())
     }
 
-    /// Nobody knows whether the last one is still whole.
-    pub fn doubt_backup(&self, vault: VaultId) -> Result<(), Error> {
+    /// Another backup begins with this revision. Nobody knows whether the last one is still whole.
+    pub fn begin_backup(&self, vault: VaultId, revision: i64) -> Result<(), Error> {
         self.0.execute(
-            "UPDATE vault SET backup_mark = NULL WHERE id = ?",
-            [vault.0],
+            "UPDATE vault SET backup_mark = NULL, backup_begun = ? WHERE id = ?",
+            params![revision, vault.0],
         )?;
         Ok(())
+    }
+
+    /// Whether it is the last one that began.
+    pub fn is_last_backup(&self, vault: VaultId, revision: i64) -> Result<bool, Error> {
+        let mut found = self
+            .0
+            .prepare("SELECT 1 FROM vault WHERE id = ? AND backup_begun = ?")?;
+        Ok(found.exists(params![vault.0, revision])?)
     }
 
     pub fn drop_backup(&self, vault: VaultId) -> Result<(), Error> {
-        self.0
-            .execute("UPDATE vault SET backup_at = NULL WHERE id = ?", [vault.0])?;
+        self.0.execute(
+            "UPDATE vault SET backup_at = NULL, backup_kit = NULL, backup_mark = NULL WHERE id = ?",
+            [vault.0],
+        )?;
         Ok(())
     }
 
@@ -515,6 +647,27 @@ impl Change<'_> {
             }
         })
     }
+}
+
+fn copies(connection: &Connection, vault: VaultId) -> Result<Vec<EarlierCopy>, Error> {
+    let mut found = connection
+        .prepare("SELECT id, saved_at, is_damage FROM copy WHERE vault = ? ORDER BY id")?;
+    let copies = found.query_map([vault.0], |row| {
+        Ok(EarlierCopy {
+            id: CopyId(row.get(0)?),
+            saved_at_ms: row.get::<_, i64>(1)?.cast_unsigned(),
+            is_damage: row.get(2)?,
+        })
+    })?;
+    Ok(copies.collect::<Result<_, _>>()?)
+}
+
+fn read_copy(connection: &Connection, vault: VaultId, copy: CopyId) -> Result<Vec<u8>, Error> {
+    connection
+        .prepare("SELECT file FROM copy WHERE vault = ? AND id = ?")?
+        .query_row(params![vault.0, copy.0], |row| row.get(0))
+        .optional()?
+        .ok_or(Error::NoCopy)
 }
 
 fn read(connection: &Connection, vault: VaultId) -> Result<Kept, Error> {
@@ -595,4 +748,53 @@ pub(crate) fn beside(path: &Path, end: &str) -> PathBuf {
     let mut name = OsString::from(path);
     name.push(end);
     name.into()
+}
+
+pub(crate) fn exists(path: &Path) -> Result<bool, Error> {
+    Ok(fs::exists(path)?)
+}
+
+/// Nothing if there is none.
+pub(crate) fn remove(path: &Path) -> Result<(), Error> {
+    match fs::remove_file(path) {
+        Err(error) if error.kind() != std::io::ErrorKind::NotFound => Err(error.into()),
+        _ => Ok(()),
+    }
+}
+
+/// Nothing if there is none. The new name is still there after the power was cut.
+pub(crate) fn move_file(from: &Path, to: &Path) -> Result<(), Error> {
+    match fs::rename(from, to) {
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(()),
+        moved => moved?,
+    }
+    #[cfg(unix)]
+    if let Some(folder) = to.parent() {
+        let is_here = folder.as_os_str().is_empty();
+        let folder = if is_here { Path::new(".") } else { folder };
+        fs::File::open(folder)?.sync_all()?;
+    }
+    Ok(())
+}
+
+fn numbered(path: &Path, number: u32) -> PathBuf {
+    beside(path, &format!(".damaged-{number}"))
+}
+
+/// For a damaged file. Nothing has this name yet.
+pub(crate) fn free_name(path: &Path) -> Result<PathBuf, Error> {
+    let mut number: u32 = 1;
+    while exists(&numbered(path, number))? {
+        number = number.saturating_add(1);
+    }
+    Ok(numbered(path, number))
+}
+
+/// The name that the last damaged file got.
+fn last_name(path: &Path) -> Result<PathBuf, Error> {
+    let mut number: u32 = 1;
+    while exists(&numbered(path, number.saturating_add(1)))? {
+        number = number.saturating_add(1);
+    }
+    Ok(numbered(path, number))
 }

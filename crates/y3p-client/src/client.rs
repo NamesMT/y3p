@@ -11,7 +11,7 @@ use y3p_core::{
 };
 use zeroize::Zeroizing;
 
-use crate::copies::{Notes, keep_replaced};
+use crate::copies::{Notes, keep_damaged, keep_replaced};
 use crate::store::{Change, Kept};
 use crate::{Error, Store};
 
@@ -67,7 +67,7 @@ pub(crate) struct Open {
 pub struct Client<E> {
     pub(crate) store: Store,
     env: E,
-    open: BTreeMap<VaultId, Open>,
+    pub(crate) open: BTreeMap<VaultId, Open>,
     since: Since,
     pub(crate) notes: Notes,
 }
@@ -112,25 +112,35 @@ impl<E: Env> Client<E> {
     /// replaces it. Then nothing is saved, except after `MaybeSaved`: a new vault that is there then
     /// needs a new kit, because nobody has seen this one.
     ///
-    /// What the second copy has of this vault, because the database was lost, becomes an earlier copy.
+    /// But it takes the place of a vault for which the user has to choose ([`Client::unsettled`]).
+    /// What is replaced then becomes an earlier copy.
     pub fn keep(&mut self, mut vault: Vault) -> Result<VaultId, Error> {
         let id = vault.id();
-        let lost = self.store.copied(id)?;
+        // If nobody can read the second copy, that is no reason to refuse a good backup.
+        let copy = self.store.unknown(id).ok().flatten();
         let change = self.store.change()?;
-        if change.has(id)? {
+        if change.has(id)? && copy.is_none() {
             return Err(Error::HasVault(id));
         }
         let saved = vault.seal(&mut self.env, None)?;
         let now = self.env.now_ms();
-        let before = lost.as_ref().map_or(0, |lost| lost.revision);
+        let here = change.state(id);
         let (device, secret) = (vault.device(), vault.secret());
-        let revision = change.add(id, device, &secret, &saved, before, now)?;
-        if let Some(lost) = lost {
-            change.add_copy(id, &lost.file, lost.saved_at, true)?;
+        let revision = change.put(id, device, &secret, &saved, now)?;
+        let mut deleted = 0;
+        if let Some(copy) = copy {
+            change.learn(id, &copy.digest)?;
+            // The newer of the two last: it stays longer.
+            let mut states: Vec<_> = here.into_iter().chain([copy]).collect();
+            states.sort_by_key(|state| state.saved_at);
+            deleted = keep_damaged(&change, &vault, &mut self.env, &states)?;
+            // The second copy is known from now on, and the state of now is the last one.
+            change.learn(id, &y3p_core::fingerprint(&saved.file))?;
         }
         change.commit()?;
         vault.confirm_saved(&saved)?;
-        self.notes.second_copy_failed = self.store.write_second(id).is_err();
+        self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
+        self.store.copy_out(id);
         let open = Open {
             vault,
             revision: Some(revision),
@@ -144,8 +154,11 @@ impl<E: Env> Client<E> {
     ///
     /// # Errors
     ///
-    /// Those of the database.
+    /// `TwoStates` if the user has to choose first, and those of the database.
     pub fn closed(&self, id: VaultId) -> Result<Closed, Error> {
+        if matches!(self.store.unknown(id), Ok(Some(_))) {
+            return Err(Error::TwoStates);
+        }
         Ok(Closed {
             id,
             kept: self.store.read(id)?,
@@ -166,6 +179,14 @@ impl<E: Env> Client<E> {
 
     pub fn is_open(&self, id: VaultId) -> bool {
         self.open.contains_key(&id)
+    }
+
+    pub(crate) fn check_open(&self, id: VaultId) -> Result<(), Error> {
+        if self.is_open(id) {
+            Ok(())
+        } else {
+            Err(Error::NotOpen)
+        }
     }
 
     /// Wipes an open vault from memory.
@@ -205,6 +226,9 @@ impl<E: Env> Client<E> {
     /// there if not, and otherwise a second try gives `NoDraft`. Without one, the app looks at what
     /// is saved after `MaybeSaved`.
     ///
+    /// Not yet for `lock_entry` and edits with the key of an entry: earlier copies and drafts would keep
+    /// the secret as it was (section 4 of the lock).
+    ///
     /// # Errors
     ///
     /// What `work` gives, `NotOpen`, and those of the core and the database. Then nothing of it
@@ -231,7 +255,9 @@ impl<E: Env> Client<E> {
             let sealed = open.vault.seal(&mut self.env, Some(&kept.saved))?;
             let revision = change.save(id, &sealed, self.env.now_ms())?;
             let old = open.vault.old_slots(&kept.saved.file)?;
-            let deleted = keep_replaced(&change, &open.vault, &mut self.env, &kept, old)?;
+            let is_new_access = old.password || old.kit;
+            let vault = &open.vault;
+            let deleted = keep_replaced(&change, vault, &mut self.env, &kept, is_new_access)?;
             let kit = open.vault.kit();
             if old.password && kit.is_some_and(|kit| kit.kind == KitKind::Strict) {
                 // This kit opens a file only with the password of its time.
@@ -241,7 +267,11 @@ impl<E: Env> Client<E> {
             open.vault.confirm_saved(&sealed)?;
             open.revision = Some(revision);
             self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
-            self.notes.second_copy_failed = self.store.write_second(id).is_err();
+            self.store.copy_out(id);
+            if is_new_access {
+                let is_wiped = self.store.wipe() && !self.store.behind.contains_key(&id);
+                self.notes.old_access_left |= !is_wiped;
+            }
         } else {
             change.commit()?;
             open.revision = Some(kept.revision);
@@ -338,9 +368,7 @@ impl<E: Env> Client<E> {
     ///
     /// `NoDraft`, and those of the database.
     pub fn drop_draft(&mut self, id: VaultId, draft: DraftId) -> Result<(), Error> {
-        if !self.is_open(id) {
-            return Err(Error::NotOpen);
-        }
+        self.check_open(id)?;
         let change = self.store.change()?;
         change.drop_draft(id, draft)?;
         change.commit()

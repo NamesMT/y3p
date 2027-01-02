@@ -743,8 +743,6 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_y3p_ffi_checksum_func_is_open(
     ): Int
-    external fun uniffi_y3p_ffi_checksum_func_lock(
-    ): Int
     external fun uniffi_y3p_ffi_checksum_func_login(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
@@ -773,9 +771,7 @@ internal object UniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_y3p_ffi_fn_func_is_open(uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_y3p_ffi_fn_func_lock(uniffi_out_err: Pointer, 
-    ): Unit
-    external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`withPassword`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1084,6 +1080,9 @@ data class Filling (
     , 
     var `account`: kotlin.String?
     , 
+    /**
+     * Empty if nobody asked for it.
+     */
     var `password`: kotlin.String
     
 ){
@@ -1239,6 +1238,8 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         
         class TooLarge(message: String) : Problem(message)
         
+        class TwoStates(message: String) : Problem(message)
+        
         class TypingMistake(message: String) : Problem(message)
         
         class Unavailable(message: String) : Problem(message)
@@ -1293,12 +1294,13 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
             27 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
             28 -> Problem.StorageChanged(FfiConverterString.read(buf))
             29 -> Problem.TooLarge(FfiConverterString.read(buf))
-            30 -> Problem.TypingMistake(FfiConverterString.read(buf))
-            31 -> Problem.Unavailable(FfiConverterString.read(buf))
-            32 -> Problem.UnknownFormat(FfiConverterString.read(buf))
-            33 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
-            34 -> Problem.WrongCredential(FfiConverterString.read(buf))
-            35 -> Problem.WrongPlace(FfiConverterString.read(buf))
+            30 -> Problem.TwoStates(FfiConverterString.read(buf))
+            31 -> Problem.TypingMistake(FfiConverterString.read(buf))
+            32 -> Problem.Unavailable(FfiConverterString.read(buf))
+            33 -> Problem.UnknownFormat(FfiConverterString.read(buf))
+            34 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
+            35 -> Problem.WrongCredential(FfiConverterString.read(buf))
+            36 -> Problem.WrongPlace(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -1426,28 +1428,32 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
                 buf.putInt(29)
                 Unit
             }
-            is Problem.TypingMistake -> {
+            is Problem.TwoStates -> {
                 buf.putInt(30)
                 Unit
             }
-            is Problem.Unavailable -> {
+            is Problem.TypingMistake -> {
                 buf.putInt(31)
                 Unit
             }
-            is Problem.UnknownFormat -> {
+            is Problem.Unavailable -> {
                 buf.putInt(32)
                 Unit
             }
-            is Problem.WrongCodeKind -> {
+            is Problem.UnknownFormat -> {
                 buf.putInt(33)
                 Unit
             }
-            is Problem.WrongCredential -> {
+            is Problem.WrongCodeKind -> {
                 buf.putInt(34)
                 Unit
             }
-            is Problem.WrongPlace -> {
+            is Problem.WrongCredential -> {
                 buf.putInt(35)
+                Unit
+            }
+            is Problem.WrongPlace -> {
+                buf.putInt(36)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -1551,20 +1557,11 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     )
     }
     
- fun `lock`()
-        = 
-    uniffiRustCall() { _status ->
-    UniffiLib.uniffi_y3p_ffi_fn_func_lock(
-    
-        _status)
-}
-    
-    
 
         /**
-         * One of `logins`, with the password that is in use. `NotFound` if it does not fit any more.
+         * One of `logins`, if asked with the password that is in use. `NotFound` if it does not fit any more.
          */
-    @Throws(Problem::class) fun `login`(`vault`: kotlin.String, `entry`: kotlin.String, `origin`: kotlin.String): Filling {
+    @Throws(Problem::class) fun `login`(`vault`: kotlin.String, `entry`: kotlin.String, `origin`: kotlin.String, `withPassword`: kotlin.Boolean): Filling {
             return FfiConverterTypeFilling.lift(
     uniffiRustCallWithError(Problem) { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_login(
@@ -1572,7 +1569,8 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
         
         FfiConverterString.lower(`vault`),
         FfiConverterString.lower(`entry`),
-        FfiConverterString.lower(`origin`),_status)
+        FfiConverterString.lower(`origin`),
+        FfiConverterBoolean.lower(`withPassword`),_status)
 }
     )
     }
