@@ -165,7 +165,7 @@ pub fn create(name: &str, device_name: &str, password: &str) -> Result<VaultId> 
     };
     let (vault, _) = Vault::create(&mut System, &new, ClockReport::default())?;
     let id = vault.id();
-    let kept = keep(vault, locks);
+    let kept = keep(vault, locks, None);
     // Also after an error: it can be saved all the same.
     tell();
     kept?;
@@ -273,7 +273,9 @@ pub fn restore(backup: &[u8], kit: &Kit, password: &str, device_name: &str) -> R
         .filter(|device| new.not_removed.contains(&device.id))
         .map(|device| device.name)
         .collect();
-    let kept = keep(new.vault, locks);
+    // Who typed it has it.
+    let kit = new.vault.kit();
+    let kept = keep(new.vault, locks, kit);
     // Also after an error: it can be saved all the same.
     tell();
     kept?;
@@ -284,7 +286,8 @@ pub fn restore(backup: &[u8], kit: &Kit, password: &str, device_name: &str) -> R
 }
 
 /// Saves it. It stays open, unless something was locked since `locks` was read.
-fn keep(vault: Vault, locks: u64) -> Result<()> {
+/// `kit`: the one that the user has.
+fn keep(vault: Vault, locks: u64, kit: Option<KitInfo>) -> Result<()> {
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         if let Err(Problem::NoDatabase | Problem::LostDatabase) = state.client {
@@ -297,6 +300,9 @@ fn keep(vault: Vault, locks: u64) -> Result<()> {
         }
         let client = state.client.as_mut().map_err(|problem| *problem)?;
         let id = client.keep(vault)?;
+        if let Some(kit) = kit {
+            client.confirm_kit(id, &kit.id)?;
+        }
         if locks != state.locks {
             client.lock(id);
         }

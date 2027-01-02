@@ -61,6 +61,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     assert!(!kotlin::is_open());
     dart::unlock(id.clone(), password.clone()).unwrap();
     changed();
+    assert!(dart::safety(id.clone()).unwrap().has_kit);
     let logins = kotlin::logins("https://forum.example").unwrap();
     let login = logins.first().unwrap();
     for other in ["http://forum.example", "https://a.forum.example", ""] {
