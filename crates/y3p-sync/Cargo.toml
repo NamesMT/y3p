@@ -1,0 +1,43 @@
+[package]
+name = "y3p-sync"
+description = "Synced vaults for the y3p apps outside of a browser: rounds, uploads, joining, moving and the storage services"
+
+version.workspace = true
+
+edition.workspace = true
+
+# What SQLite needs
+rust-version = "1.89"
+
+license.workspace = true
+
+repository.workspace = true
+
+publish.workspace = true
+
+[dependencies]
+base64ct.workspace = true
+
+hmac.workspace = true
+
+serde_json.workspace = true
+
+sha2.workspace = true
+
+y3p-client.workspace = true
+
+y3p-core.workspace = true
+
+zeroize.workspace = true
+
+[dev-dependencies]
+tokio = { workspace = true, features = [ "rt-multi-thread" ] }
+
+ureq.workspace = true
+
+y3p-core = { workspace = true, features = [ "test-tools" ] }
+
+y3p-server.workspace = true
+
+[lints]
+workspace = true

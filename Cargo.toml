@@ -7,6 +7,7 @@ members = [
   "crates/y3p-import",
   "crates/y3p-import-wasm",
   "crates/y3p-server",
+  "crates/y3p-sync",
   "crates/y3p-vectors",
   "crates/y3p-wasm"
 ]
@@ -92,11 +93,14 @@ tokio = { version = "=1.55.1", features = [
 ] }
 unicode-normalization = { version = "=0.1.26", default-features = false }
 uniffi = { version = "=0.33.0", default-features = false, features = [ "macro-scaffolding" ] }
+# Only in tests. Without its usual features, it has no TLS.
+ureq = { version = "=3.6.1", default-features = false }
 wasm-bindgen = "=0.2.130"
 wasm-bindgen-test = "=0.3.80"
 y3p-client = { path = "crates/y3p-client" }
 y3p-core = { path = "crates/y3p-core" }
 y3p-import = { path = "crates/y3p-import" }
+y3p-server = { path = "crates/y3p-server" }
 zeroize = { version = "=1.9.2", default-features = false, features = [ "alloc" ] }
 zeroizing-alloc = "=0.1.1"
 
