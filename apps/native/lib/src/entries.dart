@@ -7,12 +7,17 @@ import 'backup.dart';
 import 'entry.dart';
 import 'follow.dart';
 import 'form.dart';
+import 'fresh.dart';
 import 'import.dart';
 import 'plain.dart';
 import 'look.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
 import 'rust/dart/entries.dart' hide EntryForm;
+import 'rust/dart/fresh.dart';
+import 'rust/dart/sync.dart';
+import 'sync.dart';
+import 'sync_texts.dart';
 import 'tile.dart';
 
 import 'rust/dart/safety.dart';
@@ -50,6 +55,8 @@ class _EntriesState extends State<Entries> with Follow {
   List<Entry> _shown = const [];
   Safety? _safety;
   List<Draft> _drafts = const [];
+  SyncView? _sync;
+  FreshGuideView? _fresh;
   Kind _kind = Kind.code;
 
   /// What went wrong in Rust without stopping anything
@@ -68,9 +75,11 @@ class _EntriesState extends State<Entries> with Follow {
       all = await entries(vault: widget.vault);
       if (widget.backup == null) {
         _notes = await notes();
+        _sync = await syncView(vault: widget.vault);
         if (!widget.readOnly) {
           _safety = await safety(vault: widget.vault);
           _drafts = await drafts(vault: widget.vault);
+          _fresh = await freshGuide(vault: widget.vault);
         }
       }
     } catch (_) {
@@ -157,6 +166,25 @@ class _EntriesState extends State<Entries> with Follow {
           onPressed: notesRead,
         ),
       for (final draft in _drafts) _draftNotice(draft),
+      if (_fresh != null)
+        Warning(
+          title: t('fresh.notice', {
+            'vault': isolated(
+              Shell.of(context).vault(widget.vault) == null ? '' : nameOf(Shell.of(context).vault(widget.vault)!),
+            ),
+          }),
+          text: t('fresh.noticeAbout'),
+          button: t('common.continue'),
+          onPressed: () => _open(FreshGuidePage(vault: widget.vault)),
+        ),
+      if (_sync case final sync?)
+        if (syncLineText(sync, _safety, DateTime.now().millisecondsSinceEpoch) case final line
+            when line.asks || sync.isNew)
+          Warning(
+            title: line.text,
+            button: t('settings.sync'),
+            onPressed: () => _open(SyncPage(vault: widget.vault, readOnly: widget.readOnly)),
+          ),
       if (_safety case final safety? when _all.isNotEmpty || !safety.hasKit || safety.waitsFor != null)
         if (dangerOf(safety) case final danger?)
           Warning(
@@ -211,6 +239,7 @@ class _EntriesState extends State<Entries> with Follow {
         if (!widget.readOnly) item(t('page.import'), () => _open(ImportPage(vault: vault))),
         if (!widget.readOnly) item(t('plainExport.title'), () => _open(PlainPage(vault: vault))),
         if (!widget.readOnly) item(t('backup.title'), () => _open(BackupPage(vault: vault))),
+        item(t('settings.sync'), () => _open(SyncPage(vault: vault, readOnly: widget.readOnly))),
         if (!widget.readOnly) item(t('trash.title'), () => _open(TrashPage(vault: vault))),
         item(t('settings.title'), () => _open(SettingsPage(vault: vault))),
       ],

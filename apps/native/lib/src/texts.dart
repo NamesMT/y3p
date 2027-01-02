@@ -236,6 +236,9 @@ class _Reader {
 String sentences(Iterable<String?> all) =>
     all.nonNulls.where((text) => text.isNotEmpty).join(const ['ja', 'zh-CN'].contains(_language) ? '' : ' ');
 
+/// Items separated for reading in one line.
+String listText(Iterable<String> items) => items.join(const ['ja', 'zh-CN'].contains(_language) ? '、' : ', ');
+
 /// The date here, such as "26 November". With the year if it is not this one, or always for paper.
 String dateText(int ms, {bool withYear = false}) {
   final date = DateTime.fromMillisecondsSinceEpoch(ms);

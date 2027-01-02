@@ -10,10 +10,11 @@ import 'rust/dart/keys.dart';
 import 'rust/dart/settings.dart';
 import 'settings.dart';
 import 'shell.dart';
+import 'sync_join.dart';
 import 'texts.dart';
 import 'vaults.dart';
 
-enum _Step { welcome, create, restore, removed }
+enum _Step { welcome, create, restore, join, removed }
 
 /// The steps for a new vault, or for one from a backup: for the first one, for one more, or if all are gone.
 class Start extends StatefulWidget {
@@ -24,6 +25,7 @@ class Start extends StatefulWidget {
     required this.deviceName,
     required this.onDone,
     required this.onRestored,
+    required this.onJoined,
     this.onBack,
   });
 
@@ -35,6 +37,9 @@ class Start extends StatefulWidget {
 
   /// With the kit, if the password was not typed
   final void Function(Restored restored, String? kit) onRestored;
+
+  /// With the new vault's id after joining a synced vault
+  final ValueChanged<String> onJoined;
 
   /// Nothing for the first vault
   final VoidCallback? onBack;
@@ -87,6 +92,7 @@ class _StartState extends State<Start> {
         ],
         FilledButton(onPressed: () => _go(first.$1), child: Text(first.$2)),
         OutlinedButton(onPressed: () => _go(second.$1), child: Text(second.$2)),
+        OutlinedButton(onPressed: () => _go(_Step.join), child: Text(t('start.join'))),
         if (_removed > 0)
           TextButton(onPressed: () => _go(_Step.removed), child: Text(t('vaults.stillHere', {'number': _removed}))),
       ],
@@ -108,6 +114,7 @@ class _StartState extends State<Start> {
       onRestored: widget.onRestored,
       onBack: _toWelcome,
     ),
+    _Step.join => JoinVaultPage(deviceName: widget.deviceName, onJoined: widget.onJoined, onBack: _toWelcome),
     _Step.removed => RemovedVaults(onBack: _toWelcome),
   };
 }

@@ -233,6 +233,7 @@ pub fn copy_to_fresh_vault(
         old_storage,
     };
     write_stored(new_id, &stored)?;
+    state::tell();
     Ok(CopyFreshResult {
         new_vault: write_id(&new_id.0),
         copied: copied_count,
@@ -258,13 +259,13 @@ pub fn fresh_guide(vault: String) -> Result<Option<FreshGuideView>, Problem> {
     };
     let mut from_storage = stored.old_storage.as_deref().and_then(str_to_kind);
     if from_is_open
-        && let Ok(Some(old_sync)) =
+        && let Ok(old_sync) =
             Syncing::new(sync::app(), from_id, &Stop::default()).and_then(|s| s.view())
     {
-        let now_str = kind_to_str(old_sync.state.kind);
-        from_storage = Some(old_sync.state.kind.into());
-        if stored.old_storage.as_deref() != Some(now_str) {
-            stored.old_storage = Some(now_str.to_owned());
+        let now_str = old_sync.map(|view| kind_to_str(view.state.kind).to_owned());
+        from_storage = now_str.as_deref().and_then(str_to_kind);
+        if stored.old_storage != now_str {
+            stored.old_storage = now_str;
             let _ = write_stored(id, &stored);
         }
     }
@@ -339,11 +340,14 @@ pub fn tick_fresh(vault: String, entry: String, is_done: bool) -> Result<(), Pro
     } else {
         stored.done.retain(|item| item != &entry_hex);
     }
-    write_stored(id, &stored)
+    write_stored(id, &stored)?;
+    state::tell();
+    Ok(())
 }
 
 pub fn end_fresh(vault: String) -> Result<(), Problem> {
     let id = vault_id(&vault)?;
     remove_stored(id);
+    state::tell();
     Ok(())
 }

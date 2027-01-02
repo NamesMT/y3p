@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'fresh.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
 import 'rust/dart/keys.dart';
@@ -135,7 +136,9 @@ class _KitStepsState extends State<KitSteps> with Try {
 
   @override
   Widget build(BuildContext context) {
-    final vault = isolated(nameOf(Shell.of(context).vault(widget.vault)!));
+    final current = Shell.of(context).vault(widget.vault);
+    if (current == null) return const Scaffold();
+    final vault = isolated(nameOf(current));
     final kit = _kit;
     final problem = this.problem;
     final failed = problem == null || problem == Problem.wrongCredential
@@ -184,6 +187,12 @@ class _KitStepsState extends State<KitSteps> with Try {
                 : t('keys.kitKnownNormal', {...old}),
           ),
           Text(_isKnown! ? t('keys.adviceKnown') : t('keys.advice')),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => CopyToFreshPage(fromVault: widget.vault))),
+            child: Text(t('keys.copyAll')),
+          ),
           OutlinedButton(onPressed: () => _go(_Step.ask), child: Text(t('keys.onlyKit'))),
         ],
       ),

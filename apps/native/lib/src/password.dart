@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import 'fresh.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
 import 'rust/dart/keys.dart';
@@ -274,6 +275,12 @@ class _ChangePasswordState extends State<ChangePassword> with Try {
         children: [
           Text(t('keys.passwordNotEnoughAbout', {'vault': vault})),
           Text(t('keys.adviceKnown')),
+          FilledButton(
+            onPressed: () =>
+                Navigator.of(context)
+                    .push(MaterialPageRoute<void>(builder: (_) => CopyToFreshPage(fromVault: widget.vault))),
+            child: Text(t('keys.copyAll')),
+          ),
           OutlinedButton(onPressed: () => _go(_Step.ask), child: Text(t('keys.onlyPassword'))),
         ],
       ),

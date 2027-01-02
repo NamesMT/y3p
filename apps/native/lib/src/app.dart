@@ -182,6 +182,10 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
             if (kit != null) _forgotten = (restored.vault, kit);
           });
         },
+        onJoined: (id) {
+          _show(id);
+          unawaited(refresh());
+        },
         onBack: _isAdding ? () => setState(() => _isAdding = false) : null,
       );
     }
