@@ -14,14 +14,20 @@ mod form;
 mod password;
 mod second;
 mod store;
+mod sync;
 #[cfg(test)]
 mod tests;
 
 pub use backup::{Backup, NewBackup};
-pub use client::{Asked, Client, Closed, Draft, DraftId, Opened, Typed};
+pub use client::{Asked, Client, Closed, Draft, DraftId, Opened, Shown, Typed};
 pub use copies::{CopyId, EarlierCopy, Notes, Saved, Unsettled};
 pub use env::System;
 pub use error::Error;
 pub use form::Form;
 pub use password::{Strength, strength, suggest_password, suggest_words};
 pub use store::Store;
+pub use sync::{
+    Access, DriveSettings, KnownFile, NextPlace, Note, OldPlace, OneDriveSettings, Outcome, Place,
+    Problem, ReadBack, S3Settings, Saving, SealedPlace, Sent, Stopped, StorageKind, SyncNotes,
+    SyncState, new_secret,
+};

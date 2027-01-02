@@ -17,7 +17,7 @@ use y3p_core::{DeviceId, FinishedUpload, Saved, SavedState, UploadMark, VaultId,
 use crate::backup::Written;
 use crate::client::DraftId;
 use crate::second::{Alone, Second, State};
-use crate::{CopyId, EarlierCopy, Error};
+use crate::{CopyId, EarlierCopy, Error, SyncState};
 
 /// "y3p" and 1, in `application_id`.
 const OURS: i64 = 0x7933_7001;
@@ -60,6 +60,21 @@ pub(crate) struct Kept {
     pub revision: i64,
     pub saved_at: i64,
     pub saved: Saved,
+    pub old_access: OldAccess,
+    pub sync: Option<SyncState>,
+}
+
+/// The earlier copies that open with the password or kit from before another device changed it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub(crate) struct OldAccess {
+    pub password: Option<CopyId>,
+    pub kit: Option<CopyId>,
+}
+
+impl OldAccess {
+    pub fn has(self, copy: CopyId) -> bool {
+        [self.password, self.kit].contains(&Some(copy))
+    }
 }
 
 pub(crate) type SealedDraft = (DraftId, DeviceId, Vec<u8>);
@@ -401,6 +416,11 @@ impl Store {
         Ok(ids.collect::<Result<_, _>>()?)
     }
 
+    /// Where the database is. The files beside it begin with its name.
+    pub(crate) fn path(&self) -> &Path {
+        &self.path
+    }
+
     /// Begins a change. Until it ends, nobody else can begin one, so what it reads stays true.
     pub(crate) fn change(&mut self) -> Result<Change<'_>, Error> {
         let transaction = self
@@ -450,6 +470,10 @@ impl Change<'_> {
 
     pub fn read(&self, vault: VaultId) -> Result<Kept, Error> {
         read(&self.0, vault)
+    }
+
+    pub fn state(&self, vault: VaultId) -> Result<Option<State>, Error> {
+        State::read(&self.0, vault)
     }
 
     /// Saves a vault for a new device id: a new one, or in place of what is here. Drafts stay, and each
@@ -523,10 +547,37 @@ impl Change<'_> {
         file: &[u8],
         saved_at: i64,
         is_damage: bool,
-    ) -> Result<(), Error> {
-        self.0.execute(
-            "INSERT INTO copy (vault, saved_at, is_damage, file) VALUES (?, ?, ?, ?)",
+    ) -> Result<CopyId, Error> {
+        let id = self.0.query_row(
+            "INSERT INTO copy (vault, saved_at, is_damage, file) VALUES (?, ?, ?, ?) RETURNING id",
             params![vault.0, saved_at, is_damage, file],
+            |row| row.get(0),
+        )?;
+        Ok(CopyId(id))
+    }
+
+    pub fn save_old_access(&self, vault: VaultId, old: OldAccess) -> Result<(), Error> {
+        self.0.execute(
+            "UPDATE vault SET old_password = ?, old_kit = ? WHERE id = ?",
+            params![
+                old.password.map(|copy| copy.0),
+                old.kit.map(|copy| copy.0),
+                vault.0
+            ],
+        )?;
+        Ok(())
+    }
+
+    pub fn save_sync(&self, vault: VaultId, sync: Option<&SyncState>) -> Result<(), Error> {
+        let Some(sync) = sync else {
+            self.0
+                .execute("DELETE FROM sync WHERE vault = ?", [vault.0])?;
+            return Ok(());
+        };
+        let state = serde_json::to_string(sync).map_err(|_| Error::Unavailable)?;
+        self.0.execute(
+            "INSERT OR REPLACE INTO sync (vault, state) VALUES (?, ?)",
+            params![vault.0, state],
         )?;
         Ok(())
     }
@@ -707,7 +758,8 @@ fn read(connection: &Connection, vault: VaultId) -> Result<Kept, Error> {
     connection
         .prepare(
             "SELECT device, secret, revision, file, mark_file, mark, removed, finished_digest,
-             finished_at, finished_repeats, saved_at FROM vault WHERE id = ?",
+             finished_at, finished_repeats, saved_at, old_password, old_kit, state
+             FROM vault LEFT JOIN sync ON sync.vault = vault.id WHERE id = ?",
         )?
         .query_row([vault.0], |row| Ok(kept(row)))
         .optional()?
@@ -735,6 +787,14 @@ fn kept(row: &Row<'_>) -> Result<Kept, Error> {
         secret: SecretKey::from_bytes(&*secret)?,
         revision: row.get(2)?,
         saved_at: row.get(10)?,
+        old_access: OldAccess {
+            password: row.get::<_, Option<_>>(11)?.map(CopyId),
+            kit: row.get::<_, Option<_>>(12)?.map(CopyId),
+        },
+        sync: match row.get::<_, Option<String>>(13)? {
+            Some(state) => Some(serde_json::from_str(&state).map_err(|_| Error::DamagedDatabase)?),
+            None => None,
+        },
         saved: Saved {
             file: row.get(3)?,
             state: SavedState {

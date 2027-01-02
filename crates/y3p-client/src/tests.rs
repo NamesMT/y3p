@@ -16,10 +16,10 @@ use y3p_core::{
 use crate::second::Alone;
 use crate::{Client, Error, Form, Notes, Store, System, Typed, Unsettled};
 
-const PASSWORD: &str = "invented words for a test";
+pub(crate) const PASSWORD: &str = "invented words for a test";
 
 /// A folder that is gone after the test.
-struct Folder(PathBuf);
+pub(crate) struct Folder(pub PathBuf);
 
 impl Folder {
     fn new() -> Self {
@@ -34,7 +34,7 @@ impl Folder {
         self.0.join("vaults.db")
     }
 
-    fn open(&self) -> Client<System> {
+    pub(crate) fn open(&self) -> Client<System> {
         Client::new(Store::open(&self.file()).unwrap(), System)
     }
 }
@@ -45,7 +45,7 @@ impl Drop for Folder {
     }
 }
 
-const NEW: NewVault<'_> = NewVault {
+pub(crate) const NEW: NewVault<'_> = NewVault {
     password: PASSWORD,
     setting: HashSetting::LowMemory,
     vault_name: "Home",
@@ -53,13 +53,17 @@ const NEW: NewVault<'_> = NewVault {
     kit: Some(KitKind::Normal),
 };
 
-fn unlock(client: &mut Client<System>, id: VaultId, typed: Typed<'_>) -> Result<(), Error> {
+pub(crate) fn unlock(
+    client: &mut Client<System>,
+    id: VaultId,
+    typed: Typed<'_>,
+) -> Result<(), Error> {
     let opened = client.closed(id)?.open(&System, typed)?;
     client.enter(opened)
 }
 
 /// A device with one vault, which is open.
-fn device() -> (Folder, Client<System>, VaultId) {
+pub(crate) fn device() -> (Folder, Client<System>, VaultId) {
     skip_argon2id(true);
     let folder = Folder::new();
     let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
@@ -68,20 +72,20 @@ fn device() -> (Folder, Client<System>, VaultId) {
     (folder, client, id)
 }
 
-fn add(client: &mut Client<System>, id: VaultId, name: &str) -> Result<EntryId, Error> {
+pub(crate) fn add(client: &mut Client<System>, id: VaultId, name: &str) -> Result<EntryId, Error> {
     client.change(id, None, |vault, env| {
         vault.add_entry(env, EntryType::Password, login(name, "one"))
     })
 }
 
-fn login(name: &str, password: &str) -> Vec<Edit> {
+pub(crate) fn login(name: &str, password: &str) -> Vec<Edit> {
     vec![
         Edit::Name(name.to_owned().into()),
         Edit::Password(password.to_owned().into()),
     ]
 }
 
-fn names(client: &mut Client<System>, id: VaultId) -> Vec<String> {
+pub(crate) fn names(client: &mut Client<System>, id: VaultId) -> Vec<String> {
     let mut names = client
         .read(id, |vault, _| Ok(vault.list()))
         .unwrap()
@@ -609,7 +613,7 @@ fn a_backup_in_place_of_a_lost_vault_leaves_what_was_newer() {
 }
 
 /// What the earlier copies have, from the oldest to the newest.
-fn names_in_copies(client: &mut Client<System>, id: VaultId) -> Vec<Vec<String>> {
+pub(crate) fn names_in_copies(client: &mut Client<System>, id: VaultId) -> Vec<Vec<String>> {
     let copies = client.copies(id).unwrap();
     let files: Vec<_> = copies
         .iter()
@@ -907,9 +911,9 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
     assert_eq!(names(&mut client, id), ["a", "b"]);
 }
 
-const OTHER: &str = "other invented words for a test";
+pub(crate) const OTHER: &str = "other invented words for a test";
 
-fn change_password(client: &mut Client<System>, id: VaultId) {
+pub(crate) fn change_password(client: &mut Client<System>, id: VaultId) {
     let secret = client.read(id, |vault, _| Ok(vault.secret())).unwrap();
     client
         .change(id, None, |vault, env| {
@@ -1207,7 +1211,7 @@ fn a_form_changes_only_what_the_user_has_changed() {
 
 /// A vault whose database went back to an older state, with an entry that the second copy lacks.
 /// The second copy has another entry, and the password `OTHER`.
-fn two_states(new: &NewVault<'_>) -> (Folder, VaultId, Vec<u8>) {
+pub(crate) fn two_states(new: &NewVault<'_>) -> (Folder, VaultId, Vec<u8>) {
     skip_argon2id(true);
     let folder = Folder::new();
     let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
@@ -1227,7 +1231,7 @@ fn two_states(new: &NewVault<'_>) -> (Folder, VaultId, Vec<u8>) {
     (folder, id, slot)
 }
 
-fn take_copy(client: &mut Client<System>) -> Result<VaultId, Error> {
+pub(crate) fn take_copy(client: &mut Client<System>) -> Result<VaultId, Error> {
     let copy = client.unsettled().unwrap().remove(0).copy;
     let new = copy.open(&mut System, Typed::Password(OTHER)).unwrap();
     client.keep(new.vault)

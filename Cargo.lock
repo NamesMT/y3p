@@ -2552,6 +2552,7 @@ dependencies = [
  "base64ct",
  "getrandom",
  "rusqlite",
+ "serde",
  "serde_json",
  "unicode-normalization",
  "y3p-core",
@@ -2679,6 +2680,9 @@ name = "zeroize"
 version = "1.9.2"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "85ccff8a4805aba1eaa4cd4afcd49f7557dd2cf5fd79ffc37f8959466effc5aa"
+dependencies = [
+ "serde",
+]
 
 [[package]]
 name = "zeroizing-alloc"

@@ -3,11 +3,11 @@
 use std::collections::BTreeSet;
 
 use y3p_core::{
-    ClockReport, Credential, Env, Locks, NewDevice, Restored, Vault, VaultId, read_header,
+    ClockReport, Credential, Env, Locks, NewDevice, OldSlots, Restored, Vault, VaultId, read_header,
 };
 
 use crate::second::State;
-use crate::store::{Change, Kept, TwoStates};
+use crate::store::{Change, Kept, OldAccess, TwoStates};
 use crate::{Client, Error, Typed};
 
 const HOUR: u64 = 3_600_000;
@@ -84,27 +84,46 @@ fn keep(copies: &[EarlierCopy], now: u64) -> BTreeSet<CopyId> {
         .collect()
 }
 
-/// Keeps the file that is replaced. If the password or the kit is another one now, all earlier copies
-/// get it too, or the old one would still open them. Gives how many are gone because that failed.
+/// Keeps the file that is replaced. If the password or the kit is another one now (`new_access`), all
+/// earlier copies get it too, or the old one would still open them. Gives how many are gone because
+/// that failed.
+///
+/// If another device changed it, the user may not know the new one. Then the copies stay as they are,
+/// and this file is the one that the old one still opens, unless there is one already: the user may
+/// know only the first.
 pub(crate) fn keep_replaced(
     change: &Change<'_>,
     vault: &Vault,
     env: &mut impl Env,
     replaced: &Kept,
-    is_new_access: bool,
+    new_access: OldSlots,
+    is_from_others: bool,
 ) -> Result<usize, Error> {
     let id = vault.id();
     let mut deleted = 0;
     let mut file = Some(replaced.saved.file.clone());
-    if is_new_access {
-        deleted = rewrite_all(change, vault, env)?;
+    let mut old = replaced.old_access;
+    let OldSlots { password, kit } = new_access;
+    if (password || kit) && !is_from_others {
+        old.password = old.password.filter(|_| !password);
+        old.kit = old.kit.filter(|_| !kit);
+        deleted = rewrite_all(change, vault, env, old)?;
         file = rewritten(vault, env, &replaced.saved.file)?;
     }
     match file {
-        Some(file) => change.add_copy(id, &file, replaced.saved_at, false)?,
+        Some(file) => {
+            let copy = change.add_copy(id, &file, replaced.saved_at, false)?;
+            if is_from_others {
+                old.password = old.password.or(password.then_some(copy));
+                old.kit = old.kit.or(kit.then_some(copy));
+            }
+        }
         None => deleted = deleted.saturating_add(1),
     }
-    drop_old(change, id, env.now_ms())?;
+    if old != replaced.old_access {
+        change.save_old_access(id, old)?;
+    }
+    drop_old(change, id, env.now_ms(), old)?;
     Ok(deleted)
 }
 
@@ -117,7 +136,10 @@ pub(crate) fn keep_damaged(
     states: &[State],
 ) -> Result<usize, Error> {
     let id = vault.id();
-    let mut deleted = rewrite_all(change, vault, env)?;
+    // What is typed now opened one of these states, or a file of the same vault.
+    let old = OldAccess::default();
+    change.save_old_access(id, old)?;
+    let mut deleted = rewrite_all(change, vault, env, old)?;
     for State { file, saved_at, .. } in states {
         // It is the one that was taken.
         let is_same = vault
@@ -128,17 +150,26 @@ pub(crate) fn keep_damaged(
             continue;
         }
         match rewritten(vault, env, file)? {
-            Some(file) => change.add_copy(id, &file, *saved_at, true)?,
+            Some(file) => drop(change.add_copy(id, &file, *saved_at, true)?),
             None => deleted = deleted.saturating_add(1),
         }
     }
-    drop_old(change, id, env.now_ms())?;
+    drop_old(change, id, env.now_ms(), old)?;
     Ok(deleted)
 }
 
-fn rewrite_all(change: &Change<'_>, vault: &Vault, env: &mut impl Env) -> Result<usize, Error> {
+/// But for those that the old password or kit still has to open.
+fn rewrite_all(
+    change: &Change<'_>,
+    vault: &Vault,
+    env: &mut impl Env,
+    old: OldAccess,
+) -> Result<usize, Error> {
     let mut deleted: usize = 0;
     for EarlierCopy { id, .. } in change.copies(vault.id())? {
+        if old.has(id) {
+            continue;
+        }
         if let Some(file) = rewritten(vault, env, &change.copy(vault.id(), id)?)? {
             change.write_copy(id, &file)?;
         } else {
@@ -149,10 +180,28 @@ fn rewrite_all(change: &Change<'_>, vault: &Vault, env: &mut impl Env) -> Result
     Ok(deleted)
 }
 
-fn drop_old(change: &Change<'_>, vault: VaultId, now: u64) -> Result<(), Error> {
+/// The user knows the new password or has the new kit. Gives how many copies are gone.
+pub(crate) fn end_old_access(
+    change: &Change<'_>,
+    vault: &Vault,
+    env: &mut impl Env,
+    left: OldAccess,
+) -> Result<usize, Error> {
+    change.save_old_access(vault.id(), left)?;
+    rewrite_all(change, vault, env, left)
+}
+
+fn drop_old(
+    change: &Change<'_>,
+    vault: VaultId,
+    now: u64,
+    old_access: OldAccess,
+) -> Result<(), Error> {
     let copies = change.copies(vault)?;
     let kept = keep(&copies, now);
-    let mut old = copies.iter().filter(|copy| !kept.contains(&copy.id));
+    let mut old = copies
+        .iter()
+        .filter(|copy| !kept.contains(&copy.id) && !old_access.has(copy.id));
     old.try_for_each(|copy| change.drop_copy(copy.id))
 }
 
