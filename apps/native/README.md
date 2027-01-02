@@ -47,7 +47,12 @@ When replacing a compromised master password or recovery kit, **Copy everything 
   cargo run -p y3p-ffi --example trial-vault -- trial.y3p
   ```
 
-- If the emulator closes as soon as the app opens, start it with `-gpu swiftshader`.
+- If the entire emulator closes when the app opens, check the graphics backend. On WSL2 with Android 16, automatic graphics selected Lavapipe and the emulator's render thread stopped with signal 4. Start the stopped emulator with SwiftShader, then attach your device tools to the running emulator. A launcher that passes `-gpu auto` overrides the virtual device's graphics setting.
+
+  ```sh
+  emulator -list-avds
+  emulator -avd Pixel_9_API_36 -gpu swiftshader -no-snapshot  # substitute your virtual device name
+  ```
 - y3p fills in and offers to save logins in trusted browsers (verified by package name and release signing certificate, including Chrome 145 or newer, Firefox, Edge, Brave, Vivaldi, Samsung Internet, Opera, DuckDuckGo, Vanadium, Waterfox, Yandex, and HeyTap). In an older browser, a field doesn't say which website it belongs to.
 - Chrome asks y3p only after you choose **Autofill using another service** in its settings. It forgets that when the app is stopped by force.
 - On Android 14 or newer, y3p also acts as a passkey provider (`CredentialProviderService`). It has the `INTERNET` and `ACCESS_NETWORK_STATE` permissions solely for sync (y3p server and S3-compatible storage) and to fetch `/.well-known/assetlinks.json` over HTTPS (no redirects, cleartext blocked except `localhost`/`127.0.0.1`) to verify native Android apps before signing passkey requests.
