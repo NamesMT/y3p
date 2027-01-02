@@ -4,7 +4,7 @@
 
 | App | Who it is for |
 |---|---|
-| **Chrome extension** | [Chrome 157](../../../docs/chrome-versions.md "Chrome 150 to 156 works too, with fewer features. For example, y3p can’t clear copied passwords from the clipboard by itself.") or later on a computer. It can [fill in websites](./fill.md) and [sign in with passkeys](./passkeys.md), and Chrome is less likely to delete your vault there. [Load it from a folder](#load-it-from-a-folder) |
+| **Chrome extension** | [Chrome 157](../../../docs/chrome-versions.md "Chrome 150 to 156 works too, with fewer features. For example, y3p can’t clear copied passwords from the clipboard by itself.") or later on a computer. It can [fill in websites](./fill.md) and [sign in with passkeys](./passkeys.md), and Chrome is less likely to delete your vault there. [Install it](#install) |
 | **Web app** | A quick alternative for all platforms, phone and desktop. On an iPhone or iPad, or in Safari on a Mac, install it **before** you make a vault. [Install the web app](./web.md#install) |
 
 **Firefox on a computer?** There is an extension for it too: [y3p in Firefox](./firefox.md) says how far it is, and what is different.
@@ -14,9 +14,22 @@
 - **Restore a backup**, if you have a backup file and its kit. [How to restore](./backup.md#restore)
 - **Join a synced vault**, if you sync it. [With another device](./sync.md#another-device), or [without one](./sync.md#no-device-left)
 
+## Install it from the Chrome Web Store {#install}
+
+1. Open [y3p’s page in the Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Look at the address: it must begin with `https://chromewebstore.google.com/` and end with `jdinbnhdmjdijmhglhphihcplkpapakl`.
+2. Press **Add to Chrome**, and confirm.
+3. Press the puzzle piece in the toolbar, and pin y3p.
+4. Press the y3p button in the toolbar, then **Set up y3p**. The first page opens.
+
+Chrome updates y3p by itself.
+
+::: warning Never remove y3p
+If you remove the extension from Chrome, that deletes your vaults and everything else that y3p has in this browser. [Export a backup](./backup.md#export) before.
+:::
+
 ## Load it from a folder {#load-it-from-a-folder}
 
-The extension isn’t in the Chrome Web Store yet. Download `y3p-extension-<version>.zip` from the [releases](https://github.com/NamesMT/y3p/releases), or [make it yourself](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md).
+You only need this for a version that isn’t in the store, or for one that you made yourself. Here, you update y3p yourself. Download `y3p-extension-<version>.zip` from the [releases](https://github.com/NamesMT/y3p/releases), or [make it yourself](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md).
 
 1. Unpack the zip to a place that stays, such as `C:\y3p` on Windows. Chrome reads the files there at every start.
 2. Open `chrome://extensions`, and turn on **Developer mode** at the top right. Leave it on: without it, Chrome turns y3p off.

@@ -4,7 +4,7 @@
 
 | Ứng dụng | Dành cho ai |
 |---|---|
-| **Tiện ích Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 đến 156 cũng dùng được, nhưng ít tính năng hơn. Ví dụ, y3p không thể tự xóa mật khẩu đã sao chép khỏi bảng nhớ tạm.") trở lên trên máy tính. Tiện ích có thể [điền vào trang web](./fill.md) và [đăng nhập bằng khóa truy cập](./passkeys.md), và Chrome cũng ít có khả năng xóa kho của bạn ở đó hơn. [Tải từ một thư mục](#load-it-from-a-folder) |
+| **Tiện ích Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 đến 156 cũng dùng được, nhưng ít tính năng hơn. Ví dụ, y3p không thể tự xóa mật khẩu đã sao chép khỏi bảng nhớ tạm.") trở lên trên máy tính. Tiện ích có thể [điền vào trang web](./fill.md) và [đăng nhập bằng khóa truy cập](./passkeys.md), và Chrome cũng ít có khả năng xóa kho của bạn ở đó hơn. [Cài đặt](#install) |
 | **Ứng dụng web** | Lựa chọn nhanh cho mọi nền tảng, trên điện thoại và máy tính. Trên iPhone hoặc iPad, hoặc trong Safari trên Mac, hãy cài đặt **trước** khi tạo kho. [Cài đặt ứng dụng web](./web.md#install) |
 
 **Dùng Firefox trên máy tính?** Cũng có tiện ích cho Firefox: [y3p trong Firefox](./firefox.md) nói rõ tiện ích đang ở giai đoạn nào và có gì khác.
@@ -14,9 +14,22 @@
 - **Khôi phục bản sao lưu**, nếu bạn có tệp sao lưu và bộ khôi phục của tệp đó. [Cách khôi phục](./backup.md#restore)
 - **Tham gia kho đã đồng bộ**, nếu bạn đồng bộ kho. [Bằng một thiết bị khác](./sync.md#another-device), hoặc [khi không còn thiết bị nào](./sync.md#no-device-left)
 
+## Cài đặt từ Cửa hàng Chrome trực tuyến {#install}
+
+1. Mở [trang của y3p trên Cửa hàng Chrome trực tuyến](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Hãy nhìn địa chỉ: địa chỉ phải bắt đầu bằng `https://chromewebstore.google.com/` và kết thúc bằng `jdinbnhdmjdijmhglhphihcplkpapakl`.
+2. Nhấn **Thêm vào Chrome**, rồi xác nhận.
+3. Nhấn vào biểu tượng mảnh ghép trên thanh công cụ, rồi ghim y3p.
+4. Nhấn nút y3p trên thanh công cụ, rồi nhấn **Thiết lập y3p**. Trang đầu tiên sẽ mở ra.
+
+Chrome tự cập nhật y3p.
+
+::: warning Đừng bao giờ xóa y3p
+Nếu bạn xóa tiện ích khỏi Chrome, các kho của bạn và mọi thứ khác mà y3p có trong trình duyệt này sẽ bị xóa. Hãy [xuất bản sao lưu](./backup.md#export) trước.
+:::
+
 ## Tải từ một thư mục {#load-it-from-a-folder}
 
-Tiện ích chưa có trên Cửa hàng Chrome trực tuyến. Hãy tải `y3p-extension-<version>.zip` từ [các bản phát hành của y3p](https://github.com/NamesMT/y3p/releases), hoặc [tự tạo tệp đó](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (tiếng Anh).
+Bạn chỉ cần cách này cho một phiên bản không có trên cửa hàng, hoặc phiên bản do bạn tự tạo. Khi đó, bạn phải tự cập nhật y3p. Hãy tải `y3p-extension-<version>.zip` từ [các bản phát hành của y3p](https://github.com/NamesMT/y3p/releases), hoặc [tự tạo tệp đó](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (tiếng Anh).
 
 1. Giải nén tệp zip vào một chỗ cố định, chẳng hạn `C:\y3p` trên Windows. Chrome đọc các tệp ở đó mỗi lần khởi động.
 2. Mở `chrome://extensions`, rồi bật **Chế độ dành cho nhà phát triển** ở trên cùng bên phải. Hãy để chế độ này luôn bật: nếu không, Chrome sẽ tắt y3p.

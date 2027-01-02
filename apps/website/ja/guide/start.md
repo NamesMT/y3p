@@ -4,7 +4,7 @@
 
 | アプリ | 対象 |
 |---|---|
-| **Chrome 拡張機能** | パソコンの [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150～156 でも使えますが、一部の機能が使えません。たとえば、コピーしたパスワードはクリップボードから自動で消去されません。") 以降。[ウェブサイトに入力](./fill.md)したり[パスキーでログイン](./passkeys.md)したりでき、Chrome に保管庫を削除されにくいのも特長です。[フォルダから読み込む](#load-it-from-a-folder) |
+| **Chrome 拡張機能** | パソコンの [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150～156 でも使えますが、一部の機能が使えません。たとえば、コピーしたパスワードはクリップボードから自動で消去されません。") 以降。[ウェブサイトに入力](./fill.md)したり[パスキーでログイン](./passkeys.md)したりでき、Chrome に保管庫を削除されにくいのも特長です。[インストール](#install) |
 | **ウェブアプリ** | スマートフォンでもパソコンでも、どのプラットフォームでもすぐに使えます。iPhone や iPad、Mac の Safari では、保管庫を作る**前**にインストールしてください。[ウェブアプリをインストール](./web.md#install) |
 
 **パソコンで Firefox をお使いですか？** Firefox 用の拡張機能もあります。現在の状況と異なる点は、[Firefox で y3p を使う](./firefox.md)をご覧ください。
@@ -14,9 +14,22 @@
 - **バックアップを復元**：バックアップファイルとそのキットがある場合。[復元の方法](./backup.md#restore)
 - **同期している保管庫に参加**：同期している場合。[別のデバイスを使う場合](./sync.md#another-device)、または[デバイスが 1 台も残っていない場合](./sync.md#no-device-left)
 
+## Chrome ウェブストアからインストールする {#install}
+
+1. [Chrome ウェブストアにある y3p のページ](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl)を開きます。アドレスを確認してください。`https://chromewebstore.google.com/` で始まり、`jdinbnhdmjdijmhglhphihcplkpapakl` で終わっている必要があります。
+2. **Chrome に追加**を押し、確認します。
+3. ツールバーのパズルピースのアイコンを押し、y3p を固定します。
+4. ツールバーの y3p のボタンを押し、**y3p をセットアップ**を押します。最初のページが開きます。
+
+y3p は Chrome が自動で更新します。
+
+::: warning y3p を削除しないでください
+Chrome から拡張機能を削除すると、保管庫も、y3p がこのブラウザに保存しているほかのデータも、すべて消えます。その前に[バックアップをエクスポート](./backup.md#export)してください。
+:::
+
 ## フォルダから読み込む {#load-it-from-a-folder}
 
-拡張機能はまだ Chrome ウェブストアにありません。[リリース](https://github.com/NamesMT/y3p/releases)から `y3p-extension-<version>.zip` をダウンロードするか、[自分で作成](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md)してください（説明は英語です）。
+ストアにないバージョンや、自分で作成したものを使う場合にだけ必要です。この場合、y3p の更新は自分で行います。[リリース](https://github.com/NamesMT/y3p/releases)から `y3p-extension-<version>.zip` をダウンロードするか、[自分で作成](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md)してください（説明は英語です）。
 
 1. Windows では `C:\y3p` など、今後も動かさない場所に zip を展開します。Chrome は起動するたびに、そこにあるファイルを読み込みます。
 2. `chrome://extensions` を開き、右上の**デベロッパー モード**をオンにします。オンのままにしておいてください。オフにすると、Chrome が y3p を無効にします。

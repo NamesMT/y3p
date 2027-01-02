@@ -4,7 +4,7 @@
 
 | App | Para quem é |
 |---|---|
-| **Extensão do Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "O Chrome 150 a 156 também funciona, com menos recursos. Por exemplo, o y3p não consegue limpar sozinho da área de transferência as senhas copiadas.") ou mais recente no computador. Ela consegue [preencher sites](./fill.md) e [entrar com chaves de acesso](./passkeys.md), e é menos provável que o Chrome exclua seu cofre nela. [Carregue-a a partir de uma pasta](#load-it-from-a-folder) |
+| **Extensão do Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "O Chrome 150 a 156 também funciona, com menos recursos. Por exemplo, o y3p não consegue limpar sozinho da área de transferência as senhas copiadas.") ou mais recente no computador. Ela consegue [preencher sites](./fill.md) e [entrar com chaves de acesso](./passkeys.md), e é menos provável que o Chrome exclua seu cofre nela. [Instale-a](#install) |
 | **App web** | Uma alternativa rápida para todas as plataformas, no celular e no computador. No iPhone ou iPad, ou no Safari no Mac, instale-o **antes** de criar um cofre. [Instale o app web](./web.md#install) |
 
 **Firefox no computador?** Também existe uma extensão para ele: [y3p no Firefox](./firefox.md) diz em que ponto ela está e o que muda.
@@ -14,9 +14,22 @@
 - **Restaurar um backup**, se você tiver um arquivo de backup e o kit dele. [Como restaurar](./backup.md#restore)
 - **Entrar em um cofre sincronizado**, se você o sincroniza. [Com outro dispositivo](./sync.md#another-device), ou [sem nenhum](./sync.md#no-device-left)
 
+## Instale pela Chrome Web Store {#install}
+
+1. Abra [a página do y3p na Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Confira o endereço: ele precisa começar com `https://chromewebstore.google.com/` e terminar com `jdinbnhdmjdijmhglhphihcplkpapakl`.
+2. Clique em **Usar no Chrome** e confirme.
+3. Clique na peça de quebra-cabeça na barra de ferramentas e fixe o y3p.
+4. Clique no botão do y3p na barra de ferramentas e depois em **Configurar o y3p**. A primeira página é aberta.
+
+O Chrome atualiza o y3p sozinho.
+
+::: warning Nunca remova o y3p
+Remover a extensão do Chrome exclui seus cofres e tudo o mais que o y3p tem neste navegador. [Exporte um backup](./backup.md#export) antes.
+:::
+
 ## Carregue-a a partir de uma pasta {#load-it-from-a-folder}
 
-A extensão ainda não está na Chrome Web Store. Baixe `y3p-extension-<version>.zip` nas [versões do y3p](https://github.com/NamesMT/y3p/releases), ou [crie-o você mesmo](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (em inglês).
+Você só precisa disto para uma versão que não está na loja, ou para uma que você mesmo criou. Nesse caso, é você quem atualiza o y3p. Baixe `y3p-extension-<version>.zip` nas [versões do y3p](https://github.com/NamesMT/y3p/releases), ou [crie-o você mesmo](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (em inglês).
 
 1. Descompacte o zip em um lugar definitivo, como `C:\y3p` no Windows. O Chrome lê os arquivos de lá sempre que é iniciado.
 2. Abra `chrome://extensions` e ative o **Modo do desenvolvedor** no canto superior direito. Deixe-o ativado: sem ele, o Chrome desativa o y3p.

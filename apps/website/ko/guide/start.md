@@ -4,7 +4,7 @@
 
 | 앱 | 대상 |
 |---|---|
-| **Chrome 확장 프로그램** | 컴퓨터의 [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150~156에서도 쓸 수 있지만 일부 기능이 빠져요. 예를 들어 복사한 비밀번호가 클립보드에서 자동으로 지워지지 않아요.") 이상. [웹사이트에 자동 입력](./fill.md)하고 [패스키로 로그인](./passkeys.md)할 수 있고, 브라우저가 보관함을 삭제할 가능성도 적어요. [폴더에서 로드하기](#load-it-from-a-folder) |
+| **Chrome 확장 프로그램** | 컴퓨터의 [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150~156에서도 쓸 수 있지만 일부 기능이 빠져요. 예를 들어 복사한 비밀번호가 클립보드에서 자동으로 지워지지 않아요.") 이상. [웹사이트에 자동 입력](./fill.md)하고 [패스키로 로그인](./passkeys.md)할 수 있고, 브라우저가 보관함을 삭제할 가능성도 적어요. [설치하기](#install) |
 | **웹 앱** | 휴대전화와 컴퓨터, 모든 플랫폼에서 바로 쓸 수 있어요. iPhone, iPad, Mac의 Safari에서는 보관함을 만들기 **전**에 먼저 설치하세요. [웹 앱 설치하기](./web.md#install) |
 
 **컴퓨터에서 Firefox를 쓰나요?** Firefox용 확장 프로그램도 있어요. 지금 어디까지 왔는지와 다른 점은 [Firefox에서 y3p 사용하기](./firefox.md)에 있어요.
@@ -14,9 +14,22 @@
 - **백업 복원**: 백업 파일과 그 키트가 있는 경우. [복원하는 방법](./backup.md#restore)
 - **동기화된 보관함 참여**: 동기화하고 있는 경우. [다른 기기와 함께](./sync.md#another-device), 또는 [남은 기기가 없는 경우](./sync.md#no-device-left)
 
+## Chrome 웹 스토어에서 설치하기 {#install}
+
+1. [Chrome 웹 스토어의 y3p 페이지](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl)를 여세요. 주소를 확인하세요. `https://chromewebstore.google.com/`으로 시작하고 `jdinbnhdmjdijmhglhphihcplkpapakl`로 끝나야 해요.
+2. **Chrome에 추가**를 누르고 확인하세요.
+3. 툴바의 퍼즐 조각을 누르고 y3p를 고정하세요.
+4. 툴바의 y3p 버튼을 누른 다음 **y3p 설정하기**를 누르세요. 첫 페이지가 열려요.
+
+Chrome이 y3p를 자동으로 업데이트해요.
+
+::: warning y3p를 제거하지 마세요
+Chrome에서 확장 프로그램을 제거하면 보관함과 y3p가 이 브라우저에 저장한 모든 것이 삭제돼요. 그 전에 [백업을 내보내세요](./backup.md#export).
+:::
+
 ## 폴더에서 로드하기 {#load-it-from-a-folder}
 
-확장 프로그램은 아직 Chrome 웹 스토어에 없어요. [릴리스](https://github.com/NamesMT/y3p/releases)에서 `y3p-extension-<version>.zip`을 다운로드하거나 [직접 만들](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) 수 있어요(영어 문서).
+스토어에 없는 버전이나 직접 만든 버전을 쓸 때만 필요해요. 이때는 y3p를 직접 업데이트해야 해요. [릴리스](https://github.com/NamesMT/y3p/releases)에서 `y3p-extension-<version>.zip`을 다운로드하거나 [직접 만들](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) 수 있어요(영어 문서).
 
 1. Windows의 `C:\y3p`처럼 계속 둘 곳에 zip의 압축을 푸세요. Chrome이 시작할 때마다 거기 있는 파일을 읽어요.
 2. `chrome://extensions` 페이지를 열고 오른쪽 위에서 **개발자 모드**를 켜세요. 계속 켜 두세요. 끄면 Chrome이 y3p를 꺼요.

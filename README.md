@@ -44,7 +44,7 @@ y3p keeps your sign-in codes, passwords and passkeys on your own devices, and sy
 
 | | |
 |---|---|
-| **Chrome extension** | Fill in websites and sign in with passkeys. [Install it](https://y3p.app/guide/start) |
+| **Chrome extension** | Fill in websites and sign in with passkeys. [Install it from the Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl) |
 | **Firefox extension** | Fill in websites and sign in with passkeys on desktop Firefox 153 or later. [Build and availability](./docs/firefox.md) |
 | **Web app (PWA)** | A quick method for all platforms, phone and desktop, works offline. Open [web.y3p.app](https://web.y3p.app) and install it |
 | **Sync server** | Optional. One small program with one SQLite database, for you and the people you trust. [Run it](./crates/y3p-server/README.md#install) with home-hosted, Docker or by itself |

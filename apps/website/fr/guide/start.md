@@ -4,7 +4,7 @@
 
 | Application | À qui elle s’adresse |
 |---|---|
-| **Extension Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 à 156 convient aussi, avec moins de fonctions. Par exemple, y3p ne peut pas effacer tout seul du presse-papiers les mots de passe copiés.") ou une version plus récente sur un ordinateur. Elle peut [remplir les sites web](./fill.md) et vous [connecter avec des clés d’accès](./passkeys.md), et Chrome risque moins d’y supprimer votre coffre. [La charger depuis un dossier](#load-it-from-a-folder) |
+| **Extension Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 à 156 convient aussi, avec moins de fonctions. Par exemple, y3p ne peut pas effacer tout seul du presse-papiers les mots de passe copiés.") ou une version plus récente sur un ordinateur. Elle peut [remplir les sites web](./fill.md) et vous [connecter avec des clés d’accès](./passkeys.md), et Chrome risque moins d’y supprimer votre coffre. [L’installer](#install) |
 | **Application web** | Une alternative rapide pour toutes les plateformes, sur téléphone et sur ordinateur. Sur un iPhone ou un iPad, ou dans Safari sur un Mac, installez-la **avant** de créer un coffre. [Installer l’application web](./web.md#install) |
 
 **Firefox sur un ordinateur ?** Il existe aussi une extension pour lui : [y3p dans Firefox](./firefox.md) dit où elle en est et ce qui change.
@@ -14,9 +14,22 @@
 - **Restaurer une sauvegarde**, si vous avez un fichier de sauvegarde et son kit. [Comment restaurer](./backup.md#restore)
 - **Rejoindre un coffre synchronisé**, si vous le synchronisez. [Avec un autre appareil](./sync.md#another-device), ou [sans autre appareil](./sync.md#no-device-left)
 
+## L’installer depuis le Chrome Web Store {#install}
+
+1. Ouvrez [la page de y3p dans le Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Regardez l’adresse : elle doit commencer par `https://chromewebstore.google.com/` et se terminer par `jdinbnhdmjdijmhglhphihcplkpapakl`.
+2. Cliquez sur **Ajouter à Google Chrome**, et confirmez.
+3. Cliquez sur la pièce de puzzle dans la barre d’outils, et épinglez y3p.
+4. Cliquez sur le bouton y3p dans la barre d’outils, puis sur **Configurer y3p**. La première page s’ouvre.
+
+Chrome met y3p à jour tout seul.
+
+::: warning Ne supprimez jamais y3p
+Si vous supprimez l’extension de Chrome, cela efface vos coffres et tout ce que y3p a dans ce navigateur. [Exportez d’abord une sauvegarde](./backup.md#export).
+:::
+
 ## La charger depuis un dossier {#load-it-from-a-folder}
 
-L’extension n’est pas encore dans le Chrome Web Store. Téléchargez `y3p-extension-<version>.zip` depuis les [versions](https://github.com/NamesMT/y3p/releases), ou [créez-la vous-même](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (page en anglais).
+Vous n’en avez besoin que pour une version absente du Store, ou pour une version que vous avez créée vous-même. Dans ce cas, c’est à vous de mettre y3p à jour. Téléchargez `y3p-extension-<version>.zip` depuis les [versions](https://github.com/NamesMT/y3p/releases), ou [créez-la vous-même](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (page en anglais).
 
 1. Décompressez le fichier zip à un endroit qui ne bougera pas, comme `C:\y3p` sous Windows. Chrome y lit les fichiers à chaque démarrage.
 2. Ouvrez `chrome://extensions`, et activez le **Mode développeur** en haut à droite. Laissez-le activé : sans lui, Chrome désactive y3p.

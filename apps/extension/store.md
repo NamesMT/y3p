@@ -1,6 +1,6 @@
 # The page in the Chrome Web Store
 
-What the owner types into the developer dashboard. `pnpm -F @local/extension run pack --store` makes the zip.
+[It is public](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). This is what the owner types into the developer dashboard. `pnpm -F @local/extension run pack --store` makes the zip.
 
 **With Google Drive and OneDrive:** build it with their client ids in `WXT_GOOGLE_CLIENT_ID` and `WXT_MICROSOFT_CLIENT_ID`. Without one, y3p does not offer that service, and without both it has no permission `identity`: then leave these out of the texts below.
 

@@ -13,7 +13,7 @@ From the first release on, every later version opens your vaults and backups. Fo
 
 ## 2. Make it easy to switch
 
-- **Publish the extension in the Chrome Web Store.** The [first release](https://github.com/NamesMT/y3p/releases) is out. Test the switch from a manually installed release and show when to back up and restore.
+- **Move to the [Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl).** The extension is there. Test the switch from a manually installed release and show when to back up and restore.
 - **Finish [Firefox](./docs/firefox.md) for computers.** It is ready to submit to Mozilla, after a check by hand. Unlocking the vault with a passkey is already an option in Chrome and the web app. The Firefox extension still needs [support from Mozilla](https://bugzilla.mozilla.org/show_bug.cgi?id=1693562) for that.
 - **Bring your codes.** Test and document the plain text exports from Ente Auth and Aegis. Show which accounts came over and which to keep in the old app. Add encrypted imports from these apps and Proton Authenticator in order of demand.
 - **Keep a working backup.** Offer a practice restore that leaves your vault alone. Check that your kit opens a backup you choose. Warn before a vault grows too large to sync.

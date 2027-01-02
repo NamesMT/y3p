@@ -4,7 +4,7 @@
 
 | App | Für wen sie gedacht ist |
 |---|---|
-| **Chrome-Erweiterung** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 bis 156 geht auch, mit weniger Funktionen. Zum Beispiel kann y3p kopierte Passwörter nicht von selbst aus der Zwischenablage löschen.") oder neuer auf einem Computer. Sie kann [Websites ausfüllen](./fill.md) und sich mit [Passkeys anmelden](./passkeys.md), und dort ist es weniger wahrscheinlich, dass Chrome deinen Tresor löscht. [Aus einem Ordner laden](#load-it-from-a-folder) |
+| **Chrome-Erweiterung** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 bis 156 geht auch, mit weniger Funktionen. Zum Beispiel kann y3p kopierte Passwörter nicht von selbst aus der Zwischenablage löschen.") oder neuer auf einem Computer. Sie kann [Websites ausfüllen](./fill.md) und sich mit [Passkeys anmelden](./passkeys.md), und dort ist es weniger wahrscheinlich, dass Chrome deinen Tresor löscht. [Installieren](#install) |
 | **Web-App** | Eine schnelle Alternative für alle Plattformen, auf Smartphone und Computer. Installiere sie auf einem iPhone oder iPad oder in Safari auf einem Mac, **bevor** du einen Tresor erstellst. [Die Web-App installieren](./web.md#install) |
 
 **Firefox auf einem Computer?** Auch dafür gibt es eine Erweiterung: [y3p in Firefox](./firefox.md) sagt, wie weit sie ist und was anders ist.
@@ -14,9 +14,22 @@
 - **Backup wiederherstellen**, wenn du eine Backup-Datei und ihr Kit hast. [So stellst du es wieder her](./backup.md#restore)
 - **Synchronisiertem Tresor beitreten**, wenn du ihn synchronisierst. [Mit einem anderen Gerät](./sync.md#another-device) oder [ohne eines](./sync.md#no-device-left)
 
+## Aus dem Chrome Web Store installieren {#install}
+
+1. Öffne [die Seite von y3p im Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Prüfe die Adresse: Sie muss mit `https://chromewebstore.google.com/` beginnen und mit `jdinbnhdmjdijmhglhphihcplkpapakl` enden.
+2. Klicke auf **Hinzufügen** und bestätige.
+3. Klicke in der Symbolleiste auf das Puzzleteil und pinne y3p an.
+4. Klicke in der Symbolleiste auf die Schaltfläche von y3p und dann auf **y3p einrichten**. Die erste Seite öffnet sich.
+
+Chrome aktualisiert y3p von selbst.
+
+::: warning Entferne y3p nie
+Wenn du die Erweiterung aus Chrome entfernst, löscht das deine Tresore und alles andere, was y3p in diesem Browser hat. [Exportiere vorher ein Backup](./backup.md#export).
+:::
+
 ## Aus einem Ordner laden {#load-it-from-a-folder}
 
-Die Erweiterung ist noch nicht im Chrome Web Store. Lade `y3p-extension-<version>.zip` aus den [Releases](https://github.com/NamesMT/y3p/releases) herunter, oder [erstelle sie selbst](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (Anleitung auf Englisch).
+Das brauchst du nur für eine Version, die nicht im Store ist, oder für eine, die du selbst erstellt hast. Aktualisieren musst du y3p dann selbst. Lade `y3p-extension-<version>.zip` aus den [Releases](https://github.com/NamesMT/y3p/releases) herunter, oder [erstelle sie selbst](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (Anleitung auf Englisch).
 
 1. Entpacke die ZIP-Datei an einen Ort, an dem sie bleiben kann, etwa `C:\y3p` unter Windows. Chrome liest die Dateien dort bei jedem Start.
 2. Öffne `chrome://extensions` und schalte oben rechts den **Entwicklermodus** ein. Lass ihn eingeschaltet: Ohne ihn schaltet Chrome y3p aus.

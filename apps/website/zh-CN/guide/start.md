@@ -4,7 +4,7 @@
 
 | 应用 | 适用对象 |
 |---|---|
-| **Chrome 扩展程序** | 电脑上的 [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 至 156 也能使用，但功能较少。例如，y3p 无法自动从剪贴板清除复制的密码。") 或更高版本。它能[填充网站](./fill.md)并用[通行密钥登录](./passkeys.md)，而且保险库在那里被 Chrome 删除的可能性更小。[从文件夹加载](#load-it-from-a-folder) |
+| **Chrome 扩展程序** | 电脑上的 [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 至 156 也能使用，但功能较少。例如，y3p 无法自动从剪贴板清除复制的密码。") 或更高版本。它能[填充网站](./fill.md)并用[通行密钥登录](./passkeys.md)，而且保险库在那里被 Chrome 删除的可能性更小。[安装](#install) |
 | **网页应用** | 适用于所有平台的快捷选择，手机和电脑都能用。在 iPhone、iPad 或 Mac 上的 Safari 中，请**先**安装再创建保险库。[安装网页应用](./web.md#install) |
 
 **在电脑上使用 Firefox？** 也有适用于它的扩展程序：[在 Firefox 中使用 y3p](./firefox.md)说明了目前的进展和不同之处。
@@ -14,9 +14,22 @@
 - **恢复备份**：如果你有备份文件和对应的套件。[如何恢复](./backup.md#restore)
 - **加入已同步的保险库**：如果你启用了同步。[通过另一台设备](./sync.md#another-device)，或[没有其他设备时](./sync.md#no-device-left)
 
+## 从 Chrome 应用商店安装 {#install}
+
+1. 打开 [y3p 在 Chrome 应用商店的页面](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl)。请查看地址：它必须以 `https://chromewebstore.google.com/` 开头，并以 `jdinbnhdmjdijmhglhphihcplkpapakl` 结尾。
+2. 点击**添加至 Chrome**，然后确认。
+3. 点击工具栏中的拼图图标，并固定 y3p。
+4. 点击工具栏中的 y3p 按钮，然后点击**设置 y3p**。首页会打开。
+
+Chrome 会自动更新 y3p。
+
+::: warning 切勿移除 y3p
+从 Chrome 中移除扩展程序，会删除你的保险库以及 y3p 在此浏览器中保存的所有其他内容。请先[导出备份](./backup.md#export)。
+:::
+
 ## 从文件夹加载 {#load-it-from-a-folder}
 
-扩展程序尚未在 Chrome 应用商店上架。请从[发布页面](https://github.com/NamesMT/y3p/releases)下载 `y3p-extension-<version>.zip`，也可以[自己构建](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md)（英文说明）。
+只有当你需要商店中没有的版本，或使用自己构建的版本时，才需要这样做。这种情况下，你需要自己更新 y3p。请从[发布页面](https://github.com/NamesMT/y3p/releases)下载 `y3p-extension-<version>.zip`，也可以[自己构建](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md)（英文说明）。
 
 1. 将 zip 文件解压到一个固定的位置，例如在 Windows 上为 `C:\y3p`。Chrome 每次启动时都会读取那里的文件。
 2. 打开 `chrome://extensions`，并开启右上角的**开发者模式**。请让它保持开启：关闭后，Chrome 会停用 y3p。

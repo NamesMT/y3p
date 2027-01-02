@@ -4,7 +4,7 @@
 
 | App | Para quién es |
 |---|---|
-| **Extensión de Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 a 156 también sirve, con menos funciones. Por ejemplo, y3p no puede borrar por sí solo del portapapeles las contraseñas copiadas.") o posterior en un equipo. Puede [rellenar sitios web](./fill.md) e [iniciar sesión con llaves de acceso](./passkeys.md), y es menos probable que Chrome elimine tu bóveda ahí. [Cargarla desde una carpeta](#load-it-from-a-folder) |
+| **Extensión de Chrome** | [Chrome 157](../../../../docs/chrome-versions.md "Chrome 150 a 156 también sirve, con menos funciones. Por ejemplo, y3p no puede borrar por sí solo del portapapeles las contraseñas copiadas.") o posterior en un equipo. Puede [rellenar sitios web](./fill.md) e [iniciar sesión con llaves de acceso](./passkeys.md), y es menos probable que Chrome elimine tu bóveda ahí. [Instalarla](#install) |
 | **App web** | Una alternativa rápida para todas las plataformas, en el teléfono y en el equipo. En un iPhone o iPad, o en Safari en un Mac, instálala **antes** de crear una bóveda. [Instalar la app web](./web.md#install) |
 
 **¿Firefox en un equipo?** También hay una extensión para él: [y3p en Firefox](./firefox.md) explica en qué punto está y qué cambia.
@@ -14,9 +14,22 @@
 - **Restaurar una copia de seguridad**, si tienes un archivo de copia de seguridad y su kit. [Cómo restaurarla](./backup.md#restore)
 - **Unirse a una bóveda sincronizada**, si la sincronizas. [Con otro dispositivo](./sync.md#another-device), o [sin ninguno](./sync.md#no-device-left)
 
+## Instalarla desde Chrome Web Store {#install}
+
+1. Abre [la página de y3p en Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Mira la dirección: debe empezar por `https://chromewebstore.google.com/` y terminar en `jdinbnhdmjdijmhglhphihcplkpapakl`.
+2. Pulsa **Añadir a Chrome** (o **Agregar a Chrome**) y confirma.
+3. Pulsa la pieza de rompecabezas de la barra de herramientas y fija y3p.
+4. Pulsa el botón de y3p en la barra de herramientas y después **Configurar y3p**. Se abre la primera página.
+
+Chrome actualiza y3p por sí solo.
+
+::: warning No elimines nunca y3p
+Si eliminas la extensión de Chrome, se borran tus bóvedas y todo lo demás que y3p tiene en este navegador. [Exporta antes una copia de seguridad](./backup.md#export).
+:::
+
 ## Cargarla desde una carpeta {#load-it-from-a-folder}
 
-La extensión todavía no está en Chrome Web Store. Descarga `y3p-extension-<version>.zip` de las [versiones](https://github.com/NamesMT/y3p/releases), o [créala tú](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (en inglés).
+Solo lo necesitas para una versión que no está en la tienda, o para una que has creado tú. En ese caso, actualizas y3p por tu cuenta. Descarga `y3p-extension-<version>.zip` de las [versiones](https://github.com/NamesMT/y3p/releases), o [créala tú](https://github.com/NamesMT/y3p/blob/main/apps/extension/README.md) (en inglés).
 
 1. Descomprime el zip en un lugar donde se vaya a quedar, como `C:\y3p` en Windows. Chrome lee los archivos de ahí cada vez que se inicia.
 2. Abre `chrome://extensions` y activa **Modo de desarrollador** (o **Modo Desarrollador**), arriba a la derecha. Déjalo activado: sin él, Chrome desactiva y3p.
