@@ -111,6 +111,8 @@ Tiếp theo, bạn có thể [thiết lập đồng bộ](./sync.md).
 
 ## Cập nhật tiện ích {#update}
 
+Chrome tự cập nhật tiện ích cài từ cửa hàng. Chỉ khi bạn tải y3p từ một thư mục:
+
 ::: warning Đừng bao giờ nhấn Xóa
 Nút **Xóa** trong Chrome sẽ xóa các kho của bạn và mọi thứ khác mà y3p có trên máy tính này.
 :::

@@ -111,6 +111,8 @@ En **Configuración → Avanzado** está lo que la mayoría nunca necesita cambi
 
 ## Actualizar la extensión {#update}
 
+Chrome actualiza por sí solo la extensión de la tienda. Solo si la has cargado desde una carpeta:
+
 ::: warning No pulses nunca Quitar
 **Quitar** en Chrome elimina tus bóvedas y todo lo demás que y3p tiene en este equipo.
 :::

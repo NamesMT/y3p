@@ -66,4 +66,4 @@ Los códigos QR y los archivos de otras apps se leen aparte del resto, sin acces
 
 **Lo que falta:** una auditoría de expertos en seguridad independientes. [Puedes ayudar](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (en inglés).
 
-El formato es público, así que tus datos no dependen de esta app. Hasta la primera versión publicada todavía puede cambiar. A partir de entonces, todo y3p más nuevo abre las bóvedas anteriores.
+El formato es público, así que tus datos no dependen de esta app. Todo y3p más nuevo abre las bóvedas anteriores.

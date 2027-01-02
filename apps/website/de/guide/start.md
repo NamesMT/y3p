@@ -111,6 +111,8 @@ Unter **Einstellungen → Erweitert** steht, was die meisten nie ändern müssen
 
 ## Die Erweiterung aktualisieren {#update}
 
+Chrome aktualisiert die Erweiterung aus dem Store von selbst. Nur wenn du sie aus einem Ordner geladen hast:
+
 ::: warning Klicke nie auf Entfernen
 **Entfernen** in Chrome löscht deine Tresore und alles andere, was y3p auf diesem Computer hat.
 :::

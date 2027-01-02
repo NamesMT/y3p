@@ -66,4 +66,4 @@ Les codes QR et les fichiers d’autres applications sont lus à part du reste, 
 
 **Ce qui manque encore :** un audit par des experts en sécurité indépendants. [Vous pouvez aider](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (en anglais).
 
-Le format est public, donc vos données ne dépendent pas de cette application. Il peut encore changer jusqu’à la première version publiée. Ensuite, toute version plus récente de y3p ouvre les anciens coffres.
+Le format est public, donc vos données ne dépendent pas de cette application. Toute version plus récente de y3p ouvre les anciens coffres.

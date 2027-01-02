@@ -66,4 +66,4 @@ QR-Codes und Dateien anderer Apps werden getrennt vom Rest gelesen, ohne Zugriff
 
 **Was noch fehlt:** eine Prüfung durch unabhängige Sicherheitsexperten. [Du kannst helfen](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (auf Englisch).
 
-Das Format ist öffentlich, sodass deine Daten nicht von dieser App abhängen. Bis zur ersten Veröffentlichung kann es sich noch ändern. Danach öffnet jedes neuere y3p auch ältere Tresore.
+Das Format ist öffentlich, sodass deine Daten nicht von dieser App abhängen. Jedes neuere y3p öffnet ältere Tresore.

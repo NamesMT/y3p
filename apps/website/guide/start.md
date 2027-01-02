@@ -111,6 +111,8 @@ Next, you can [set up sync](./sync.md).
 
 ## Update the extension {#update}
 
+Chrome updates the extension from the store by itself. Only if you loaded y3p from a folder:
+
 ::: warning Never press Remove
 **Remove** in Chrome deletes your vaults and everything else that y3p has on this computer.
 :::

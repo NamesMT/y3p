@@ -66,4 +66,4 @@ Mã QR và tệp của ứng dụng khác được đọc tách biệt với ph�
 
 **Còn thiếu:** một cuộc kiểm định bởi các chuyên gia bảo mật độc lập. [Bạn có thể giúp](https://github.com/NamesMT/y3p/blob/main/CONTRIBUTING.md#try-to-break-it) (tiếng Anh).
 
-Định dạng này được công khai, nên dữ liệu của bạn không phụ thuộc vào ứng dụng này. Cho đến bản phát hành đầu tiên, định dạng vẫn có thể thay đổi. Từ đó trở đi, mọi bản y3p mới hơn đều mở được các kho cũ.
+Định dạng này được công khai, nên dữ liệu của bạn không phụ thuộc vào ứng dụng này. Mọi bản y3p mới hơn đều mở được các kho cũ.

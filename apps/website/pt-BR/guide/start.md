@@ -111,6 +111,8 @@ Em **Configurações → Avançado** fica o que a maioria das pessoas nunca prec
 
 ## Atualize a extensão {#update}
 
+O Chrome atualiza a extensão da loja sozinho. Só se você a carregou a partir de uma pasta:
+
 ::: warning Nunca clique em Remover
 **Remover** no Chrome exclui seus cofres e tudo o mais que o y3p tem neste computador.
 :::
