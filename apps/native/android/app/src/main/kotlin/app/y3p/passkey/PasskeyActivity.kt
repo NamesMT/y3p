@@ -14,6 +14,7 @@ import android.widget.Button
 import android.widget.EditText
 import android.widget.Spinner
 import android.widget.TextView
+import android.window.OnBackInvokedDispatcher
 import androidx.annotation.RequiresApi
 import androidx.credentials.CreatePublicKeyCredentialRequest
 import androidx.credentials.CreatePublicKeyCredentialResponse
@@ -69,6 +70,8 @@ class PasskeyActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        // Without it, going back while a passkey is being saved would lose the answer for the website.
+        onBackInvokedDispatcher.registerOnBackInvokedCallback(OnBackInvokedDispatcher.PRIORITY_DEFAULT, ::cancel)
         val action = intent.action ?: return cancel()
         later({ start(noBackupFilesDir.path) }) { started ->
             if (started.isFailure) return@later fail(action, R.string.native_failed)
@@ -79,12 +82,6 @@ class PasskeyActivity : Activity() {
                 else -> cancel()
             }
         }
-    }
-
-    @Deprecated("Activity back press")
-    override fun onBackPressed() {
-        if (saving) return
-        cancel()
     }
 
     private fun <T> later(work: () -> T, then: (Result<T>) -> Unit) {
