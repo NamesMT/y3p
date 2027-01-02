@@ -12,7 +12,7 @@ use y3p_core::{
 use zeroize::Zeroizing;
 
 use crate::copies::{Notes, keep_damaged, keep_replaced};
-use crate::store::{Change, Kept};
+use crate::store::{Change, Kept, TwoStates};
 use crate::{Error, Store};
 
 /// What the user types to open a vault.
@@ -122,23 +122,31 @@ impl<E: Env> Client<E> {
     /// What is replaced then becomes an earlier copy.
     pub fn keep(&mut self, mut vault: Vault) -> Result<VaultId, Error> {
         let id = vault.id();
-        // If nobody can read the second copy, that is no reason to refuse a good backup.
-        let copy = self.store.unknown(id).ok().flatten();
         let change = self.store.change()?;
-        if change.has(id)? && copy.is_none() {
+        // If nobody can read the second copy, that is no reason to refuse a good backup.
+        let two = change.two_states(id).ok().flatten();
+        if change.has(id)? && two.is_none() {
             return Err(Error::HasVault(id));
         }
         let saved = vault.seal(&mut self.env, None)?;
         let now = self.env.now_ms();
-        let here = change.state(id);
         let (device, secret) = (vault.device(), vault.secret());
         let revision = change.put(id, device, &secret, &saved, now)?;
-        let mut deleted = 0;
-        if let Some(copy) = copy {
+        let (mut deleted, mut is_new_access) = (0, false);
+        if let Some(TwoStates { here, copy, .. }) = two {
+            if vault.kit().is_some_and(|kit| kit.kind == KitKind::Strict) {
+                // Nobody knows whether the last backup opens with the password of now.
+                change.drop_backup(id)?;
+            }
             change.learn(id, &copy.digest)?;
-            // The newer of the two last: it stays longer.
-            let mut states: Vec<_> = here.into_iter().chain([copy]).collect();
+            // The newest last: it stays longest.
+            let mut states = here;
+            states.push(copy);
             states.sort_by_key(|state| state.saved_at);
+            is_new_access = states.iter().any(|state| {
+                let old = vault.old_slots(&state.file);
+                old.is_err() || old.is_ok_and(|old| old.password || old.kit)
+            });
             deleted = keep_damaged(&change, &vault, &mut self.env, &states)?;
             // The second copy is known from now on, and the state of now is the last one.
             change.learn(id, &y3p_core::fingerprint(&saved.file))?;
@@ -147,6 +155,9 @@ impl<E: Env> Client<E> {
         vault.confirm_saved(&saved)?;
         self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
         self.store.copy_out(id);
+        if is_new_access {
+            self.wipe(id);
+        }
         let open = Open {
             vault,
             revision: Some(revision),
@@ -162,8 +173,11 @@ impl<E: Env> Client<E> {
     ///
     /// `TwoStates` if the user has to choose first, and those of the database.
     pub fn closed(&self, id: VaultId) -> Result<Closed, Error> {
-        if matches!(self.store.unknown(id), Ok(Some(_))) {
-            return Err(Error::TwoStates);
+        match self.store.two_states(id) {
+            Ok(Some(_)) => return Err(Error::TwoStates),
+            Err(Error::Busy) => return Err(Error::Busy),
+            // If nobody can read the second copy, the vault opens all the same.
+            Ok(None) | Err(_) => {}
         }
         Ok(Closed {
             id,
@@ -275,14 +289,23 @@ impl<E: Env> Client<E> {
             self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
             self.store.copy_out(id);
             if is_new_access {
-                let is_wiped = self.store.wipe() && !self.store.behind.contains_key(&id);
-                self.notes.old_access_left |= !is_wiped;
+                self.wipe(id);
+            }
+            if self.store.behind.get(&id) == Some(&Error::TwoStates) {
+                // It could not be read before. This change is saved, and the user has to choose now.
+                self.open.remove(&id);
             }
         } else {
             change.commit()?;
             open.revision = Some(kept.revision);
         }
         Ok(given)
+    }
+
+    /// Nothing opens with the old password or kit any more, or the user hears of it.
+    fn wipe(&mut self, id: VaultId) {
+        let is_wiped = self.store.wipe() && !self.store.behind.contains_key(&id);
+        self.notes.old_access_left |= !is_wiped;
     }
 
     /// Changes what is saved beside the contents of an open vault, in one step.

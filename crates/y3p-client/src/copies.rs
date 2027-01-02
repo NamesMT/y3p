@@ -46,7 +46,7 @@ pub struct Notes {
 /// A vault for which the user has to choose, before it opens: see [`Client::unsettled`].
 pub struct Unsettled {
     pub vault: VaultId,
-    /// What the database has. `None` if that is lost or damaged.
+    /// What the database has, or what a damaged one still had. `None` if nothing can be read.
     pub here: Option<Saved>,
     /// What the second copy has.
     pub copy: Saved,
@@ -209,7 +209,7 @@ impl<E: Env> Client<E> {
         let found = self.store.unsettled()?.into_iter();
         let unsettled = |TwoStates { vault, here, copy }| Unsettled {
             vault,
-            here: here.map(Saved),
+            here: here.into_iter().next_back().map(Saved),
             copy: Saved(copy),
         };
         Ok(found.map(unsettled).collect())

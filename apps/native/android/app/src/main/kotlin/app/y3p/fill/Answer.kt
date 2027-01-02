@@ -32,7 +32,8 @@ fun Context.answer(form: Form): FillResponse? {
             .setAuthentication(fields, ask { putExtra(FORM, form) }, row(getString(R.string.unlock), null))
             .build()
     }
-    val found = logins(form.origin).ifEmpty { return null }
+    val fitting = logins(form.origin).filter { form.password != null || !it.account.isNullOrEmpty() }
+    val found = fitting.ifEmpty { return null }
     val answer = FillResponse.Builder()
     for (login in found) {
         val row = Dataset.Builder(row(login.name, login.account))

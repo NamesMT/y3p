@@ -1,6 +1,7 @@
 use std::cell::Cell;
 use std::path::{Path, PathBuf};
 use std::rc::Rc;
+use std::time::Duration;
 use std::{env, fs};
 
 use base64ct::{Base64, Encoding};
@@ -12,6 +13,7 @@ use y3p_core::{
     NewVault, Restored, Vault, VaultId, open_file, read_kit, seal_file,
 };
 
+use crate::second::Alone;
 use crate::{Client, Error, Form, Notes, Store, System, Typed, Unsettled};
 
 const PASSWORD: &str = "invented words for a test";
@@ -858,7 +860,7 @@ fn many_starts_at_once_all_have_the_second_copy() {
             for _ in 0..4 {
                 scope.spawn(|| {
                     let store = Store::open(&folder.file()).unwrap();
-                    assert!(store.second.is_ok());
+                    assert!(store.second().is_ok());
                     assert!(store.behind.is_empty());
                 });
             }
@@ -872,7 +874,6 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
     // Something else has its name.
     let copy = folder.0.join("vaults.db.copy");
     let away = folder.0.join("away");
-    client.store.second = Err(Error::Unavailable);
     fs::rename(&copy, &away).unwrap();
     fs::create_dir(&copy).unwrap();
     add(&mut client, id, "a").unwrap();
@@ -886,7 +887,7 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
     drop(client);
 
     // Damage from the first page on, behind it, and only in the vault
-    for from in [0, 4096, 12288] {
+    for from in [0, 4096, 20480] {
         let mut bytes = fs::read(&copy).unwrap();
         bytes[from..].fill(0xa5);
         fs::write(&copy, bytes).unwrap();
@@ -894,7 +895,7 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
         let notes = client.take_notes();
         assert!(!notes.second_copy_failed);
         // Nobody knows what was in it, unless its list can be read.
-        assert_eq!(notes.second_copy_damaged, from < 12288);
+        assert_eq!(notes.second_copy_damaged, from < 20480);
     }
     for number in 1..=3 {
         let aside = folder.0.join(format!("vaults.db.copy.damaged-{number}"));
@@ -947,7 +948,7 @@ fn an_old_password_opens_nothing_on_this_device() {
         let bytes = fs::read(file.unwrap().path()).unwrap();
         assert!(!bytes.windows(32).any(|part| part == old_slot));
     }
-    let second = client.store.second.as_ref().unwrap().read(id);
+    let second = client.store.second().unwrap().read(id);
     let second = second.unwrap().unwrap();
     let mut files = vec![second.file];
     for copy in client.copies(id).unwrap() {
@@ -1202,4 +1203,240 @@ fn a_form_changes_only_what_the_user_has_changed() {
         client.read(id, read(code)).err(),
         Some(Error::Core(y3p_core::Error::NotFound))
     );
+}
+
+/// A vault whose database went back to an older state, with an entry that the second copy lacks.
+/// The second copy has another entry, and the password `OTHER`.
+fn two_states(new: &NewVault<'_>) -> (Folder, VaultId, Vec<u8>) {
+    skip_argon2id(true);
+    let folder = Folder::new();
+    let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
+    let (vault, _) = Vault::create(&mut System, new, ClockReport::default()).unwrap();
+    let id = client.keep(vault).unwrap();
+    let kit = client.read(id, |vault, _| Ok(vault.kit())).unwrap();
+    client.confirm_kit(id, &kit.unwrap().id).unwrap();
+    let backup = client.start_backup(id).unwrap();
+    client.finish_backup(id, &backup, backup.file()).unwrap();
+    add(&mut client, id, "only here").unwrap();
+    let old = saved_now(&folder, &client);
+    let slot = client.store.read(id).unwrap().saved.file[101 - 32 + 64..][..32].to_vec();
+    add(&mut client, id, "only there").unwrap();
+    change_password(&mut client, id);
+    drop(client);
+    go_back(&folder, &old);
+    (folder, id, slot)
+}
+
+fn take_copy(client: &mut Client<System>) -> Result<VaultId, Error> {
+    let copy = client.unsettled().unwrap().remove(0).copy;
+    let new = copy.open(&mut System, Typed::Password(OTHER)).unwrap();
+    client.keep(new.vault)
+}
+
+/// Also in the list of what the second copy can have: then nobody knows which state is newer.
+#[test]
+fn a_damaged_database_with_another_state_leaves_both() {
+    for table in ["sent", "copy", "draft"] {
+        let (folder, id, _) = two_states(&NEW);
+        let database = rusqlite::Connection::open(folder.file()).unwrap();
+        let page: u32 = database
+            .query_row(
+                "SELECT rootpage FROM sqlite_schema WHERE name = ?",
+                [table],
+                |row| row.get(0),
+            )
+            .unwrap();
+        database
+            .execute_batch("PRAGMA journal_mode = DELETE")
+            .unwrap();
+        drop(database);
+        let mut bytes = fs::read(folder.file()).unwrap();
+        bytes[usize::try_from(page - 1).unwrap() * 4096..][..4096].fill(0xa5);
+        fs::write(folder.file(), bytes).unwrap();
+        for _ in 0..2 {
+            let opened = Store::open(&folder.file()).err();
+            assert_eq!(opened, Some(Error::DamagedDatabase));
+        }
+        Store::set_aside(&folder.file()).unwrap();
+        assert!(!fs::exists(folder.0.join("vaults.db.copy.damaged-1")).unwrap());
+
+        drop(Store::create(&folder.file()).unwrap());
+        let mut client = folder.open();
+        assert!(client.unsettled().unwrap()[0].here.is_some());
+        take_copy(&mut client).unwrap();
+        assert_eq!(names(&mut client, id), ["only here", "only there"]);
+        drop(client);
+        let second = folder.open().store.second().unwrap();
+        assert!(second.others(id).unwrap().is_empty());
+    }
+}
+
+#[test]
+fn each_file_has_what_is_damaged_in_the_other() {
+    let (folder, mut client, id) = device();
+    add(&mut client, id, "a").unwrap();
+    let (vault, _) = Vault::create(&mut System, &NEW, ClockReport::default()).unwrap();
+    let other = client.keep(vault).unwrap();
+    drop(client);
+    for (name, vault) in [("vaults.db", id), ("vaults.db.copy", other)] {
+        rusqlite::Connection::open(folder.0.join(name))
+            .unwrap()
+            .execute("UPDATE vault SET file = x'00' WHERE id = ?", [vault.0])
+            .unwrap();
+    }
+    let opened = Store::open(&folder.file()).err();
+    assert_eq!(opened, Some(Error::DamagedDatabase));
+    Store::set_aside(&folder.file()).unwrap();
+    let client = Client::new(Store::create(&folder.file()).unwrap(), System);
+    let mut found: Vec<_> = client.unsettled().unwrap();
+    found.sort_by_key(|lost| lost.vault != id);
+    let found: Vec<_> = found.iter().map(|lost| lost.vault).collect();
+    assert_eq!(found, [id, other]);
+}
+
+#[test]
+fn a_damaged_second_copy_is_replaced_once_by_many() {
+    let (folder, mut client, id) = device();
+    let (vault, _) = Vault::create(&mut System, &NEW, ClockReport::default()).unwrap();
+    let other = client.keep(vault).unwrap();
+    drop(client);
+    forget_database(&folder);
+    drop(Store::create(&folder.file()).unwrap());
+    let copy = folder.0.join("vaults.db.copy");
+    rusqlite::Connection::open(&copy)
+        .unwrap()
+        .execute("UPDATE vault SET file = x'00' WHERE id = ?", [other.0])
+        .unwrap();
+    let bytes = fs::read(&copy).unwrap();
+    for number in 1..=10 {
+        fs::write(&copy, &bytes).unwrap();
+        let start = std::sync::Barrier::new(8);
+        std::thread::scope(|scope| {
+            for _ in 0..8 {
+                scope.spawn(|| {
+                    start.wait();
+                    drop(Store::open(&folder.file()).unwrap());
+                });
+            }
+        });
+        let lost = folder.open().unsettled().unwrap();
+        assert_eq!(lost.len(), 1);
+        assert_eq!(lost[0].vault, id);
+        let aside = |number| folder.0.join(format!("vaults.db.copy.damaged-{number}"));
+        assert!(fs::exists(aside(number)).unwrap());
+        assert!(!fs::exists(aside(number + 1)).unwrap());
+    }
+}
+
+#[test]
+fn nobody_uses_the_second_copy_while_it_is_replaced() {
+    let (folder, client, _) = device();
+    drop(client);
+    let alone = Alone::wait(&folder.file()).unwrap();
+    std::thread::scope(|scope| {
+        let waiting = scope.spawn(|| drop(folder.open()));
+        std::thread::sleep(Duration::from_millis(300));
+        assert!(!waiting.is_finished());
+        drop(alone);
+    });
+}
+
+#[test]
+fn the_old_password_of_a_state_that_was_not_taken_is_gone_or_named() {
+    for has_aside in [false, true] {
+        let (folder, _, slot) = two_states(&NEW);
+        if has_aside {
+            fs::write(folder.0.join("vaults.db.damaged-1-wal"), &slot).unwrap();
+        }
+        let mut client = folder.open();
+        take_copy(&mut client).unwrap();
+        assert_eq!(client.take_notes().old_access_left, has_aside);
+        let has_slot = fs::read_dir(&folder.0).unwrap().any(|file| {
+            let bytes = fs::read(file.unwrap().path()).unwrap();
+            bytes.windows(32).any(|part| part == slot)
+        });
+        assert_eq!(has_slot, has_aside);
+    }
+}
+
+#[test]
+fn an_empty_file_is_a_damaged_second_copy() {
+    let (folder, client, _) = device();
+    drop(client);
+    fs::write(folder.0.join("vaults.db.copy"), b"").unwrap();
+    assert!(folder.open().take_notes().second_copy_damaged);
+    assert!(fs::exists(folder.0.join("vaults.db.copy.damaged-1")).unwrap());
+    assert!(!folder.open().take_notes().second_copy_damaged);
+}
+
+#[test]
+fn a_strict_backup_with_another_password_does_not_count() {
+    let new = NewVault {
+        kit: Some(KitKind::Strict),
+        ..NEW
+    };
+    let (folder, id, _) = two_states(&new);
+    let mut client = folder.open();
+    take_copy(&mut client).unwrap();
+    assert_eq!(client.has_kit(id), Ok(true));
+    assert_eq!(client.backup(id), Ok(None));
+}
+
+#[test]
+fn a_second_copy_that_comes_back_asks_at_once() {
+    let (folder, id, _) = two_states(&NEW);
+    let [copy, away] = ["vaults.db.copy", "away"].map(|name| folder.0.join(name));
+    fs::rename(&copy, &away).unwrap();
+    fs::create_dir(&copy).unwrap();
+    let mut client = folder.open();
+    unlock(&mut client, id, Typed::Password(PASSWORD)).unwrap();
+    fs::remove_dir(&copy).unwrap();
+    fs::rename(&away, &copy).unwrap();
+    // It is saved, and nothing more is before the user has chosen.
+    add(&mut client, id, "last").unwrap();
+    assert!(!client.is_open(id));
+    let typed = Typed::Password(PASSWORD);
+    assert_eq!(unlock(&mut client, id, typed), Err(Error::TwoStates));
+    take_copy(&mut client).unwrap();
+    assert_eq!(names(&mut client, id), ["only here", "only there"]);
+    let other = names_in_copies(&mut client, id).pop().unwrap();
+    assert!(other.contains(&"last".to_owned()));
+}
+
+#[test]
+fn only_one_process_chooses() {
+    for _ in 0..10 {
+        let (folder, id, _) = two_states(&NEW);
+        let start = std::sync::Barrier::new(2);
+        let take = || {
+            skip_argon2id(true);
+            let mut client = folder.open();
+            let copy = client.unsettled().unwrap().remove(0).copy;
+            let new = copy.open(&mut System, Typed::Password(OTHER)).unwrap();
+            start.wait();
+            client.keep(new.vault)
+        };
+        let kept = std::thread::scope(|scope| {
+            [scope.spawn(take), scope.spawn(take)].map(|thread| thread.join().unwrap())
+        });
+        assert!(kept.contains(&Ok(id)));
+        assert!(kept.contains(&Err(Error::HasVault(id))));
+    }
+}
+
+#[test]
+fn what_is_left_of_a_database_keeps_its_name() {
+    let (folder, client, _) = device();
+    drop(client);
+    for number in 1..=2 {
+        forget_database(&folder);
+        fs::write(folder.0.join("vaults.db-wal"), [number]).unwrap();
+        Store::set_aside(&folder.file()).unwrap();
+        drop(Store::create(&folder.file()).unwrap());
+    }
+    for number in 1..=2 {
+        let aside = folder.0.join(format!("vaults.db.damaged-{number}-wal"));
+        assert_eq!(fs::read(aside).unwrap(), [number]);
+    }
+    assert!(!folder.open().store.wipe());
 }

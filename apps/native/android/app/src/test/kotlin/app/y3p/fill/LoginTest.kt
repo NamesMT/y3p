@@ -54,6 +54,7 @@ class LoginTest {
         assertNull(findLogin(change(""), "old"))
         assertEquals(found(null, "old"), findLogin(change("current-password"), "old"))
         assertNull(findLogin(change("current-password"), "new"))
+        assertNull(findLogin(page(field("name", "text"), field("code", "password", "one-time-code")), "code"))
         // The website did not mark the field that is left.
         assertNull(findLogin(page(field("old", "password"), field("new", "password", "new-password")), "old"))
     }

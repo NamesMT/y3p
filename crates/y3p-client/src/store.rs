@@ -16,7 +16,7 @@ use y3p_core::{DeviceId, FinishedUpload, Saved, SavedState, UploadMark, VaultId,
 
 use crate::backup::Written;
 use crate::client::DraftId;
-use crate::second::{Second, State};
+use crate::second::{Alone, Second, State};
 use crate::{CopyId, EarlierCopy, Error};
 
 /// "y3p" and 1, in `application_id`.
@@ -39,8 +39,6 @@ pub(crate) const LASTING: &str = "PRAGMA synchronous = FULL; PRAGMA fullfsync = 
 pub struct Store {
     pub(crate) connection: Connection,
     path: PathBuf,
-    /// Or why it cannot be used. Then the next save tries again.
-    pub(crate) second: Result<Second, Error>,
     /// The vaults whose second copy is not up to date, and why.
     pub(crate) behind: BTreeMap<VaultId, Error>,
     /// The second copy had something that nobody can read any more, and that is not in the database.
@@ -50,7 +48,8 @@ pub struct Store {
 /// A vault of which the second copy has a state that the database does not know.
 pub(crate) struct TwoStates {
     pub vault: VaultId,
-    pub here: Option<State>,
+    /// From the oldest to the newest: what the database has, or what damaged ones had that are put aside.
+    pub here: Vec<State>,
     pub copy: State,
 }
 
@@ -152,7 +151,6 @@ impl Store {
         let mut store = Self {
             connection,
             path: path.to_owned(),
-            second: Second::open(path),
             behind: BTreeMap::new(),
             is_copy_damaged: false,
         };
@@ -175,20 +173,25 @@ impl Store {
         match Self::inspect(path, Some(&lock)) {
             Ok((_, true)) => return Err(Error::HasDatabase),
             Ok((store, false)) => {
-                let is_fine = |error: &Error| *error == Error::TwoStates;
-                if !store.behind.values().all(is_fine) {
-                    return Err(Error::Unavailable);
+                for (vault, error) in &store.behind {
+                    if *error != Error::TwoStates {
+                        return Err(Error::Unavailable);
+                    }
+                    // The second copy has another state, and keeps this one beside it.
+                    let state = store.state(*vault)?;
+                    let second = store.second()?;
+                    let change = second.change()?;
+                    Second::write_other(&change, &state)?;
+                    change.commit()?;
                 }
             }
             Err(Error::DamagedDatabase | Error::LostDatabase) => {}
             Err(error) => return Err(error),
         }
         // If this was cut off before, the database has its name already.
-        let aside = if exists(path)? {
-            free_name(path)?
-        } else {
-            last_name(path)?
-        };
+        let last = last_name(path)?;
+        let is_cut_off = !exists(path)? && exists(&last)? && !exists(&beside(&last, "-wal"))?;
+        let aside = if is_cut_off { last } else { free_name(path)? };
         // The database first. If this is cut off, `create` still refuses, and this can run again.
         for end in ["", "-wal", "-shm"] {
             move_file(&beside(path, end), &beside(&aside, end))?;
@@ -205,17 +208,7 @@ impl Store {
         let Ok(vaults) = self.vaults() else {
             return Ok(false);
         };
-        let check = |second: &Second| {
-            second.vaults()?.into_iter().try_for_each(|vault| {
-                second.read(vault)?;
-                Ok(())
-            })
-        };
-        if self.second.as_ref().map_or_else(|error| Err(*error), check)
-            == Err(Error::DamagedDatabase)
-        {
-            self.replace_second();
-        }
+        self.check_second();
         for vault in vaults {
             if self.state(vault).is_ok() {
                 self.copy_out(vault);
@@ -226,42 +219,65 @@ impl Store {
         Ok(is_whole)
     }
 
-    /// A new second copy in place of a damaged one, with everything that can still be read.
-    fn replace_second(&mut self) {
-        let old = std::mem::replace(&mut self.second, Err(Error::Unavailable));
-        let mut states = Vec::new();
-        let here = self.vaults().unwrap_or_default();
+    /// As it is now: another process can have replaced it.
+    pub(crate) fn second(&self) -> Result<Second, Error> {
+        Second::open(&self.path, &Alone::wait(&self.path)?)
+    }
+
+    /// If something in the second copy is damaged, it gets a new one, with everything that can still be
+    /// read.
+    fn check_second(&mut self) {
+        let Ok(alone) = Alone::wait(&self.path) else {
+            return;
+        };
+        // Another process can have done it meanwhile.
+        let old = Second::open(&self.path, &alone);
+        let check = |second: &Second| {
+            second.vaults()?.into_iter().try_for_each(|vault| {
+                second.read(vault)?;
+                second.others(vault)?;
+                Ok(())
+            })
+        };
+        if old.as_ref().map_or_else(|error| Err(*error), check) != Err(Error::DamagedDatabase) {
+            return;
+        }
+        let (mut states, mut others) = (Vec::new(), Vec::new());
         match old
             .as_ref()
             .map_err(|error| *error)
-            .and_then(Second::vaults)
+            .and_then(|old| Ok((old, old.vaults()?)))
         {
-            Ok(vaults) => {
+            Ok((old, vaults)) => {
                 for vault in vaults {
-                    let digest = old.as_ref().map(|second| second.digest(vault));
-                    let is_known = matches!(digest, Ok(Ok(Some(digest)))
+                    match old.others(vault) {
+                        Ok(found) => others.extend(found),
+                        Err(_) => self.is_copy_damaged = true,
+                    }
+                    // What the database has is enough, unless that is damaged too.
+                    let is_known = matches!(old.digest(vault), Ok(Some(digest))
                         if self.knows(vault, &digest).unwrap_or(false));
-                    if is_known {
+                    if is_known && self.state(vault).is_ok() {
                         continue;
                     }
-                    match old.as_ref().map(|second| second.read(vault)) {
-                        Ok(Ok(Some(state))) => states.push(state),
+                    match old.read(vault) {
+                        Ok(Some(state)) => states.push(state),
                         _ => self.is_copy_damaged = true,
                     }
                 }
             }
             Err(_) => self.is_copy_damaged = true,
         }
-        let has = |states: &[State], id| states.iter().any(|state| state.vault == id);
-        for vault in here {
-            if !has(&states, vault)
+        for vault in self.vaults().unwrap_or_default() {
+            if !states.iter().any(|state| state.vault == vault)
                 && let Ok(state) = self.state(vault)
             {
                 states.push(state);
             }
         }
         drop(old);
-        self.second = Second::replace(&self.path, &states);
+        // If this fails, the next save finds the damage again.
+        let _ = Second::replace(&self.path, &alone, &states, &others);
     }
 
     /// What is saved here of a vault, if it is whole.
@@ -271,10 +287,7 @@ impl Store {
 
     /// Whether the database has saved this state once.
     fn knows(&self, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
-        let mut found = self
-            .connection
-            .prepare("SELECT 1 FROM sent WHERE vault = ? AND digest = ?")?;
-        Ok(found.exists(params![vault.0, digest])?)
+        knows(&self.connection, vault, digest)
     }
 
     /// Writes what is saved now into the second copy, also of the vaults for which that failed before.
@@ -285,7 +298,7 @@ impl Store {
         for vault in all {
             let mut done = self.try_copy_out(vault);
             if done == Err(Error::DamagedDatabase) {
-                self.replace_second();
+                self.check_second();
                 done = self.try_copy_out(vault);
             }
             match done {
@@ -295,20 +308,27 @@ impl Store {
         }
     }
 
-    fn try_copy_out(&mut self, vault: VaultId) -> Result<(), Error> {
-        if self.second.is_err() {
-            self.second = Second::open(&self.path);
-        }
-        let second = self.second.as_ref().map_err(|error| *error)?;
-        let change = second.change()?;
-        // Damage here is not damage there.
+    fn try_copy_out(&self, vault: VaultId) -> Result<(), Error> {
+        let alone = Alone::wait(&self.path)?;
+        let second = Second::open(&self.path, &alone)?;
+        // After the lock, so that it is never older than what is there. Damage here is not damage there.
         let here = self.state(vault).map_err(|_| Error::Unavailable)?;
-        match second.digest(vault)? {
-            Some(there) if there == here.digest => {}
-            Some(there) if !self.knows(vault, &there)? => return Err(Error::TwoStates),
-            _ => Second::write(&change, &here)?,
+        let there = second.digest(vault)?;
+        if let Some(there) = there.filter(|there| *there != here.digest) {
+            match self.knows(vault, &there) {
+                Ok(true) => {}
+                // If the list is damaged, nobody knows which is the newer one.
+                Ok(false) | Err(Error::DamagedDatabase) => return Err(Error::TwoStates),
+                Err(error) => return Err(error),
+            }
         }
+        let change = second.change()?;
+        if there != Some(here.digest) {
+            Second::write(&change, &here)?;
+        }
+        Second::drop_others(&change, vault)?;
         change.commit()?;
+        drop(alone);
         // Nobody needs the ones before it any more. If this fails, the next one does it.
         let _ = self.connection.execute(
             "DELETE FROM sent WHERE vault = ?1
@@ -318,29 +338,17 @@ impl Store {
         Ok(())
     }
 
-    /// The state in the second copy, if the database does not know it.
-    pub(crate) fn unknown(&self, vault: VaultId) -> Result<Option<State>, Error> {
-        let second = self.second.as_ref().map_err(|error| *error)?;
-        match second.digest(vault)? {
-            Some(there) if !self.knows(vault, &there)? => second.read(vault),
-            _ => Ok(None),
-        }
+    /// The two states of a vault, if the second copy has one that the database does not know.
+    pub(crate) fn two_states(&self, vault: VaultId) -> Result<Option<TwoStates>, Error> {
+        look_for_two(&self.connection, &self.second()?, vault)
     }
 
     /// All vaults of which the second copy has a state that the database does not know.
     pub(crate) fn unsettled(&self) -> Result<Vec<TwoStates>, Error> {
-        let second = self.second.as_ref().map_err(|error| *error)?;
-        let mut found = Vec::new();
-        for vault in second.vaults()? {
-            if let Some(copy) = self.unknown(vault)? {
-                found.push(TwoStates {
-                    vault,
-                    here: self.state(vault).ok(),
-                    copy,
-                });
-            }
-        }
-        Ok(found)
+        let second = self.second()?;
+        let all = second.vaults()?.into_iter();
+        all.filter_map(|vault| look_for_two(&self.connection, &second, vault).transpose())
+            .collect()
     }
 
     /// After a new password or kit: nothing of what it replaced stays in the file or beside it. `false` if
@@ -351,7 +359,7 @@ impl Store {
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
                 row.get::<_, i64>(0)
             });
-        let has_aside = |path: &Path| exists(&numbered(path, 1)).unwrap_or(true);
+        let has_aside = |path: &Path| is_taken(path, 1).unwrap_or(true);
         busy == Ok(0) && !has_aside(&self.path) && !has_aside(&beside(&self.path, ".copy"))
     }
 
@@ -398,7 +406,7 @@ impl Store {
         let transaction = self
             .connection
             .transaction_with_behavior(TransactionBehavior::Immediate)?;
-        Ok(Change(transaction))
+        Ok(Change(transaction, &self.path))
     }
 
     pub(crate) fn revision(&self, vault: VaultId) -> Result<i64, Error> {
@@ -426,7 +434,7 @@ impl Store {
 }
 
 /// One transaction. Nothing of it is kept without [`Change::commit`].
-pub(crate) struct Change<'a>(Transaction<'a>);
+pub(crate) struct Change<'a>(Transaction<'a>, &'a Path);
 
 impl Change<'_> {
     pub fn has(&self, vault: VaultId) -> Result<bool, Error> {
@@ -434,13 +442,14 @@ impl Change<'_> {
         Ok(found.exists([vault.0])?)
     }
 
-    pub fn read(&self, vault: VaultId) -> Result<Kept, Error> {
-        read(&self.0, vault)
+    /// As [`Store::two_states`]. Nobody else can settle them until this ends.
+    pub fn two_states(&self, vault: VaultId) -> Result<Option<TwoStates>, Error> {
+        let second = Second::open(self.1, &Alone::wait(self.1)?)?;
+        look_for_two(&self.0, &second, vault)
     }
 
-    /// What is saved of a vault now, if it is there and whole.
-    pub fn state(&self, vault: VaultId) -> Option<State> {
-        State::read(&self.0, vault).ok().flatten()
+    pub fn read(&self, vault: VaultId) -> Result<Kept, Error> {
+        read(&self.0, vault)
     }
 
     /// Saves a vault for a new device id: a new one, or in place of what is here. Drafts stay, and each
@@ -649,6 +658,30 @@ impl Change<'_> {
     }
 }
 
+fn look_for_two(
+    connection: &Connection,
+    second: &Second,
+    vault: VaultId,
+) -> Result<Option<TwoStates>, Error> {
+    match second.digest(vault)? {
+        Some(there) if !knows(connection, vault, &there)? => {}
+        _ => return Ok(None),
+    }
+    let Some(copy) = second.read(vault)? else {
+        return Ok(None);
+    };
+    let mut here = second.others(vault)?;
+    if let Ok(Some(state)) = State::read(connection, vault) {
+        here.push(state);
+    }
+    Ok(Some(TwoStates { vault, here, copy }))
+}
+
+fn knows(connection: &Connection, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
+    let mut found = connection.prepare("SELECT 1 FROM sent WHERE vault = ? AND digest = ?")?;
+    Ok(found.exists(params![vault.0, digest])?)
+}
+
 fn copies(connection: &Connection, vault: VaultId) -> Result<Vec<EarlierCopy>, Error> {
     let mut found = connection
         .prepare("SELECT id, saved_at, is_damage FROM copy WHERE vault = ? ORDER BY id")?;
@@ -781,10 +814,20 @@ fn numbered(path: &Path, number: u32) -> PathBuf {
     beside(path, &format!(".damaged-{number}"))
 }
 
+/// Also if only what SQLite writes beside a database has this name.
+fn is_taken(path: &Path, number: u32) -> Result<bool, Error> {
+    for end in ["", "-wal", "-shm", "-journal"] {
+        if exists(&beside(&numbered(path, number), end))? {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 /// For a damaged file. Nothing has this name yet.
 pub(crate) fn free_name(path: &Path) -> Result<PathBuf, Error> {
     let mut number: u32 = 1;
-    while exists(&numbered(path, number))? {
+    while is_taken(path, number)? {
         number = number.saturating_add(1);
     }
     Ok(numbered(path, number))
@@ -793,7 +836,7 @@ pub(crate) fn free_name(path: &Path) -> Result<PathBuf, Error> {
 /// The name that the last damaged file got.
 fn last_name(path: &Path) -> Result<PathBuf, Error> {
     let mut number: u32 = 1;
-    while exists(&numbered(path, number.saturating_add(1)))? {
+    while is_taken(path, number.saturating_add(1))? {
         number = number.saturating_add(1);
     }
     Ok(numbered(path, number))
