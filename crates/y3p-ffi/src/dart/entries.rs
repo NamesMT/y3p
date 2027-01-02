@@ -512,25 +512,40 @@ pub fn save_form(
         theirs: None,
         form: None,
     };
-    Ok(
-        match state::save_form(vault_id(&vault)?, draft_id(&draft)?, gone)? {
-            y3p_client::FormAnswer::Saved(_) => answer(Outcome::Saved),
-            y3p_client::FormAnswer::ChangedElsewhere {
-                fields,
-                theirs,
-                form,
-            } => FormAnswer {
-                outcome: Outcome::Changed,
-                fields: fields.into_iter().map(FormField::of).collect(),
-                theirs: Some(EntryValues::of(*theirs)),
-                form: Some(EntryForm::of(*form)?),
-            },
-            y3p_client::FormAnswer::Gone { in_trash: true } => answer(Outcome::InTrash),
-            y3p_client::FormAnswer::Gone { in_trash: false } => answer(Outcome::Erased),
-            y3p_client::FormAnswer::NoSecret => answer(Outcome::NoSecret),
-            y3p_client::FormAnswer::NoSetupKey => answer(Outcome::NoSetupKey),
+    let v_id = vault_id(&vault)?;
+    let d_id = draft_id(&draft)?;
+    let edited_secret = state::with_drafts(|client| {
+        let Ok((form, _)) = client.form_draft(v_id, d_id) else {
+            return Ok(None);
+        };
+        Ok(form
+            .entry
+            .filter(|_| form.values.secret.as_ref().is_some_and(|s| !s.is_empty())))
+    })
+    .ok()
+    .flatten();
+    Ok(match state::save_form(v_id, d_id, gone)? {
+        y3p_client::FormAnswer::Saved(_) => {
+            if let Some(entry) = edited_secret {
+                super::fresh::auto_tick(v_id, entry);
+            }
+            answer(Outcome::Saved)
+        }
+        y3p_client::FormAnswer::ChangedElsewhere {
+            fields,
+            theirs,
+            form,
+        } => FormAnswer {
+            outcome: Outcome::Changed,
+            fields: fields.into_iter().map(FormField::of).collect(),
+            theirs: Some(EntryValues::of(*theirs)),
+            form: Some(EntryForm::of(*form)?),
         },
-    )
+        y3p_client::FormAnswer::Gone { in_trash: true } => answer(Outcome::InTrash),
+        y3p_client::FormAnswer::Gone { in_trash: false } => answer(Outcome::Erased),
+        y3p_client::FormAnswer::NoSecret => answer(Outcome::NoSecret),
+        y3p_client::FormAnswer::NoSetupKey => answer(Outcome::NoSetupKey),
+    })
 }
 
 #[derive(Clone, Copy)]

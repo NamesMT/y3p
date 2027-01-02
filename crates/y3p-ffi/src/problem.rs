@@ -5,14 +5,19 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Error)]
 #[uniffi(flat_error)]
 pub enum Problem {
+    Account,
     AlreadyExists,
     Busy,
     /// Something else was saved since.
     Changed,
+    Clock,
     ClockExhausted,
+    Code,
+    Conflict,
     Damaged,
     DamagedDatabase,
     Full,
+    Gone,
     HasDatabase,
     HasVault,
     InvalidContents,
@@ -31,15 +36,24 @@ pub enum Problem {
     NotAllowedForType,
     NotFound,
     NotOpen,
+    NotStorage,
+    NotSynced,
+    Offline,
     OtherKit,
     OutOfMemory,
     PasswordTooShort,
     RandomFailed,
     ReadOnly,
+    Refused,
+    Region,
     /// The user removed the vault, and can put it back.
     Removed,
     SavedVaultChanged,
+    SignIn,
+    Slow,
+    Stopped,
     StorageChanged,
+    Taken,
     TooLarge,
     /// After several wrong passwords, the next try has to wait.
     TooSoon,
@@ -47,6 +61,7 @@ pub enum Problem {
     TypingMistake,
     Unavailable,
     UnknownFormat,
+    Unread,
     WrongCodeKind,
     WrongCredential,
     WrongPlace,
@@ -113,6 +128,43 @@ impl From<y3p_client::Error> for Problem {
             Error::MaybeSaved => Self::MaybeSaved,
             Error::Full => Self::Full,
             Error::Unavailable => Self::Unavailable,
+        }
+    }
+}
+
+impl From<y3p_client::Problem> for Problem {
+    fn from(problem: y3p_client::Problem) -> Self {
+        use y3p_client::Problem as Storage;
+        match problem {
+            Storage::Offline => Self::Offline,
+            Storage::Slow => Self::Slow,
+            Storage::Refused => Self::Refused,
+            Storage::Gone => Self::Gone,
+            Storage::Conflict => Self::Conflict,
+            Storage::Full => Self::Full,
+            Storage::TooLarge => Self::TooLarge,
+            Storage::Busy => Self::Busy,
+            Storage::NotStorage => Self::NotStorage,
+            Storage::Clock => Self::Clock,
+            Storage::Region => Self::Region,
+            Storage::SignIn => Self::SignIn,
+            Storage::Account => Self::Account,
+            Storage::Code => Self::Code,
+            Storage::Taken => Self::Taken,
+        }
+    }
+}
+
+impl From<y3p_sync::Error> for Problem {
+    fn from(error: y3p_sync::Error) -> Self {
+        use y3p_sync::Error;
+        match error {
+            Error::Storage { problem, .. } => problem.into(),
+            Error::Client(error) => error.into(),
+            Error::Stopped => Self::Stopped,
+            Error::NotSynced => Self::NotSynced,
+            Error::Changed => Self::Changed,
+            Error::Unread(_) => Self::Unread,
         }
     }
 }

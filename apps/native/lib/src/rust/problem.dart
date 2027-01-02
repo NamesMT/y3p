@@ -10,15 +10,20 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// Every way a call can fail, for the apps. The names are those of `y3p_client::Error` and
 /// `y3p_core::Error`, which say what they mean.
 enum Problem {
+  account,
   alreadyExists,
   busy,
 
   /// Something else was saved since.
   changed,
+  clock,
   clockExhausted,
+  code,
+  conflict,
   damaged,
   damagedDatabase,
   full,
+  gone,
   hasDatabase,
   hasVault,
   invalidContents,
@@ -38,16 +43,25 @@ enum Problem {
   notAllowedForType,
   notFound,
   notOpen,
+  notStorage,
+  notSynced,
+  offline,
   otherKit,
   outOfMemory,
   passwordTooShort,
   randomFailed,
   readOnly,
+  refused,
+  region,
 
   /// The user removed the vault, and can put it back.
   removed,
   savedVaultChanged,
+  signIn,
+  slow,
+  stopped,
   storageChanged,
+  taken,
   tooLarge,
 
   /// After several wrong passwords, the next try has to wait.
@@ -56,6 +70,7 @@ enum Problem {
   typingMistake,
   unavailable,
   unknownFormat,
+  unread,
   wrongCodeKind,
   wrongCredential,
   wrongPlace,

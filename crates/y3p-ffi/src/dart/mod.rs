@@ -1,9 +1,11 @@
 //! What the screens ask for. A generator reads this file and writes the Dart side of it.
 
 pub mod entries;
+pub mod fresh;
 pub mod keys;
 pub mod safety;
 pub mod settings;
+pub mod sync;
 pub mod transfer;
 
 use flutter_rust_bridge::frb;

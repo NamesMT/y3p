@@ -5,9 +5,11 @@
 
 import 'dart.dart';
 import 'dart/entries.dart';
+import 'dart/fresh.dart';
 import 'dart/keys.dart';
 import 'dart/safety.dart';
 import 'dart/settings.dart';
+import 'dart/sync.dart';
 import 'dart/transfer.dart';
 
 import 'dart:async';
@@ -72,6 +74,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryValues dco_decode_box_autoadd_entry_values(dynamic raw);
 
   @protected
+  FreshGuideView dco_decode_box_autoadd_fresh_guide_view(dynamic raw);
+
+  @protected
   Hash dco_decode_box_autoadd_hash(dynamic raw);
 
   @protected
@@ -79,6 +84,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   IfGone dco_decode_box_autoadd_if_gone(dynamic raw);
+
+  @protected
+  JoinInput dco_decode_box_autoadd_join_input(dynamic raw);
 
   @protected
   Kind dco_decode_box_autoadd_kind(dynamic raw);
@@ -93,13 +101,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OldKit dco_decode_box_autoadd_old_kit(dynamic raw);
 
   @protected
+  OldSyncPlace dco_decode_box_autoadd_old_sync_place(dynamic raw);
+
+  @protected
   PasswordKinds dco_decode_box_autoadd_password_kinds(dynamic raw);
 
   @protected
   PlainValue dco_decode_box_autoadd_plain_value(dynamic raw);
 
   @protected
+  Problem dco_decode_box_autoadd_problem(dynamic raw);
+
+  @protected
   Reading dco_decode_box_autoadd_reading(dynamic raw);
+
+  @protected
+  S3Config dco_decode_box_autoadd_s_3_config(dynamic raw);
 
   @protected
   Settings dco_decode_box_autoadd_settings(dynamic raw);
@@ -112,6 +129,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   States dco_decode_box_autoadd_states(dynamic raw);
+
+  @protected
+  SyncAuth dco_decode_box_autoadd_sync_auth(dynamic raw);
+
+  @protected
+  SyncCode dco_decode_box_autoadd_sync_code(dynamic raw);
+
+  @protected
+  SyncLoginInput dco_decode_box_autoadd_sync_login_input(dynamic raw);
+
+  @protected
+  SyncOfflineReason dco_decode_box_autoadd_sync_offline_reason(dynamic raw);
+
+  @protected
+  SyncOutcomeView dco_decode_box_autoadd_sync_outcome_view(dynamic raw);
+
+  @protected
+  SyncPlaceInput dco_decode_box_autoadd_sync_place_input(dynamic raw);
+
+  @protected
+  SyncQuestionView dco_decode_box_autoadd_sync_question_view(dynamic raw);
+
+  @protected
+  SyncStopped dco_decode_box_autoadd_sync_stopped(dynamic raw);
+
+  @protected
+  SyncStorageKind dco_decode_box_autoadd_sync_storage_kind(dynamic raw);
+
+  @protected
+  SyncView dco_decode_box_autoadd_sync_view(dynamic raw);
 
   @protected
   TwoStates dco_decode_box_autoadd_two_states(dynamic raw);
@@ -130,6 +177,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Comparison dco_decode_comparison(dynamic raw);
+
+  @protected
+  CopyFreshResult dco_decode_copy_fresh_result(dynamic raw);
 
   @protected
   CopyReason dco_decode_copy_reason(dynamic raw);
@@ -183,6 +233,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FormField dco_decode_form_field(dynamic raw);
 
   @protected
+  FreshEntry dco_decode_fresh_entry(dynamic raw);
+
+  @protected
+  FreshGuideView dco_decode_fresh_guide_view(dynamic raw);
+
+  @protected
   Hash dco_decode_hash(dynamic raw);
 
   @protected
@@ -196,6 +252,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ImportRow dco_decode_import_row(dynamic raw);
+
+  @protected
+  JoinInput dco_decode_join_input(dynamic raw);
+
+  @protected
+  JoinKind dco_decode_join_kind(dynamic raw);
 
   @protected
   Kind dco_decode_kind(dynamic raw);
@@ -240,6 +302,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FormField> dco_decode_list_form_field(dynamic raw);
 
   @protected
+  List<FreshEntry> dco_decode_list_fresh_entry(dynamic raw);
+
+  @protected
   List<ImportRow> dco_decode_list_import_row(dynamic raw);
 
   @protected
@@ -259,6 +324,21 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<RecoveryCode> dco_decode_list_recovery_code(dynamic raw);
+
+  @protected
+  List<ServerVaultOption> dco_decode_list_server_vault_option(dynamic raw);
+
+  @protected
+  List<SyncDeviceView> dco_decode_list_sync_device_view(dynamic raw);
+
+  @protected
+  List<SyncEntryAnswer> dco_decode_list_sync_entry_answer(dynamic raw);
+
+  @protected
+  List<SyncNoteItem> dco_decode_list_sync_note_item(dynamic raw);
+
+  @protected
+  List<SyncRemovedEntry> dco_decode_list_sync_removed_entry(dynamic raw);
 
   @protected
   List<VaultState> dco_decode_list_vault_state(dynamic raw);
@@ -282,6 +362,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OldKit dco_decode_old_kit(dynamic raw);
 
   @protected
+  OldSyncPlace dco_decode_old_sync_place(dynamic raw);
+
+  @protected
   int? dco_decode_opt_CastedPrimitive_i_64(dynamic raw);
 
   @protected
@@ -301,6 +384,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   EntryValues? dco_decode_opt_box_autoadd_entry_values(dynamic raw);
+
+  @protected
+  FreshGuideView? dco_decode_opt_box_autoadd_fresh_guide_view(dynamic raw);
 
   @protected
   Hash? dco_decode_opt_box_autoadd_hash(dynamic raw);
@@ -324,10 +410,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OldKit? dco_decode_opt_box_autoadd_old_kit(dynamic raw);
 
   @protected
+  OldSyncPlace? dco_decode_opt_box_autoadd_old_sync_place(dynamic raw);
+
+  @protected
   PlainValue? dco_decode_opt_box_autoadd_plain_value(dynamic raw);
 
   @protected
+  Problem? dco_decode_opt_box_autoadd_problem(dynamic raw);
+
+  @protected
   Reading? dco_decode_opt_box_autoadd_reading(dynamic raw);
+
+  @protected
+  S3Config? dco_decode_opt_box_autoadd_s_3_config(dynamic raw);
 
   @protected
   SitePasskey? dco_decode_opt_box_autoadd_site_passkey(dynamic raw);
@@ -337,6 +432,29 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   States? dco_decode_opt_box_autoadd_states(dynamic raw);
+
+  @protected
+  SyncCode? dco_decode_opt_box_autoadd_sync_code(dynamic raw);
+
+  @protected
+  SyncOfflineReason? dco_decode_opt_box_autoadd_sync_offline_reason(
+    dynamic raw,
+  );
+
+  @protected
+  SyncOutcomeView? dco_decode_opt_box_autoadd_sync_outcome_view(dynamic raw);
+
+  @protected
+  SyncQuestionView? dco_decode_opt_box_autoadd_sync_question_view(dynamic raw);
+
+  @protected
+  SyncStopped? dco_decode_opt_box_autoadd_sync_stopped(dynamic raw);
+
+  @protected
+  SyncStorageKind? dco_decode_opt_box_autoadd_sync_storage_kind(dynamic raw);
+
+  @protected
+  SyncView? dco_decode_opt_box_autoadd_sync_view(dynamic raw);
 
   @protected
   TwoStates? dco_decode_opt_box_autoadd_two_states(dynamic raw);
@@ -349,6 +467,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<int>? dco_decode_opt_list_CastedPrimitive_i_64(dynamic raw);
+
+  @protected
+  List<SyncDeviceView>? dco_decode_opt_list_sync_device_view(dynamic raw);
 
   @protected
   Outcome dco_decode_outcome(dynamic raw);
@@ -387,7 +508,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Review dco_decode_review(dynamic raw);
 
   @protected
+  S3Config dco_decode_s_3_config(dynamic raw);
+
+  @protected
   Safety dco_decode_safety(dynamic raw);
+
+  @protected
+  ServerVaultOption dco_decode_server_vault_option(dynamic raw);
 
   @protected
   Settings dco_decode_settings(dynamic raw);
@@ -400,6 +527,96 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   States dco_decode_states(dynamic raw);
+
+  @protected
+  SyncAuth dco_decode_sync_auth(dynamic raw);
+
+  @protected
+  SyncCode dco_decode_sync_code(dynamic raw);
+
+  @protected
+  SyncCodeResult dco_decode_sync_code_result(dynamic raw);
+
+  @protected
+  SyncDeviceView dco_decode_sync_device_view(dynamic raw);
+
+  @protected
+  SyncDevicesResult dco_decode_sync_devices_result(dynamic raw);
+
+  @protected
+  SyncEntryAnswer dco_decode_sync_entry_answer(dynamic raw);
+
+  @protected
+  SyncJoinPreview dco_decode_sync_join_preview(dynamic raw);
+
+  @protected
+  SyncLeaveOldKind dco_decode_sync_leave_old_kind(dynamic raw);
+
+  @protected
+  SyncLeaveOldResult dco_decode_sync_leave_old_result(dynamic raw);
+
+  @protected
+  SyncLiveKind dco_decode_sync_live_kind(dynamic raw);
+
+  @protected
+  SyncLiveState dco_decode_sync_live_state(dynamic raw);
+
+  @protected
+  SyncLoginInput dco_decode_sync_login_input(dynamic raw);
+
+  @protected
+  SyncLoginKind dco_decode_sync_login_kind(dynamic raw);
+
+  @protected
+  SyncMoveKind dco_decode_sync_move_kind(dynamic raw);
+
+  @protected
+  SyncMoveResult dco_decode_sync_move_result(dynamic raw);
+
+  @protected
+  SyncNoteItem dco_decode_sync_note_item(dynamic raw);
+
+  @protected
+  SyncNoteKind dco_decode_sync_note_kind(dynamic raw);
+
+  @protected
+  SyncOfflineReason dco_decode_sync_offline_reason(dynamic raw);
+
+  @protected
+  SyncOutcomeKind dco_decode_sync_outcome_kind(dynamic raw);
+
+  @protected
+  SyncOutcomeView dco_decode_sync_outcome_view(dynamic raw);
+
+  @protected
+  SyncPlaceInput dco_decode_sync_place_input(dynamic raw);
+
+  @protected
+  SyncPlaceKind dco_decode_sync_place_kind(dynamic raw);
+
+  @protected
+  SyncQuestionView dco_decode_sync_question_view(dynamic raw);
+
+  @protected
+  SyncRemoveResult dco_decode_sync_remove_result(dynamic raw);
+
+  @protected
+  SyncRemovedEntry dco_decode_sync_removed_entry(dynamic raw);
+
+  @protected
+  SyncStopAllResult dco_decode_sync_stop_all_result(dynamic raw);
+
+  @protected
+  SyncStopped dco_decode_sync_stopped(dynamic raw);
+
+  @protected
+  SyncStorageKind dco_decode_sync_storage_kind(dynamic raw);
+
+  @protected
+  SyncUpdatePreview dco_decode_sync_update_preview(dynamic raw);
+
+  @protected
+  SyncView dco_decode_sync_view(dynamic raw);
 
   @protected
   TwoStates dco_decode_two_states(dynamic raw);
@@ -481,6 +698,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryValues sse_decode_box_autoadd_entry_values(SseDeserializer deserializer);
 
   @protected
+  FreshGuideView sse_decode_box_autoadd_fresh_guide_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Hash sse_decode_box_autoadd_hash(SseDeserializer deserializer);
 
   @protected
@@ -488,6 +710,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   IfGone sse_decode_box_autoadd_if_gone(SseDeserializer deserializer);
+
+  @protected
+  JoinInput sse_decode_box_autoadd_join_input(SseDeserializer deserializer);
 
   @protected
   Kind sse_decode_box_autoadd_kind(SseDeserializer deserializer);
@@ -502,6 +727,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OldKit sse_decode_box_autoadd_old_kit(SseDeserializer deserializer);
 
   @protected
+  OldSyncPlace sse_decode_box_autoadd_old_sync_place(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PasswordKinds sse_decode_box_autoadd_password_kinds(
     SseDeserializer deserializer,
   );
@@ -510,7 +740,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlainValue sse_decode_box_autoadd_plain_value(SseDeserializer deserializer);
 
   @protected
+  Problem sse_decode_box_autoadd_problem(SseDeserializer deserializer);
+
+  @protected
   Reading sse_decode_box_autoadd_reading(SseDeserializer deserializer);
+
+  @protected
+  S3Config sse_decode_box_autoadd_s_3_config(SseDeserializer deserializer);
 
   @protected
   Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
@@ -523,6 +759,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   States sse_decode_box_autoadd_states(SseDeserializer deserializer);
+
+  @protected
+  SyncAuth sse_decode_box_autoadd_sync_auth(SseDeserializer deserializer);
+
+  @protected
+  SyncCode sse_decode_box_autoadd_sync_code(SseDeserializer deserializer);
+
+  @protected
+  SyncLoginInput sse_decode_box_autoadd_sync_login_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncOfflineReason sse_decode_box_autoadd_sync_offline_reason(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncOutcomeView sse_decode_box_autoadd_sync_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncPlaceInput sse_decode_box_autoadd_sync_place_input(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncQuestionView sse_decode_box_autoadd_sync_question_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncStopped sse_decode_box_autoadd_sync_stopped(SseDeserializer deserializer);
+
+  @protected
+  SyncStorageKind sse_decode_box_autoadd_sync_storage_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncView sse_decode_box_autoadd_sync_view(SseDeserializer deserializer);
 
   @protected
   TwoStates sse_decode_box_autoadd_two_states(SseDeserializer deserializer);
@@ -541,6 +819,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Comparison sse_decode_comparison(SseDeserializer deserializer);
+
+  @protected
+  CopyFreshResult sse_decode_copy_fresh_result(SseDeserializer deserializer);
 
   @protected
   CopyReason sse_decode_copy_reason(SseDeserializer deserializer);
@@ -594,6 +875,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   FormField sse_decode_form_field(SseDeserializer deserializer);
 
   @protected
+  FreshEntry sse_decode_fresh_entry(SseDeserializer deserializer);
+
+  @protected
+  FreshGuideView sse_decode_fresh_guide_view(SseDeserializer deserializer);
+
+  @protected
   Hash sse_decode_hash(SseDeserializer deserializer);
 
   @protected
@@ -607,6 +894,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   ImportRow sse_decode_import_row(SseDeserializer deserializer);
+
+  @protected
+  JoinInput sse_decode_join_input(SseDeserializer deserializer);
+
+  @protected
+  JoinKind sse_decode_join_kind(SseDeserializer deserializer);
 
   @protected
   Kind sse_decode_kind(SseDeserializer deserializer);
@@ -655,6 +948,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FormField> sse_decode_list_form_field(SseDeserializer deserializer);
 
   @protected
+  List<FreshEntry> sse_decode_list_fresh_entry(SseDeserializer deserializer);
+
+  @protected
   List<ImportRow> sse_decode_list_import_row(SseDeserializer deserializer);
 
   @protected
@@ -678,6 +974,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  List<ServerVaultOption> sse_decode_list_server_vault_option(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SyncDeviceView> sse_decode_list_sync_device_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SyncEntryAnswer> sse_decode_list_sync_entry_answer(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SyncNoteItem> sse_decode_list_sync_note_item(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SyncRemovedEntry> sse_decode_list_sync_removed_entry(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<VaultState> sse_decode_list_vault_state(SseDeserializer deserializer);
 
   @protected
@@ -697,6 +1018,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   OldKit sse_decode_old_kit(SseDeserializer deserializer);
+
+  @protected
+  OldSyncPlace sse_decode_old_sync_place(SseDeserializer deserializer);
 
   @protected
   int? sse_decode_opt_CastedPrimitive_i_64(SseDeserializer deserializer);
@@ -728,6 +1052,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  FreshGuideView? sse_decode_opt_box_autoadd_fresh_guide_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   Hash? sse_decode_opt_box_autoadd_hash(SseDeserializer deserializer);
 
   @protected
@@ -751,12 +1080,23 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   OldKit? sse_decode_opt_box_autoadd_old_kit(SseDeserializer deserializer);
 
   @protected
+  OldSyncPlace? sse_decode_opt_box_autoadd_old_sync_place(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PlainValue? sse_decode_opt_box_autoadd_plain_value(
     SseDeserializer deserializer,
   );
 
   @protected
+  Problem? sse_decode_opt_box_autoadd_problem(SseDeserializer deserializer);
+
+  @protected
   Reading? sse_decode_opt_box_autoadd_reading(SseDeserializer deserializer);
+
+  @protected
+  S3Config? sse_decode_opt_box_autoadd_s_3_config(SseDeserializer deserializer);
 
   @protected
   SitePasskey? sse_decode_opt_box_autoadd_site_passkey(
@@ -772,6 +1112,37 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   States? sse_decode_opt_box_autoadd_states(SseDeserializer deserializer);
 
   @protected
+  SyncCode? sse_decode_opt_box_autoadd_sync_code(SseDeserializer deserializer);
+
+  @protected
+  SyncOfflineReason? sse_decode_opt_box_autoadd_sync_offline_reason(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncOutcomeView? sse_decode_opt_box_autoadd_sync_outcome_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncQuestionView? sse_decode_opt_box_autoadd_sync_question_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncStopped? sse_decode_opt_box_autoadd_sync_stopped(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncStorageKind? sse_decode_opt_box_autoadd_sync_storage_kind(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncView? sse_decode_opt_box_autoadd_sync_view(SseDeserializer deserializer);
+
+  @protected
   TwoStates? sse_decode_opt_box_autoadd_two_states(
     SseDeserializer deserializer,
   );
@@ -784,6 +1155,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   List<int>? sse_decode_opt_list_CastedPrimitive_i_64(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<SyncDeviceView>? sse_decode_opt_list_sync_device_view(
     SseDeserializer deserializer,
   );
 
@@ -824,7 +1200,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Review sse_decode_review(SseDeserializer deserializer);
 
   @protected
+  S3Config sse_decode_s_3_config(SseDeserializer deserializer);
+
+  @protected
   Safety sse_decode_safety(SseDeserializer deserializer);
+
+  @protected
+  ServerVaultOption sse_decode_server_vault_option(
+    SseDeserializer deserializer,
+  );
 
   @protected
   Settings sse_decode_settings(SseDeserializer deserializer);
@@ -837,6 +1221,106 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   States sse_decode_states(SseDeserializer deserializer);
+
+  @protected
+  SyncAuth sse_decode_sync_auth(SseDeserializer deserializer);
+
+  @protected
+  SyncCode sse_decode_sync_code(SseDeserializer deserializer);
+
+  @protected
+  SyncCodeResult sse_decode_sync_code_result(SseDeserializer deserializer);
+
+  @protected
+  SyncDeviceView sse_decode_sync_device_view(SseDeserializer deserializer);
+
+  @protected
+  SyncDevicesResult sse_decode_sync_devices_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncEntryAnswer sse_decode_sync_entry_answer(SseDeserializer deserializer);
+
+  @protected
+  SyncJoinPreview sse_decode_sync_join_preview(SseDeserializer deserializer);
+
+  @protected
+  SyncLeaveOldKind sse_decode_sync_leave_old_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncLeaveOldResult sse_decode_sync_leave_old_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncLiveKind sse_decode_sync_live_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncLiveState sse_decode_sync_live_state(SseDeserializer deserializer);
+
+  @protected
+  SyncLoginInput sse_decode_sync_login_input(SseDeserializer deserializer);
+
+  @protected
+  SyncLoginKind sse_decode_sync_login_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncMoveKind sse_decode_sync_move_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncMoveResult sse_decode_sync_move_result(SseDeserializer deserializer);
+
+  @protected
+  SyncNoteItem sse_decode_sync_note_item(SseDeserializer deserializer);
+
+  @protected
+  SyncNoteKind sse_decode_sync_note_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncOfflineReason sse_decode_sync_offline_reason(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncOutcomeKind sse_decode_sync_outcome_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncOutcomeView sse_decode_sync_outcome_view(SseDeserializer deserializer);
+
+  @protected
+  SyncPlaceInput sse_decode_sync_place_input(SseDeserializer deserializer);
+
+  @protected
+  SyncPlaceKind sse_decode_sync_place_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncQuestionView sse_decode_sync_question_view(SseDeserializer deserializer);
+
+  @protected
+  SyncRemoveResult sse_decode_sync_remove_result(SseDeserializer deserializer);
+
+  @protected
+  SyncRemovedEntry sse_decode_sync_removed_entry(SseDeserializer deserializer);
+
+  @protected
+  SyncStopAllResult sse_decode_sync_stop_all_result(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncStopped sse_decode_sync_stopped(SseDeserializer deserializer);
+
+  @protected
+  SyncStorageKind sse_decode_sync_storage_kind(SseDeserializer deserializer);
+
+  @protected
+  SyncUpdatePreview sse_decode_sync_update_preview(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  SyncView sse_decode_sync_view(SseDeserializer deserializer);
 
   @protected
   TwoStates sse_decode_two_states(SseDeserializer deserializer);
@@ -932,6 +1416,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_fresh_guide_view(
+    FreshGuideView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_hash(Hash self, SseSerializer serializer);
 
   @protected
@@ -939,6 +1429,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_if_gone(IfGone self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_join_input(
+    JoinInput self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_kind(Kind self, SseSerializer serializer);
@@ -956,6 +1452,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_old_kit(OldKit self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_old_sync_place(
+    OldSyncPlace self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_box_autoadd_password_kinds(
     PasswordKinds self,
     SseSerializer serializer,
@@ -968,7 +1470,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_box_autoadd_problem(Problem self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_reading(Reading self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_s_3_config(
+    S3Config self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
@@ -987,6 +1498,66 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_states(States self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_sync_auth(
+    SyncAuth self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_code(
+    SyncCode self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_login_input(
+    SyncLoginInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_offline_reason(
+    SyncOfflineReason self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_outcome_view(
+    SyncOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_place_input(
+    SyncPlaceInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_question_view(
+    SyncQuestionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_stopped(
+    SyncStopped self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_storage_kind(
+    SyncStorageKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_sync_view(
+    SyncView self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_two_states(
@@ -1008,6 +1579,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_comparison(Comparison self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_copy_fresh_result(
+    CopyFreshResult self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_copy_reason(CopyReason self, SseSerializer serializer);
@@ -1064,6 +1641,15 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_form_field(FormField self, SseSerializer serializer);
 
   @protected
+  void sse_encode_fresh_entry(FreshEntry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_fresh_guide_view(
+    FreshGuideView self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_hash(Hash self, SseSerializer serializer);
 
   @protected
@@ -1077,6 +1663,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_import_row(ImportRow self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_join_input(JoinInput self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_join_kind(JoinKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_kind(Kind self, SseSerializer serializer);
@@ -1142,6 +1734,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_fresh_entry(
+    List<FreshEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_import_row(
     List<ImportRow> self,
     SseSerializer serializer,
@@ -1178,6 +1776,36 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_server_vault_option(
+    List<ServerVaultOption> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_sync_device_view(
+    List<SyncDeviceView> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_sync_entry_answer(
+    List<SyncEntryAnswer> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_sync_note_item(
+    List<SyncNoteItem> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_sync_removed_entry(
+    List<SyncRemovedEntry> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_vault_state(
     List<VaultState> self,
     SseSerializer serializer,
@@ -1200,6 +1828,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_old_kit(OldKit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_old_sync_place(OldSyncPlace self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_CastedPrimitive_i_64(int? self, SseSerializer serializer);
@@ -1238,6 +1869,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_fresh_guide_view(
+    FreshGuideView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_hash(Hash? self, SseSerializer serializer);
 
   @protected
@@ -1268,14 +1905,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_old_sync_place(
+    OldSyncPlace? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_plain_value(
     PlainValue? self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_problem(
+    Problem? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_reading(
     Reading? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_s_3_config(
+    S3Config? self,
     SseSerializer serializer,
   );
 
@@ -1298,6 +1953,48 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_sync_code(
+    SyncCode? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sync_offline_reason(
+    SyncOfflineReason? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sync_outcome_view(
+    SyncOutcomeView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sync_question_view(
+    SyncQuestionView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sync_stopped(
+    SyncStopped? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sync_storage_kind(
+    SyncStorageKind? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_sync_view(
+    SyncView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_two_states(
     TwoStates? self,
     SseSerializer serializer,
@@ -1312,6 +2009,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   @protected
   void sse_encode_opt_list_CastedPrimitive_i_64(
     List<int>? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_sync_device_view(
+    List<SyncDeviceView>? self,
     SseSerializer serializer,
   );
 
@@ -1355,7 +2058,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_review(Review self, SseSerializer serializer);
 
   @protected
+  void sse_encode_s_3_config(S3Config self, SseSerializer serializer);
+
+  @protected
   void sse_encode_safety(Safety self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_server_vault_option(
+    ServerVaultOption self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_settings(Settings self, SseSerializer serializer);
@@ -1368,6 +2080,153 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_states(States self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_auth(SyncAuth self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_code(SyncCode self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_code_result(
+    SyncCodeResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_device_view(
+    SyncDeviceView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_devices_result(
+    SyncDevicesResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_entry_answer(
+    SyncEntryAnswer self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_join_preview(
+    SyncJoinPreview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_leave_old_kind(
+    SyncLeaveOldKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_leave_old_result(
+    SyncLeaveOldResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_live_kind(SyncLiveKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_live_state(SyncLiveState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_login_input(
+    SyncLoginInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_login_kind(SyncLoginKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_move_kind(SyncMoveKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_move_result(
+    SyncMoveResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_note_item(SyncNoteItem self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_note_kind(SyncNoteKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_offline_reason(
+    SyncOfflineReason self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_outcome_kind(
+    SyncOutcomeKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_outcome_view(
+    SyncOutcomeView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_place_input(
+    SyncPlaceInput self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_place_kind(SyncPlaceKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_question_view(
+    SyncQuestionView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_remove_result(
+    SyncRemoveResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_removed_entry(
+    SyncRemovedEntry self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_stop_all_result(
+    SyncStopAllResult self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_stopped(SyncStopped self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_sync_storage_kind(
+    SyncStorageKind self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_update_preview(
+    SyncUpdatePreview self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_sync_view(SyncView self, SseSerializer serializer);
 
   @protected
   void sse_encode_two_states(TwoStates self, SseSerializer serializer);

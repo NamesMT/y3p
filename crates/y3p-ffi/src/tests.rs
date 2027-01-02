@@ -134,6 +134,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     a_vault_locks_by_itself_and_opens_in_each_way();
     autofill_subdomains_save_and_passkeys();
     recovery_after_damage(&folder);
+    sync_and_fresh_copy();
     state::stop();
     fs::remove_dir_all(&folder).unwrap();
 }
@@ -903,4 +904,306 @@ fn autofill_subdomains_save_and_passkeys() {
             .as_str()
             .is_some_and(|s| !s.is_empty())
     );
+}
+
+fn sync_and_fresh_copy() {
+    use std::io::Read;
+    use std::time::Duration;
+    use y3p_server::{App as Served, Limits, Store as ServerStore, serve};
+    use y3p_sync::{Http, NoAnswer, Request, Stop};
+
+    struct TestHttp;
+    impl Http for TestHttp {
+        fn send(&self, request: &Request<'_>, stop: &Stop) -> Result<y3p_sync::Answer, NoAnswer> {
+            if stop.is_stopped() {
+                return Err(NoAnswer::Stopped);
+            }
+            let config = ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .max_redirects(0)
+                .max_redirects_will_error(false)
+                .max_idle_connections(0)
+                .timeout_global(Some(Duration::from_secs(30)));
+            let agent = config.build().new_agent();
+            let mut req = ureq::http::Request::builder()
+                .method(request.method)
+                .uri(request.url);
+            for (name, value) in &request.headers {
+                req = req.header(*name, value.as_str());
+            }
+            let answered = if request.body.is_empty() && request.method == "GET" {
+                agent.run(req.body(()).unwrap())
+            } else {
+                agent.run(req.body(request.body).unwrap())
+            };
+            let answer = answered.map_err(|error| match error {
+                ureq::Error::Timeout(_) => NoAnswer::Slow,
+                _ => NoAnswer::Offline,
+            })?;
+            let (parts, body) = answer.into_parts();
+            let headers = parts
+                .headers
+                .iter()
+                .map(|(name, value)| {
+                    (
+                        name.to_string(),
+                        String::from_utf8_lossy(value.as_bytes()).into_owned(),
+                    )
+                })
+                .collect();
+            let mut bytes = Vec::new();
+            let limit = u64::try_from(request.most).unwrap_or(u64::MAX);
+            body.into_reader()
+                .take(limit)
+                .read_to_end(&mut bytes)
+                .map_err(|_| NoAnswer::Offline)?;
+            if stop.is_stopped() {
+                return Err(NoAnswer::Stopped);
+            }
+            Ok(y3p_sync::Answer {
+                status: parts.status.as_u16(),
+                headers,
+                body: bytes,
+            })
+        }
+    }
+
+    struct ResetHttp;
+    impl Drop for ResetHttp {
+        fn drop(&mut self) {
+            crate::sync::set_test_http(None);
+        }
+    }
+
+    crate::sync::set_test_http(Some(Arc::new(TestHttp)));
+    let _reset = ResetHttp;
+
+    let server_dir = env::temp_dir().join(format!("y3p-ffi-srv-{}", process::id()));
+    let _ = fs::remove_dir_all(&server_dir);
+    fs::create_dir(&server_dir).unwrap();
+    struct RemoveDir(std::path::PathBuf);
+    impl Drop for RemoveDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+    let _rm = RemoveDir(server_dir.clone());
+
+    let limits = Limits {
+        requests: 100_000,
+        joins: 100_000,
+        strangers: 100_000,
+        ..Limits::default()
+    };
+    let mut srv_store = ServerStore::open(
+        &server_dir.join("y3p.sqlite"),
+        Arc::new(y3p_server::System),
+        limits,
+    )
+    .map_err(|_| "server store failed")
+    .unwrap();
+    let invite = srv_store.invite().map_err(|_| "invite failed").unwrap().0;
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (address, handle) = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = format!("http://{}", listener.local_addr().unwrap());
+        let app = Arc::new(Served::new(srv_store, vec![]));
+        let task = tokio::spawn(serve(listener, app, std::future::pending()));
+        (addr, task)
+    });
+    struct AbortTask(tokio::task::JoinHandle<()>);
+    impl Drop for AbortTask {
+        fn drop(&mut self) {
+            self.0.abort();
+        }
+    }
+    let _abort = AbortTask(handle);
+
+    let folder = env::temp_dir().join(format!("y3p-ffi-sync-{}", process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir(&folder).unwrap();
+    let _rm_db = RemoveDir(folder.clone());
+    state::stop();
+    dart::start(folder.to_str().unwrap().to_owned()).unwrap();
+
+    let pw = "a long invented sync password".to_owned();
+    let v1 = dart::keys::create("SyncTest".to_owned(), "Laptop".to_owned(), pw.clone()).unwrap();
+    let mut form = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    form.values.name = "Synced Site".to_owned();
+    form.values.secret = Some("old-secret".to_owned());
+    let draft = dart::entries::keep_form(v1.clone(), None, form).unwrap();
+    dart::entries::save_form(v1.clone(), draft, None).unwrap();
+
+    assert!(dart::sync::sync_view(v1.clone()).unwrap().is_none());
+    assert!(dart::sync::is_valid_sync_address(address.clone()));
+    assert!(
+        dart::sync::s3_setting_problem(dart::sync::S3Config {
+            address: "http://not-valid".to_owned(),
+            region: String::new(),
+            bucket: String::new(),
+            folder: String::new(),
+            key_id: String::new(),
+            secret: String::new(),
+            path_style: false,
+        })
+        .is_some()
+    );
+
+    let pw_auth = |password: &str| dart::sync::SyncAuth {
+        password: password.to_owned(),
+        kit: None,
+    };
+    let connected = dart::sync::connect_sync(
+        v1.clone(),
+        dart::sync::SyncPlaceInput {
+            kind: dart::sync::SyncPlaceKind::Server,
+            address: Some(address.clone()),
+            invite: Some(invite),
+            other_vault: None,
+            s3: None,
+        },
+        pw_auth(&pw),
+    )
+    .unwrap();
+    assert_eq!(connected.kind, dart::sync::SyncOutcomeKind::Synced);
+
+    dart::sync::rename_this_device(v1.clone(), "Pixel".to_owned()).unwrap();
+    let synced = dart::sync::sync_now(v1.clone()).unwrap();
+    assert_eq!(synced.kind, dart::sync::SyncOutcomeKind::Synced);
+    let view = dart::sync::sync_view(v1.clone()).unwrap().unwrap();
+    assert_eq!(view.kind, dart::sync::SyncStorageKind::Server);
+    assert_eq!(view.this_device_name, "Pixel");
+
+    let devices = dart::sync::sync_devices(v1.clone())
+        .unwrap()
+        .devices
+        .expect("expected device list");
+    assert_eq!(devices.len(), 1);
+    assert!(devices[0].is_this);
+
+    let pairing = dart::sync::make_pairing_code(v1.clone(), pw_auth(&pw))
+        .unwrap()
+        .code
+        .expect("expected pairing code");
+
+    // Lock clears pending join handles cleanly.
+    let preview_dropped = dart::sync::start_join(dart::sync::JoinInput {
+        kind: dart::sync::JoinKind::Pairing,
+        code: Some(pairing.code.clone()),
+        password: Some(pairing.password.clone()),
+        address: None,
+        s3: None,
+    })
+    .unwrap();
+    dart::lock();
+    assert_eq!(
+        dart::sync::finish_join(preview_dropped.token, pw_auth(&pw), "Phone".to_owned()).err(),
+        Some(Problem::NotFound)
+    );
+
+    // Erase local vault, then rejoin from server using pairing code.
+    dart::keys::remove_vault(v1.clone()).unwrap();
+    dart::keys::erase_vault(v1.clone()).unwrap();
+    let preview = dart::sync::start_join(dart::sync::JoinInput {
+        kind: dart::sync::JoinKind::Pairing,
+        code: Some(pairing.code),
+        password: Some(pairing.password),
+        address: None,
+        s3: None,
+    })
+    .unwrap();
+    assert_eq!(preview.kind, dart::sync::SyncStorageKind::Server);
+    let joined = dart::sync::finish_join(preview.token, pw_auth(&pw), "Phone".to_owned()).unwrap();
+    let entries = dart::entries::entries(joined.clone()).unwrap();
+    assert_eq!(entries.len(), 1);
+    let synced_entry_id = entries[0].id.clone();
+
+    // Add a second unlocked entry, lock the first entry, then copy to fresh vault.
+    let mut second = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    second.values.name = "Plain Site".to_owned();
+    second.values.secret = Some("plain-old".to_owned());
+    let d2 = dart::entries::keep_form(joined.clone(), None, second).unwrap();
+    dart::entries::save_form(joined.clone(), d2, None).unwrap();
+    let plain_entry_id = dart::entries::entries(joined.clone())
+        .unwrap()
+        .into_iter()
+        .find(|item| item.name == "Plain Site")
+        .unwrap()
+        .id;
+
+    let entry_key = state::entry_key(
+        state::vault_id(&joined).unwrap(),
+        state::entry_id(&synced_entry_id).unwrap(),
+        &pw,
+    )
+    .unwrap();
+    state::change(state::vault_id(&joined).unwrap(), None, |vault, env| {
+        vault.lock_entry(env, &entry_key)
+    })
+    .unwrap();
+
+    // Missing old password fails with Locked.
+    let new_pw = "a brand new fresh vault password".to_owned();
+    assert_eq!(
+        dart::fresh::copy_to_fresh_vault(
+            joined.clone(),
+            "Fresh".to_owned(),
+            "Phone".to_owned(),
+            None,
+            new_pw.clone(),
+        )
+        .err(),
+        Some(Problem::Locked)
+    );
+    let copied = dart::fresh::copy_to_fresh_vault(
+        joined.clone(),
+        "Fresh".to_owned(),
+        "Phone".to_owned(),
+        Some(pw),
+        new_pw,
+    )
+    .unwrap();
+    assert_eq!(copied.copied, 2);
+    assert_eq!(copied.refused, 0);
+
+    let guide = dart::fresh::fresh_guide(copied.new_vault.clone())
+        .unwrap()
+        .unwrap();
+    assert_eq!(guide.total_count, 2);
+    assert_eq!(guide.done_count, 0);
+    assert_eq!(
+        guide.from_storage,
+        Some(dart::sync::SyncStorageKind::Server)
+    );
+
+    dart::fresh::tick_fresh(copied.new_vault.clone(), synced_entry_id.clone(), true).unwrap();
+    assert_eq!(
+        dart::fresh::fresh_guide(copied.new_vault.clone())
+            .unwrap()
+            .unwrap()
+            .done_count,
+        1
+    );
+    dart::fresh::tick_fresh(copied.new_vault.clone(), synced_entry_id, false).unwrap();
+
+    // Updating a non-passkey entry's secret auto-ticks it in the fresh guide.
+    let mut edit = dart::entries::entry_form(copied.new_vault.clone(), plain_entry_id).unwrap();
+    edit.values.secret = Some("plain-new".to_owned());
+    let ed = dart::entries::keep_form(copied.new_vault.clone(), None, edit).unwrap();
+    dart::entries::save_form(copied.new_vault.clone(), ed, None).unwrap();
+    assert_eq!(
+        dart::fresh::fresh_guide(copied.new_vault.clone())
+            .unwrap()
+            .unwrap()
+            .done_count,
+        1
+    );
+
+    dart::fresh::end_fresh(copied.new_vault.clone()).unwrap();
+    assert!(
+        dart::fresh::fresh_guide(copied.new_vault)
+            .unwrap()
+            .is_none()
+    );
+    dart::sync::disconnect_sync(joined).unwrap();
 }

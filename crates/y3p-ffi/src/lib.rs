@@ -17,6 +17,7 @@ mod passkeys;
 mod problem;
 mod settings;
 mod state;
+pub(crate) mod sync;
 #[cfg(test)]
 mod tests;
 

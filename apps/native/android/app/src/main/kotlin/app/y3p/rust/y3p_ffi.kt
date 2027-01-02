@@ -40,6 +40,7 @@ import java.nio.CharBuffer
 import java.nio.charset.CodingErrorAction
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 
 // This is a helper for safely working with byte buffers returned from the Rust code.
 // A rust-owned buffer is represented by its capacity, its current length, and a
@@ -717,6 +718,40 @@ internal open class UniffiForeignFutureResultVoid(
 internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
     fun callback(`callbackData`: Long,`result`: UniffiForeignFutureResultVoid.UniffiByValue,)
 }
+internal interface UniffiCallbackInterfaceHttpBridgeMethod0 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`request`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHttpBridgeMethod1 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`token`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,)
+}
+internal interface UniffiCallbackInterfaceHttpBridgeMethod2 : com.sun.jna.Callback {
+    fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,)
+}
+@Structure.FieldOrder("uniffiFree", "uniffiClone", "send", "cancel", "hasNetwork")
+internal open class UniffiVTableCallbackInterfaceHttpBridge(
+    @JvmField internal var `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+    @JvmField internal var `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+    @JvmField internal var `send`: UniffiCallbackInterfaceHttpBridgeMethod0? = null,
+    @JvmField internal var `cancel`: UniffiCallbackInterfaceHttpBridgeMethod1? = null,
+    @JvmField internal var `hasNetwork`: UniffiCallbackInterfaceHttpBridgeMethod2? = null,
+) : Structure() {
+    class UniffiByValue(
+        `uniffiFree`: UniffiCallbackInterfaceFree? = null,
+        `uniffiClone`: UniffiCallbackInterfaceClone? = null,
+        `send`: UniffiCallbackInterfaceHttpBridgeMethod0? = null,
+        `cancel`: UniffiCallbackInterfaceHttpBridgeMethod1? = null,
+        `hasNetwork`: UniffiCallbackInterfaceHttpBridgeMethod2? = null,
+    ): UniffiVTableCallbackInterfaceHttpBridge(`uniffiFree`,`uniffiClone`,`send`,`cancel`,`hasNetwork`,), Structure.ByValue
+
+   internal fun uniffiSetValue(other: UniffiVTableCallbackInterfaceHttpBridge) {
+        `uniffiFree` = other.`uniffiFree`
+        `uniffiClone` = other.`uniffiClone`
+        `send` = other.`send`
+        `cancel` = other.`cancel`
+        `hasNetwork` = other.`hasNetwork`
+    }
+
+}
 
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
@@ -767,6 +802,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_network_available(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_passkey_rp_id(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_passkeys_for_get(
@@ -782,6 +819,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_y3p_ffi_checksum_func_screen_off(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_secret(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_set_http_bridge(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_sign_in_passkey(
     ): Int
@@ -799,6 +838,12 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_writable_open_vaults(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_method_httpbridge_send(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_method_httpbridge_cancel(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_method_httpbridge_has_network(
+    ): Int
     external fun ffi_y3p_ffi_uniffi_contract_version(
     ): Int
 
@@ -807,14 +852,32 @@ internal object IntegrityCheckingUniffiLib {
 
 internal object UniffiLib {
     
+    // The Cleaner for the whole library
+    internal val CLEANER: UniffiCleaner by lazy {
+        UniffiCleaner.create()
+    }
+    
 
     init {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "y3p_ffi"))
         uniffiEnsureInitialized()
+        uniffiCallbackInterfaceHttpBridge.register(this)
         
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_y3p_ffi_fn_clone_httpbridge(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Long
+    external fun uniffi_y3p_ffi_fn_free_httpbridge(`handle`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_y3p_ffi_fn_init_callback_vtable_httpbridge(`vtable`: UniffiVTableCallbackInterfaceHttpBridge,
+    ): Unit
+    external fun uniffi_y3p_ffi_fn_method_httpbridge_send(`ptr`: Long,`request`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_method_httpbridge_cancel(`ptr`: Long,`token`: Long,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_y3p_ffi_fn_method_httpbridge_has_network(`ptr`: Long,uniffi_out_err: Pointer, 
+    ): Byte
     external fun uniffi_y3p_ffi_fn_func_cancel_fingerprint(uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_cancel_save_login(`token`: Long,uniffi_out_err: Pointer, 
@@ -841,6 +904,8 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_network_available(uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_passkey_rp_id(`requestJson`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`isCreate`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_passkeys_for_get(`requestJson`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -857,6 +922,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_secret(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`what`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_set_http_bridge(`bridge`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_sign_in_passkey(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`requestJson`: RustBuffer.ByValue,`caller`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`fingerSecret`: RustBuffer.ByValue,`fingerLocks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_start(`folder`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1080,7 +1147,129 @@ object UniffiWithHandle
  *
  * @suppress
  * */
-object NoHandle
+object NoHandle// Magic number for the Rust proxy to call using the same mechanism as every other method,
+// to free the callback once it's dropped by Rust.
+internal const val IDX_CALLBACK_FREE = 0
+// Callback return codes
+internal const val UNIFFI_CALLBACK_SUCCESS = 0
+internal const val UNIFFI_CALLBACK_ERROR = 1
+internal const val UNIFFI_CALLBACK_UNEXPECTED_ERROR = 2
+
+/**
+ * @suppress
+ */
+public abstract class FfiConverterCallbackInterface<CallbackInterface: Any>: FfiConverter<CallbackInterface, Long> {
+    internal val handleMap = UniffiHandleMap<CallbackInterface>()
+
+    internal fun drop(handle: Long) {
+        handleMap.remove(handle)
+    }
+
+    override fun lift(value: Long): CallbackInterface {
+        return handleMap.get(value)
+    }
+
+    override fun read(buf: ByteBuffer) = lift(buf.getLong())
+
+    override fun lower(value: CallbackInterface) = handleMap.insert(value)
+
+    override fun allocationSize(value: CallbackInterface) = 8UL
+
+    override fun write(value: CallbackInterface, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+/**
+ * The cleaner interface for Object finalization code to run.
+ * This is the entry point to any implementation that we're using.
+ *
+ * The cleaner registers objects and returns cleanables, so now we are
+ * defining a `UniffiCleaner` with a `UniffiClenaer.Cleanable` to abstract the
+ * different implmentations available at compile time.
+ *
+ * @suppress
+ */
+interface UniffiCleaner {
+    interface Cleanable {
+        fun clean()
+    }
+
+    fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable
+
+    companion object
+}
+
+// The fallback Jna cleaner, which is available for both Android, and the JVM.
+private class UniffiJnaCleaner : UniffiCleaner {
+    private val cleaner = com.sun.jna.internal.Cleaner.getCleaner()
+
+    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
+        UniffiJnaCleanable(cleaner.register(value, cleanUpTask))
+}
+
+private class UniffiJnaCleanable(
+    private val cleanable: com.sun.jna.internal.Cleaner.Cleanable,
+) : UniffiCleaner.Cleanable {
+    override fun clean() = cleanable.clean()
+}
+
+
+// We decide at uniffi binding generation time whether we were
+// using Android or not.
+// There are further runtime checks to chose the correct implementation
+// of the cleaner.
+private fun UniffiCleaner.Companion.create(): UniffiCleaner =
+    try {
+        // For safety's sake: if the library hasn't been run in android_cleaner = true
+        // mode, but is being run on Android, then we still need to think about
+        // Android API versions.
+        // So we check if java.lang.ref.Cleaner is there, and use that…
+        java.lang.Class.forName("java.lang.ref.Cleaner")
+        JavaLangRefCleaner()
+    } catch (e: ClassNotFoundException) {
+        // … otherwise, fallback to the JNA cleaner.
+        UniffiJnaCleaner()
+    }
+
+private class JavaLangRefCleaner : UniffiCleaner {
+    val cleaner = java.lang.ref.Cleaner.create()
+
+    override fun register(value: Any, cleanUpTask: Runnable): UniffiCleaner.Cleanable =
+        JavaLangRefCleanable(cleaner.register(value, cleanUpTask))
+}
+
+private class JavaLangRefCleanable(
+    val cleanable: java.lang.ref.Cleaner.Cleanable
+) : UniffiCleaner.Cleanable {
+    override fun clean() = cleanable.clean()
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterUShort: FfiConverter<UShort, Short> {
+    override fun lift(value: Short): UShort {
+        return value.toUShort()
+    }
+
+    fun lift(value: Int): UShort {
+        return value.toUShort()
+    }
+
+    override fun read(buf: ByteBuffer): UShort {
+        return lift(buf.getShort())
+    }
+
+    override fun lower(value: UShort): Short {
+        return value.toShort()
+    }
+
+    override fun allocationSize(value: UShort) = 2UL
+
+    override fun write(value: UShort, buf: ByteBuffer) {
+        buf.putShort(value.toShort())
+    }
+}
 
 /**
  * @suppress
@@ -1251,6 +1440,378 @@ public object FfiConverterByteArray: FfiConverterRustBuffer<ByteArray> {
 }
 
 
+// This template implements a class for working with a Rust struct via a handle
+// to the live Rust struct on the other side of the FFI.
+//
+// There's some subtlety here, because we have to be careful not to operate on a Rust
+// struct after it has been dropped, and because we must expose a public API for freeing
+// theq Kotlin wrapper object in lieu of reliable finalizers. The core requirements are:
+//
+//   * Each instance holds an opaque handle to the underlying Rust struct.
+//     Method calls need to read this handle from the object's state and pass it in to
+//     the Rust FFI.
+//
+//   * When an instance is no longer needed, its handle should be passed to a
+//     special destructor function provided by the Rust FFI, which will drop the
+//     underlying Rust struct.
+//
+//   * Given an instance, calling code is expected to call the special
+//     `destroy` method in order to free it after use, either by calling it explicitly
+//     or by using a higher-level helper like the `use` method. Failing to do so risks
+//     leaking the underlying Rust struct.
+//
+//   * We can't assume that calling code will do the right thing, and must be prepared
+//     to handle Kotlin method calls executing concurrently with or even after a call to
+//     `destroy`, and to handle multiple (possibly concurrent!) calls to `destroy`.
+//
+//   * We must never allow Rust code to operate on the underlying Rust struct after
+//     the destructor has been called, and must never call the destructor more than once.
+//     Doing so may trigger memory unsafety.
+//
+//   * To mitigate many of the risks of leaking memory and use-after-free unsafety, a `Cleaner`
+//     is implemented to call the destructor when the Kotlin object becomes unreachable.
+//     This is done in a background thread. This is not a panacea, and client code should be aware that
+//      1. the thread may starve if some there are objects that have poorly performing
+//     `drop` methods or do significant work in their `drop` methods.
+//      2. the thread is shared across the whole library. This can be tuned by using `android_cleaner = true`,
+//         or `android = true` in the [`kotlin` section of the `uniffi.toml` file](https://mozilla.github.io/uniffi-rs/kotlin/configuration.html).
+//
+// If we try to implement this with mutual exclusion on access to the handle, there is the
+// possibility of a race between a method call and a concurrent call to `destroy`:
+//
+//    * Thread A starts a method call, reads the value of the handle, but is interrupted
+//      before it can pass the handle over the FFI to Rust.
+//    * Thread B calls `destroy` and frees the underlying Rust struct.
+//    * Thread A resumes, passing the already-read handle value to Rust and triggering
+//      a use-after-free.
+//
+// One possible solution would be to use a `ReadWriteLock`, with each method call taking
+// a read lock (and thus allowed to run concurrently) and the special `destroy` method
+// taking a write lock (and thus blocking on live method calls). However, we aim not to
+// generate methods with any hidden blocking semantics, and a `destroy` method that might
+// block if called incorrectly seems to meet that bar.
+//
+// So, we achieve our goals by giving each instance an associated `AtomicLong` counter to track
+// the number of in-flight method calls, and an `AtomicBoolean` flag to indicate whether `destroy`
+// has been called. These are updated according to the following rules:
+//
+//    * The initial value of the counter is 1, indicating a live object with no in-flight calls.
+//      The initial value for the flag is false.
+//
+//    * At the start of each method call, we atomically check the counter.
+//      If it is 0 then the underlying Rust struct has already been destroyed and the call is aborted.
+//      If it is nonzero them we atomically increment it by 1 and proceed with the method call.
+//
+//    * At the end of each method call, we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+//    * When `destroy` is called, we atomically flip the flag from false to true.
+//      If the flag was already true we silently fail.
+//      Otherwise we atomically decrement and check the counter.
+//      If it has reached zero then we destroy the underlying Rust struct.
+//
+// Astute readers may observe that this all sounds very similar to the way that Rust's `Arc<T>` works,
+// and indeed it is, with the addition of a flag to guard against multiple calls to `destroy`.
+//
+// The overall effect is that the underlying Rust struct is destroyed only when `destroy` has been
+// called *and* all in-flight method calls have completed, avoiding violating any of the expectations
+// of the underlying Rust code.
+//
+// This makes a cleaner a better alternative to _not_ calling `destroy()` as
+// and when the object is finished with, but the abstraction is not perfect: if the Rust object's `drop`
+// method is slow, and/or there are many objects to cleanup, and it's on a low end Android device, then the cleaner
+// thread may be starved, and the app will leak memory.
+//
+// In this case, `destroy`ing manually may be a better solution.
+//
+// The cleaner can live side by side with the manual calling of `destroy`. In the order of responsiveness, uniffi objects
+// with Rust peers are reclaimed:
+//
+// 1. By calling the `destroy` method of the object, which calls `rustObject.free()`. If that doesn't happen:
+// 2. When the object becomes unreachable, AND the Cleaner thread gets to call `rustObject.free()`. If the thread is starved then:
+// 3. The memory is reclaimed when the process terminates.
+//
+// [1] https://stackoverflow.com/questions/24376768/can-java-finalize-an-object-when-it-is-still-in-scope/24380219
+//
+
+
+public interface HttpBridge {
+    
+    fun `send`(`request`: HttpRequest): HttpOutcome
+    
+    fun `cancel`(`token`: kotlin.ULong)
+    
+    fun `hasNetwork`(): kotlin.Boolean
+    
+    companion object
+}
+
+open class HttpBridgeImpl: Disposable, AutoCloseable, HttpBridge
+{
+
+    @Suppress("UNUSED_PARAMETER")
+    /**
+     * @suppress
+     */
+    constructor(withHandle: UniffiWithHandle, handle: Long) {
+        this.handle = handle
+        this.cleanable = UniffiLib.CLEANER.register(this, UniffiCleanAction(handle))
+    }
+
+    /**
+     * @suppress
+     *
+     * This constructor can be used to instantiate a fake object. Only used for tests. Any
+     * attempt to actually use an object constructed this way will fail as there is no
+     * connected Rust object.
+     */
+    @Suppress("UNUSED_PARAMETER")
+    constructor(noHandle: NoHandle) {
+        this.handle = 0
+        this.cleanable = null
+    }
+
+    protected val handle: Long
+    protected val cleanable: UniffiCleaner.Cleanable?
+
+    private val wasDestroyed = AtomicBoolean(false)
+    private val callCounter = AtomicLong(1)
+
+    /**
+     * Whether the current object has been destroyed and its reference is gone in the Rust side.
+     */
+    val uniffiIsDestroyed: Boolean get() = wasDestroyed.get()
+
+    override fun destroy() {
+        // Only allow a single call to this method.
+        // TODO: maybe we should log a warning if called more than once?
+        if (this.wasDestroyed.compareAndSet(false, true)) {
+            // This decrement always matches the initial count of 1 given at creation time.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    @Synchronized
+    override fun close() {
+        this.destroy()
+    }
+
+    internal inline fun <R> callWithHandle(block: (handle: Long) -> R): R {
+        // Check and increment the call counter, to keep the object alive.
+        // This needs a compare-and-set retry loop in case of concurrent updates.
+        do {
+            val c = this.callCounter.get()
+            if (c == 0L) {
+                throw IllegalStateException("${this.javaClass.simpleName} object has already been destroyed")
+            }
+            if (c == Long.MAX_VALUE) {
+                throw IllegalStateException("${this.javaClass.simpleName} call counter would overflow")
+            }
+        } while (! this.callCounter.compareAndSet(c, c + 1L))
+        // Now we can safely do the method call without the handle being freed concurrently.
+        try {
+            return block(this.uniffiCloneHandle())
+        } finally {
+            // This decrement always matches the increment we performed above.
+            if (this.callCounter.decrementAndGet() == 0L) {
+                cleanable?.clean()
+            }
+        }
+    }
+
+    // Use a static inner class instead of a closure so as not to accidentally
+    // capture `this` as part of the cleanable's action.
+    private class UniffiCleanAction(private val handle: Long) : Runnable {
+        override fun run() {
+            if (handle == 0.toLong()) {
+                // Fake object created with `NoHandle`, don't try to free.
+                return;
+            }
+            uniffiRustCall { status ->
+                UniffiLib.uniffi_y3p_ffi_fn_free_httpbridge(handle, status)
+            }
+        }
+    }
+
+    /**
+     * @suppress
+     */
+    fun uniffiCloneHandle(): Long {
+        if (handle == 0.toLong()) {
+            throw InternalException("uniffiCloneHandle() called on NoHandle object");
+        }
+        return uniffiRustCall() { status ->
+            UniffiLib.uniffi_y3p_ffi_fn_clone_httpbridge(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
+        }
+    }
+
+    override fun `send`(`request`: HttpRequest): HttpOutcome {
+            return FfiConverterTypeHttpOutcome.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_method_httpbridge_send(
+        it,
+        
+        FfiConverterTypeHttpRequest.lower(`request`),_status)
+}
+    }
+    )
+    }
+    
+
+    override fun `cancel`(`token`: kotlin.ULong)
+        = 
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_method_httpbridge_cancel(
+        it,
+        
+        FfiConverterULong.lower(`token`),_status)
+}
+    }
+    
+    
+
+    override fun `hasNetwork`(): kotlin.Boolean {
+            return FfiConverterBoolean.lift(
+    callWithHandle {
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_method_httpbridge_has_network(
+        it,
+        _status)
+}
+    }
+    )
+    }
+    
+
+    
+
+    
+
+
+    
+    
+    /**
+     * @suppress
+     */
+    companion object
+    
+}
+
+
+
+// Put the implementation in an object so we don't pollute the top-level namespace
+internal object uniffiCallbackInterfaceHttpBridge {
+    internal object `send`: UniffiCallbackInterfaceHttpBridgeMethod0 {
+        override fun callback(`uniffiHandle`: Long,`request`: RustBuffer.ByValue,`uniffiOutReturn`: RustBuffer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHttpBridge.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`send`(
+                    FfiConverterTypeHttpRequest.lift(`request`),
+                )
+            }
+            val writeReturn = { value: HttpOutcome -> uniffiOutReturn.setValue(FfiConverterTypeHttpOutcome.lower(value)) }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+    internal object `cancel`: UniffiCallbackInterfaceHttpBridgeMethod1 {
+        override fun callback(`uniffiHandle`: Long,`token`: Long,`uniffiOutReturn`: Pointer,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHttpBridge.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`cancel`(
+                    FfiConverterULong.lift(`token`),
+                )
+            }
+            val writeReturn = { _: Unit -> Unit }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+    internal object `hasNetwork`: UniffiCallbackInterfaceHttpBridgeMethod2 {
+        override fun callback(`uniffiHandle`: Long,`uniffiOutReturn`: ByteByReference,uniffiCallStatus: UniffiRustCallStatus,) {
+            val uniffiObj = FfiConverterTypeHttpBridge.handleMap.get(uniffiHandle)
+            val makeCall = { ->
+                uniffiObj.`hasNetwork`(
+                )
+            }
+            val writeReturn = { value: kotlin.Boolean -> uniffiOutReturn.setValue(FfiConverterBoolean.lower(value)) }
+            uniffiTraitInterfaceCall(uniffiCallStatus, makeCall, writeReturn)
+        }
+    }
+
+    internal object uniffiFree: UniffiCallbackInterfaceFree {
+        override fun callback(handle: Long) {
+            FfiConverterTypeHttpBridge.handleMap.remove(handle)
+        }
+    }
+
+    internal object uniffiClone: UniffiCallbackInterfaceClone {
+        override fun callback(handle: Long): Long {
+            return FfiConverterTypeHttpBridge.handleMap.clone(handle)
+        }
+    }
+
+    internal var vtable = UniffiVTableCallbackInterfaceHttpBridge.UniffiByValue(
+        uniffiFree,
+        uniffiClone,
+        `send`,
+        `cancel`,
+        `hasNetwork`,
+    )
+
+    // Registers the foreign callback with the Rust side.
+    // This method is generated for each callback interface.
+    internal fun register(lib: UniffiLib) {
+        lib.uniffi_y3p_ffi_fn_init_callback_vtable_httpbridge(vtable)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHttpBridge: FfiConverter<HttpBridge, Long> {
+    internal val handleMap = UniffiHandleMap<HttpBridge>()
+
+    override fun lower(value: HttpBridge): Long {
+        if (value is HttpBridgeImpl) {
+             // Rust-implemented object.  Clone the handle and return it
+            return value.uniffiCloneHandle()
+         } else {
+            // Kotlin object, generate a new vtable handle and return that.
+            return handleMap.insert(value)
+         }
+    }
+
+    override fun lift(value: Long): HttpBridge {
+        if ((value and 1.toLong()) == 0.toLong()) {
+            // Rust-generated handle, construct a new class that uses the handle to implement the
+            // interface
+            return HttpBridgeImpl(UniffiWithHandle, value)
+        } else {
+            // Kotlin-generated handle, get the object from the handle map
+            return handleMap.remove(value)
+        }
+    }
+
+    override fun read(buf: ByteBuffer): HttpBridge {
+        return lift(buf.getLong())
+    }
+
+    override fun allocationSize(value: HttpBridge) = 8UL
+
+    override fun write(value: HttpBridge, buf: ByteBuffer) {
+        buf.putLong(lower(value))
+    }
+}
+
+
 
 /**
  * What goes into a form.
@@ -1337,6 +1898,155 @@ public object FfiConverterTypeFingerprint: FfiConverterRustBuffer<Fingerprint> {
     override fun write(value: Fingerprint, buf: ByteBuffer) {
             FfiConverterByteArray.write(value.`sealed`, buf)
             FfiConverterULong.write(value.`locks`, buf)
+    }
+}
+
+
+
+data class HttpAnswer (
+    var `status`: kotlin.UShort
+    , 
+    var `headers`: List<HttpHeader>
+    , 
+    var `body`: kotlin.ByteArray
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHttpAnswer: FfiConverterRustBuffer<HttpAnswer> {
+    override fun read(buf: ByteBuffer): HttpAnswer {
+        return HttpAnswer(
+            FfiConverterUShort.read(buf),
+            FfiConverterSequenceTypeHttpHeader.read(buf),
+            FfiConverterByteArray.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HttpAnswer) = (
+            FfiConverterUShort.allocationSize(value.`status`) +
+            FfiConverterSequenceTypeHttpHeader.allocationSize(value.`headers`) +
+            FfiConverterByteArray.allocationSize(value.`body`)
+    )
+
+    override fun write(value: HttpAnswer, buf: ByteBuffer) {
+            FfiConverterUShort.write(value.`status`, buf)
+            FfiConverterSequenceTypeHttpHeader.write(value.`headers`, buf)
+            FfiConverterByteArray.write(value.`body`, buf)
+    }
+}
+
+
+
+data class HttpHeader (
+    var `name`: kotlin.String
+    , 
+    var `value`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHttpHeader: FfiConverterRustBuffer<HttpHeader> {
+    override fun read(buf: ByteBuffer): HttpHeader {
+        return HttpHeader(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HttpHeader) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterString.allocationSize(value.`value`)
+    )
+
+    override fun write(value: HttpHeader, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterString.write(value.`value`, buf)
+    }
+}
+
+
+
+data class HttpRequest (
+    var `method`: kotlin.String
+    , 
+    var `url`: kotlin.String
+    , 
+    var `headers`: List<HttpHeader>
+    , 
+    var `body`: kotlin.ByteArray
+    , 
+    var `most`: kotlin.ULong
+    , 
+    var `waitMs`: kotlin.ULong
+    , 
+    var `longestMs`: kotlin.ULong
+    , 
+    var `token`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHttpRequest: FfiConverterRustBuffer<HttpRequest> {
+    override fun read(buf: ByteBuffer): HttpRequest {
+        return HttpRequest(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterSequenceTypeHttpHeader.read(buf),
+            FfiConverterByteArray.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: HttpRequest) = (
+            FfiConverterString.allocationSize(value.`method`) +
+            FfiConverterString.allocationSize(value.`url`) +
+            FfiConverterSequenceTypeHttpHeader.allocationSize(value.`headers`) +
+            FfiConverterByteArray.allocationSize(value.`body`) +
+            FfiConverterULong.allocationSize(value.`most`) +
+            FfiConverterULong.allocationSize(value.`waitMs`) +
+            FfiConverterULong.allocationSize(value.`longestMs`) +
+            FfiConverterULong.allocationSize(value.`token`)
+    )
+
+    override fun write(value: HttpRequest, buf: ByteBuffer) {
+            FfiConverterString.write(value.`method`, buf)
+            FfiConverterString.write(value.`url`, buf)
+            FfiConverterSequenceTypeHttpHeader.write(value.`headers`, buf)
+            FfiConverterByteArray.write(value.`body`, buf)
+            FfiConverterULong.write(value.`most`, buf)
+            FfiConverterULong.write(value.`waitMs`, buf)
+            FfiConverterULong.write(value.`longestMs`, buf)
+            FfiConverterULong.write(value.`token`, buf)
     }
 }
 
@@ -1600,6 +2310,124 @@ public object FfiConverterTypeSavePreview: FfiConverterRustBuffer<SavePreview> {
 
 
 
+
+enum class HttpFail {
+    
+    OFFLINE,
+    SLOW,
+    STOPPED;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHttpFail: FfiConverterRustBuffer<HttpFail> {
+    override fun read(buf: ByteBuffer) = try {
+        HttpFail.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: HttpFail) = 4UL
+
+    override fun write(value: HttpFail, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
+sealed class HttpOutcome {
+    
+    data class Answer(
+        val v1: app.y3p.rust.HttpAnswer) : HttpOutcome()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class Fail(
+        val v1: app.y3p.rust.HttpFail) : HttpOutcome()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeHttpOutcome : FfiConverterRustBuffer<HttpOutcome>{
+    override fun read(buf: ByteBuffer): HttpOutcome {
+        return when(buf.getInt()) {
+            1 -> HttpOutcome.Answer(
+                FfiConverterTypeHttpAnswer.read(buf),
+                )
+            2 -> HttpOutcome.Fail(
+                FfiConverterTypeHttpFail.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: HttpOutcome): ULong = when(value) {
+        is HttpOutcome.Answer -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeHttpAnswer.allocationSize(value.v1)
+            )
+        }
+        is HttpOutcome.Fail -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterTypeHttpFail.allocationSize(value.v1)
+            )
+        }
+    }
+
+    override fun write(value: HttpOutcome, buf: ByteBuffer) {
+        when(value) {
+            is HttpOutcome.Answer -> {
+                buf.putInt(1)
+                FfiConverterTypeHttpAnswer.write(value.v1, buf)
+                Unit
+            }
+            is HttpOutcome.Fail -> {
+                buf.putInt(2)
+                FfiConverterTypeHttpFail.write(value.v1, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 sealed class PasskeyCaller {
     
     data class Browser(
@@ -1707,6 +2535,8 @@ public object FfiConverterTypePasskeyCaller : FfiConverterRustBuffer<PasskeyCall
  */
 sealed class Problem(message: String): kotlin.Exception(message) {
         
+        class Account(message: String) : Problem(message)
+        
         class AlreadyExists(message: String) : Problem(message)
         
         class Busy(message: String) : Problem(message)
@@ -1716,13 +2546,21 @@ sealed class Problem(message: String): kotlin.Exception(message) {
      */
         class Changed(message: String) : Problem(message)
         
+        class Clock(message: String) : Problem(message)
+        
         class ClockExhausted(message: String) : Problem(message)
+        
+        class Code(message: String) : Problem(message)
+        
+        class Conflict(message: String) : Problem(message)
         
         class Damaged(message: String) : Problem(message)
         
         class DamagedDatabase(message: String) : Problem(message)
         
         class Full(message: String) : Problem(message)
+        
+        class Gone(message: String) : Problem(message)
         
         class HasDatabase(message: String) : Problem(message)
         
@@ -1761,6 +2599,12 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         
         class NotOpen(message: String) : Problem(message)
         
+        class NotStorage(message: String) : Problem(message)
+        
+        class NotSynced(message: String) : Problem(message)
+        
+        class Offline(message: String) : Problem(message)
+        
         class OtherKit(message: String) : Problem(message)
         
         class OutOfMemory(message: String) : Problem(message)
@@ -1771,6 +2615,10 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         
         class ReadOnly(message: String) : Problem(message)
         
+        class Refused(message: String) : Problem(message)
+        
+        class Region(message: String) : Problem(message)
+        
     /**
      * The user removed the vault, and can put it back.
      */
@@ -1778,7 +2626,15 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         
         class SavedVaultChanged(message: String) : Problem(message)
         
+        class SignIn(message: String) : Problem(message)
+        
+        class Slow(message: String) : Problem(message)
+        
+        class Stopped(message: String) : Problem(message)
+        
         class StorageChanged(message: String) : Problem(message)
+        
+        class Taken(message: String) : Problem(message)
         
         class TooLarge(message: String) : Problem(message)
         
@@ -1794,6 +2650,8 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         class Unavailable(message: String) : Problem(message)
         
         class UnknownFormat(message: String) : Problem(message)
+        
+        class Unread(message: String) : Problem(message)
         
         class WrongCodeKind(message: String) : Problem(message)
         
@@ -1814,47 +2672,62 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
     override fun read(buf: ByteBuffer): Problem {
         
             return when(buf.getInt()) {
-            1 -> Problem.AlreadyExists(FfiConverterString.read(buf))
-            2 -> Problem.Busy(FfiConverterString.read(buf))
-            3 -> Problem.Changed(FfiConverterString.read(buf))
-            4 -> Problem.ClockExhausted(FfiConverterString.read(buf))
-            5 -> Problem.Damaged(FfiConverterString.read(buf))
-            6 -> Problem.DamagedDatabase(FfiConverterString.read(buf))
-            7 -> Problem.Full(FfiConverterString.read(buf))
-            8 -> Problem.HasDatabase(FfiConverterString.read(buf))
-            9 -> Problem.HasVault(FfiConverterString.read(buf))
-            10 -> Problem.InvalidContents(FfiConverterString.read(buf))
-            11 -> Problem.InvalidValue(FfiConverterString.read(buf))
-            12 -> Problem.Locked(FfiConverterString.read(buf))
-            13 -> Problem.LostDatabase(FfiConverterString.read(buf))
-            14 -> Problem.MaybeSaved(FfiConverterString.read(buf))
-            15 -> Problem.NeedsNewerVersion(FfiConverterString.read(buf))
-            16 -> Problem.NewerDatabase(FfiConverterString.read(buf))
-            17 -> Problem.NoBackup(FfiConverterString.read(buf))
-            18 -> Problem.NoDatabase(FfiConverterString.read(buf))
-            19 -> Problem.NoDraft(FfiConverterString.read(buf))
-            20 -> Problem.NoVault(FfiConverterString.read(buf))
-            21 -> Problem.NotConfirmed(FfiConverterString.read(buf))
-            22 -> Problem.NotAllowedForType(FfiConverterString.read(buf))
-            23 -> Problem.NotFound(FfiConverterString.read(buf))
-            24 -> Problem.NotOpen(FfiConverterString.read(buf))
-            25 -> Problem.OtherKit(FfiConverterString.read(buf))
-            26 -> Problem.OutOfMemory(FfiConverterString.read(buf))
-            27 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
-            28 -> Problem.RandomFailed(FfiConverterString.read(buf))
-            29 -> Problem.ReadOnly(FfiConverterString.read(buf))
-            30 -> Problem.Removed(FfiConverterString.read(buf))
-            31 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
-            32 -> Problem.StorageChanged(FfiConverterString.read(buf))
-            33 -> Problem.TooLarge(FfiConverterString.read(buf))
-            34 -> Problem.TooSoon(FfiConverterString.read(buf))
-            35 -> Problem.TwoStates(FfiConverterString.read(buf))
-            36 -> Problem.TypingMistake(FfiConverterString.read(buf))
-            37 -> Problem.Unavailable(FfiConverterString.read(buf))
-            38 -> Problem.UnknownFormat(FfiConverterString.read(buf))
-            39 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
-            40 -> Problem.WrongCredential(FfiConverterString.read(buf))
-            41 -> Problem.WrongPlace(FfiConverterString.read(buf))
+            1 -> Problem.Account(FfiConverterString.read(buf))
+            2 -> Problem.AlreadyExists(FfiConverterString.read(buf))
+            3 -> Problem.Busy(FfiConverterString.read(buf))
+            4 -> Problem.Changed(FfiConverterString.read(buf))
+            5 -> Problem.Clock(FfiConverterString.read(buf))
+            6 -> Problem.ClockExhausted(FfiConverterString.read(buf))
+            7 -> Problem.Code(FfiConverterString.read(buf))
+            8 -> Problem.Conflict(FfiConverterString.read(buf))
+            9 -> Problem.Damaged(FfiConverterString.read(buf))
+            10 -> Problem.DamagedDatabase(FfiConverterString.read(buf))
+            11 -> Problem.Full(FfiConverterString.read(buf))
+            12 -> Problem.Gone(FfiConverterString.read(buf))
+            13 -> Problem.HasDatabase(FfiConverterString.read(buf))
+            14 -> Problem.HasVault(FfiConverterString.read(buf))
+            15 -> Problem.InvalidContents(FfiConverterString.read(buf))
+            16 -> Problem.InvalidValue(FfiConverterString.read(buf))
+            17 -> Problem.Locked(FfiConverterString.read(buf))
+            18 -> Problem.LostDatabase(FfiConverterString.read(buf))
+            19 -> Problem.MaybeSaved(FfiConverterString.read(buf))
+            20 -> Problem.NeedsNewerVersion(FfiConverterString.read(buf))
+            21 -> Problem.NewerDatabase(FfiConverterString.read(buf))
+            22 -> Problem.NoBackup(FfiConverterString.read(buf))
+            23 -> Problem.NoDatabase(FfiConverterString.read(buf))
+            24 -> Problem.NoDraft(FfiConverterString.read(buf))
+            25 -> Problem.NoVault(FfiConverterString.read(buf))
+            26 -> Problem.NotConfirmed(FfiConverterString.read(buf))
+            27 -> Problem.NotAllowedForType(FfiConverterString.read(buf))
+            28 -> Problem.NotFound(FfiConverterString.read(buf))
+            29 -> Problem.NotOpen(FfiConverterString.read(buf))
+            30 -> Problem.NotStorage(FfiConverterString.read(buf))
+            31 -> Problem.NotSynced(FfiConverterString.read(buf))
+            32 -> Problem.Offline(FfiConverterString.read(buf))
+            33 -> Problem.OtherKit(FfiConverterString.read(buf))
+            34 -> Problem.OutOfMemory(FfiConverterString.read(buf))
+            35 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
+            36 -> Problem.RandomFailed(FfiConverterString.read(buf))
+            37 -> Problem.ReadOnly(FfiConverterString.read(buf))
+            38 -> Problem.Refused(FfiConverterString.read(buf))
+            39 -> Problem.Region(FfiConverterString.read(buf))
+            40 -> Problem.Removed(FfiConverterString.read(buf))
+            41 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
+            42 -> Problem.SignIn(FfiConverterString.read(buf))
+            43 -> Problem.Slow(FfiConverterString.read(buf))
+            44 -> Problem.Stopped(FfiConverterString.read(buf))
+            45 -> Problem.StorageChanged(FfiConverterString.read(buf))
+            46 -> Problem.Taken(FfiConverterString.read(buf))
+            47 -> Problem.TooLarge(FfiConverterString.read(buf))
+            48 -> Problem.TooSoon(FfiConverterString.read(buf))
+            49 -> Problem.TwoStates(FfiConverterString.read(buf))
+            50 -> Problem.TypingMistake(FfiConverterString.read(buf))
+            51 -> Problem.Unavailable(FfiConverterString.read(buf))
+            52 -> Problem.UnknownFormat(FfiConverterString.read(buf))
+            53 -> Problem.Unread(FfiConverterString.read(buf))
+            54 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
+            55 -> Problem.WrongCredential(FfiConverterString.read(buf))
+            56 -> Problem.WrongPlace(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -1866,168 +2739,228 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
 
     override fun write(value: Problem, buf: ByteBuffer) {
         when(value) {
-            is Problem.AlreadyExists -> {
+            is Problem.Account -> {
                 buf.putInt(1)
                 Unit
             }
-            is Problem.Busy -> {
+            is Problem.AlreadyExists -> {
                 buf.putInt(2)
                 Unit
             }
-            is Problem.Changed -> {
+            is Problem.Busy -> {
                 buf.putInt(3)
                 Unit
             }
-            is Problem.ClockExhausted -> {
+            is Problem.Changed -> {
                 buf.putInt(4)
                 Unit
             }
-            is Problem.Damaged -> {
+            is Problem.Clock -> {
                 buf.putInt(5)
                 Unit
             }
-            is Problem.DamagedDatabase -> {
+            is Problem.ClockExhausted -> {
                 buf.putInt(6)
                 Unit
             }
-            is Problem.Full -> {
+            is Problem.Code -> {
                 buf.putInt(7)
                 Unit
             }
-            is Problem.HasDatabase -> {
+            is Problem.Conflict -> {
                 buf.putInt(8)
                 Unit
             }
-            is Problem.HasVault -> {
+            is Problem.Damaged -> {
                 buf.putInt(9)
                 Unit
             }
-            is Problem.InvalidContents -> {
+            is Problem.DamagedDatabase -> {
                 buf.putInt(10)
                 Unit
             }
-            is Problem.InvalidValue -> {
+            is Problem.Full -> {
                 buf.putInt(11)
                 Unit
             }
-            is Problem.Locked -> {
+            is Problem.Gone -> {
                 buf.putInt(12)
                 Unit
             }
-            is Problem.LostDatabase -> {
+            is Problem.HasDatabase -> {
                 buf.putInt(13)
                 Unit
             }
-            is Problem.MaybeSaved -> {
+            is Problem.HasVault -> {
                 buf.putInt(14)
                 Unit
             }
-            is Problem.NeedsNewerVersion -> {
+            is Problem.InvalidContents -> {
                 buf.putInt(15)
                 Unit
             }
-            is Problem.NewerDatabase -> {
+            is Problem.InvalidValue -> {
                 buf.putInt(16)
                 Unit
             }
-            is Problem.NoBackup -> {
+            is Problem.Locked -> {
                 buf.putInt(17)
                 Unit
             }
-            is Problem.NoDatabase -> {
+            is Problem.LostDatabase -> {
                 buf.putInt(18)
                 Unit
             }
-            is Problem.NoDraft -> {
+            is Problem.MaybeSaved -> {
                 buf.putInt(19)
                 Unit
             }
-            is Problem.NoVault -> {
+            is Problem.NeedsNewerVersion -> {
                 buf.putInt(20)
                 Unit
             }
-            is Problem.NotConfirmed -> {
+            is Problem.NewerDatabase -> {
                 buf.putInt(21)
                 Unit
             }
-            is Problem.NotAllowedForType -> {
+            is Problem.NoBackup -> {
                 buf.putInt(22)
                 Unit
             }
-            is Problem.NotFound -> {
+            is Problem.NoDatabase -> {
                 buf.putInt(23)
                 Unit
             }
-            is Problem.NotOpen -> {
+            is Problem.NoDraft -> {
                 buf.putInt(24)
                 Unit
             }
-            is Problem.OtherKit -> {
+            is Problem.NoVault -> {
                 buf.putInt(25)
                 Unit
             }
-            is Problem.OutOfMemory -> {
+            is Problem.NotConfirmed -> {
                 buf.putInt(26)
                 Unit
             }
-            is Problem.PasswordTooShort -> {
+            is Problem.NotAllowedForType -> {
                 buf.putInt(27)
                 Unit
             }
-            is Problem.RandomFailed -> {
+            is Problem.NotFound -> {
                 buf.putInt(28)
                 Unit
             }
-            is Problem.ReadOnly -> {
+            is Problem.NotOpen -> {
                 buf.putInt(29)
                 Unit
             }
-            is Problem.Removed -> {
+            is Problem.NotStorage -> {
                 buf.putInt(30)
                 Unit
             }
-            is Problem.SavedVaultChanged -> {
+            is Problem.NotSynced -> {
                 buf.putInt(31)
                 Unit
             }
-            is Problem.StorageChanged -> {
+            is Problem.Offline -> {
                 buf.putInt(32)
                 Unit
             }
-            is Problem.TooLarge -> {
+            is Problem.OtherKit -> {
                 buf.putInt(33)
                 Unit
             }
-            is Problem.TooSoon -> {
+            is Problem.OutOfMemory -> {
                 buf.putInt(34)
                 Unit
             }
-            is Problem.TwoStates -> {
+            is Problem.PasswordTooShort -> {
                 buf.putInt(35)
                 Unit
             }
-            is Problem.TypingMistake -> {
+            is Problem.RandomFailed -> {
                 buf.putInt(36)
                 Unit
             }
-            is Problem.Unavailable -> {
+            is Problem.ReadOnly -> {
                 buf.putInt(37)
                 Unit
             }
-            is Problem.UnknownFormat -> {
+            is Problem.Refused -> {
                 buf.putInt(38)
                 Unit
             }
-            is Problem.WrongCodeKind -> {
+            is Problem.Region -> {
                 buf.putInt(39)
                 Unit
             }
-            is Problem.WrongCredential -> {
+            is Problem.Removed -> {
                 buf.putInt(40)
                 Unit
             }
-            is Problem.WrongPlace -> {
+            is Problem.SavedVaultChanged -> {
                 buf.putInt(41)
+                Unit
+            }
+            is Problem.SignIn -> {
+                buf.putInt(42)
+                Unit
+            }
+            is Problem.Slow -> {
+                buf.putInt(43)
+                Unit
+            }
+            is Problem.Stopped -> {
+                buf.putInt(44)
+                Unit
+            }
+            is Problem.StorageChanged -> {
+                buf.putInt(45)
+                Unit
+            }
+            is Problem.Taken -> {
+                buf.putInt(46)
+                Unit
+            }
+            is Problem.TooLarge -> {
+                buf.putInt(47)
+                Unit
+            }
+            is Problem.TooSoon -> {
+                buf.putInt(48)
+                Unit
+            }
+            is Problem.TwoStates -> {
+                buf.putInt(49)
+                Unit
+            }
+            is Problem.TypingMistake -> {
+                buf.putInt(50)
+                Unit
+            }
+            is Problem.Unavailable -> {
+                buf.putInt(51)
+                Unit
+            }
+            is Problem.UnknownFormat -> {
+                buf.putInt(52)
+                Unit
+            }
+            is Problem.Unread -> {
+                buf.putInt(53)
+                Unit
+            }
+            is Problem.WrongCodeKind -> {
+                buf.putInt(54)
+                Unit
+            }
+            is Problem.WrongCredential -> {
+                buf.putInt(55)
+                Unit
+            }
+            is Problem.WrongPlace -> {
+                buf.putInt(56)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
@@ -2355,6 +3288,34 @@ public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeHttpHeader: FfiConverterRustBuffer<List<HttpHeader>> {
+    override fun read(buf: ByteBuffer): List<HttpHeader> {
+        val len = buf.getInt()
+        return List<HttpHeader>(len) {
+            FfiConverterTypeHttpHeader.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<HttpHeader>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeHttpHeader.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<HttpHeader>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeHttpHeader.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceTypeLockedVault: FfiConverterRustBuffer<List<LockedVault>> {
     override fun read(buf: ByteBuffer): List<LockedVault> {
         val len = buf.getInt()
@@ -2601,6 +3562,15 @@ public object FfiConverterSequenceTypePasskeyOption: FfiConverterRustBuffer<List
     )
     }
     
+ fun `networkAvailable`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_network_available(
+    
+        _status)
+}
+    
+    
 
     @Throws(Problem::class) fun `passkeyRpId`(`requestJson`: kotlin.String, `origin`: kotlin.String?, `isCreate`: kotlin.Boolean): kotlin.String {
             return FfiConverterString.lift(
@@ -2714,6 +3684,16 @@ public object FfiConverterSequenceTypePasskeyOption: FfiConverterRustBuffer<List
 }
     )
     }
+    
+ fun `setHttpBridge`(`bridge`: HttpBridge)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_set_http_bridge(
+    
+        
+        FfiConverterTypeHttpBridge.lower(`bridge`),_status)
+}
+    
     
 
     @Throws(Problem::class) fun `signInPasskey`(`vault`: kotlin.String, `entry`: kotlin.String, `requestJson`: kotlin.String, `caller`: PasskeyCaller, `password`: kotlin.String?, `fingerSecret`: kotlin.ByteArray?, `fingerLocks`: kotlin.ULong?): kotlin.String {

@@ -104,6 +104,7 @@ y3p-client = { path = "crates/y3p-client" }
 y3p-core = { path = "crates/y3p-core" }
 y3p-import = { path = "crates/y3p-import" }
 y3p-server = { path = "crates/y3p-server" }
+y3p-sync = { path = "crates/y3p-sync" }
 zeroize = { version = "=1.9.2", default-features = false, features = [ "alloc" ] }
 zeroizing-alloc = "=0.1.1"
 

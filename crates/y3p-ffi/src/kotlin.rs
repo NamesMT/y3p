@@ -378,3 +378,58 @@ pub fn create_passkey(
         finger_locks,
     )
 }
+
+#[derive(uniffi::Record)]
+pub struct HttpHeader {
+    pub name: String,
+    pub value: String,
+}
+
+#[derive(uniffi::Record)]
+pub struct HttpRequest {
+    pub method: String,
+    pub url: String,
+    pub headers: Vec<HttpHeader>,
+    pub body: Vec<u8>,
+    pub most: u64,
+    pub wait_ms: u64,
+    pub longest_ms: u64,
+    pub token: u64,
+}
+
+#[derive(uniffi::Record)]
+pub struct HttpAnswer {
+    pub status: u16,
+    pub headers: Vec<HttpHeader>,
+    pub body: Vec<u8>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Enum)]
+pub enum HttpFail {
+    Offline,
+    Slow,
+    Stopped,
+}
+
+#[derive(uniffi::Enum)]
+pub enum HttpOutcome {
+    Answer(HttpAnswer),
+    Fail(HttpFail),
+}
+
+#[uniffi::export(with_foreign)]
+pub trait HttpBridge: Send + Sync {
+    fn send(&self, request: HttpRequest) -> HttpOutcome;
+    fn cancel(&self, token: u64);
+    fn has_network(&self) -> bool;
+}
+
+#[uniffi::export]
+pub fn set_http_bridge(bridge: std::sync::Arc<dyn HttpBridge>) {
+    crate::sync::set_http_bridge(bridge);
+}
+
+#[uniffi::export]
+pub fn network_available() {
+    crate::sync::on_network_available();
+}

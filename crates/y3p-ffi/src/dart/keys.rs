@@ -81,6 +81,7 @@ pub fn rename_vault(vault: String, name: String) -> Result<(), Problem> {
 /// Takes a vault away. It can be put back until it is erased.
 pub fn remove_vault(vault: String) -> Result<(), Problem> {
     let id = vault_id(&vault)?;
+    crate::sync::on_vault_closed(id);
     state::with_vaults(|client| Ok(client.remove_vault(id)?))
 }
 
@@ -92,6 +93,8 @@ pub fn put_back_vault(vault: String) -> Result<(), Problem> {
 /// For good, with its earlier copies and drafts.
 pub fn erase_vault(vault: String) -> Result<(), Problem> {
     let id = vault_id(&vault)?;
+    crate::sync::on_vault_closed(id);
+    super::fresh::remove_stored(id);
     state::with_vaults(|client| Ok(client.erase_vault(id)?))
 }
 

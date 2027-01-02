@@ -45,12 +45,20 @@ y3p-client.workspace = true
 
 y3p-core.workspace = true
 
+y3p-sync.workspace = true
+
 zeroize.workspace = true
 
 zeroizing-alloc.workspace = true
 
 [dev-dependencies]
+tokio = { workspace = true, features = [ "rt-multi-thread" ] }
+
+ureq.workspace = true
+
 y3p-import = { workspace = true, features = [ "answer" ] }
+
+y3p-server.workspace = true
 
 # As in the workspace, but what the generators write has `unsafe`.
 [lints.rust]

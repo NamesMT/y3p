@@ -162,6 +162,7 @@ fn with_state<T>(work: impl FnOnce(&mut Option<State>) -> Result<T>) -> Result<T
         Ok((given, is_late)) => {
             drop(state);
             if is_late {
+                crate::sync::on_lock_all();
                 tell();
             }
             given
@@ -171,6 +172,7 @@ fn with_state<T>(work: impl FnOnce(&mut Option<State>) -> Result<T>) -> Result<T
                 *state = Some(State::open(file, locks.wrapping_add(1)));
             }
             drop(state);
+            crate::sync::on_lock_all();
             tell();
             resume_unwind(panic)
         }
@@ -182,6 +184,118 @@ pub(crate) fn with_client<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         work(state.client.as_mut().map_err(|problem| *problem)?)
     })
+}
+
+pub(crate) fn with_client_raw<T>(
+    work: impl FnOnce(&mut Client<System>) -> T,
+) -> std::result::Result<T, y3p_client::Error> {
+    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    let before = state.as_ref().map(|state| state.locks);
+    let run = || {
+        if let Some(state) = state.as_mut() {
+            state.look_at_time();
+        }
+        let is_late = before != state.as_ref().map(|state| state.locks);
+        let result = match state.as_mut() {
+            None => Err(y3p_client::Error::NoDatabase),
+            Some(State {
+                client: Ok(client), ..
+            }) => Ok(work(client)),
+            Some(State {
+                client: Err(problem),
+                ..
+            }) => Err(client_error(*problem)),
+        };
+        (result, is_late)
+    };
+    match catch_unwind(AssertUnwindSafe(run)) {
+        Ok((result, is_late)) => {
+            drop(state);
+            if is_late {
+                crate::sync::on_lock_all();
+                tell();
+            }
+            result
+        }
+        Err(panic) => {
+            if let Some(State { file, locks, .. }) = state.take() {
+                *state = Some(State::open(file, locks.wrapping_add(1)));
+            }
+            drop(state);
+            crate::sync::on_lock_all();
+            tell();
+            resume_unwind(panic)
+        }
+    }
+}
+
+fn client_error(problem: Problem) -> y3p_client::Error {
+    match problem {
+        Problem::NoDatabase => y3p_client::Error::NoDatabase,
+        Problem::LostDatabase => y3p_client::Error::LostDatabase,
+        Problem::HasDatabase => y3p_client::Error::HasDatabase,
+        Problem::DamagedDatabase => y3p_client::Error::DamagedDatabase,
+        Problem::NewerDatabase => y3p_client::Error::NewerDatabase,
+        Problem::Full => y3p_client::Error::Full,
+        Problem::Busy => y3p_client::Error::Busy,
+        _ => y3p_client::Error::Unavailable,
+    }
+}
+
+pub(crate) fn is_vault_open(id: VaultId) -> bool {
+    with_client(|client| Ok(client.is_open(id))).unwrap_or(false)
+}
+
+pub(crate) fn locks_count() -> Result<u64> {
+    with_state(|state| Ok(state.as_ref().ok_or(Problem::NoDatabase)?.locks))
+}
+
+pub(crate) fn ensure_database() -> Result<()> {
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NoDatabase)?;
+        if let Err(Problem::NoDatabase) = state.client {
+            let store = match Store::create(&state.file) {
+                Err(y3p_client::Error::HasDatabase) => Store::open(&state.file),
+                made => made,
+            };
+            let mut client = Client::new(store?, System);
+            client.save_settings(&state.settings.write())?;
+            state.client = Ok(client);
+        }
+        Ok(())
+    })
+}
+
+pub(crate) fn keep_joined_db(
+    locks: u64,
+    has_password: bool,
+    kit_id: Option<String>,
+    save: impl FnOnce() -> Result<VaultId>,
+) -> Result<VaultId> {
+    ensure_database()?;
+    let id = save()?;
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NoDatabase)?;
+        let client = state.client.as_mut().map_err(|problem| *problem)?;
+        if has_password {
+            let _ = client.password_typed(id);
+        }
+        let confirmed = kit_id
+            .as_deref()
+            .map(|kit| client.confirm_kit(id, kit))
+            .transpose();
+        if locks != state.locks || confirmed.is_err() {
+            client.lock(id);
+        } else {
+            touch();
+        }
+        confirmed?;
+        Ok(())
+    })?;
+    watch_time(look_at_time);
+    crate::sync::on_vault_opened(id);
+    tell();
+    Ok(id)
 }
 
 /// Opens the database in this folder, unless that is done already.
@@ -326,6 +440,7 @@ pub fn unlock(id: VaultId, typed: Typed<'_>) -> Result<()> {
         Ok(())
     })?;
     watch_time(look_at_time);
+    crate::sync::on_vault_opened(id);
     tell();
     Ok(())
 }
@@ -389,6 +504,10 @@ pub fn change_password(id: VaultId, typed: Typed<'_>, password: &str) -> Result<
         match taken {
             Err(y3p_client::Error::SavedSince) => {}
             taken => {
+                let is_ok = taken.is_ok();
+                if is_ok {
+                    crate::sync::on_vault_edited(id);
+                }
                 tell();
                 return Ok(taken?);
             }
@@ -488,6 +607,7 @@ pub fn unlock_with_fingerprint(id: VaultId, secret: &FingerSecret, locks: u64) -
         Ok(())
     })?;
     watch_time(look_at_time);
+    crate::sync::on_vault_opened(id);
     tell();
     Ok(())
 }
@@ -514,12 +634,13 @@ pub fn lock() {
         }
         Ok(())
     });
+    crate::sync::on_lock_all();
     tell();
 }
 
 /// The number of locks until now, for [`keep`]. Before the slow part: what counts is the look when it
 /// is saved. `id`: the vault, if it has one yet.
-fn before_keeping(id: Option<VaultId>) -> Result<u64> {
+pub(crate) fn before_keeping(id: Option<VaultId>) -> Result<u64> {
     with_state(|state| {
         let state = state.as_ref().ok_or(Problem::NoDatabase)?;
         match &state.client {
@@ -561,7 +682,8 @@ pub fn make_kit(id: VaultId, password: &str, kind: KitKind) -> Result<NewKit> {
     let typed = Typed::Password(password);
     let asked = with_client(|client| Ok(client.ask(id)?))?;
     let approval = try_typed(id, &typed, || Ok(asked.approve(typed)?))?;
-    change(id, None, |vault, env| vault.new_kit(env, approval, kind))
+    let kit = change(id, None, |vault, env| vault.new_kit(env, approval, kind))?;
+    Ok(kit)
 }
 
 pub fn confirm_kit(id: VaultId, kit: &str) -> Result<()> {
@@ -626,6 +748,9 @@ pub fn change<T>(
     work: impl FnOnce(&mut Vault, &mut System) -> std::result::Result<T, y3p_core::Error>,
 ) -> Result<T> {
     let changed = with_client(|client| Ok(client.change(id, draft, work)?));
+    if changed.is_ok() {
+        crate::sync::on_vault_edited(id);
+    }
     // Also after an error: it can be saved all the same.
     tell();
     changed
@@ -634,6 +759,9 @@ pub fn change<T>(
 /// See `Client::save_form`.
 pub fn save_form(id: VaultId, draft: DraftId, gone: Option<IfGone>) -> Result<FormAnswer> {
     let saved = with_client(|client| Ok(client.save_form(id, draft, gone)?));
+    if matches!(saved, Ok(FormAnswer::Saved(_))) {
+        crate::sync::on_vault_edited(id);
+    }
     // Also after an error: it can be saved all the same.
     tell();
     saved
@@ -673,7 +801,7 @@ pub fn restore(backup: &[u8], typed: &Kit, password: &str, device_name: &str) ->
 
 /// Saves it. It stays open, unless something was locked since `locks` was read.
 /// `has_password`: the user has just typed it. `kit`: the one that the user has.
-fn keep(
+pub(crate) fn keep(
     save: impl FnOnce(&mut Client<System>) -> std::result::Result<VaultId, y3p_client::Error>,
     locks: u64,
     has_password: bool,
@@ -779,10 +907,21 @@ pub fn lock_with_fingerprint(
 pub fn is_backed_up(id: VaultId) -> bool {
     with_client(|client| {
         let backup = client.backup(id)?;
-        Ok(matches!(
+        if matches!(
             backup.map(|backup| backup.lacks()),
             Some(y3p_client::Lacks::Nothing)
-        ))
+        ) {
+            return Ok(true);
+        }
+        let synced = client.save_synced(id, |saving| {
+            Ok::<_, y3p_client::Error>(
+                saving
+                    .sync
+                    .as_ref()
+                    .is_some_and(y3p_client::SyncState::is_read_back),
+            )
+        });
+        Ok(matches!(synced, Ok(true)))
     })
     .unwrap_or(false)
 }
@@ -906,6 +1045,7 @@ pub fn add_import(token: i64, chosen: &[u32]) -> Result<usize> {
 
 #[cfg(test)]
 pub fn stop() {
+    crate::sync::on_lock_all();
     with_state(|state| {
         *state = None;
         Ok(())
