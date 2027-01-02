@@ -4,8 +4,12 @@ use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
-use y3p_client::{Client, Store, System, Typed};
-use y3p_core::{ClockReport, Credential, EntryId, Kit, Vault, VaultId, read_header};
+use y3p_client::{Backup, Client, DraftId, NewBackup, Notes, Store, System, Typed};
+use y3p_core::crypto::HashSetting;
+use y3p_core::{
+    ClockReport, Credential, EntryId, Kit, KitInfo, KitKind, NewKit, NewVault, Vault, VaultId,
+    read_header,
+};
 use zeroize::Zeroizing;
 
 use crate::Problem;
@@ -21,6 +25,8 @@ struct State {
     client: Result<Client<System>>,
     /// Goes up with each lock, also while there is no client.
     locks: u64,
+    /// The backup that is being written.
+    backup: Option<(VaultId, NewBackup)>,
 }
 
 impl State {
@@ -30,6 +36,7 @@ impl State {
             file,
             client: client.map_err(Problem::from),
             locks,
+            backup: None,
         }
     }
 }
@@ -130,6 +137,119 @@ pub fn lock() {
     tell();
 }
 
+/// The number of locks until now, for [`keep`]. Before the slow part: what counts is the look when it
+/// is saved. `id`: the vault, if it has one yet.
+fn before_keeping(id: Option<VaultId>) -> Result<u64> {
+    with_state(|state| {
+        let state = state.as_ref().ok_or(Problem::NoDatabase)?;
+        match &state.client {
+            Ok(client) => match id {
+                Some(id) if client.vaults()?.contains(&id) => Err(Problem::HasVault),
+                _ => Ok(state.locks),
+            },
+            Err(Problem::NoDatabase | Problem::LostDatabase) => Ok(state.locks),
+            Err(problem) => Err(*problem),
+        }
+    })
+}
+
+/// Makes a new vault without a kit, and leaves it open.
+pub fn create(name: &str, device_name: &str, password: &str) -> Result<VaultId> {
+    let locks = before_keeping(None)?;
+    let new = NewVault {
+        password,
+        setting: HashSetting::Standard,
+        vault_name: name,
+        device_name,
+        kit: None,
+    };
+    let (vault, _) = Vault::create(&mut System, &new, ClockReport::default())?;
+    let id = vault.id();
+    let kept = keep(vault, locks);
+    // Also after an error: it can be saved all the same.
+    tell();
+    kept?;
+    Ok(id)
+}
+
+/// A new kit in place of the old one. Only this shows it.
+pub fn make_kit(id: VaultId, password: &str, kind: KitKind) -> Result<NewKit> {
+    let asked = with_client(|client| Ok(client.ask(id)?))?;
+    let approval = asked.approve(Typed::Password(password))?;
+    change(id, None, |vault, env| vault.new_kit(env, approval, kind))
+}
+
+pub fn confirm_kit(id: VaultId, kit: &str) -> Result<()> {
+    with_client(|client| Ok(client.confirm_kit(id, kit)?))?;
+    tell();
+    Ok(())
+}
+
+/// How far a vault can come back if this device is gone.
+pub struct Safety {
+    pub kit: Option<KitInfo>,
+    pub has_kit: bool,
+    pub backup: Option<Backup>,
+}
+
+pub fn safety(id: VaultId) -> Result<Safety> {
+    with_client(|client| {
+        Ok(Safety {
+            kit: client.read(id, |vault, _| Ok(vault.kit()))?,
+            has_kit: client.has_kit(id)?,
+            backup: client.backup(id)?,
+        })
+    })
+}
+
+/// Gives the file to write. Only the last one that was begun can be finished.
+pub fn start_backup(id: VaultId) -> Result<Vec<u8>> {
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NoDatabase)?;
+        let client = state.client.as_mut().map_err(|problem| *problem)?;
+        let new = client.start_backup(id)?;
+        let file = new.file().to_vec();
+        state.backup = Some((id, new));
+        Ok(file)
+    })
+}
+
+/// `read`: what the place of the backup gives now.
+pub fn finish_backup(id: VaultId, read: &[u8]) -> Result<()> {
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NoDatabase)?;
+        let client = state.client.as_mut().map_err(|problem| *problem)?;
+        let new = state.backup.as_ref().filter(|(of, _)| *of == id);
+        let (_, new) = new.ok_or(Problem::NoBackup)?;
+        client.finish_backup(id, new, read)?;
+        state.backup = None;
+        Ok(())
+    })?;
+    tell();
+    Ok(())
+}
+
+pub fn take_notes() -> Result<Notes> {
+    with_client(|client| Ok(client.take_notes()))
+}
+
+/// Changes an open vault and saves it, with the end of this draft.
+pub fn change<T>(
+    id: VaultId,
+    draft: Option<DraftId>,
+    work: impl FnOnce(&mut Vault, &mut System) -> std::result::Result<T, y3p_core::Error>,
+) -> Result<T> {
+    let changed = with_client(|client| Ok(client.change(id, draft, work)?));
+    // Also after an error: it can be saved all the same.
+    tell();
+    changed
+}
+
+/// Everything about drafts that is quick and changes nothing in the vault.
+pub fn with_drafts<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>) -> Result<T> {
+    with_client(work)
+}
+
 pub struct Restored {
     pub vault: VaultId,
     /// The names of the devices that were removed, and count again.
@@ -138,15 +258,7 @@ pub struct Restored {
 
 pub fn restore(backup: &[u8], kit: &Kit, password: &str, device_name: &str) -> Result<Restored> {
     let id = read_header(backup)?.vault;
-    let locks = with_state(|state| {
-        let state = state.as_ref().ok_or(Problem::NoDatabase)?;
-        // Before the slow part. What counts is the look when it is saved.
-        match &state.client {
-            Ok(client) if client.vaults()?.contains(&id) => Err(Problem::HasVault),
-            Ok(_) | Err(Problem::NoDatabase | Problem::LostDatabase) => Ok(state.locks),
-            Err(problem) => Err(*problem),
-        }
-    })?;
+    let locks = before_keeping(Some(id))?;
     let credential = match kit {
         Kit::Normal(code) => Credential::Recovery(code),
         Kit::Strict(secret) => Credential::Password { password, secret },
@@ -215,4 +327,8 @@ pub fn vault_id(text: &str) -> Result<VaultId> {
 
 pub fn entry_id(text: &str) -> Result<EntryId> {
     read_id(text).map(EntryId)
+}
+
+pub fn draft_id(text: &str) -> Result<DraftId> {
+    read_id(text).map(DraftId)
 }

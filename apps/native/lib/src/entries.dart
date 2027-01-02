@@ -3,9 +3,14 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'backup.dart';
+import 'entry.dart';
 import 'follow.dart';
+import 'form.dart';
+import 'parts.dart';
 import 'rust/dart.dart';
 import 'seconds.dart';
+import 'system.dart';
 
 /// The list of an open vault, with the codes of now.
 class Entries extends StatefulWidget {
@@ -21,6 +26,11 @@ class _EntriesState extends State<Entries> with Follow {
   final _search = TextEditingController();
   List<Entry> _all = const [];
   List<Entry> _shown = const [];
+  Safety? _safety;
+  List<Draft> _drafts = const [];
+
+  /// What went wrong in Rust without stopping anything
+  Notes? _notes;
 
   @override
   void initState() {
@@ -33,6 +43,17 @@ class _EntriesState extends State<Entries> with Follow {
     final List<Entry> all;
     try {
       all = await entries(vault: widget.vault);
+      _safety = await safety(vault: widget.vault);
+      _drafts = await drafts(vault: widget.vault);
+      final notes = await takeNotes();
+      final before = _notes;
+      // Each comes once, and stays until the user has read it.
+      _notes = Notes(
+        secondCopyFailed: notes.secondCopyFailed,
+        secondCopyDamaged: notes.secondCopyDamaged || (before?.secondCopyDamaged ?? false),
+        deletedCopies: notes.deletedCopies + (before?.deletedCopies ?? 0),
+        oldAccessLeft: notes.oldAccessLeft || (before?.oldAccessLeft ?? false),
+      );
     } catch (_) {
       // It was locked meanwhile: the lock screen is on its way.
       return;
@@ -53,6 +74,95 @@ class _EntriesState extends State<Entries> with Follow {
     setState(() => _shown = wanted.isEmpty ? _all : _all.where(fits).toList());
   }
 
+  Future<void> _open(Widget page) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => page));
+    // Drafts are saved and dropped without a change of the vault.
+    await refresh();
+  }
+
+  Future<void> _add() async {
+    final kind = await showModalBottomSheet<Kind>(
+      context: context,
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (final (kind, icon, title, about) in const [
+              (Kind.password, Icons.password, 'Password', 'A login that y3p can fill in'),
+              (Kind.code, Icons.timer_outlined, 'Code', 'The second step of a login, from a setup key'),
+              (Kind.token, Icons.key_outlined, 'Token', 'An API key or another secret'),
+            ])
+              ListTile(
+                leading: Icon(icon),
+                title: Text(title),
+                subtitle: Text(about),
+                onTap: () => Navigator.of(context).pop(kind),
+              ),
+          ],
+        ),
+      ),
+    );
+    if (kind != null && mounted) await _open(EntryForm(vault: widget.vault, start: FormStart.create(kind)));
+  }
+
+  Future<void> _discard(Draft draft) async {
+    final isSure = await ask(
+      context,
+      title: 'Discard these changes?',
+      text: 'If you already set a new password on the website, it may be only here. You can’t undo this.',
+      yes: 'Discard',
+      no: 'Keep them',
+    );
+    if (!isSure) return;
+    try {
+      await dropDraft(vault: widget.vault, draft: draft.id);
+    } catch (_) {
+      // It is gone, or the vault was locked.
+    }
+    await refresh();
+  }
+
+  List<Widget> _notices() {
+    final notes = _notes;
+    return [
+      if (notes != null && notes.secondCopyFailed)
+        const Warning(
+          title: 'The second copy of your vault is not up to date',
+          text: 'Your changes are saved. But y3p could not write its second copy, perhaps because space is short.',
+        ),
+      if (notes != null && (notes.secondCopyDamaged || notes.deletedCopies > 0 || notes.oldAccessLeft))
+        Warning(
+          title: 'Something on this device was damaged',
+          text: [
+            if (notes.secondCopyDamaged) 'The second copy of your vaults was damaged. y3p made a new one.',
+            if (notes.deletedCopies > 0) 'Some earlier copies could not be read and are gone.',
+            if (notes.oldAccessLeft) 'An old file on this device still opens with your old password or kit.',
+          ].join(' '),
+          button: 'OK',
+          onPressed: () => setState(() => _notes = null),
+        ),
+      for (final draft in _drafts) _draftNotice(draft),
+      if (_safety case final safety? when _all.isNotEmpty || !safety.hasKit)
+        if (dangerOf(safety) case final danger?)
+          Warning(
+            title: danger,
+            button: 'Backup and recovery',
+            onPressed: () => _open(BackupPage(vault: widget.vault)),
+          ),
+    ];
+  }
+
+  Widget _draftNotice(Draft draft) {
+    final start = FormStart.ofDraft(draft);
+    final name = start?.now?.name ?? '';
+    return Warning(
+      title: 'Your changes are not saved yet',
+      text: start == null ? 'This draft can’t be read.' : (name.isEmpty ? 'An entry without a name' : name),
+      button: start == null ? 'Discard' : 'Go on',
+      onPressed: () => start == null ? _discard(draft) : _open(EntryForm(vault: widget.vault, start: start)),
+    );
+  }
+
   @override
   void dispose() {
     _search.dispose();
@@ -61,6 +171,7 @@ class _EntriesState extends State<Entries> with Follow {
 
   @override
   Widget build(BuildContext context) => Scaffold(
+    floatingActionButton: FloatingActionButton(onPressed: _add, tooltip: 'Add an entry', child: const Icon(Icons.add)),
     body: SafeArea(
       bottom: false,
       child: Column(
@@ -77,20 +188,59 @@ class _EntriesState extends State<Entries> with Follow {
                   ),
                 ),
                 const IconButton(onPressed: lock, icon: Icon(Icons.lock_outline), tooltip: 'Lock'),
+                PopupMenuButton<Widget>(
+                  tooltip: 'More',
+                  onSelected: _open,
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: BackupPage(vault: widget.vault),
+                      child: const Text('Backup and recovery'),
+                    ),
+                    PopupMenuItem(
+                      value: TrashPage(vault: widget.vault),
+                      child: const Text('Trash'),
+                    ),
+                  ],
+                ),
               ],
             ),
           ),
           Expanded(
-            child: _shown.isEmpty
-                ? Center(child: Text(_all.isEmpty ? 'This vault is empty.' : 'Nothing found.'))
-                : ListView.builder(
-                    padding: EdgeInsets.fromLTRB(16, 4, 16, 16 + MediaQuery.paddingOf(context).bottom),
-                    itemCount: _shown.length,
-                    itemBuilder: (_, index) {
-                      final entry = _shown[index];
-                      return _Row(key: ValueKey(entry.id), vault: widget.vault, entry: entry);
-                    },
+            child: CustomScrollView(
+              slivers: [
+                SliverPadding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  sliver: SliverList.list(
+                    children: [
+                      for (final notice in _notices())
+                        Padding(padding: const EdgeInsets.only(bottom: 8), child: notice),
+                    ],
                   ),
+                ),
+                if (_shown.isEmpty)
+                  SliverFillRemaining(
+                    hasScrollBody: false,
+                    child: Center(child: Text(_all.isEmpty ? 'This vault is empty.' : 'Nothing found.')),
+                  )
+                else
+                  SliverPadding(
+                    // The last row is not below the button.
+                    padding: EdgeInsets.fromLTRB(16, 4, 16, 88 + MediaQuery.paddingOf(context).bottom),
+                    sliver: SliverList.builder(
+                      itemCount: _shown.length,
+                      itemBuilder: (_, index) {
+                        final entry = _shown[index];
+                        return _Row(
+                          key: ValueKey(entry.id),
+                          vault: widget.vault,
+                          entry: entry,
+                          onOpen: () => _open(EntryPage(vault: widget.vault, entry: entry.id)),
+                        );
+                      },
+                    ),
+                  ),
+              ],
+            ),
           ),
         ],
       ),
@@ -99,15 +249,24 @@ class _EntriesState extends State<Entries> with Follow {
 }
 
 class _Row extends StatelessWidget {
-  const _Row({super.key, required this.vault, required this.entry});
+  const _Row({super.key, required this.vault, required this.entry, required this.onOpen});
 
   final String vault;
   final Entry entry;
+  final VoidCallback onOpen;
 
   @override
   Widget build(BuildContext context) {
     final colours = Theme.of(context).colorScheme;
     final account = entry.account;
+    final what = entry.isLocked
+        ? null
+        : switch (entry.kind) {
+            Kind.code => Secret.code,
+            Kind.password when entry.hasPassword => Secret.password,
+            Kind.token => Secret.token,
+            _ => null,
+          };
     return Card(
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 8),
@@ -115,15 +274,32 @@ class _Row extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         side: BorderSide(color: colours.outlineVariant),
       ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(entry.name, style: Theme.of(context).textTheme.titleMedium),
-            if (account != null && account.isNotEmpty) Text(account, style: TextStyle(color: colours.onSurfaceVariant)),
-            if (entry.hasCode && !entry.isLocked) RunningCode(vault: vault, entry: entry.id),
-          ],
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onOpen,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 4, 12),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(entry.name.isEmpty ? 'No name' : entry.name, style: Theme.of(context).textTheme.titleMedium),
+                    if (account != null && account.isNotEmpty)
+                      Text(account, style: TextStyle(color: colours.onSurfaceVariant)),
+                    if (entry.hasCode && !entry.isLocked) RunningCode(vault: vault, entry: entry.id),
+                  ],
+                ),
+              ),
+              if (what != null)
+                IconButton(
+                  onPressed: () => copyAndSay(context, vault, entry, what),
+                  icon: const Icon(Icons.copy_outlined),
+                  tooltip: 'Copy ${what.name} for ${entry.name}',
+                ),
+            ],
+          ),
         ),
       ),
     );

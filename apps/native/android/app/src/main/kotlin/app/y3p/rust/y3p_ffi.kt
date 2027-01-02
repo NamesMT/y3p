@@ -747,6 +747,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_secret(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_start(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_unlock(
@@ -774,6 +776,8 @@ internal object UniffiLib {
     external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`withPassword`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_secret(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`what`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_start(`folder`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
@@ -1463,6 +1467,44 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
 
 
 
+/**
+ * What can be copied.
+ */
+
+enum class Secret {
+    
+    CODE,
+    PASSWORD,
+    TOKEN;
+
+    
+
+
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSecret: FfiConverterRustBuffer<Secret> {
+    override fun read(buf: ByteBuffer) = try {
+        Secret.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: Secret) = 4UL
+
+    override fun write(value: Secret, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
+
+
+
 
 /**
  * @suppress
@@ -1587,6 +1629,23 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
         
         FfiConverterString.lower(`origin`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * For the clipboard, so that Dart never has it.
+         */
+    @Throws(Problem::class) fun `secret`(`vault`: kotlin.String, `entry`: kotlin.String, `what`: Secret): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_secret(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`entry`),
+        FfiConverterTypeSecret.lower(`what`),_status)
 }
     )
     }

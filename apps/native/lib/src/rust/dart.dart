@@ -9,6 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'problem.dart';
 
+// These functions are ignored because they are not marked as `pub`: `from_form`, `into_form`
+
 /// `folder` is where the database is. Comes before everything else, and may come again. What is wrong
 /// with the database, [`vaults`] says.
 Future<void> start({required String folder}) =>
@@ -24,6 +26,56 @@ Future<void> unlock({required String vault, required String password}) =>
     RustLib.instance.api.crateDartUnlock(vault: vault, password: password);
 
 Future<void> lock() => RustLib.instance.api.crateDartLock();
+
+/// Of a new master password.
+Future<PasswordStrength> passwordStrength({required String password}) =>
+    RustLib.instance.api.crateDartPasswordStrength(password: password);
+
+/// 5 random words for a master password.
+Future<String> randomWords() => RustLib.instance.api.crateDartRandomWords();
+
+/// A password for a website.
+Future<String> randomPassword() =>
+    RustLib.instance.api.crateDartRandomPassword();
+
+/// Makes a vault, saves it and leaves it open. It has no kit yet. Gives its id, and takes about a second.
+Future<String> create({
+  required String name,
+  required String deviceName,
+  required String password,
+}) => RustLib.instance.api.crateDartCreate(
+  name: name,
+  deviceName: deviceName,
+  password: password,
+);
+
+/// A new kit in place of the old one. Takes about a second.
+Future<NewKit> makeKit({
+  required String vault,
+  required String password,
+  required bool isStrict,
+}) => RustLib.instance.api.crateDartMakeKit(
+  vault: vault,
+  password: password,
+  isStrict: isStrict,
+);
+
+/// The user has this kit.
+Future<void> confirmKit({required String vault, required String kit}) =>
+    RustLib.instance.api.crateDartConfirmKit(vault: vault, kit: kit);
+
+Future<Safety> safety({required String vault}) =>
+    RustLib.instance.api.crateDartSafety(vault: vault);
+
+/// Begins a backup, once the user has chosen where. Gives the file to write.
+Future<Uint8List> startBackup({required String vault}) =>
+    RustLib.instance.api.crateDartStartBackup(vault: vault);
+
+/// `read`: what the place of the backup gives now. Only then does it count.
+Future<void> finishBackup({required String vault, required List<int> read}) =>
+    RustLib.instance.api.crateDartFinishBackup(vault: vault, read: read);
+
+Future<Notes> takeNotes() => RustLib.instance.api.crateDartTakeNotes();
 
 /// `kit`: the code of the kit. `password` counts only for a strict one.
 Future<Restored> restore({
@@ -44,6 +96,60 @@ Future<List<Entry>> entries({required String vault}) =>
 /// The one-time code of now.
 Future<Code> code({required String vault, required String entry}) =>
     RustLib.instance.api.crateDartCode(vault: vault, entry: entry);
+
+/// An entry with its secrets. Only once the user wants to see or change it.
+Future<EntryValues> entryValues({
+  required String vault,
+  required String entry,
+}) => RustLib.instance.api.crateDartEntryValues(vault: vault, entry: entry);
+
+/// Saves a form: as a new entry without `entry`. `before` is what the form began with. The draft goes in
+/// the same step: `NoDraft` if this was saved already.
+Future<void> saveEntry({
+  required String vault,
+  String? entry,
+  String? draft,
+  required EntryValues before,
+  required EntryValues now,
+}) => RustLib.instance.api.crateDartSaveEntry(
+  vault: vault,
+  entry: entry,
+  draft: draft,
+  before: before,
+  now: now,
+);
+
+Future<void> trashEntry({required String vault, required String entry}) =>
+    RustLib.instance.api.crateDartTrashEntry(vault: vault, entry: entry);
+
+/// Takes it out of the trash.
+Future<void> putBackEntry({required String vault, required String entry}) =>
+    RustLib.instance.api.crateDartPutBackEntry(vault: vault, entry: entry);
+
+/// For good.
+Future<void> eraseEntry({required String vault, required String entry}) =>
+    RustLib.instance.api.crateDartEraseEntry(vault: vault, entry: entry);
+
+Future<List<Draft>> drafts({required String vault}) =>
+    RustLib.instance.api.crateDartDrafts(vault: vault);
+
+/// Keeps what is in a form. Before anything is shown that was made or scanned. Gives its id.
+Future<String> addDraft({required String vault, required String contents}) =>
+    RustLib.instance.api.crateDartAddDraft(vault: vault, contents: contents);
+
+/// `NoDraft` once the form is saved or dropped.
+Future<void> saveDraft({
+  required String vault,
+  required String draft,
+  required String contents,
+}) => RustLib.instance.api.crateDartSaveDraft(
+  vault: vault,
+  draft: draft,
+  contents: contents,
+);
+
+Future<void> dropDraft({required String vault, required String draft}) =>
+    RustLib.instance.api.crateDartDropDraft(vault: vault, draft: draft);
 
 class Code {
   final String digits;
@@ -69,12 +175,37 @@ class Code {
           period == other.period;
 }
 
+class Draft {
+  final String id;
+
+  /// What the screens wrote. `None` if nobody can read it.
+  final String? contents;
+
+  const Draft({required this.id, this.contents});
+
+  @override
+  int get hashCode => id.hashCode ^ contents.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Draft &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          contents == other.contents;
+}
+
 /// An entry in the list. It has no secrets.
 class Entry {
   final String id;
+  final Kind kind;
   final String name;
   final String? account;
+
+  /// Without `https://`
+  final List<String> websites;
   final bool hasCode;
+  final bool hasPassword;
   final bool inTrash;
 
   /// Its secrets have the extra lock.
@@ -82,9 +213,12 @@ class Entry {
 
   const Entry({
     required this.id,
+    required this.kind,
     required this.name,
     this.account,
+    required this.websites,
     required this.hasCode,
+    required this.hasPassword,
     required this.inTrash,
     required this.isLocked,
   });
@@ -92,9 +226,12 @@ class Entry {
   @override
   int get hashCode =>
       id.hashCode ^
+      kind.hashCode ^
       name.hashCode ^
       account.hashCode ^
+      websites.hashCode ^
       hasCode.hashCode ^
+      hasPassword.hashCode ^
       inTrash.hashCode ^
       isLocked.hashCode;
 
@@ -104,11 +241,163 @@ class Entry {
       other is Entry &&
           runtimeType == other.runtimeType &&
           id == other.id &&
+          kind == other.kind &&
           name == other.name &&
           account == other.account &&
+          websites == other.websites &&
           hasCode == other.hasCode &&
+          hasPassword == other.hasPassword &&
           inTrash == other.inTrash &&
           isLocked == other.isLocked;
+}
+
+/// What a form holds: `y3p_client::Form`.
+class EntryValues {
+  final Kind kind;
+  final String name;
+  final String account;
+
+  /// The setup key, the password or the token
+  final String secret;
+  final Hash hash;
+  final int digits;
+  final int period;
+  final List<Website> websites;
+  final String notes;
+
+  const EntryValues({
+    required this.kind,
+    required this.name,
+    required this.account,
+    required this.secret,
+    required this.hash,
+    required this.digits,
+    required this.period,
+    required this.websites,
+    required this.notes,
+  });
+
+  @override
+  int get hashCode =>
+      kind.hashCode ^
+      name.hashCode ^
+      account.hashCode ^
+      secret.hashCode ^
+      hash.hashCode ^
+      digits.hashCode ^
+      period.hashCode ^
+      websites.hashCode ^
+      notes.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EntryValues &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          name == other.name &&
+          account == other.account &&
+          secret == other.secret &&
+          hash == other.hash &&
+          digits == other.digits &&
+          period == other.period &&
+          websites == other.websites &&
+          notes == other.notes;
+}
+
+enum Hash { sha1, sha256, sha512 }
+
+/// What an entry is for.
+enum Kind {
+  code,
+  password,
+  token,
+
+  /// Of a later version
+  unknown,
+}
+
+/// A recovery kit. Nobody can show it again.
+class NewKit {
+  final String id;
+  final bool isStrict;
+
+  /// 6 groups of 5 symbols, joined by `-`
+  final String code;
+
+  /// The same as a QR code, row by row. 1 is dark.
+  final Uint8List squares;
+
+  /// The squares on each side
+  final int size;
+
+  const NewKit({
+    required this.id,
+    required this.isStrict,
+    required this.code,
+    required this.squares,
+    required this.size,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      isStrict.hashCode ^
+      code.hashCode ^
+      squares.hashCode ^
+      size.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is NewKit &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          isStrict == other.isStrict &&
+          code == other.code &&
+          squares == other.squares &&
+          size == other.size;
+}
+
+/// What the user has to hear. Each is given once. See `y3p_client::Notes`.
+class Notes {
+  final bool secondCopyFailed;
+  final bool secondCopyDamaged;
+  final int deletedCopies;
+  final bool oldAccessLeft;
+
+  const Notes({
+    required this.secondCopyFailed,
+    required this.secondCopyDamaged,
+    required this.deletedCopies,
+    required this.oldAccessLeft,
+  });
+
+  @override
+  int get hashCode =>
+      secondCopyFailed.hashCode ^
+      secondCopyDamaged.hashCode ^
+      deletedCopies.hashCode ^
+      oldAccessLeft.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Notes &&
+          runtimeType == other.runtimeType &&
+          secondCopyFailed == other.secondCopyFailed &&
+          secondCopyDamaged == other.secondCopyDamaged &&
+          deletedCopies == other.deletedCopies &&
+          oldAccessLeft == other.oldAccessLeft;
+}
+
+enum PasswordStrength {
+  /// Too short to be used.
+  refused,
+
+  /// The user has to insist on it.
+  weak,
+  fine,
 }
 
 class Restored {
@@ -131,6 +420,54 @@ class Restored {
           cameBack == other.cameBack;
 }
 
+/// How far a vault can come back if this device is gone.
+class Safety {
+  final String vaultName;
+
+  /// The id of the kit that works now
+  final String? kit;
+  final bool isStrict;
+
+  /// The user has said that they have it.
+  final bool hasKit;
+
+  /// When the last backup was written that this kit opens
+  final int? backupMs;
+
+  /// How many entries or changes are not in it. `None` if nobody knows.
+  final int? missing;
+
+  const Safety({
+    required this.vaultName,
+    this.kit,
+    required this.isStrict,
+    required this.hasKit,
+    this.backupMs,
+    this.missing,
+  });
+
+  @override
+  int get hashCode =>
+      vaultName.hashCode ^
+      kit.hashCode ^
+      isStrict.hashCode ^
+      hasKit.hashCode ^
+      backupMs.hashCode ^
+      missing.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Safety &&
+          runtimeType == other.runtimeType &&
+          vaultName == other.vaultName &&
+          kit == other.kit &&
+          isStrict == other.isStrict &&
+          hasKit == other.hasKit &&
+          backupMs == other.backupMs &&
+          missing == other.missing;
+}
+
 class VaultState {
   final String id;
   final bool isOpen;
@@ -147,4 +484,23 @@ class VaultState {
           runtimeType == other.runtimeType &&
           id == other.id &&
           isOpen == other.isOpen;
+}
+
+class Website {
+  /// Such as `https://example.com`
+  final String address;
+  final bool subdomains;
+
+  const Website({required this.address, required this.subdomains});
+
+  @override
+  int get hashCode => address.hashCode ^ subdomains.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Website &&
+          runtimeType == other.runtimeType &&
+          address == other.address &&
+          subdomains == other.subdomains;
 }

@@ -20,6 +20,8 @@ getrandom.workspace = true
 
 rusqlite.workspace = true
 
+unicode-normalization.workspace = true
+
 y3p-core.workspace = true
 
 zeroize.workspace = true

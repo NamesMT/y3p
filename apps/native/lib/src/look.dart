@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart' show SystemUiOverlayStyle;
 import 'package:material_ui/material_ui.dart';
 
 /// The colours of the theme Calm, as in `locals/ui/src/theme/theme.ts`.
@@ -30,6 +31,13 @@ ThemeData look(Brightness brightness) {
       outline: quiet,
       outlineVariant: line,
     ),
+    iconTheme: IconThemeData(color: quiet),
+    appBarTheme: AppBarThemeData(
+      backgroundColor: background,
+      scrolledUnderElevation: 0,
+      systemOverlayStyle: bars(brightness),
+    ),
+    textButtonTheme: TextButtonThemeData(style: TextButton.styleFrom(foregroundColor: text)),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(minimumSize: const Size.fromHeight(52), shape: shape),
     ),
@@ -39,7 +47,20 @@ ThemeData look(Brightness brightness) {
     inputDecorationTheme: InputDecorationThemeData(
       filled: true,
       fillColor: surface,
+      floatingLabelStyle: TextStyle(color: quiet),
       border: OutlineInputBorder(borderRadius: BorderRadius.circular(14)),
     ),
+  );
+}
+
+/// The bars of Android: see-through, with icons that can be seen on our background.
+SystemUiOverlayStyle bars(Brightness brightness) {
+  final icons = brightness == Brightness.light ? Brightness.dark : Brightness.light;
+  const clear = Color(0x00000000);
+  return SystemUiOverlayStyle(
+    statusBarColor: clear,
+    statusBarIconBrightness: icons,
+    systemNavigationBarColor: clear,
+    systemNavigationBarIconBrightness: icons,
   );
 }

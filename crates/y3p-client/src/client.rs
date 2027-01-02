@@ -4,10 +4,10 @@ use std::collections::BTreeMap;
 use std::fmt;
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use y3p_core::crypto::RecoveryCode;
+use y3p_core::crypto::{RecoveryCode, SecretKey};
 use y3p_core::{
-    ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, Vault, VaultId, open_local,
-    seal_local,
+    Approval, ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, Vault, VaultId,
+    open_local, seal_local,
 };
 use zeroize::Zeroizing;
 
@@ -53,6 +53,12 @@ pub struct Opened {
     id: VaultId,
     open: Open,
     since: Since,
+}
+
+/// An open vault whose user is asked for the password or the kit. See [`Client::ask`].
+pub struct Asked {
+    vault: Vault,
+    secret: SecretKey,
 }
 
 pub(crate) struct Open {
@@ -301,6 +307,22 @@ impl<E: Env> Client<E> {
         Ok(given)
     }
 
+    /// Begins to ask for the password or the kit, before a change that needs an [`Approval`]. The slow
+    /// part is [`Asked::approve`], and needs nothing from here.
+    ///
+    /// # Errors
+    ///
+    /// `NotOpen`, and those of the core and the database.
+    pub fn ask(&self, id: VaultId) -> Result<Asked, Error> {
+        let open = self.open.get(&id).ok_or(Error::NotOpen)?;
+        let kept = self.store.read(id)?;
+        let now = opened(&self.env, id, &kept, Credential::Key(open.vault.key()))?;
+        Ok(Asked {
+            vault: now.vault,
+            secret: kept.secret,
+        })
+    }
+
     /// Keeps what is in a new form. The app does this before it shows something that was generated
     /// or scanned, or saves the form.
     ///
@@ -375,6 +397,26 @@ impl<E: Env> Client<E> {
     }
 }
 
+impl Typed<'_> {
+    fn credential<'a>(&'a self, secret: &'a SecretKey) -> Credential<'a> {
+        match self {
+            Self::Password(password) => Credential::Password { password, secret },
+            Self::Kit(code) => Credential::Recovery(code),
+        }
+    }
+}
+
+impl Asked {
+    /// Takes about a second for a password.
+    ///
+    /// # Errors
+    ///
+    /// `WrongCredential`, and the others of [`Vault::approve`].
+    pub fn approve(&self, typed: Typed<'_>) -> Result<Approval, Error> {
+        Ok(self.vault.approve(typed.credential(&self.secret), None)?)
+    }
+}
+
 impl Closed {
     /// Takes about a second: what the user types is hashed.
     ///
@@ -382,13 +424,7 @@ impl Closed {
     ///
     /// Those of [`Vault::unlock`].
     pub fn open(&self, env: &impl Env, typed: Typed<'_>) -> Result<Opened, Error> {
-        let credential = match typed {
-            Typed::Password(password) => Credential::Password {
-                password,
-                secret: &self.kept.secret,
-            },
-            Typed::Kit(code) => Credential::Recovery(code),
-        };
+        let credential = typed.credential(&self.kept.secret);
         Ok(Opened {
             id: self.id,
             open: opened(env, self.id, &self.kept, credential)?,

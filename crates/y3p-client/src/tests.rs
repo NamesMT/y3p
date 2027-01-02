@@ -12,7 +12,7 @@ use y3p_core::{
     NewVault, Restored, Vault, VaultId, open_file, read_kit, seal_file,
 };
 
-use crate::{Client, Error, Notes, Store, System, Typed, Unsettled};
+use crate::{Client, Error, Form, Notes, Store, System, Typed, Unsettled};
 
 const PASSWORD: &str = "invented words for a test";
 
@@ -1104,5 +1104,102 @@ fn a_strict_kit_opens_only_a_backup_with_the_password_of_now() {
     assert_eq!(
         client.finish_backup(id, &new, new.file()),
         Err(Error::NoBackup)
+    );
+}
+
+#[test]
+fn a_new_kit_needs_the_password() {
+    let (_folder, mut client, id) = device();
+    let asked = client.ask(id).unwrap();
+    let wrong = asked.approve(Typed::Password("another one"));
+    assert_eq!(
+        wrong.err(),
+        Some(Error::Core(y3p_core::Error::WrongCredential))
+    );
+    let approval = asked.approve(Typed::Password(PASSWORD)).unwrap();
+    // Somebody saves while the user types.
+    add(&mut client, id, "Meanwhile").unwrap();
+    let kit = client
+        .change(id, None, |vault, env| {
+            vault.new_kit(env, approval, KitKind::Normal)
+        })
+        .unwrap();
+    client.confirm_kit(id, &kit.id).unwrap();
+    assert_eq!(client.has_kit(id), Ok(true));
+    client.lock(id);
+    assert_eq!(client.ask(id).err(), Some(Error::NotOpen));
+    let Kit::Normal(code) = &kit.kit else {
+        panic!("a normal one")
+    };
+    unlock(&mut client, id, Typed::Kit(code)).unwrap();
+    assert_eq!(names(&mut client, id), ["Meanwhile"]);
+}
+
+#[test]
+fn a_form_changes_only_what_the_user_has_changed() {
+    let (_folder, mut client, id) = device();
+    let text = |text: &str| text.to_owned().into();
+    let mut save = |entry: Option<EntryId>, before: &Form, now: &Form| {
+        let edits = now.edits_since(before).map_err(Error::Core)?;
+        client.change(id, None, |vault, env| match entry {
+            Some(entry) => vault.edit(env, entry, edits).map(|()| entry),
+            None => vault.add_entry(env, now.kind, edits),
+        })
+    };
+    let empty = Form::new(EntryType::Code);
+    let mut form = Form {
+        name: text("Forum"),
+        secret: text("gezd gnbv-gy3t qojq"),
+        ..empty.clone()
+    };
+    let wrong = Form {
+        secret: text("gezd1"),
+        ..form.clone()
+    };
+    let wrong = save(None, &empty, &wrong);
+    assert_eq!(wrong, Err(Error::Core(y3p_core::Error::TypingMistake)));
+    let code = save(None, &empty, &form).unwrap();
+
+    form = Form {
+        secret: text("one"),
+        account: text("alex"),
+        websites: vec![
+            (text("https://forum.example"), false),
+            (text("https://a.example"), false),
+        ],
+        notes: text("Notes"),
+        name: text("Forum"),
+        ..Form::new(EntryType::Password)
+    };
+    let login = save(None, &Form::new(EntryType::Password), &form).unwrap();
+    let before = form.clone();
+    form.websites = vec![
+        (text("https://forum.example"), true),
+        (text("https://b.example"), false),
+    ];
+    form.account = text("");
+    save(Some(login), &before, &form).unwrap();
+    // A form that was open before that, with another change.
+    let other = Form {
+        secret: text("two"),
+        ..before.clone()
+    };
+    save(Some(login), &before, &other).unwrap();
+
+    let read = |entry| move |vault: &Vault, _: &System| Form::of(vault, entry);
+    let now = client.read(id, read(login)).unwrap();
+    form.secret = text("two");
+    form.websites
+        .sort_by_key(|(address, _)| address.to_string());
+    let mut websites = now.websites.clone();
+    websites.sort_by_key(|(address, _)| address.to_string());
+    assert!(Form { websites, ..now } == form);
+    let now = client.read(id, read(code)).unwrap();
+    assert_eq!(*now.secret, "GEZDGNBVGY3TQOJQ");
+    let trash = |vault: &mut Vault, env: &mut System| vault.trash(env, code);
+    client.change(id, None, trash).unwrap();
+    assert_eq!(
+        client.read(id, read(code)).err(),
+        Some(Error::Core(y3p_core::Error::NotFound))
     );
 }

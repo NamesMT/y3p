@@ -10,14 +10,18 @@ mod client;
 mod copies;
 mod env;
 mod error;
+mod form;
+mod password;
 mod second;
 mod store;
 #[cfg(test)]
 mod tests;
 
 pub use backup::{Backup, NewBackup};
-pub use client::{Client, Closed, Draft, DraftId, Opened, Typed};
+pub use client::{Asked, Client, Closed, Draft, DraftId, Opened, Typed};
 pub use copies::{CopyId, EarlierCopy, Notes, Saved, Unsettled};
 pub use env::System;
 pub use error::Error;
+pub use form::Form;
+pub use password::{Strength, strength, suggest_password, suggest_words};
 pub use store::Store;

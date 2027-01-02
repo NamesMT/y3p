@@ -39,10 +39,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool dco_decode_bool(dynamic raw);
 
   @protected
+  EntryValues dco_decode_box_autoadd_entry_values(dynamic raw);
+
+  @protected
   Code dco_decode_code(dynamic raw);
 
   @protected
+  Draft dco_decode_draft(dynamic raw);
+
+  @protected
   Entry dco_decode_entry(dynamic raw);
+
+  @protected
+  EntryValues dco_decode_entry_values(dynamic raw);
+
+  @protected
+  Hash dco_decode_hash(dynamic raw);
 
   @protected
   int dco_decode_i_32(dynamic raw);
@@ -51,7 +63,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 dco_decode_i_64(dynamic raw);
 
   @protected
+  Kind dco_decode_kind(dynamic raw);
+
+  @protected
   List<String> dco_decode_list_String(dynamic raw);
+
+  @protected
+  List<Draft> dco_decode_list_draft(dynamic raw);
 
   @protected
   List<Entry> dco_decode_list_entry(dynamic raw);
@@ -66,13 +84,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VaultState> dco_decode_list_vault_state(dynamic raw);
 
   @protected
+  List<Website> dco_decode_list_website(dynamic raw);
+
+  @protected
+  NewKit dco_decode_new_kit(dynamic raw);
+
+  @protected
+  Notes dco_decode_notes(dynamic raw);
+
+  @protected
+  int? dco_decode_opt_CastedPrimitive_i_64(dynamic raw);
+
+  @protected
   String? dco_decode_opt_String(dynamic raw);
+
+  @protected
+  PasswordStrength dco_decode_password_strength(dynamic raw);
 
   @protected
   Problem dco_decode_problem(dynamic raw);
 
   @protected
   Restored dco_decode_restored(dynamic raw);
+
+  @protected
+  Safety dco_decode_safety(dynamic raw);
 
   @protected
   int dco_decode_u_16(dynamic raw);
@@ -85,6 +121,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultState dco_decode_vault_state(dynamic raw);
+
+  @protected
+  Website dco_decode_website(dynamic raw);
 
   @protected
   AnyhowException sse_decode_AnyhowException(SseDeserializer deserializer);
@@ -104,10 +143,22 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   bool sse_decode_bool(SseDeserializer deserializer);
 
   @protected
+  EntryValues sse_decode_box_autoadd_entry_values(SseDeserializer deserializer);
+
+  @protected
   Code sse_decode_code(SseDeserializer deserializer);
 
   @protected
+  Draft sse_decode_draft(SseDeserializer deserializer);
+
+  @protected
   Entry sse_decode_entry(SseDeserializer deserializer);
+
+  @protected
+  EntryValues sse_decode_entry_values(SseDeserializer deserializer);
+
+  @protected
+  Hash sse_decode_hash(SseDeserializer deserializer);
 
   @protected
   int sse_decode_i_32(SseDeserializer deserializer);
@@ -116,7 +167,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   PlatformInt64 sse_decode_i_64(SseDeserializer deserializer);
 
   @protected
+  Kind sse_decode_kind(SseDeserializer deserializer);
+
+  @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
+
+  @protected
+  List<Draft> sse_decode_list_draft(SseDeserializer deserializer);
 
   @protected
   List<Entry> sse_decode_list_entry(SseDeserializer deserializer);
@@ -131,13 +188,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<VaultState> sse_decode_list_vault_state(SseDeserializer deserializer);
 
   @protected
+  List<Website> sse_decode_list_website(SseDeserializer deserializer);
+
+  @protected
+  NewKit sse_decode_new_kit(SseDeserializer deserializer);
+
+  @protected
+  Notes sse_decode_notes(SseDeserializer deserializer);
+
+  @protected
+  int? sse_decode_opt_CastedPrimitive_i_64(SseDeserializer deserializer);
+
+  @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
+
+  @protected
+  PasswordStrength sse_decode_password_strength(SseDeserializer deserializer);
 
   @protected
   Problem sse_decode_problem(SseDeserializer deserializer);
 
   @protected
   Restored sse_decode_restored(SseDeserializer deserializer);
+
+  @protected
+  Safety sse_decode_safety(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_16(SseDeserializer deserializer);
@@ -150,6 +225,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   VaultState sse_decode_vault_state(SseDeserializer deserializer);
+
+  @protected
+  Website sse_decode_website(SseDeserializer deserializer);
 
   @protected
   void sse_encode_AnyhowException(
@@ -173,10 +251,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_bool(bool self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_entry_values(
+    EntryValues self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_code(Code self, SseSerializer serializer);
 
   @protected
+  void sse_encode_draft(Draft self, SseSerializer serializer);
+
+  @protected
   void sse_encode_entry(Entry self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_entry_values(EntryValues self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_hash(Hash self, SseSerializer serializer);
 
   @protected
   void sse_encode_i_32(int self, SseSerializer serializer);
@@ -185,7 +278,13 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer);
 
   @protected
+  void sse_encode_kind(Kind self, SseSerializer serializer);
+
+  @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_draft(List<Draft> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_entry(List<Entry> self, SseSerializer serializer);
@@ -206,13 +305,34 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_website(List<Website> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_new_kit(NewKit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_notes(Notes self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_CastedPrimitive_i_64(int? self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_password_strength(
+    PasswordStrength self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_problem(Problem self, SseSerializer serializer);
 
   @protected
   void sse_encode_restored(Restored self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_safety(Safety self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
@@ -225,6 +345,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_vault_state(VaultState self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_website(Website self, SseSerializer serializer);
 }
 
 // Section: wire_class

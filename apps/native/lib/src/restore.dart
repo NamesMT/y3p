@@ -1,18 +1,19 @@
-import 'package:flutter/services.dart';
+import 'dart:typed_data';
+
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:material_ui/material_ui.dart';
 
 import 'parts.dart';
 import 'rust/dart.dart';
-
-const _files = MethodChannel('app.y3p/files');
+import 'system.dart';
 
 /// A vault from a backup, with its recovery kit.
 class Restore extends StatefulWidget {
-  const Restore({super.key, required this.isLost, required this.onRestored});
+  const Restore({super.key, required this.deviceName, required this.onRestored, required this.onBack});
 
-  /// There were vaults here before.
-  final bool isLost;
+  final String deviceName;
   final ValueChanged<Restored> onRestored;
+  final VoidCallback onBack;
 
   @override
   State<Restore> createState() => _RestoreState();
@@ -27,7 +28,7 @@ class _RestoreState extends State<Restore> {
 
   Future<void> _choose() async {
     try {
-      final backup = await _files.invokeMethod<Uint8List>('open');
+      final backup = await openFile();
       if (mounted && backup != null) {
         setState(() {
           _backup = backup;
@@ -52,7 +53,12 @@ class _RestoreState extends State<Restore> {
     });
     final onRestored = widget.onRestored;
     try {
-      final restored = await restore(backup: _backup!, kit: _kit.text, password: _password.text, deviceName: 'Phone');
+      final restored = await restore(
+        backup: _backup!,
+        kit: _kit.text,
+        password: _password.text,
+        deviceName: widget.deviceName,
+      );
       onRestored(restored);
     } catch (problem) {
       if (mounted) setState(() => _problem = problem);
@@ -70,9 +76,9 @@ class _RestoreState extends State<Restore> {
   @override
   Widget build(BuildContext context) => FormPage(
     title: 'Restore a vault',
+    onBack: _isBusy ? null : widget.onBack,
     children: [
-      if (widget.isLost)
-        const Text('The vaults that were saved on this device are gone. Restore them from your last backup.'),
+      const Text('Choose the backup file. Its name ends in .y3p. You also need the recovery kit from that time.'),
       OutlinedButton(
         onPressed: _isBusy ? null : _choose,
         child: Text(_backup == null ? 'Choose a backup file' : 'Backup file chosen'),

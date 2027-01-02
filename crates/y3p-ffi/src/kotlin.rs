@@ -1,6 +1,6 @@
 //! What Android asks for through Kotlin, also while Flutter does not run.
 
-use y3p_core::{EntrySummary, HistoryField};
+use y3p_core::{EntryId, EntrySummary, Error, HistoryField, Vault};
 
 use crate::Problem;
 use crate::state::{self, entry_id, vault_id, write_id};
@@ -86,17 +86,45 @@ pub fn login(
         let list = vault.list();
         let mut fitting = list.iter().filter(|entry| fits(entry, origin));
         let entry = fitting.find(|entry| entry.id == id);
-        let entry = entry.ok_or(y3p_core::Error::NotFound)?;
-        let mut password = String::new();
-        if with_password {
-            let versions = vault.reveal(id, HistoryField::Password)?;
-            let current = versions.iter().find(|version| version.current);
-            password.push_str(&current.ok_or(y3p_core::Error::NotFound)?.value);
-        }
+        let entry = entry.ok_or(Error::NotFound)?;
+        let password = if with_password {
+            current(vault, id, HistoryField::Password)?
+        } else {
+            String::new()
+        };
         Ok(Filling {
             name: entry.name.to_string(),
             account: entry.account.as_deref().cloned(),
             password,
         })
+    })
+}
+
+fn current(vault: &Vault, entry: EntryId, field: HistoryField) -> Result<String, Error> {
+    let versions = vault.reveal(entry, field)?;
+    let current = versions.iter().find(|version| version.current);
+    let current = current.ok_or(Error::NotFound)?;
+    if current.locked {
+        return Err(Error::Locked);
+    }
+    Ok(current.value.to_string())
+}
+
+/// What can be copied.
+#[derive(Clone, Copy, uniffi::Enum)]
+pub enum Secret {
+    Code,
+    Password,
+    Token,
+}
+
+/// For the clipboard, so that Dart never has it.
+#[uniffi::export]
+pub fn secret(vault: &str, entry: &str, what: Secret) -> Result<String, Problem> {
+    let entry = entry_id(entry)?;
+    state::read(vault_id(vault)?, |vault, env| match what {
+        Secret::Code => Ok(vault.code(env, entry)?.code.to_string()),
+        Secret::Password => current(vault, entry, HistoryField::Password),
+        Secret::Token => current(vault, entry, HistoryField::Token),
     })
 }

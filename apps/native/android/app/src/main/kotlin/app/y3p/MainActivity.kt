@@ -1,24 +1,33 @@
 package app.y3p
 
 import android.app.Activity
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.PersistableBundle
+import android.provider.Settings
 import android.view.WindowManager
+import app.y3p.rust.Secret
+import app.y3p.rust.secret
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 
 private const val OPEN = 1
+private const val CREATE = 2
 
 /** `MAX_LOCAL_FILE_BYTES` of the core */
 private const val MOST_BYTES = 16 * 1024 * 1024
 
 class MainActivity : FlutterActivity() {
-    private var opening: MethodChannel.Result? = null
+    /** Who waits for the file that the user chooses */
+    private var choosing: MethodChannel.Result? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -30,39 +39,76 @@ class MainActivity : FlutterActivity() {
         }
     }
 
-    override fun getDartEntrypointArgs(): List<String> = listOf(noBackupFilesDir.path)
+    override fun getDartEntrypointArgs(): List<String> = listOf(
+        noBackupFilesDir.path,
+        Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
+    )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor, "app.y3p/files").setMethodCallHandler { call, result ->
-            if (call.method != "open") {
-                result.notImplemented()
-            } else {
-                opening?.success(null)
-                opening = result
-                val open = Intent(Intent.ACTION_OPEN_DOCUMENT)
-                    .addCategory(Intent.CATEGORY_OPENABLE)
-                    .setType("*/*")
-                @Suppress("DEPRECATION")
-                startActivityForResult(open, OPEN)
+        MethodChannel(flutterEngine.dartExecutor, "app.y3p/system").setMethodCallHandler { call, result ->
+            when (call.method) {
+                "open" -> choose(Intent(Intent.ACTION_OPEN_DOCUMENT), OPEN, result)
+                // Gives where the new file is, for `write`.
+                "create" -> {
+                    val create = Intent(Intent.ACTION_CREATE_DOCUMENT)
+                        .putExtra(Intent.EXTRA_TITLE, call.arguments<String>())
+                    choose(create, CREATE, result)
+                }
+                "write" -> answer(result) { writeAndRead(call) }
+                "copy" -> copy(call, result)
+                else -> result.notImplemented()
             }
         }
+    }
+
+    private fun choose(intent: Intent, request: Int, result: MethodChannel.Result) {
+        choosing?.success(null)
+        choosing = result
+        intent.addCategory(Intent.CATEGORY_OPENABLE).type = if (request == OPEN) "*/*" else "application/octet-stream"
+        @Suppress("DEPRECATION")
+        startActivityForResult(intent, request)
     }
 
     @Deprecated("FlutterActivity is no ComponentActivity")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != OPEN) return
-        val result = opening ?: return
-        opening = null
+        if (requestCode != OPEN && requestCode != CREATE) return
+        val result = choosing ?: return
+        choosing = null
         val file = data?.data?.takeIf { resultCode == Activity.RESULT_OK } ?: return result.success(null)
+        if (requestCode == CREATE) result.success(file.toString()) else answer(result) { read(file) }
+    }
+
+    /** `work` is slow. */
+    private fun answer(result: MethodChannel.Result, work: () -> ByteArray?) {
         thread {
-            val bytes = runCatching { read(file) }.getOrNull()
+            val bytes = runCatching(work).getOrNull()
             runOnUiThread {
-                if (bytes != null) result.success(bytes) else result.error("unreadable", null, null)
+                if (bytes != null) result.success(bytes) else result.error("unavailable", null, null)
             }
         }
+    }
+
+    private fun writeAndRead(call: MethodCall): ByteArray? {
+        val file = Uri.parse(call.argument<String>("file"))
+        // `wt`: nothing of a longer file stays behind it.
+        contentResolver.openOutputStream(file, "wt")!!.use { it.write(call.argument<ByteArray>("bytes")!!) }
+        return read(file)
+    }
+
+    private fun copy(call: MethodCall, result: MethodChannel.Result) {
+        val copied = runCatching {
+            val what = Secret.valueOf(call.argument<String>("what")!!)
+            val clip = ClipData.newPlainText("", secret(call.argument("vault")!!, call.argument("entry")!!, what))
+            // Android shows no preview of it then. Before 13, only some keyboards know this name.
+            clip.description.extras = PersistableBundle().apply {
+                putBoolean("android.content.extra.IS_SENSITIVE", true)
+            }
+            getSystemService(ClipboardManager::class.java).setPrimaryClip(clip)
+        }
+        if (copied.isSuccess) result.success(null) else result.error("unavailable", null, null)
     }
 
     private fun read(file: Uri): ByteArray? = contentResolver.openInputStream(file)?.use { input ->
