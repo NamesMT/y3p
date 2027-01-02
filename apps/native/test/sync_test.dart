@@ -1,9 +1,11 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:y3p/src/entries.dart';
 import 'package:y3p/src/fresh.dart';
 import 'package:y3p/src/look.dart';
 import 'package:y3p/src/rust/dart.dart';
+import 'package:y3p/src/rust/dart/entries.dart';
 import 'package:y3p/src/rust/dart/fresh.dart';
 import 'package:y3p/src/rust/dart/sync.dart';
 import 'package:y3p/src/rust/frb_generated.dart';
@@ -71,6 +73,10 @@ class _SyncApi extends Fake implements RustLibApi {
   Future<void> crateDartFreshTickFresh({required String vault, required String entry, required bool isDone}) async {
     ticked = (vault, entry, isDone);
   }
+
+  @override
+  Future<Code> crateDartEntriesCode({required String vault, required String entry}) async =>
+      Code(digits: '123456', endMs: DateTime.now().millisecondsSinceEpoch + 20_000, period: 30);
 }
 
 Widget _shell(Widget child) => MaterialApp(
@@ -281,5 +287,20 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(api.ticked, ('home', 'f1', true));
+  });
+
+  testWidgets('RunningCode exposes remaining validity in semantics label', (tester) async {
+    useTexts('en', {'entry.secondsLeft': '{seconds}s left'});
+    addTearDown(() => useTexts('en', {}));
+    final handle = tester.ensureSemantics();
+    addTearDown(handle.dispose);
+
+    await tester.pumpWidget(_shell(const Scaffold(body: RunningCode(vault: 'home', entry: 'c1'))));
+    await tester.pump();
+    await tester.pump();
+
+    expect(find.text('123 456'), findsOneWidget);
+    final node = tester.getSemantics(find.text('123 456'));
+    expect(node.label, matches(RegExp(r'^1 2 3 4 5 6, \d+s left$')));
   });
 }

@@ -475,14 +475,23 @@ class _RunningCodeState extends State<RunningCode> {
       spacing: 12,
       crossAxisAlignment: WrapCrossAlignment.center,
       children: [
-        Text(
-          '${digits.substring(0, half)} ${digits.substring(half)}',
-          semanticsLabel: digits.split('').join(' '),
-          style: TextStyle(
-            fontSize: size,
-            fontWeight: FontWeight.w600,
-            fontFeatures: const [FontFeature.tabularFigures()],
-          ),
+        ListenableBuilder(
+          listenable: seconds,
+          builder: (_, _) {
+            final leftSeconds = ((code.endMs - DateTime.now().millisecondsSinceEpoch) / 1000).ceil().clamp(
+              0,
+              code.period,
+            );
+            return Text(
+              '${digits.substring(0, half)} ${digits.substring(half)}',
+              semanticsLabel: '${digits.split('').join(' ')}, ${t('entry.secondsLeft', {'seconds': leftSeconds})}',
+              style: TextStyle(
+                fontSize: size,
+                fontWeight: FontWeight.w600,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            );
+          },
         ),
         ExcludeSemantics(
           child: RepaintBoundary(

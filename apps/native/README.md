@@ -33,6 +33,12 @@ Under **Backup and recovery**, open **Earlier copies** to compare a saved copy o
 
 If the database is missing or damaged, review what can be recovered before making a new database. y3p keeps damaged files separately. When two states of a vault are available, unlock them and choose which to use. If the other state has entries or values to bring back, you can compare it under **Earlier copies**.
 
+## Sync
+
+Open the menu of an open vault and choose **Sync** to connect it to a y3p server or S3-compatible storage, or choose **Join a synced vault** on the welcome screen to add this device to an existing vault with a pairing code, a server device code, or S3 settings. From **Sync**, you can manage devices, move to another storage or rotate access keys, follow update codes, and review removed entries before sync deletes them locally.
+
+When replacing a compromised master password or recovery kit, **Copy everything to a new vault** creates a vault with fresh keys and tracks the remaining steps locally (locking out lost devices, backing up, syncing, updating websites, stopping sync on the old vault, and removing it).
+
 ## Try it out
 
 - This writes a backup with 500 invented entries, and says its password and kit:
@@ -44,4 +50,4 @@ If the database is missing or damaged, review what can be recovered before makin
 - If the emulator closes as soon as the app opens, start it with `-gpu swiftshader`.
 - y3p fills in and offers to save logins in trusted browsers (verified by package name and release signing certificate, including Chrome 145 or newer, Firefox, Edge, Brave, Vivaldi, Samsung Internet, Opera, DuckDuckGo, Vanadium, Waterfox, Yandex, and HeyTap). In an older browser, a field doesn't say which website it belongs to.
 - Chrome asks y3p only after you choose **Autofill using another service** in its settings. It forgets that when the app is stopped by force.
-- On Android 14 or newer, y3p also acts as a passkey provider (`CredentialProviderService`). It has the `INTERNET` permission solely to fetch `/.well-known/assetlinks.json` over HTTPS (no redirects, cleartext blocked except `localhost`/`127.0.0.1`) to verify native Android apps before signing passkey requests.
+- On Android 14 or newer, y3p also acts as a passkey provider (`CredentialProviderService`). It has the `INTERNET` and `ACCESS_NETWORK_STATE` permissions solely for sync (y3p server and S3-compatible storage) and to fetch `/.well-known/assetlinks.json` over HTTPS (no redirects, cleartext blocked except `localhost`/`127.0.0.1`) to verify native Android apps before signing passkey requests.
