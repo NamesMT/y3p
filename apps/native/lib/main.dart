@@ -2,18 +2,18 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
-import 'src/app.dart';
+import 'src/app/app.dart';
+import 'src/platform/host.dart';
 import 'src/rust/frb_generated.dart';
-import 'src/tile.dart';
+import 'src/ui/tile.dart';
 
-/// Android gives the folder for the database, which its backups leave out, and the name of the device.
-Future<void> main(List<String> args) async {
+Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
   addLicences();
-  final [folder, deviceName] = args;
+  final host = await loadHost();
   LicenseRegistry.addLicense(_licenses);
-  runApp(App(folder: folder, deviceName: deviceName));
+  runApp(App(host: host));
 }
 
 /// What `scripts/licenses.mjs` has written: names between two lines, and then their text. Only read for its page.

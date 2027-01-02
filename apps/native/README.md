@@ -6,6 +6,29 @@ It isn't released yet.
 
 Screenshots and screen recordings are blocked by default. You can allow them under **Advanced**. The Android Autofill prompt always blocks them. When several vaults are locked, choose one in the prompt before typing its password.
 
+## Structure
+
+Keep one Flutter application for phones and computers. Android is the first host. Add `ios/`, `macos/`, `windows/` and `linux/` next to `android/` as each port starts. They share the Dart entry point, dependencies, assets and tests.
+
+| Directory | What belongs here |
+| --- | --- |
+| `lib/src/app/` | Startup, navigation and the state that pages share through `Shell` |
+| `lib/src/features/` | Vaults, entries, backup and recovery, import and export, sync and settings |
+| `lib/src/ui/` | Widgets, layouts, typography, icons and translated text shared across features |
+| `lib/src/platform/` | The Dart side of host operations, including files, clipboard, biometrics and system settings |
+| `lib/src/rust/` | Generated bindings to the Rust runtime |
+| `android/` | Android application, services, permissions, packaging and Kotlin bindings |
+
+### Adding a host
+
+1. Implement `host` on the `app.y3p/system` channel. Return `folder` (a private folder excluded from system backups), `deviceName` and a list of `capabilities`. Keep the database location stable across upgrades.
+2. Implement the shared file, clipboard and language operations. Advertise only supported optional features from `platform/host.dart`. Check changing conditions such as biometric enrollment when needed. Keep system-specific instructions in `platform/`.
+3. When the process starts, give Rust an `HttpBridge` with `setHttpBridge`, or every sync says that the device is offline. Call `networkAvailable` when the network returns, and `screenOff` when the screen locks. Without the latter, don't advertise `screenLock`. Decode pictures, links and files from other apps with `crates/y3p-reader` in an isolated process that can't reach the vaults. `Y3p.kt` and `read/` show how Android does it.
+4. Use the available window space to choose layouts. Keep the same vault operations across phone and desktop views. A credential provider must be able to call Rust without starting Flutter.
+5. Build the Rust libraries for the same targets as the host and include their notices. Keep host-specific build steps beside the host, as in `android/scripts/`. Run the shared tests and check startup with both a fresh install and an existing vault.
+
+Keep the shared screens here while they serve one application. Extract a Dart package when a second application needs it. Reconsider separate mobile and desktop projects if their dependencies, entry points and release needs diverge enough to justify maintaining both.
+
 ## Build
 
 You need Flutter, the Android SDK with the NDK, and for Rust:

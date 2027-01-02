@@ -1,23 +1,22 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:y3p/src/entries.dart';
-import 'package:y3p/src/fresh.dart';
-import 'package:y3p/src/look.dart';
-import 'package:y3p/src/restore.dart';
+import 'package:y3p/src/app/start.dart';
+import 'package:y3p/src/features/backup/fresh.dart';
+import 'package:y3p/src/features/backup/restore.dart';
+import 'package:y3p/src/features/entries/entries.dart';
+import 'package:y3p/src/features/sync/sync.dart';
+import 'package:y3p/src/features/sync/sync_join.dart';
+import 'package:y3p/src/features/sync/sync_texts.dart';
 import 'package:y3p/src/rust/dart.dart';
 import 'package:y3p/src/rust/dart/entries.dart';
 import 'package:y3p/src/rust/dart/fresh.dart';
 import 'package:y3p/src/rust/dart/sync.dart';
 import 'package:y3p/src/rust/frb_generated.dart';
 import 'package:y3p/src/rust/problem.dart';
-import 'package:y3p/src/rust/settings.dart';
-import 'package:y3p/src/shell.dart';
-import 'package:y3p/src/start.dart';
-import 'package:y3p/src/sync.dart';
-import 'package:y3p/src/sync_join.dart';
-import 'package:y3p/src/sync_texts.dart';
-import 'package:y3p/src/texts.dart';
+import 'package:y3p/src/ui/texts.dart';
+
+import 'test_shell.dart';
 
 class _SyncApi extends Fake implements RustLibApi {
   List<SyncEntryAnswer>? answers;
@@ -85,41 +84,6 @@ class _SyncApi extends Fake implements RustLibApi {
       Code(digits: '123456', endMs: DateTime.now().millisecondsSinceEpoch + 20_000, period: 30);
 }
 
-Widget _shell(Widget child) => MaterialApp(
-  theme: look('calm', Brightness.light),
-  home: Shell(
-    vaults: const [
-      VaultState(
-        id: 'home',
-        number: 1,
-        name: 'Home',
-        isOpen: true,
-        hasFingerprint: false,
-        isPasswordDue: false,
-        showsName: true,
-        savedMs: 1,
-        isReadOnly: false,
-        cameBack: [],
-      ),
-    ],
-    settings: const Settings(
-      lockAfter: 5,
-      lockWithScreen: true,
-      allowScreenshots: false,
-      hideAfter: 10,
-      showsCodes: false,
-      look: 'calm',
-      mode: 'system',
-    ),
-    deviceName: 'Phone',
-    language: 'en',
-    choose: (_) {},
-    addVault: () {},
-    forgotPassword: (_, _) async {},
-    child: child,
-  ),
-);
-
 SyncView _view({
   SyncStorageKind kind = SyncStorageKind.server,
   SyncLiveState? state,
@@ -163,7 +127,7 @@ void main() {
   for (final action in ['create', 'restore', 'join']) {
     testWidgets('First start offers all vault options and opens $action', (tester) async {
       await tester.pumpWidget(
-        _shell(
+        testShell(
           Start(
             isFirst: true,
             deviceName: 'Phone',
@@ -298,7 +262,7 @@ void main() {
 
   testWidgets('SyncQuestionPage sends chosen keep flags', (tester) async {
     api.answers = null;
-    await tester.pumpWidget(_shell(const SyncQuestionPage(vault: 'home')));
+    await tester.pumpWidget(testShell(const SyncQuestionPage(vault: 'home')));
     await tester.pumpAndSettle();
 
     expect(find.text('Bank'), findsOneWidget);
@@ -316,7 +280,7 @@ void main() {
 
   testWidgets('FreshChecklistPage shows hints and ticks entries', (tester) async {
     api.ticked = null;
-    await tester.pumpWidget(_shell(const FreshChecklistPage(vault: 'home')));
+    await tester.pumpWidget(testShell(const FreshChecklistPage(vault: 'home')));
     await tester.pumpAndSettle();
 
     expect(find.text('Email'), findsOneWidget);
@@ -333,7 +297,7 @@ void main() {
     final handle = tester.ensureSemantics();
     try {
       await tester.pumpWidget(
-        _shell(
+        testShell(
           const Scaffold(
             body: RunningCode(vault: 'home', entry: 'c1'),
           ),

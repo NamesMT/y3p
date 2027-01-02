@@ -1,17 +1,18 @@
-import 'package:intl/date_symbol_data_local.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:intl/date_symbol_data_local.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:y3p/src/backup.dart';
-import 'package:y3p/src/compare.dart';
-import 'package:y3p/src/look.dart';
-import 'package:y3p/src/recovery.dart';
+import 'package:y3p/src/app/shell.dart';
+import 'package:y3p/src/features/backup/backup.dart';
+import 'package:y3p/src/features/backup/compare.dart';
+import 'package:y3p/src/features/backup/recovery.dart';
+import 'package:y3p/src/platform/host.dart';
 import 'package:y3p/src/rust/dart.dart';
 import 'package:y3p/src/rust/dart/entries.dart';
 import 'package:y3p/src/rust/dart/safety.dart';
 import 'package:y3p/src/rust/frb_generated.dart';
 import 'package:y3p/src/rust/settings.dart';
-import 'package:y3p/src/shell.dart';
-import 'package:y3p/src/texts.dart';
+import 'package:y3p/src/ui/look.dart';
+import 'package:y3p/src/ui/texts.dart';
 
 class _Api extends Fake implements RustLibApi {
   List<Pick>? saved;
@@ -100,6 +101,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         home: Shell(
+          capabilities: const Capabilities(),
           vaults: const [
             VaultState(
               id: 'home',

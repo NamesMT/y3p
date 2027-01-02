@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Writes `lib/src/symbols.dart`: the symbols for the icons of entries, as `locals/ui/src/entry/symbols.ts` has them, from
+ * Writes `lib/src/ui/symbols.dart`: the symbols for the icons of entries, as `locals/ui/src/entry/symbols.ts` has them, from
  * the pictures of Lucide. Run it after a change there, and after an update of Lucide.
  *
  * Each picture becomes steps with absolute places, so that the app needs no reader for SVG.
@@ -133,7 +133,7 @@ for (const { name, label, picture } of symbols) {
   lines.push(`  '${name}': (\n    '${label}',\n    '''\n${text}''',\n  ),`)
 }
 const licence = readFileSync(path.join(lucide, 'LICENSE'), 'utf8').trim()
-writeFileSync(path.join(app, 'lib/src/symbols.dart'), `// Written by scripts/symbols.mjs, never by hand.
+writeFileSync(path.join(app, 'lib/src/ui/symbols.dart'), `// Written by scripts/symbols.mjs, never by hand.
 
 /// The built-in symbols, by the name that an entry stores: what people call it, and the lines of its picture in a square
 /// of 24.

@@ -82,7 +82,7 @@ jobs:
       # Gradle gets the NDK that Flutter names, and the scripts write the texts and notices.
       - run: flutter build apk --release --target-platform android-arm64
         working-directory: apps/native
-      - run: flutter analyze && dart format --output none --set-exit-if-changed lib/main.dart lib/src/*.dart
+      - run: flutter analyze && dart format --output none --set-exit-if-changed lib/main.dart lib/src/app lib/src/features lib/src/platform lib/src/ui test
         working-directory: apps/native
       - run: flutter test --no-pub
         working-directory: apps/native

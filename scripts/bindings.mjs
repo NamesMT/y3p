@@ -11,36 +11,6 @@ import process from 'node:process'
 
 const root = path.resolve(import.meta.dirname, '..')
 const app = path.join(root, 'apps/native')
-function run(command, args, cwd, env) {
-  return execFileSync(command, args, {
-    cwd,
-    env: {
-      ...process.env,
-      ...env,
-    },
-    stdio: 'inherit',
-  })
-}
-
-run('flutter_rust_bridge_codegen', ['generate'], app)
-for (const [crate, binary] of [
-  ['ffi', 'kotlin'],
-  ['reader', 'reader'],
-]) {
-  run('cargo', [
-    'run',
-    '--quiet',
-    '--locked',
-    `--package=y3p-${crate}`,
-    '--features=bindings',
-    `--bin=${binary}-bindings`,
-    '--',
-    'generate',
-    `src:y3p_${crate}`,
-    '--language=kotlin',
-    '--no-format',
-    `--out-dir=${path.join(app, 'android/app/src/main/kotlin')}`,
-  ], root, {
-    CARGO_TARGET_DIR: path.join(root, 'target/bindings'),
-  })
-}
+const options = { cwd: app, stdio: 'inherit' }
+execFileSync('flutter_rust_bridge_codegen', ['generate'], options)
+execFileSync(process.execPath, ['android/scripts/bindings.mjs'], options)

@@ -25,12 +25,19 @@ const wasm = 'wasm32-unknown-unknown'
 /**
  * All crates from others that this one depends on, also those of which the linker leaves nothing,
  * and the standard library. Crates with the same text stand together. `own` has texts by the name of a crate that
- * lacks its own.
+ * lacks its own. `target` can also be several.
  */
 export function licenses(crate, target = wasm, own = {}) {
-  const cratesList = Array.isArray(crate)
-    ? crate
-    : [crate]
+  const cratesList = [crate].flat()
+  const crates = new Map()
+  for (const one of [target].flat())
+    collect(crates, cratesList, one, own)
+  const line = '='.repeat(80)
+  return Array.from(crates, ([text, names]) => `${line}\n${Array.from(names).join('\n')}\n${line}\n\n${text}\n`).join('\n')
+}
+
+/** Adds the names of all parts for one target to the texts in `crates`. */
+function collect(crates, cratesList, target, own) {
   const used = new Set()
   for (const one of cratesList) {
     const tree = run('cargo', 'tree', '--locked', '-p', one, '-e', 'normal,no-proc-macro', '--target', target, '--prefix', 'none', '--format', '{p}')
@@ -39,11 +46,7 @@ export function licenses(crate, target = wasm, own = {}) {
   }
   const { packages } = JSON.parse(run('cargo', 'metadata', '--locked', '--format-version', '1', '--filter-platform', target))
 
-  const crates = new Map()
-  const add = (name, text) => crates.set(text, [
-    ...crates.get(text) ?? [],
-    name,
-  ])
+  const add = (name, text) => crates.set(text, (crates.get(text) ?? new Set()).add(name))
   for (const { name, version, license, source, manifest_path: manifest } of packages) {
     if (!source || !used.has(`${name} v${version}`))
       continue
@@ -61,8 +64,6 @@ export function licenses(crate, target = wasm, own = {}) {
   // The C library is a part of such a program. The text is from the release that Rust has, 1.2.5.
   if (target.endsWith('-musl'))
     add('musl 1.2.5 (MIT)', readFileSync(path.join(root, 'crates', cratesList[0], 'licenses/musl.txt'), 'utf8').trim())
-  const line = '='.repeat(80)
-  return Array.from(crates, ([text, names]) => `${line}\n${names.join('\n')}\n${line}\n\n${text}\n`).join('\n')
 }
 
 /** Names and texts, from the files that come with every toolchain. Stops if one is missing. */

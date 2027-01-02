@@ -47,9 +47,21 @@ class MainActivity : FlutterActivity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
-    override fun getDartEntrypointArgs(): List<String> = listOf(
-        noBackupFilesDir.path,
-        Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL,
+    private fun host() = mapOf(
+        "folder" to noBackupFilesDir.path,
+        "deviceName" to (Settings.Global.getString(contentResolver, Settings.Global.DEVICE_NAME) ?: Build.MODEL),
+        "capabilities" to buildList {
+            add("biometrics")
+            add("screenshotControl")
+            add("screenLock")
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_CAMERA_ANY)) add("camera")
+            if (packageManager.hasSystemFeature(PackageManager.FEATURE_PRINTING)) add("printing")
+            val credentials = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+                packageManager.hasSystemFeature(PackageManager.FEATURE_CREDENTIALS)
+            if (credentials || packageManager.hasSystemFeature(PackageManager.FEATURE_AUTOFILL)) {
+                add("androidAutofill")
+            }
+        },
     )
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
@@ -57,6 +69,7 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor, "app.y3p/system").setMethodCallHandler { call, result ->
             val finger = { done: Finger -> result.success(done.name) }
             when (call.method) {
+                "host" -> result.success(host())
                 "pick" -> choose(Intent(Intent.ACTION_OPEN_DOCUMENT), IMPORT, result)
                 "read" -> {
                     reader?.finish()

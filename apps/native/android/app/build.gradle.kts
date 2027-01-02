@@ -58,15 +58,22 @@ dependencies {
 
 // The Rust library, for the processors that Flutter builds for. Cargo knows what is up to date.
 val rustLibraries = layout.buildDirectory.dir("rust")
+// Use the same targets for the packaged libraries and their notices.
+val rustTargets = (findProperty("target-platform") as String? ?: "android-arm64").split(",").map {
+    when (it) {
+        "android-arm64" -> "aarch64-linux-android"
+        "android-arm" -> "armv7-linux-androideabi"
+        "android-x64" -> "x86_64-linux-android"
+        else -> error("Unsupported Android target: $it")
+    }
+}
 val rust = tasks.register<Exec>("rust") {
-    val processors = mapOf("android-arm64" to "arm64-v8a", "android-arm" to "armeabi-v7a", "android-x64" to "x86_64")
-    val platforms = (findProperty("target-platform") as String? ?: "android-arm64").split(",")
     val out = rustLibraries.get().asFile
     workingDir = rootDir.resolve("../../..")
     environment("ANDROID_NDK_HOME", android.ndkDirectory.path)
     commandLine(
         listOf("cargo", "ndk", "--platform", "29", "--output-dir", out.path) +
-            platforms.mapNotNull(processors::get).flatMap { listOf("--target", it) } +
+            rustTargets.flatMap { listOf("--target", it) } +
             listOf("build", "--profile", "app", "--package", "y3p-ffi", "--package", "y3p-reader", "--lib", "--locked"),
     )
     doFirst { out.deleteRecursively() }
@@ -92,7 +99,7 @@ val writeLicenses = tasks.register<Exec>("licenses") {
         add(root)
         found.map { it.id }.filterIsInstance<ModuleComponentIdentifier>().map { it.displayName }
     }
-    commandLine("node", rootDir.resolve("../scripts/licenses.mjs").path)
+    commandLine("node", rootDir.resolve("scripts/licenses.mjs").path, rustTargets.joinToString(","))
     argumentProviders.add { libraries.get() }
 }
 // Flutter packs its part before.
