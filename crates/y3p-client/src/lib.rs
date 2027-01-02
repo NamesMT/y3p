@@ -5,14 +5,19 @@
 //! An app and a part of it that runs in another process, such as the one that fills in passwords,
 //! can use the same database at the same time.
 
+mod backup;
 mod client;
+mod copies;
 mod env;
 mod error;
+mod second;
 mod store;
 #[cfg(test)]
 mod tests;
 
+pub use backup::{Backup, NewBackup};
 pub use client::{Client, Closed, Draft, DraftId, Opened, Typed};
+pub use copies::{CopyId, EarlierCopy, Lost, Notes};
 pub use env::System;
 pub use error::Error;
 pub use store::Store;

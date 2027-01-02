@@ -6,11 +6,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use y3p_core::crypto::RecoveryCode;
 use y3p_core::{
-    ClockReport, Credential, DeviceId, Env, LocalPurpose, Vault, VaultId, open_local, seal_local,
+    ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, Vault, VaultId, open_local,
+    seal_local,
 };
 use zeroize::Zeroizing;
 
-use crate::store::Kept;
+use crate::copies::{Notes, keep_replaced};
+use crate::store::{Change, Kept};
 use crate::{Error, Store};
 
 /// What the user types to open a vault.
@@ -53,11 +55,11 @@ pub struct Opened {
     since: Since,
 }
 
-struct Open {
-    vault: Vault,
+pub(crate) struct Open {
+    pub vault: Vault,
     /// Of what was saved when the vault was read or saved last. `None` while nobody knows whether
     /// that is what is in memory.
-    revision: Option<i64>,
+    pub revision: Option<i64>,
 }
 
 /// The vaults of this device. The app and its services share one in a process, so that locking
@@ -67,6 +69,7 @@ pub struct Client<E> {
     env: E,
     open: BTreeMap<VaultId, Open>,
     since: Since,
+    pub(crate) notes: Notes,
 }
 
 /// The time since something was locked last. No two are the same, also not of two clients.
@@ -87,6 +90,7 @@ impl<E: Env> Client<E> {
             env,
             open: BTreeMap::new(),
             since: Since::now(),
+            notes: Notes::default(),
         }
     }
 
@@ -107,16 +111,26 @@ impl<E: Env> Client<E> {
     /// Those of the core and of the database. `HasVault` if the vault is here: a backup never
     /// replaces it. Then nothing is saved, except after `MaybeSaved`: a new vault that is there then
     /// needs a new kit, because nobody has seen this one.
+    ///
+    /// What the second copy has of this vault, because the database was lost, becomes an earlier copy.
     pub fn keep(&mut self, mut vault: Vault) -> Result<VaultId, Error> {
         let id = vault.id();
+        let lost = self.store.copied(id)?;
         let change = self.store.change()?;
         if change.has(id)? {
             return Err(Error::HasVault(id));
         }
         let saved = vault.seal(&mut self.env, None)?;
-        let revision = change.add(id, vault.device(), &vault.secret(), &saved)?;
+        let now = self.env.now_ms();
+        let before = lost.as_ref().map_or(0, |lost| lost.revision);
+        let (device, secret) = (vault.device(), vault.secret());
+        let revision = change.add(id, device, &secret, &saved, before, now)?;
+        if let Some(lost) = lost {
+            change.add_copy(id, &lost.file, lost.saved_at, true)?;
+        }
         change.commit()?;
         vault.confirm_saved(&saved)?;
+        self.notes.second_copy_failed = self.store.write_second(id).is_err();
         let open = Open {
             vault,
             revision: Some(revision),
@@ -215,14 +229,45 @@ impl<E: Env> Client<E> {
         let given = work(&mut open.vault, &mut self.env)?;
         if open.vault.needs_saving() {
             let sealed = open.vault.seal(&mut self.env, Some(&kept.saved))?;
-            let revision = change.save(id, &sealed)?;
+            let revision = change.save(id, &sealed, self.env.now_ms())?;
+            let old = open.vault.old_slots(&kept.saved.file)?;
+            let deleted = keep_replaced(&change, &open.vault, &mut self.env, &kept, old)?;
+            let kit = open.vault.kit();
+            if old.password && kit.is_some_and(|kit| kit.kind == KitKind::Strict) {
+                // This kit opens a file only with the password of its time.
+                change.drop_backup(id)?;
+            }
             change.commit()?;
             open.vault.confirm_saved(&sealed)?;
             open.revision = Some(revision);
+            self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
+            self.notes.second_copy_failed = self.store.write_second(id).is_err();
         } else {
             change.commit()?;
             open.revision = Some(kept.revision);
         }
+        Ok(given)
+    }
+
+    /// Changes what is saved beside the contents of an open vault, in one step.
+    pub(crate) fn edit<T>(
+        &mut self,
+        id: VaultId,
+        work: impl FnOnce(&Change<'_>, &mut Open, &mut E, Kept) -> Result<T, Error>,
+    ) -> Result<T, Error> {
+        let open = self.open.get_mut(&id).ok_or(Error::NotOpen)?;
+        let change = self.store.change()?;
+        let kept = change.read(id)?;
+        let revision = kept.revision;
+        if open.revision != Some(revision) {
+            open.follow(&self.env, id, &kept)?;
+        }
+        let given = work(&change, open, &mut self.env, kept);
+        // If this fails, what is in memory may be ahead.
+        let now = open.revision.take();
+        let given = given?;
+        change.commit()?;
+        open.revision = now;
         Ok(given)
     }
 

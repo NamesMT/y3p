@@ -24,6 +24,12 @@ pub enum Error {
     HasVault(VaultId),
     /// The vault is locked.
     NotOpen,
+    /// This earlier copy is not there any more.
+    NoCopy,
+    /// What was written is not the backup, or it does not open any more as the vault does.
+    NoBackup,
+    /// The vault has another recovery kit now.
+    OtherKit,
     /// This draft is gone, because what was in it is saved, or because the user dropped it.
     NoDraft,
     /// The disk failed while this was saved, and it can be there after the next start. So the app says
@@ -49,6 +55,9 @@ impl fmt::Display for Error {
             Self::NoVault => "no such vault",
             Self::HasVault(_) => "the vault is here already",
             Self::NotOpen => "the vault is locked",
+            Self::NoCopy => "no such copy",
+            Self::NoBackup => "the backup does not count",
+            Self::OtherKit => "another recovery kit",
             Self::NoDraft => "no such draft",
             Self::MaybeSaved => "nobody knows whether it was saved",
             Self::Full => "no space left",
