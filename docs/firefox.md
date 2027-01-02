@@ -39,7 +39,7 @@ Mozilla’s validator (`addons-linter`) finds no errors, and gives one warning, 
 
 1. Try the build by hand, with a clean profile, as below.
 2. Take screenshots with invented entries, 1280×800 px.
-3. Make the repository public, and look that [y3p.app/privacy](https://y3p.app/privacy) is up to date: the listing says “open-source” and links there.
+3. Look that [y3p.app/privacy](https://y3p.app/privacy) is up to date: the listing links there.
 4. For Google Drive: make a client id for Firefox at Google, a web application. In the console of a build that has `identity`, `chrome.identity.getRedirectURL()` gives the address for Microsoft. The one for Google is `http://127.0.0.1/mozoauth2/` and the first part of its host. Or build without these two services.
 5. Run `pnpm -F @local/extension run pack:firefox` on Linux x86-64, on the commit of the release.
 6. Make a [Mozilla account](https://addons.mozilla.org/developers/) and read the agreement. Choose which name and email address are public.

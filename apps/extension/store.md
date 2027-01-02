@@ -4,8 +4,6 @@
 
 **With Google Drive and OneDrive:** build it with their client ids in `WXT_GOOGLE_CLIENT_ID` and `WXT_MICROSOFT_CLIENT_ID`. Without one, y3p does not offer that service, and without both it has no permission `identity`: then leave these out of the texts below.
 
-**Before you submit it for review:** the summary and the description say “open-source”, so the repository must be public by then, and the privacy policy too.
-
 ## Store listing
 
 - **Category:** Privacy & Security

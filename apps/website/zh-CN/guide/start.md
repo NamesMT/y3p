@@ -111,11 +111,11 @@ Chrome 会自动更新 y3p。
 
 ## 更新扩展程序 {#update}
 
-从商店安装的扩展程序会由 Chrome 自动更新。仅当你从文件夹加载它时：
-
 ::: warning 切勿点击“移除”
 Chrome 中的**移除**会删除你的保险库，以及 y3p 在这台电脑上的所有其他内容。
 :::
+
+从商店安装的扩展程序会由 Chrome 自动更新。仅当你从文件夹加载它时：
 
 1. [导出备份](./backup.md#export)。
 2. 用新[发布版本](https://github.com/NamesMT/y3p/releases)的文件替换 y3p 文件夹中的文件。

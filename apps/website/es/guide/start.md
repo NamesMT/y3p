@@ -111,11 +111,11 @@ En **Configuración → Avanzado** está lo que la mayoría nunca necesita cambi
 
 ## Actualizar la extensión {#update}
 
-Chrome actualiza por sí solo la extensión de la tienda. Solo si la has cargado desde una carpeta:
-
 ::: warning No pulses nunca Quitar
 **Quitar** en Chrome elimina tus bóvedas y todo lo demás que y3p tiene en este equipo.
 :::
+
+Chrome actualiza por sí solo la extensión de la tienda. Solo si la has cargado desde una carpeta:
 
 1. [Exporta una copia de seguridad](./backup.md#export).
 2. Reemplaza los archivos de la carpeta de y3p por los de la nueva [versión](https://github.com/NamesMT/y3p/releases).

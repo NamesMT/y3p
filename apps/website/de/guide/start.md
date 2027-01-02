@@ -111,11 +111,11 @@ Unter **Einstellungen → Erweitert** steht, was die meisten nie ändern müssen
 
 ## Die Erweiterung aktualisieren {#update}
 
-Chrome aktualisiert die Erweiterung aus dem Store von selbst. Nur wenn du sie aus einem Ordner geladen hast:
-
 ::: warning Klicke nie auf Entfernen
 **Entfernen** in Chrome löscht deine Tresore und alles andere, was y3p auf diesem Computer hat.
 :::
+
+Chrome aktualisiert die Erweiterung aus dem Store von selbst. Nur wenn du sie aus einem Ordner geladen hast:
 
 1. [Exportiere ein Backup](./backup.md#export).
 2. Ersetze die Dateien im Ordner von y3p durch die des neuen [Releases](https://github.com/NamesMT/y3p/releases).

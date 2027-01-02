@@ -111,11 +111,11 @@ Ensuite, vous pouvez [configurer la synchronisation](./sync.md).
 
 ## Mettre à jour l’extension {#update}
 
-Chrome met à jour tout seul l’extension du Store. Seulement si vous l’avez chargée depuis un dossier :
-
 ::: warning Ne cliquez jamais sur Supprimer
 **Supprimer** dans Chrome efface vos coffres et toutes les autres données de y3p sur cet ordinateur.
 :::
+
+Chrome met à jour tout seul l’extension du Store. Seulement si vous l’avez chargée depuis un dossier :
 
 1. [Exportez une sauvegarde](./backup.md#export).
 2. Remplacez les fichiers du dossier de y3p par ceux de la nouvelle [version](https://github.com/NamesMT/y3p/releases).

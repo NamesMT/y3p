@@ -111,11 +111,11 @@ Em **Configurações → Avançado** fica o que a maioria das pessoas nunca prec
 
 ## Atualize a extensão {#update}
 
-O Chrome atualiza a extensão da loja sozinho. Só se você a carregou a partir de uma pasta:
-
 ::: warning Nunca clique em Remover
 **Remover** no Chrome exclui seus cofres e tudo o mais que o y3p tem neste computador.
 :::
+
+O Chrome atualiza a extensão da loja sozinho. Só se você a carregou a partir de uma pasta:
 
 1. [Exporte um backup](./backup.md#export).
 2. Substitua os arquivos na pasta do y3p pelos da nova [versão](https://github.com/NamesMT/y3p/releases).
