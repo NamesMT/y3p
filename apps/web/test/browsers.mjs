@@ -13,6 +13,7 @@ function run(command, args) {
 const scripts = ['test/site.mjs', 'test/app.mjs']
 for (const script of scripts)
   run(process.execPath, [script, 'chromium'])
+run(process.execPath, ['test/logins.mjs'])
 if (spawnSync('docker', ['info'], { stdio: 'ignore' }).status !== 0)
   throw new Error('Firefox and WebKit need Docker. Install it and start the daemon.')
 for (const script of scripts) {

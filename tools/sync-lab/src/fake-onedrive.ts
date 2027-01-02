@@ -62,6 +62,8 @@ export class FakeOneDrive {
   readonly visits: URL[] = []
   /** For each code that was given and not used yet, the visit. */
   readonly #codes = new Map<string, URLSearchParams>()
+  /** The renewals that are valid, with the scope of each. */
+  readonly renewals = new Map<string, string>()
   /** How many items are on one page. */
   page = 200
   /** `false`: a write gets the right answer, and nothing is stored. */
@@ -136,21 +138,36 @@ export class FakeOneDrive {
   }
 
   #redeem(form: URLSearchParams, response: ServerResponse): void {
+    if (form.get('grant_type') === 'refresh_token') {
+      const scope = this.renewals.get(form.get('refresh_token') ?? '')
+      return scope === undefined
+        ? json(response, { error: 'invalid_grant' }, 400)
+        : this.#give(scope, response)
+    }
     const code = form.get('code') ?? ''
     const visit = this.#codes.get(code)
     this.#codes.delete(code)
     const proof = createHash('sha256').update(form.get('code_verifier') ?? '').digest('base64url')
     if (!visit || proof !== visit.get('code_challenge') || ['client_id', 'redirect_uri'].some(name => form.get(name) !== visit.get(name)))
       return json(response, { error: 'invalid_grant' }, 400)
+    this.#give(visit.get('scope') ?? '', response)
+  }
+
+  #give(scope: string, response: ServerResponse): void {
     const token = `token-${++this.#next}`
     this.tokens.add(token)
+    const renewal = `renewal-${this.#next}`
+    const isLasting = scope.split(' ').includes('offline_access')
+    if (isLasting)
+      this.renewals.set(renewal, scope)
     json(response, {
       access_token: token,
       token_type: 'Bearer',
       expires_in: 3599,
       scope: this.person === 'leavesBoxEmpty'
         ? 'openid profile'
-        : visit.get('scope'),
+        : scope.replace(' offline_access', ''),
+      ...(isLasting && { refresh_token: renewal }),
       id_token: `x.${Buffer.from(JSON.stringify(this.account)).toString('base64url')}.x`,
     })
   }

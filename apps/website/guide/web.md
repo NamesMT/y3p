@@ -43,7 +43,7 @@ So y3p shows **This browser can delete this vault** until one of these is true:
 [Sync](./sync.md) works as in the extension, with these differences:
 
 - **A y3p server** allows the web app by default. If you changed `--origins`, include `https://web.y3p.app`.
-- **Google Drive and OneDrive** ask you to sign in again about once an hour, each in its own window. Until you do, changes stay on this device. On an iPhone, signing in from the Home Screen app may fail. A y3p server or S3 works there without that window.
+- **Google Drive and OneDrive** ask you to sign in again in a window of their own: Google after about an hour, Microsoft after about a day. Locking the vault or closing the app doesn’t sign you out. Until you sign in again, changes stay on this device. The extension renews the login by itself. On an iPhone, signing in from the Home Screen app may fail. A y3p server or S3 works there without that window.
 - **S3-compatible storage** needs this CORS rule on the bucket. You still need your key.
 
 ```json

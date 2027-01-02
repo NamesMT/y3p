@@ -23,6 +23,7 @@ import { isSamePlace } from '../store/database'
 import { grouped } from '../sync/notes'
 import { SyncPages } from '../sync/pages'
 import { releasePermissions } from '../sync/permission'
+import { accountKey, forgetLogin, sealLoginsWith } from '../sync/saved-logins'
 import { beginDatabase, databaseOpened, databaseState, endErasing, endOldDatabase, erasingNumbers, forgetNumber, forgottenNumbers, lastNumber, markedNumbers, readMark, stopDatabase, useDatabase, writeMark } from './marks'
 import { bytesIn, closed, codeOf, isDrafting, isShow, VaultError, wipe } from './protocol'
 
@@ -341,10 +342,14 @@ export function openVaults(): Vaults {
       if (problem)
         forget(number)
       noStore.value = copyFor
+      const before = seen.get(number)
       // The worker can still have a vault that was just locked.
       seen.set(number, held.has(number)
         ? said.seen
         : { ...said.seen, open: null })
+      // Once, when it becomes so. A reload waits for it.
+      if (platform.isWebsite && ((said.seen.removed && !before?.removed) || (open && !open.sync?.account && (!before?.open || before.open.sync?.account))))
+        follow(forgetLogin(number))
       if (open && held.has(number)) {
         void keepName(number, open.name)
         // Nothing asks there.
@@ -355,6 +360,36 @@ export function openVaults(): Vaults {
     return line
   }
   let line = newLine()
+  /** What a new worker still has to open. */
+  let reopening = new Map<number, Promise<void>>()
+  if (platform.isWebsite) {
+    sealLoginsWith({
+      vaults: account => [
+        ...seen.values(),
+      ].flatMap(({ number, open }) =>
+        open?.sync?.account && accountKey(open.sync.account) === accountKey(account)
+          ? [
+              { number, device: open.sync.device },
+            ]
+          : []),
+      isOver: (number, account) => {
+        const now = seen.get(number)
+        if (!now || now.removed)
+          return true
+        // A locked vault does not say.
+        const used = now.open?.sync?.account
+        return !!now.open && !(used && accountKey(used) === accountKey(account))
+      },
+      seal: async (number, plain) => {
+        await reopening.get(number)
+        return await line.call('sealLogin', [number, plain])
+      },
+      open: async (number, sealed) => {
+        await reopening.get(number)
+        return await line.call('openLogin', [number, sealed])
+      },
+    })
+  }
 
   /** Takes the key of this page, and the shared one too. */
   function forget(number: number): void {
@@ -386,6 +421,7 @@ export function openVaults(): Vaults {
       number,
       open(number, hold).catch(() => {}),
     ]))
+    reopening = opened
     calls.forEach(call => callAgain(call, opened))
     return told
   }
@@ -429,6 +465,10 @@ export function openVaults(): Vaults {
     // The key of a vault that was locked is wiped, also if it is open again.
     else if (name === 'open' && held.get(numbers[0]!)?.key !== args[1]) {
       reject(new VaultError('NotOpen'))
+    }
+    // These do not wait for the vault themselves.
+    else if (name === 'sealLogin' || name === 'openLogin') {
+      void Promise.resolve(opened.get(numbers[0]!)).then(() => line.send(call))
     }
     else {
       line.send(call)

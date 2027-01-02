@@ -1156,6 +1156,31 @@ const calls = {
     })
   },
 
+  /**
+   * See `sync/saved-logins.ts`. At once, beside other changes: a sync waits for the login. `null`: the vault is not open,
+   * or the login is for an earlier id of this device.
+   */
+  async sealLogin(number: number, plain: Uint8Array): Promise<Bytes | null> {
+    try {
+      const vault = vaults.get(number)?.loaded?.vault
+      return vault?.sealLocal(vault.device(), 'storage', plain) ?? null
+    }
+    finally {
+      wipe(plain)
+    }
+  },
+  async openLogin(number: number, sealed: Uint8Array): Promise<Bytes | null> {
+    const vault = vaults.get(number)?.loaded?.vault
+    try {
+      return vault?.openLocal(vault.device(), 'storage', sealed) ?? null
+    }
+    catch (error) {
+      if (codeOf(error) !== 'Damaged')
+        throw error
+      return null
+    }
+  },
+
   async run(number: number, name: keyof Operations, args: unknown[]): Promise<unknown> {
     if (name === 'putDraft' && beingSaved.has((args[0] as FormState).draft))
       throw new VaultError('NoDraft')

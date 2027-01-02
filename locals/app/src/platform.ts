@@ -21,7 +21,10 @@ export interface Platform {
    * computer was asleep, that the user is away, or that another page has locked a vault: see `openVaults`.
    */
   isWebsite: boolean
-  /** On this device, outside the database of the vaults, and never secret: settings, marks, tries, the last sync. */
+  /**
+   * On this device, outside the database of the vaults: settings, marks, tries, the last sync. Never a secret, unless it
+   * is sealed with the key of a vault.
+   */
   local: Values
   /**
    * Only in memory: the keys of open vaults, logins, and what this run of the browser knows. Whoever shares it opens

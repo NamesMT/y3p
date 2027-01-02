@@ -4,7 +4,7 @@ import type { DatabaseState } from '../store/save'
 import { platform } from '../platform'
 import { isSamePlace, PLACES } from '../store/database'
 
-// What pages keep for the store in `platform.local`, which workers do not have. Nothing here is secret.
+// What pages keep for the store in `platform.local`, which workers do not have. Nothing here is a secret that can be read.
 
 const nameOf = (number: number): string => `mark-${number}`
 
@@ -124,6 +124,8 @@ export async function endErasing(number: number): Promise<void> {
 
 /** When the vault was synced the last time: see `sync/pages.ts`. */
 export const syncedName = (number: number) => `synced-${number}`
+/** Sealed: see `sync/saved-logins.ts`. */
+export const loginName = (number: number) => `login-${number}`
 
 async function removeValues(number: number): Promise<void> {
   await platform.local.remove([
@@ -131,6 +133,7 @@ async function removeValues(number: number): Promise<void> {
     `settings-${number}`,
     `tries-${number}`,
     syncedName(number),
+    loginName(number),
   ])
 }
 

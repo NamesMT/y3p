@@ -231,7 +231,7 @@ local secret = nonce (24, random) || seal(key, nonce, aad: info, plain)
 
 - The plain bytes are up to the client, because a local secret never leaves its device.
 - Fewer than 40 bytes, or a failure to open: `Damaged`.
-- After a device takes a new id (merging.md, section 7), the client opens each local secret with the old device id, seals it with the new one, and saves it in the same transaction as the vault.
+- After a device takes a new id (merging.md, section 7), the client opens each local secret with the old device id, seals it with the new one, and saves it in the same transaction as the vault. A login that the user gets back by signing in again can be dropped instead.
 
 **Example.** Vault key, vault id and device id from format.md, section 12, purpose `storage`, nonce `010203…18`, plain bytes `login`:
 

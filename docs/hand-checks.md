@@ -139,6 +139,8 @@ With the shipped build, two computers and one account at each. No test can open 
 6. Take back what you allowed, in the Google account. Both computers say that they need you, and **Sign in** repairs it, with everything still there.
 7. Stop syncing on one computer, then on the other with **delete the files**. In Google Drive, the files are in the trash, and the folder of the vault is empty.
 
+8. In the web app, sign in to each service, lock the vault, close the browser and open y3p again. After unlocking, it syncs without a window. More than an hour later, OneDrive still does, and Google Drive says **Sync is paused** until you press **Sign in**.
+
 ## 15. Unlock with biometrics/passkey
 
 On a Windows computer with Windows Hello, a Mac with Touch ID and an Android phone, each with an invented vault. On Windows, do it once with the passkey in Windows Hello and once in Google Password Manager. Tests only pretend to have a reader.

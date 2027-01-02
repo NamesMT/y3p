@@ -94,7 +94,7 @@ Whoever has it can try to guess your master password without limit. Change your 
 
 y3p makes the folder **y3p** in Google Drive, or **Apps/y3p** in OneDrive. It can’t see your other files. Don’t rename or move the folder, or what is in it.
 
-**If y3p asks you to sign in again,** press **Sign in**. This can happen after you signed out there in this browser. In the web app, expect it about once an hour.
+**If y3p asks you to sign in again,** press **Sign in**. This can happen after you signed out there in this browser. In the web app, expect it about an hour after you signed in to Google, and about a day after you signed in to Microsoft. The extension renews the login by itself.
 
 **If the folder is in the trash there,** y3p says **The vault is not there any more**. Your entries are still on this device. Export a backup, restore the folder, then press **Try again**.
 

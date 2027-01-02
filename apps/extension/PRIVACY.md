@@ -1,6 +1,6 @@
 # Privacy policy of y3p
 
-Last changed on 1 January 2027.
+Last changed on 2 January 2027.
 
 y3p is a vault for passwords, passkeys and two-factor codes. **We get none of your data.** There is no account and no advertising, and y3p has no server that all users share. By default there are no analytics and no crash reports: this version can’t send any.
 
@@ -72,7 +72,7 @@ Cloudflare serves the files of [web.y3p.app](https://web.y3p.app) and of the web
 
 Your browser keeps the app files for offline use. It stores the same encrypted vault and the same unencrypted details listed above for Chrome, separately from the extension. The key of an open vault stays in the memory of its tab. Reloading locks it.
 
-Sync goes directly to the storage you choose. No server of ours sits in between. The sections above on Google Drive and OneDrive describe the same access and files for both apps. In the web app you sign in again in a separate window about once an hour. There, the login that Google gives stays in the history of your browser too. It ends after an hour, and reaches only the files of y3p.
+Sync goes directly to the storage you choose. No server of ours sits in between. The sections above on Google Drive and OneDrive describe the same access and files for both apps. The web app also saves the login on your device, encrypted with the key of your vault, so that you stay signed in after you lock the vault or close the app. It is deleted when it ends and y3p next needs it, when you stop syncing there, or when you remove the vault. A login of Google ends after about an hour. Microsoft also gives the web app one that renews it for up to a day. After that you sign in again in a separate window. The login that Google gives stays in the history of your browser too. It reaches only the files of y3p.
 
 The web app can’t read other tabs, fill in websites or sign in to them with passkeys. Camera pictures stay on your device. It can clear the clipboard only while the tab stays open.
 

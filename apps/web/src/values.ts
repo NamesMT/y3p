@@ -1,7 +1,7 @@
 import type { Values } from '@local/app/platform'
 import { checkSpace } from '@local/app/store/database'
 
-// `platform.local`: a database of its own, so that a damaged one of the vaults is still noticed. Nothing here is secret.
+// `platform.local`: a database of its own, so that a damaged one of the vaults is still noticed. Nothing here is a secret that can be read.
 
 const NAME = 'y3p-values'
 

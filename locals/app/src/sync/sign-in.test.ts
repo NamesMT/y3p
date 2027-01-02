@@ -195,7 +195,7 @@ describe('at Microsoft', () => {
     const proof = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(form.get('code_verifier')!))
     expect(asked().get('code_challenge')).toBe(new Uint8Array(proof).toBase64({ alphabet: 'base64url', omitPadding: true }))
     expect(asked().toString()).not.toContain(form.get('code_verifier'))
-    // It is asked for nothing that lasts longer than an hour.
+    // The extension asks for nothing that lasts longer than an hour.
     expect(asked().get('scope')).toBe('openid profile Files.ReadWrite.AppFolder')
     expect(await page.loginFor(ONE, null)).toEqual({ token: 'token' })
     // The same id at the other service is somebody else.
@@ -228,6 +228,211 @@ describe('at Microsoft', () => {
     expect(await page.signIn('oneDrive', null)).toEqual({ why: 'busy' })
     send.mockRejectedValue(new TypeError('Failed to fetch'))
     expect(await page.signIn('oneDrive', null)).toEqual({ why: 'offline' })
+  })
+})
+
+describe('on a website', () => {
+  const ONE = { type: 'oneDrive', id: 'tenant.person', name: 'ana@mail.example' } as const
+  const idToken = `x.${new TextEncoder().encode(JSON.stringify({ tid: 'tenant', oid: 'person' })).toBase64({ alphabet: 'base64url', omitPadding: true })}.x`
+  let local: Record<string, unknown>
+  let logins: typeof import('./saved-logins')
+  const send = vi.fn<(url: string, init: RequestInit) => Promise<Response>>()
+  const formOf = (call: number) => new URLSearchParams(send.mock.calls[call]![1].body as string)
+  /** The vaults that are open, with what they can open. */
+  const open = new Set<number>()
+  let device = 'a'
+  let isOver = false
+  /** The page loads again: nothing that was only in memory is left. */
+  async function reload(): Promise<void> {
+    vi.resetModules()
+    const { usePlatform } = await import('../platform')
+    const memory = valuesInMemory()
+    session = memory.all
+    const values = valuesInMemory()
+    await values.set(local)
+    local = values.all
+    usePlatform({
+      isWebsite: true,
+      local: values,
+      session: memory,
+      signIn: {
+        clients: { googleDrive: 'client', oneDrive: 'other' },
+        returnAddress: () => REDIRECT,
+        prepare: () => () => {},
+        visit: async (address, interactive) => interactive
+          ? await flow(address, interactive)
+          : null,
+      },
+      permissions: {
+        has: async () => true,
+        ask: async () => true,
+        keep,
+      },
+    })
+    page = await import('./sign-in')
+    logins = await import('./saved-logins')
+    // In place of the core: whoever has another number cannot open it.
+    const turn = (number: number, bytes: Uint8Array) => bytes.map(byte => byte ^ (number + 100))
+    logins.sealLoginsWith({
+      vaults: () => [...open].map(number => ({ number, device })),
+      isOver: () => isOver,
+      seal: async (number, plain) => open.has(number)
+        ? turn(number, plain)
+        : null,
+      open: async (number, sealed) => open.has(number)
+        ? turn(number, sealed)
+        : null,
+    })
+  }
+  beforeEach(async () => {
+    local = {}
+    device = 'a'
+    isOver = false
+    open.clear()
+    open.add(1)
+    vi.stubGlobal('fetch', send)
+    let number = 0
+    send.mockReset().mockImplementation(async () => Response.json({
+      access_token: `token-${++number}`,
+      refresh_token: `renewal-${number}`,
+      expires_in: 3600,
+      scope: 'openid profile Files.ReadWrite.AppFolder',
+      id_token: idToken,
+    }))
+    await reload()
+  })
+
+  it('keeps the login of an open vault through a reload, and only sealed', async () => {
+    await page.signIn('googleDrive', null)
+    expect(Object.keys(local)).toEqual(['login-1'])
+    expect(new TextDecoder().decode(local['login-1'] as Uint8Array)).not.toContain('token')
+    await reload()
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ token: 'token-1' })
+    expect(flow).toHaveBeenCalledOnce()
+    // Somebody else, or a locked vault, gets nothing.
+    await reload()
+    expect(await page.loginFor({ ...ACCOUNT, id: '99' }, null)).toEqual({ why: 'signIn' })
+    open.clear()
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ why: 'signIn' })
+  })
+
+  it('keeps it for a vault that was connected after signing in', async () => {
+    open.clear()
+    await page.signIn('googleDrive', null)
+    expect(local).toEqual({})
+    open.add(1)
+    await page.loginFor(ACCOUNT, null)
+    expect(local).toHaveProperty('login-1')
+  })
+
+  it('seals it again after the device got a new id', async () => {
+    await page.signIn('googleDrive', null)
+    delete local['login-1']
+    await page.loginFor(ACCOUNT, null)
+    expect(local).toEqual({})
+    device = 'b'
+    await page.loginFor(ACCOUNT, null)
+    expect(local).toHaveProperty('login-1')
+  })
+
+  it('leaves nothing if sync is stopped or the vault deleted while it is written', async () => {
+    isOver = true
+    await page.signIn('googleDrive', null)
+    expect(local).toEqual({})
+    isOver = false
+    local.forgotten = [1]
+    await page.signIn('googleDrive', null)
+    expect(local).toEqual({
+      forgotten: [1],
+    })
+  })
+
+  it('does not wait for a frozen page without end', async () => {
+    vi.stubGlobal('navigator', {
+      onLine: true,
+      locks: {
+        request: async () => Promise.reject(new DOMException('', 'TimeoutError')),
+      },
+    })
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ why: 'busy' })
+    expect(await page.signIn('googleDrive', null)).toEqual({ why: 'busy' })
+  })
+
+  it('asks again if it cannot read what is saved', async () => {
+    for (const text of [
+      'null',
+      'no JSON',
+      '{}',
+      JSON.stringify({
+        account: 'googleDrive 1234',
+        login: { token: 1 },
+      }),
+    ]) {
+      local['login-1'] = new TextEncoder().encode(text).map(byte => byte ^ 101)
+      expect(await page.loginFor(ACCOUNT, null), text).toEqual({ why: 'signIn' })
+    }
+  })
+
+  it('deletes what another page has saved since', async () => {
+    await page.signIn('googleDrive', null)
+    await logins.forgetLogin(1)
+    local['login-1'] = new Uint8Array(50)
+    await logins.forgetLogin(1)
+    expect(local).toEqual({})
+  })
+
+  it('renews with the newer of two renewals', async () => {
+    flow.mockImplementation(answer({ access_token: '', code: 'once' }))
+    await page.signIn('oneDrive', null)
+    const old = local['login-1']
+    vi.useFakeTimers({ now: Date.now() + 60_000 })
+    await page.signIn('oneDrive', null)
+    local['login-1'] = old
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    await page.loginFor(ONE, null)
+    expect(formOf(2).get('refresh_token')).toBe('renewal-2')
+  })
+
+  it('deletes one that has ended, was refused, or is not needed', async () => {
+    await page.signIn('googleDrive', null)
+    await reload()
+    expect(await page.loginFor(ACCOUNT, 'token-1')).toEqual({ why: 'signIn' })
+    expect(local).toEqual({})
+    await page.signIn('googleDrive', null)
+    await reload()
+    vi.useFakeTimers({ now: Date.now() + 56 * 60_000 })
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ why: 'signIn' })
+    expect(local).toEqual({})
+    await page.signIn('googleDrive', null)
+    await logins.forgetLogin(1)
+    expect(local).toEqual({})
+  })
+
+  it('renews a login of Microsoft without a window', async () => {
+    flow.mockImplementation(answer({ access_token: '', code: 'once' }))
+    expect(await page.signIn('oneDrive', null)).toMatchObject({ id: ONE.id })
+    expect(asked().get('scope')).toBe('openid profile Files.ReadWrite.AppFolder offline_access')
+    await reload()
+    expect(await page.loginFor(ONE, 'token-1')).toEqual({ token: 'token-2' })
+    expect(Object.fromEntries(formOf(1))).toMatchObject({ client_id: 'other', grant_type: 'refresh_token', refresh_token: 'renewal-1' })
+    // The next one is saved too.
+    await reload()
+    expect(await page.loginFor(ONE, 'token-2')).toEqual({ token: 'token-3' })
+    expect(formOf(2).get('refresh_token')).toBe('renewal-2')
+    expect(flow).toHaveBeenCalledOnce()
+  })
+
+  it('keeps the renewal while Microsoft cannot be reached, and deletes it when it is refused', async () => {
+    flow.mockImplementation(answer({ access_token: '', code: 'once' }))
+    await page.signIn('oneDrive', null)
+    send.mockRejectedValueOnce(new TypeError('Failed to fetch'))
+    expect(await page.loginFor(ONE, 'token-1')).toEqual({ why: 'offline' })
+    send.mockResolvedValueOnce(new Response('', { status: 503 }))
+    expect(await page.loginFor(ONE, 'token-1')).toEqual({ why: 'busy' })
+    expect(local).toHaveProperty('login-1')
+    send.mockResolvedValueOnce(Response.json({ error: 'invalid_grant' }, { status: 400 }))
+    expect(await page.loginFor(ONE, 'token-1')).toEqual({ why: 'signIn' })
+    expect(local).toEqual({})
   })
 })
 
