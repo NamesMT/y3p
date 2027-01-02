@@ -6,12 +6,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use y3p_core::crypto::{HashSetting, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::{
-    Approval, ClockReport, Credential, Env, KitKind, LocalPurpose, Vault, VaultId, open_local,
-    seal_local,
+    Approval, ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, NewDevice, Vault,
+    VaultId, open_local, seal_local,
 };
 use zeroize::Zeroizing;
 
-use crate::copies::{Notes, keep_damaged, keep_replaced};
+use crate::access::{Known, OldFiles, Shown};
+use crate::copies::{Note, Replacing, keep_damaged, keep_replaced};
 use crate::store::{Change, Kept, SealedDraft, TwoStates};
 use crate::{Error, Store};
 
@@ -49,6 +50,7 @@ impl fmt::Debug for Draft {
 pub struct Closed {
     id: VaultId,
     kept: Kept,
+    old: OldFiles,
     since: Since,
 }
 
@@ -56,14 +58,17 @@ pub struct Closed {
 pub struct Opened {
     id: VaultId,
     open: Open,
+    /// Nothing for an old password or kit, and for a fingerprint
+    shown: Option<Shown>,
     since: Since,
 }
 
 /// An open vault whose user is asked for the password or the kit. See [`Client::ask`].
 pub struct Asked {
-    vault: Vault,
-    secret: SecretKey,
-    revision: i64,
+    pub(crate) vault: Vault,
+    pub(crate) secret: SecretKey,
+    pub(crate) revision: i64,
+    old: OldFiles,
     pub(crate) file: Vec<u8>,
 }
 
@@ -87,7 +92,6 @@ pub struct Client<E> {
     env: E,
     pub(crate) open: BTreeMap<VaultId, Open>,
     since: Since,
-    pub(crate) notes: Notes,
 }
 
 /// The time since something was locked last. No two are the same, also not of two clients.
@@ -108,7 +112,6 @@ impl<E: Env> Client<E> {
             env,
             open: BTreeMap::new(),
             since: Since::now(),
-            notes: Notes::default(),
         }
     }
 
@@ -133,7 +136,21 @@ impl<E: Env> Client<E> {
     ///
     /// But it takes the place of a vault for which the user has to choose ([`Client::unsettled`]).
     /// What is replaced then becomes an earlier copy.
-    pub fn keep(&mut self, mut vault: Vault) -> Result<VaultId, Error> {
+    pub fn keep(&mut self, vault: Vault) -> Result<VaultId, Error> {
+        self.keep_with(vault, &[])
+    }
+
+    /// The same for one from a backup or another state. The user has to hear which devices count again:
+    /// [`Client::came_back`].
+    ///
+    /// # Errors
+    ///
+    /// As [`Client::keep`].
+    pub fn keep_restored(&mut self, new: NewDevice) -> Result<VaultId, Error> {
+        self.keep_with(new.vault, &new.not_removed)
+    }
+
+    fn keep_with(&mut self, mut vault: Vault, not_removed: &[DeviceId]) -> Result<VaultId, Error> {
         let id = vault.id();
         let change = self.store.change()?;
         // If nobody can read the second copy, that is no reason to refuse a good backup.
@@ -151,7 +168,8 @@ impl<E: Env> Client<E> {
         let (device, secret) = (vault.device(), vault.secret());
         let revision = change.put(id, device, &secret, &saved, now)?;
         change.follow_name(&vault)?;
-        let (mut deleted, mut is_new_access) = (0, false);
+        change.save_came_back(&vault, &mut self.env, not_removed)?;
+        let mut is_new_access = false;
         if let Some(TwoStates { here, copy, .. }) = two {
             if vault.kit().is_some_and(|kit| kit.kind == KitKind::Strict) {
                 // Nobody knows whether the last backup opens with the password of now.
@@ -166,13 +184,13 @@ impl<E: Env> Client<E> {
                 let old = vault.old_slots(&state.file);
                 old.is_err() || old.is_ok_and(|old| old.password || old.kit)
             });
-            deleted = keep_damaged(&change, &vault, &mut self.env, &states)?;
+            let old = change.read(id)?.old;
+            keep_damaged(&change, &vault, &mut self.env, &states, old)?;
             // The second copy is known from now on, and the state of now is the last one.
             change.learn(id, &y3p_core::fingerprint(&saved.file))?;
         }
         change.commit()?;
         vault.confirm_saved(&saved)?;
-        self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
         self.store.copy_out(id);
         if is_new_access {
             self.wipe(id);
@@ -204,6 +222,7 @@ impl<E: Env> Client<E> {
         Ok(Closed {
             id,
             kept: self.store.read(id)?,
+            old: OldFiles::read(&self.store, id),
             since: self.since,
         })
     }
@@ -216,6 +235,10 @@ impl<E: Env> Client<E> {
             return Err(Error::NotOpen);
         }
         self.open.insert(opened.id, opened.open);
+        if let Some(shown) = opened.shown {
+            // If this cannot be saved, the old one goes on working.
+            let _ = self.confirm_access(opened.id, &shown);
+        }
         Ok(())
     }
 
@@ -273,6 +296,9 @@ impl<E: Env> Client<E> {
     /// there if not, and otherwise a second try gives `NoDraft`. Without one, the app looks at what
     /// is saved after `MaybeSaved`.
     ///
+    /// A new password that comes in this way is one of another device: until the user has shown it, the old
+    /// one works too. Their own goes through [`Client::take_password`].
+    ///
     /// Not yet for `lock_entry` and edits with the key of an entry: earlier copies and drafts would keep
     /// the secret as it was (section 4 of the lock).
     ///
@@ -286,7 +312,7 @@ impl<E: Env> Client<E> {
         draft: Option<DraftId>,
         work: impl FnOnce(&mut Vault, &mut E) -> Result<T, y3p_core::Error>,
     ) -> Result<T, Error> {
-        self.change_at(id, None, draft, work)
+        self.change_at(id, None, draft, &Replacing::default(), work)
     }
 
     /// Copies one entry with its history. Returns whether the original went to the trash
@@ -319,34 +345,47 @@ impl<E: Env> Client<E> {
             }
             Ok(!copied.conflicts.is_empty())
         })?;
-        let trashed = self.change_at(from, Some(source.revision), None, |vault, env| {
-            vault.trash(env, entry)
-        });
+        let trashed = self.change_at(
+            from,
+            Some(source.revision),
+            None,
+            &Replacing::default(),
+            |vault, env| vault.trash(env, entry),
+        );
         match trashed {
             Err(Error::MaybeSaved) => Err(Error::MaybeSaved),
             result => Ok((result.is_ok(), conflicts)),
         }
     }
 
-    /// Saves a new password, which took its time. `SavedSince` if something else was saved meanwhile.
+    /// Saves a new password that the user has just chosen, which took its time. The old one opens nothing on
+    /// this device any more. `SavedSince` if something else was saved meanwhile.
     ///
     /// # Errors
     ///
     /// Those of [`Client::change`].
     pub fn take_password(&mut self, changed: Changed) -> Result<(), Error> {
         let Changed { vault, revision } = changed;
-        self.change_at(vault.id(), Some(revision), None, |open, _| {
+        let how = Replacing {
+            known: Known {
+                password: true,
+                kit: false,
+            },
+            ..Replacing::default()
+        };
+        self.change_at(vault.id(), Some(revision), None, &how, |open, _| {
             *open = vault;
             Ok(())
         })
     }
 
     /// `revision`: the one that has to be saved now.
-    fn change_at<T>(
+    pub(crate) fn change_at<T>(
         &mut self,
         id: VaultId,
         revision: Option<i64>,
         draft: Option<DraftId>,
+        how: &Replacing,
         work: impl FnOnce(&mut Vault, &mut E) -> Result<T, y3p_core::Error>,
     ) -> Result<T, Error> {
         let open = self.open.get_mut(&id).ok_or(Error::NotOpen)?;
@@ -369,9 +408,7 @@ impl<E: Env> Client<E> {
             let revision = change.save(id, &sealed, self.env.now_ms())?;
             change.follow_name(&open.vault)?;
             let old = open.vault.old_slots(&kept.saved.file)?;
-            let is_new_access = old.password || old.kit;
-            let vault = &open.vault;
-            let deleted = keep_replaced(&change, vault, &mut self.env, &kept, is_new_access)?;
+            let is_new_access = keep_replaced(&change, &open.vault, &mut self.env, &kept, how)?;
             let kit = open.vault.kit();
             if old.password && kit.is_some_and(|kit| kit.kind == KitKind::Strict) {
                 // This kit opens a file only with the password of its time.
@@ -383,7 +420,6 @@ impl<E: Env> Client<E> {
             change.commit()?;
             open.vault.confirm_saved(&sealed)?;
             open.revision = Some(revision);
-            self.notes.deleted_copies = self.notes.deleted_copies.saturating_add(deleted);
             self.store.copy_out(id);
             if is_new_access {
                 self.wipe(id);
@@ -399,10 +435,11 @@ impl<E: Env> Client<E> {
         Ok(given)
     }
 
-    /// Nothing opens with the old password or kit any more, or the user hears of it.
-    fn wipe(&mut self, id: VaultId) {
-        let is_wiped = self.store.wipe() && !self.store.behind.contains_key(&id);
-        self.notes.old_access_left |= !is_wiped;
+    /// Nothing opens with the old password or kit any more but what is kept for it, or the user hears of it.
+    pub(crate) fn wipe(&mut self, id: VaultId) {
+        if !self.store.wipe() || self.store.behind.contains_key(&id) {
+            self.store.note(Note::OldAccessLeft);
+        }
     }
 
     /// Changes what is saved beside the contents of an open vault, in one step.
@@ -442,6 +479,7 @@ impl<E: Env> Client<E> {
             secret: kept.secret,
             revision: kept.revision,
             file: kept.saved.file,
+            old: OldFiles::read(&self.store, id),
         })
     }
 
@@ -540,17 +578,20 @@ impl Typed<'_> {
 }
 
 impl Asked {
-    pub(crate) fn id(&self) -> VaultId {
-        self.vault.id()
-    }
-
-    /// Takes about a second for a password.
+    /// Takes about a second for a password. An old one is enough as long as it still unlocks the vault here.
     ///
     /// # Errors
     ///
     /// `WrongCredential`, and the others of [`Vault::approve`].
     pub fn approve(&self, typed: Typed<'_>) -> Result<Approval, Error> {
-        Ok(self.vault.approve(typed.credential(&self.secret), None)?)
+        let credential = typed.credential(&self.secret);
+        let error = match self.vault.approve(credential, None) {
+            Ok(approval) => return Ok(approval),
+            Err(error) => error,
+        };
+        let old = self.old.of(typed, error).ok_or(error)?;
+        // Of the wrong password, the user hears what the vault of now says.
+        Ok({ self.vault.approve(credential, Some(old)) }.map_err(|_| error)?)
     }
 
     /// The vault with a new master password. Takes about two seconds.
@@ -580,18 +621,26 @@ impl Closed {
     /// # Errors
     ///
     /// Those of [`Vault::unlock`].
-    pub fn open(&self, env: &impl Env, typed: Typed<'_>) -> Result<Opened, Error> {
-        self.open_as(env, typed.credential(&self.kept.secret))
+    pub fn open(&self, env: &mut impl Env, typed: Typed<'_>) -> Result<Opened, Error> {
+        let credential = typed.credential(&self.kept.secret);
+        let with = (typed, credential);
+        let (open, is_old) = { &self.old }.open(env, self.id, with, |env, credential| {
+            opened(env, self.id, &self.kept, credential)
+        })?;
+        let shown = (!is_old).then(|| Shown::new(&open.vault, self.kept.revision, typed));
+        Ok(Opened {
+            id: self.id,
+            open,
+            shown,
+            since: self.since,
+        })
     }
 
     pub(crate) fn open_with_key(&self, env: &impl Env, key: &VaultKey) -> Result<Opened, Error> {
-        self.open_as(env, Credential::Key(key))
-    }
-
-    fn open_as(&self, env: &impl Env, credential: Credential<'_>) -> Result<Opened, Error> {
         Ok(Opened {
             id: self.id,
-            open: opened(env, self.id, &self.kept, credential)?,
+            open: opened(env, self.id, &self.kept, Credential::Key(key))?,
+            shown: None,
             since: self.since,
         })
     }
@@ -606,11 +655,11 @@ impl Open {
 }
 
 fn opened(
-    env: &impl Env,
+    env: &dyn Env,
     id: VaultId,
     kept: &Kept,
     credential: Credential<'_>,
-) -> Result<Open, Error> {
+) -> Result<Open, y3p_core::Error> {
     let place = (id, kept.device);
     let vault = Vault::unlock(env, &kept.saved, place, credential, ClockReport::default())?;
     Ok(Open {

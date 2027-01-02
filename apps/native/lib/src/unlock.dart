@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
 import 'rust/dart/keys.dart';
+import 'rust/dart/safety.dart';
 import 'rust/problem.dart';
 import 'shell.dart';
 import 'system.dart';
@@ -16,7 +17,14 @@ mixin Wait<T extends StatefulWidget> on State<T> {
   int wait = 0;
 
   Future<void> lookAtWait(String vault) async {
-    final ms = await waitMs(vault: vault);
+    final int ms;
+    try {
+      ms = await waitMs(vault: vault);
+    } on Problem catch (error) {
+      // A vault found only in the second copy has no counter.
+      if (error == Problem.noVault || error == Problem.notOpen) return;
+      rethrow;
+    }
     if (!mounted) return;
     setState(() => wait = (ms / 1000).ceil());
     _tick?.cancel();
@@ -32,7 +40,8 @@ mixin Wait<T extends StatefulWidget> on State<T> {
 
 /// Asks for what opens the vault.
 class Unlock extends StatefulWidget {
-  const Unlock({super.key, required this.vault});
+  const Unlock({super.key, required this.vault, this.failure});
+  final Object? failure;
 
   final VaultState vault;
 
@@ -48,7 +57,8 @@ class _UnlockState extends State<Unlock> with Try, Wait {
   bool _isOver = false;
 
   String get _id => widget.vault.id;
-  bool get _canUseFinger => widget.vault.hasFingerprint && !widget.vault.isPasswordDue && !_isOver;
+  bool get _canUseFinger =>
+      widget.vault.two == null && widget.vault.hasFingerprint && !widget.vault.isPasswordDue && !_isOver;
 
   @override
   void initState() {
@@ -75,6 +85,7 @@ class _UnlockState extends State<Unlock> with Try, Wait {
     if (_password.text.isEmpty || wait > 0) return;
     await attempt(() async {
       // The list takes this place when Rust says that the vault is open.
+      if (widget.vault.two != null) return openStates(vault: _id, password: _password.text);
       await unlock(vault: _id, password: _password.text);
     });
     if (!mounted) return;
@@ -108,6 +119,14 @@ class _UnlockState extends State<Unlock> with Try, Wait {
           )
         else
           Text(widget.vault.name == null ? t('lock.encrypted') : isolated(name)),
+        if (widget.failure case final error?) ProblemText(error),
+        if (widget.vault.two case final two?) ...[
+          Warning(
+            title: two.hereMs == null ? t('compare.secondCopy') : t('native.twoStates'),
+            text: two.hereMs == null ? t('compare.savedAt', {'date': momentText(two.copyMs)}) : t('compare.chooseOne'),
+          ),
+          OutlinedButton(onPressed: isBusy ? null : Shell.of(context).addVault, child: Text(t('start.restore'))),
+        ],
         if (_isOver) Warning(title: t('lock.passkeyDue'), text: t('native.fingerOver')),
         if (widget.vault.hasFingerprint && widget.vault.isPasswordDue)
           Warning(title: t('lock.passkeyDue'), text: t('lock.passkeyDueAbout'), isQuiet: true),
@@ -176,6 +195,7 @@ class _RecoverState extends State<_Recover> with Try, Wait {
       if (!mounted) return;
       // It needs the password too, so it is asked for now.
       if (isStrict && !_isStrict) return setState(() => _isStrict = true);
+      if (widget.vault.two != null) return openStates(vault: id, kit: _code.text, password: _password.text);
       if (isStrict) {
         await unlockWithKit(vault: id, kit: _code.text, password: _password.text);
       } else {

@@ -24,7 +24,7 @@ pub fn is_strict_kit(kit: String) -> Result<bool, Problem> {
     Ok(matches!(read_kit(&kit)?, Kit::Strict(_)))
 }
 
-fn with_kit<T>(
+pub(super) fn with_kit<T>(
     kit: &str,
     password: &str,
     work: impl FnOnce(Typed<'_>) -> Result<T, Problem>,

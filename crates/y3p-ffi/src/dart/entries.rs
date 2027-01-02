@@ -17,6 +17,17 @@ pub enum Kind {
     Unknown,
 }
 
+impl Kind {
+    pub(super) fn of(number: u64) -> Self {
+        match number {
+            1 => Self::Code,
+            2 => Self::Password,
+            3 => Self::Token,
+            _ => Self::Unknown,
+        }
+    }
+}
+
 /// An entry in the list. It has no secrets.
 pub struct Entry {
     pub id: String,
@@ -61,12 +72,7 @@ pub fn entries(vault: String) -> Result<Vec<Entry>, Problem> {
     };
     let entry = |entry: &y3p_core::EntrySummary| Entry {
         id: write_id(&entry.id.0),
-        kind: match entry.kind {
-            1 => Kind::Code,
-            2 => Kind::Password,
-            3 => Kind::Token,
-            _ => Kind::Unknown,
-        },
+        kind: Kind::of(entry.kind),
         name: entry.name.to_string(),
         account: entry.account.as_deref().cloned(),
         icon: entry.icon.as_deref().cloned(),

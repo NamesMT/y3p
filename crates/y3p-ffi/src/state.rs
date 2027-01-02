@@ -7,19 +7,20 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use y3p_client::{
-    Backup, Client, DraftId, FingerSecret, FormAnswer, IfGone, NewBackup, NewFingerprint, Notes,
-    Place, Store, System, Typed,
+    Backup, BothStates, Client, Comparison, DraftId, FingerSecret, FormAnswer, IfGone, KitInHand,
+    NewBackup, NewFingerprint, Pending, Place, Store, System, Typed, Whose,
 };
 use y3p_core::crypto::HashSetting;
 use y3p_core::{
     ClockReport, Credential, EntryId, Env, Kit, KitInfo, KitKind, NewKit, NewVault, Vault, VaultId,
-    read_header,
 };
-use zeroize::Zeroizing;
 
 use crate::Problem;
 use crate::locking::{Waits, left, touch, watch_time};
 use crate::settings::Settings;
+
+mod safety;
+pub use safety::*;
 
 type Result<T> = std::result::Result<T, Problem>;
 
@@ -38,6 +39,12 @@ struct State {
     backup: Option<(VaultId, NewBackup)>,
     /// The fingerprint that the system is asking for.
     finger: Option<(VaultId, NewFingerprint)>,
+    /// What the user compares an open vault with
+    compared: Option<Comparison>,
+    /// A backup of a later version. It is saved nowhere.
+    reading: Option<Vault>,
+    /// A vault for which the user has to choose
+    both: Option<(VaultId, BothStates)>,
 }
 
 impl State {
@@ -55,20 +62,31 @@ impl State {
             waits: Waits::default(),
             backup: None,
             finger: None,
+            compared: None,
+            reading: None,
+            both: None,
         }
     }
 
     fn lock(&mut self) {
         self.locks = self.locks.wrapping_add(1);
         self.finger = None;
+        self.compared = None;
+        self.reading = None;
+        self.both = None;
         if let Ok(client) = &mut self.client {
             client.lock_all();
         }
     }
 
+    fn has_open(&self) -> bool {
+        let has_other = self.reading.is_some() || self.both.is_some();
+        has_other || self.client.as_ref().is_ok_and(Client::has_open)
+    }
+
     /// Gives how long the vaults may still be open, or nothing if all are locked now.
     fn look_at_time(&mut self) -> Option<Duration> {
-        let has_open = self.client.as_ref().is_ok_and(Client::has_open);
+        let has_open = self.has_open();
         let minutes = u64::try_from(self.settings.lock_after).unwrap_or(1);
         let left = left(Duration::from_secs(minutes.saturating_mul(60)));
         if has_open && left.is_none() {
@@ -137,7 +155,12 @@ fn with_client<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>) -> Result
 pub fn start(folder: &str) -> Result<()> {
     with_state(|state| {
         let locks = match state {
-            Some(State { client: Ok(_), .. }) => return Ok(()),
+            Some(
+                State { client: Ok(_), .. }
+                | State {
+                    reading: Some(_), ..
+                },
+            ) => return Ok(()),
             Some(State { locks, .. }) => *locks,
             None => 0,
         };
@@ -257,18 +280,12 @@ fn try_typed<T>(id: VaultId, typed: &Typed<'_>, work: impl FnOnce() -> Result<T>
 pub fn unlock(id: VaultId, typed: Typed<'_>) -> Result<()> {
     let opened = try_typed(id, &typed, || {
         let closed = with_client(|client| Ok(client.closed(id)?))?;
-        Ok(closed.open(&System, typed)?)
+        Ok(closed.open(&mut System, typed)?)
     })?;
     with_client(|client| {
         // Before the time is looked at again.
         client.enter(opened)?;
         touch();
-        if let Typed::Kit(_) | Typed::StrictKit(..) = typed
-            && let Some(kit) = client.read(id, |vault, _| Ok(vault.kit()))?
-        {
-            // Who typed it has it.
-            client.confirm_kit(id, &kit.id)?;
-        }
         Ok(())
     })?;
     watch_time(look_at_time);
@@ -346,12 +363,20 @@ pub fn change_password(id: VaultId, typed: Typed<'_>, password: &str) -> Result<
 /// Begins to add a fingerprint. Takes about a second.
 pub fn start_fingerprint(id: VaultId, password: &str) -> Result<()> {
     let typed = Typed::Password(password);
-    let asked = with_client(|client| Ok(client.ask(id)?))?;
-    let approval = try_typed(id, &typed, || Ok(asked.approve(typed)?))?;
+    let (asked, locks) = with_state(|state| {
+        let state = state.as_ref().ok_or(Problem::NoDatabase)?;
+        let client = state.client.as_ref().map_err(|problem| *problem)?;
+        Ok((client.ask(id)?, state.locks))
+    })?;
+    let new = try_typed(id, &typed, || {
+        Ok(asked.new_fingerprint(&mut System, password)?)
+    })?;
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
-        let client = state.client.as_mut().map_err(|problem| *problem)?;
-        state.finger = Some((id, client.new_fingerprint(asked, approval)?));
+        if state.locks != locks || !state.client.as_ref().is_ok_and(|client| client.is_open(id)) {
+            return Err(Problem::NotOpen);
+        }
+        state.finger = Some((id, new));
         Ok(())
     })
 }
@@ -430,6 +455,13 @@ pub fn unlock_with_fingerprint(id: VaultId, secret: &FingerSecret, locks: u64) -
     Ok(())
 }
 
+/// Something quick to read.
+pub fn with_found<T>(
+    look: impl FnOnce(&Client<System>) -> std::result::Result<T, y3p_client::Error>,
+) -> Result<T> {
+    with_client(|client| Ok(look(client)?))
+}
+
 /// Something quick that is saved beside a vault.
 pub fn with_vaults(work: impl FnOnce(&mut Client<System>) -> Result<()>) -> Result<()> {
     with_client(work)?;
@@ -455,17 +487,14 @@ fn before_keeping(id: Option<VaultId>) -> Result<u64> {
         let state = state.as_ref().ok_or(Problem::NoDatabase)?;
         match &state.client {
             Ok(client) => match id {
-                Some(id) => match place(client, id) {
-                    Ok(Place {
-                        removed_at_ms: Some(_),
-                        ..
-                    }) => Err(Problem::Removed),
-                    Ok(_) => Err(Problem::HasVault),
-                    Err(_) => Ok(state.locks),
+                Some(id) => match client.whose(id)? {
+                    Whose::Removed => Err(Problem::Removed),
+                    Whose::Here => Err(Problem::HasVault),
+                    Whose::New => Ok(state.locks),
                 },
                 None => Ok(state.locks),
             },
-            Err(Problem::NoDatabase | Problem::LostDatabase) => Ok(state.locks),
+            Err(Problem::NoDatabase) => Ok(state.locks),
             Err(problem) => Err(*problem),
         }
     })
@@ -483,7 +512,7 @@ pub fn create(name: &str, device_name: &str, password: &str) -> Result<VaultId> 
     };
     let (vault, _) = Vault::create(&mut System, &new, ClockReport::default())?;
     let id = vault.id();
-    let kept = keep(vault, locks, true, None);
+    let kept = keep(|client| client.keep(vault), locks, true, None);
     // Also after an error: it can be saved all the same.
     tell();
     kept?;
@@ -508,6 +537,9 @@ pub fn confirm_kit(id: VaultId, kit: &str) -> Result<()> {
 pub struct Safety {
     pub kit: Option<KitInfo>,
     pub has_kit: bool,
+    /// The one that the user has, if it still opens the vault here
+    pub in_hand: Option<KitInHand>,
+    pub pending: Pending,
     pub backup: Option<Backup>,
 }
 
@@ -516,6 +548,8 @@ pub fn safety(id: VaultId) -> Result<Safety> {
         Ok(Safety {
             kit: client.read(id, |vault, _| Ok(vault.kit()))?,
             has_kit: client.has_kit(id)?,
+            in_hand: client.kit_in_hand(id)?,
+            pending: client.pending(id)?,
             backup: client.backup(id)?,
         })
     })
@@ -548,10 +582,6 @@ pub fn finish_backup(id: VaultId, read: &[u8]) -> Result<()> {
     Ok(())
 }
 
-pub fn take_notes() -> Result<Notes> {
-    with_client(|client| Ok(client.take_notes()))
-}
-
 /// Changes an open vault and saves it, with the end of this draft.
 pub fn change<T>(
     id: VaultId,
@@ -577,14 +607,10 @@ pub fn with_drafts<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>) -> Re
     with_client(work)
 }
 
-pub struct Restored {
-    pub vault: VaultId,
-    /// The names of the devices that were removed, and count again.
-    pub came_back: Vec<Zeroizing<String>>,
-}
-
-pub fn restore(backup: &[u8], typed: &Kit, password: &str, device_name: &str) -> Result<Restored> {
-    let id = read_header(backup)?.vault;
+/// Gives whether it is saved and open now. Otherwise a later version made it, and it is open only to read:
+/// [`reading`].
+pub fn restore(backup: &[u8], typed: &Kit, password: &str, device_name: &str) -> Result<bool> {
+    let id = vault_of(backup)?;
     let locks = before_keeping(Some(id))?;
     let credential = match typed {
         Kit::Normal(code) => Credential::Recovery(code),
@@ -593,31 +619,32 @@ pub fn restore(backup: &[u8], typed: &Kit, password: &str, device_name: &str) ->
     let clock = ClockReport::default();
     let new = match Vault::restore_backup(&mut System, backup, credential, device_name, clock)? {
         y3p_core::Restored::New(new) => *new,
-        y3p_core::Restored::ReadOnly(_) => return Err(Problem::NeedsNewerVersion),
+        y3p_core::Restored::ReadOnly(vault) => {
+            read_only(*vault, locks)?;
+            return Ok(false);
+        }
     };
-    let devices = new.vault.devices().into_iter();
-    let came_back = devices
-        .filter(|device| new.not_removed.contains(&device.id))
-        .map(|device| device.name)
-        .collect();
-    // Who typed it has it.
-    let kit = new.vault.kit();
-    let kept = keep(new.vault, locks, matches!(typed, Kit::Strict(_)), kit);
+    let is_strict = matches!(typed, Kit::Strict(_));
+    // Who typed it has it. A strict one still opens a vault that has a normal one now.
+    let kit = { new.vault.kit() }.filter(|kit| (kit.kind == KitKind::Strict) == is_strict);
+    let kept = keep(|client| client.keep_restored(new), locks, is_strict, kit);
     // Also after an error: it can be saved all the same.
     tell();
     kept?;
-    Ok(Restored {
-        vault: id,
-        came_back,
-    })
+    Ok(true)
 }
 
 /// Saves it. It stays open, unless something was locked since `locks` was read.
 /// `has_password`: the user has just typed it. `kit`: the one that the user has.
-fn keep(vault: Vault, locks: u64, has_password: bool, kit: Option<KitInfo>) -> Result<()> {
+fn keep(
+    save: impl FnOnce(&mut Client<System>) -> std::result::Result<VaultId, y3p_client::Error>,
+    locks: u64,
+    has_password: bool,
+    kit: Option<KitInfo>,
+) -> Result<()> {
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
-        if let Err(Problem::NoDatabase | Problem::LostDatabase) = state.client {
+        if let Err(Problem::NoDatabase) = state.client {
             let store = match Store::create(&state.file) {
                 // Another process was faster.
                 Err(y3p_client::Error::HasDatabase) => Store::open(&state.file),
@@ -629,7 +656,7 @@ fn keep(vault: Vault, locks: u64, has_password: bool, kit: Option<KitInfo>) -> R
             state.client = Ok(client);
         }
         let client = state.client.as_mut().map_err(|problem| *problem)?;
-        let id = client.keep(vault)?;
+        let id = save(client)?;
         if has_password {
             let _ = client.password_typed(id);
         }
@@ -650,7 +677,17 @@ pub fn read<T>(
     id: VaultId,
     look: impl FnOnce(&Vault, &System) -> std::result::Result<T, y3p_core::Error>,
 ) -> Result<T> {
-    with_client(|client| Ok(client.read(id, look)?))
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NoDatabase)?;
+        match &state.reading {
+            // Nothing else of this vault is open then.
+            Some(vault) if vault.id() == id => Ok(look(vault, &System)?),
+            _ => {
+                let client = state.client.as_mut().map_err(|problem| *problem)?;
+                Ok(client.read(id, look)?)
+            }
+        }
+    })
 }
 
 pub fn write_id(id: &[u8; 16]) -> String {
@@ -691,4 +728,13 @@ pub fn move_entry(from: VaultId, entry: y3p_core::EntryId, to: VaultId) -> Resul
     let result = with_client(|client| Ok(client.move_entry(from, entry, to)?));
     tell();
     result
+}
+
+#[cfg(test)]
+pub fn stop() {
+    with_state(|state| {
+        *state = None;
+        Ok(())
+    })
+    .unwrap();
 }

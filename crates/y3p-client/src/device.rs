@@ -3,10 +3,14 @@
 use std::collections::BTreeMap;
 
 use rusqlite::{OptionalExtension, params};
-use y3p_core::{Approval, Env, Lock, SealedForPasskey, Vault, VaultId, open_with_passkey};
+use y3p_core::{
+    DeviceId, Env, LocalPurpose, Lock, SealedForPasskey, Vault, VaultId, open_local,
+    open_with_passkey, seal_local,
+};
 use zeroize::Zeroizing;
 
 use crate::client::{Asked, Closed, Opened};
+use crate::copies::Note;
 use crate::second::Second;
 use crate::store::Change;
 use crate::{Client, Error, Store};
@@ -51,6 +55,31 @@ pub struct NewFingerprint {
     file: Vec<u8>,
     sealed: SealedForPasskey,
     secret: FingerSecret,
+}
+
+impl Asked {
+    /// Only the current password can give lasting access, even while an earlier one still opens the vault.
+    ///
+    /// # Errors
+    ///
+    /// Those of the core, including `WrongCredential`.
+    pub fn new_fingerprint(
+        self,
+        env: &mut impl Env,
+        password: &str,
+    ) -> Result<NewFingerprint, Error> {
+        let typed = crate::Typed::Password(password);
+        let approval = self.vault.approve(typed.credential(&self.secret), None)?;
+        let mut secret = FingerSecret::new([0; 64]);
+        env.fill_random(&mut *secret)?;
+        let (first, second) = halves(&secret)?;
+        let sealed = self.vault.seal_for_passkey(env, approval, first, second)?;
+        Ok(NewFingerprint {
+            file: self.file,
+            sealed,
+            secret,
+        })
+    }
 }
 
 impl NewFingerprint {
@@ -100,8 +129,8 @@ impl Store {
         Ok(places.collect::<Result<_, _>>()?)
     }
 
-    /// Nothing if there is none, or if it was removed.
-    fn finger(&self, id: VaultId, column: &str) -> Result<Option<Vec<u8>>, Error> {
+    /// A column that can be empty. Nothing of a vault that was removed.
+    fn sealed(&self, id: VaultId, column: &str) -> Result<Option<Vec<u8>>, Error> {
         let found = self
             .connection
             .prepare(&format!(
@@ -126,6 +155,41 @@ impl Change<'_> {
         self.run(
             "UPDATE vault SET shown_name = ? WHERE id = ? AND shown_name IS NOT NULL",
             params![vault.name().as_str(), vault.id().0],
+        )
+    }
+
+    /// See [`Client::came_back`].
+    pub fn save_came_back(
+        &self,
+        vault: &Vault,
+        env: &mut impl Env,
+        devices: &[DeviceId],
+    ) -> Result<(), Error> {
+        let (id, device) = (vault.id(), vault.device());
+        let known = vault.devices();
+        let name = |id: &DeviceId| {
+            let found = known.iter().find(|known| known.id == *id);
+            // The separator is never part of one: a name is a line.
+            found.map_or_else(String::new, |found| found.name.replace('\0', " "))
+        };
+        let names: Vec<_> = devices.iter().map(name).collect();
+        let sealed = if names.is_empty() {
+            None
+        } else {
+            let names = names.join("\0");
+            let purpose = LocalPurpose::Draft;
+            Some(seal_local(
+                env,
+                vault.key(),
+                id,
+                device,
+                purpose,
+                names.as_bytes(),
+            )?)
+        };
+        self.run(
+            "UPDATE vault SET came_back = ? WHERE id = ?",
+            params![sealed, id.0],
         )
     }
 
@@ -158,6 +222,35 @@ impl<E: Env> Client<E> {
     /// Those of the database.
     pub fn places(&self) -> Result<Vec<Place>, Error> {
         self.store.places()
+    }
+
+    /// The names of the devices that had been removed, and count again since this vault came from a backup or
+    /// from another state: section 10 of merging. Until [`Client::came_back_read`].
+    ///
+    /// # Errors
+    ///
+    /// `NotOpen`, and those of the database.
+    pub fn came_back(&self, id: VaultId) -> Result<Vec<String>, Error> {
+        let vault = &self.open.get(&id).ok_or(Error::NotOpen)?.vault;
+        let Some(sealed) = self.store.sealed(id, "came_back")? else {
+            return Ok(Vec::new());
+        };
+        let names = open_local(
+            vault.key(),
+            id,
+            vault.device(),
+            LocalPurpose::Draft,
+            &sealed,
+        )?;
+        let names = String::from_utf8_lossy(&names);
+        Ok(names.split('\0').map(str::to_owned).collect())
+    }
+
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn came_back_read(&mut self, id: VaultId) -> Result<(), Error> {
+        self.store.update(id, "came_back = ?", None::<Vec<u8>>)
     }
 
     /// What the user has chosen for this device. The app gives each its name and its form.
@@ -264,31 +357,10 @@ impl<E: Env> Client<E> {
         change.erase_second(id)?;
         change.commit()?;
         self.store.behind.remove(&id);
-        let is_wiped = self.store.wipe();
-        self.notes.old_access_left |= !is_wiped;
+        if !self.store.wipe() {
+            self.store.note(Note::OldAccessLeft);
+        }
         Ok(())
-    }
-
-    /// Makes the keys for a fingerprint, with what [`Asked::approve`] gave.
-    ///
-    /// # Errors
-    ///
-    /// `NotOpen`, and those of the core.
-    pub fn new_fingerprint(
-        &mut self,
-        asked: Asked,
-        approval: Approval,
-    ) -> Result<NewFingerprint, Error> {
-        let mut secret = FingerSecret::new([0; 64]);
-        let (vault, env) = self.open_vault(asked.id())?;
-        env.fill_random(&mut *secret)?;
-        let (first, second) = halves(&secret)?;
-        let sealed = vault.seal_for_passkey(env, approval, first, second)?;
-        Ok(NewFingerprint {
-            file: asked.file,
-            sealed,
-            secret,
-        })
     }
 
     /// `secret`: as the system has sealed it.
@@ -329,7 +401,7 @@ impl<E: Env> Client<E> {
     ///
     /// Those of the database.
     pub fn fingerprint(&self, id: VaultId) -> Result<Option<Vec<u8>>, Error> {
-        self.store.finger(id, "finger_secret")
+        self.store.sealed(id, "finger_secret")
     }
 
     /// Opens a vault with what the fingerprint gave. Quick: nothing is hashed.
@@ -343,7 +415,7 @@ impl<E: Env> Client<E> {
         secret: &FingerSecret,
     ) -> Result<(), Error> {
         let closed: Closed = self.closed(id)?;
-        let sealed = self.store.finger(id, "finger_key")?;
+        let sealed = self.store.sealed(id, "finger_key")?;
         let sealed = sealed.ok_or(y3p_core::Error::WrongCredential)?;
         let key = open_with_passkey(id, halves(secret)?.0, &sealed)?;
         let opened: Opened = closed.open_with_key(self.env(), &key)?;
@@ -361,7 +433,7 @@ impl<E: Env> Client<E> {
         secret: &FingerSecret,
     ) -> Result<Lock, Error> {
         self.check_open(id)?;
-        let sealed = self.store.finger(id, "finger_lock")?;
+        let sealed = self.store.sealed(id, "finger_lock")?;
         let sealed = sealed.ok_or(y3p_core::Error::WrongCredential)?;
         let (_, second) = halves(secret)?;
         self.read(id, |vault, _| vault.open_lock_with_passkey(second, &sealed))

@@ -8,7 +8,8 @@ import 'secret.dart';
 import 'texts.dart';
 
 class VersionsPage extends StatefulWidget {
-  const VersionsPage({super.key, required this.vault, required this.entry});
+  const VersionsPage({super.key, required this.vault, required this.entry, required this.readOnly});
+  final bool readOnly;
   final String vault;
   final Entry entry;
   @override
@@ -137,13 +138,17 @@ class _VersionsPageState extends State<VersionsPage> with Follow, Try {
             read: () => _read(field, item),
             builder: (_, value) => _value(value),
           ),
-        if (!widget.entry.isLocked && !item.unreadable && !item.locked && (!item.current || conflict))
+        if (!widget.readOnly &&
+            !widget.entry.isLocked &&
+            !item.unreadable &&
+            !item.locked &&
+            (!item.current || conflict))
           OutlinedButton(
             onPressed: isBusy ? null : () => _change(field, list, item),
             child: Text(item.current ? t('versions.keepNewest') : t('versions.useThis')),
           ),
       ],
-      if (!widget.entry.isLocked && !conflict && list.length > 1)
+      if (!widget.readOnly && !widget.entry.isLocked && !conflict && list.length > 1)
         TextButton(
           onPressed: isBusy ? null : () => _change(field, list, null),
           child: Text(t('versions.clearOf', {'field': _label(field)})),

@@ -1398,6 +1398,11 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         
         class Busy(message: String) : Problem(message)
         
+    /**
+     * Something else was saved since.
+     */
+        class Changed(message: String) : Problem(message)
+        
         class ClockExhausted(message: String) : Problem(message)
         
         class Damaged(message: String) : Problem(message)
@@ -1431,6 +1436,11 @@ sealed class Problem(message: String): kotlin.Exception(message) {
         class NoDraft(message: String) : Problem(message)
         
         class NoVault(message: String) : Problem(message)
+        
+    /**
+     * The old password or kit still needs this earlier copy.
+     */
+        class NotConfirmed(message: String) : Problem(message)
         
         class NotAllowedForType(message: String) : Problem(message)
         
@@ -1492,43 +1502,45 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
         
             return when(buf.getInt()) {
             1 -> Problem.Busy(FfiConverterString.read(buf))
-            2 -> Problem.ClockExhausted(FfiConverterString.read(buf))
-            3 -> Problem.Damaged(FfiConverterString.read(buf))
-            4 -> Problem.DamagedDatabase(FfiConverterString.read(buf))
-            5 -> Problem.Full(FfiConverterString.read(buf))
-            6 -> Problem.HasDatabase(FfiConverterString.read(buf))
-            7 -> Problem.HasVault(FfiConverterString.read(buf))
-            8 -> Problem.InvalidContents(FfiConverterString.read(buf))
-            9 -> Problem.InvalidValue(FfiConverterString.read(buf))
-            10 -> Problem.Locked(FfiConverterString.read(buf))
-            11 -> Problem.LostDatabase(FfiConverterString.read(buf))
-            12 -> Problem.MaybeSaved(FfiConverterString.read(buf))
-            13 -> Problem.NeedsNewerVersion(FfiConverterString.read(buf))
-            14 -> Problem.NewerDatabase(FfiConverterString.read(buf))
-            15 -> Problem.NoBackup(FfiConverterString.read(buf))
-            16 -> Problem.NoDatabase(FfiConverterString.read(buf))
-            17 -> Problem.NoDraft(FfiConverterString.read(buf))
-            18 -> Problem.NoVault(FfiConverterString.read(buf))
-            19 -> Problem.NotAllowedForType(FfiConverterString.read(buf))
-            20 -> Problem.NotFound(FfiConverterString.read(buf))
-            21 -> Problem.NotOpen(FfiConverterString.read(buf))
-            22 -> Problem.OtherKit(FfiConverterString.read(buf))
-            23 -> Problem.OutOfMemory(FfiConverterString.read(buf))
-            24 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
-            25 -> Problem.RandomFailed(FfiConverterString.read(buf))
-            26 -> Problem.ReadOnly(FfiConverterString.read(buf))
-            27 -> Problem.Removed(FfiConverterString.read(buf))
-            28 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
-            29 -> Problem.StorageChanged(FfiConverterString.read(buf))
-            30 -> Problem.TooLarge(FfiConverterString.read(buf))
-            31 -> Problem.TooSoon(FfiConverterString.read(buf))
-            32 -> Problem.TwoStates(FfiConverterString.read(buf))
-            33 -> Problem.TypingMistake(FfiConverterString.read(buf))
-            34 -> Problem.Unavailable(FfiConverterString.read(buf))
-            35 -> Problem.UnknownFormat(FfiConverterString.read(buf))
-            36 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
-            37 -> Problem.WrongCredential(FfiConverterString.read(buf))
-            38 -> Problem.WrongPlace(FfiConverterString.read(buf))
+            2 -> Problem.Changed(FfiConverterString.read(buf))
+            3 -> Problem.ClockExhausted(FfiConverterString.read(buf))
+            4 -> Problem.Damaged(FfiConverterString.read(buf))
+            5 -> Problem.DamagedDatabase(FfiConverterString.read(buf))
+            6 -> Problem.Full(FfiConverterString.read(buf))
+            7 -> Problem.HasDatabase(FfiConverterString.read(buf))
+            8 -> Problem.HasVault(FfiConverterString.read(buf))
+            9 -> Problem.InvalidContents(FfiConverterString.read(buf))
+            10 -> Problem.InvalidValue(FfiConverterString.read(buf))
+            11 -> Problem.Locked(FfiConverterString.read(buf))
+            12 -> Problem.LostDatabase(FfiConverterString.read(buf))
+            13 -> Problem.MaybeSaved(FfiConverterString.read(buf))
+            14 -> Problem.NeedsNewerVersion(FfiConverterString.read(buf))
+            15 -> Problem.NewerDatabase(FfiConverterString.read(buf))
+            16 -> Problem.NoBackup(FfiConverterString.read(buf))
+            17 -> Problem.NoDatabase(FfiConverterString.read(buf))
+            18 -> Problem.NoDraft(FfiConverterString.read(buf))
+            19 -> Problem.NoVault(FfiConverterString.read(buf))
+            20 -> Problem.NotConfirmed(FfiConverterString.read(buf))
+            21 -> Problem.NotAllowedForType(FfiConverterString.read(buf))
+            22 -> Problem.NotFound(FfiConverterString.read(buf))
+            23 -> Problem.NotOpen(FfiConverterString.read(buf))
+            24 -> Problem.OtherKit(FfiConverterString.read(buf))
+            25 -> Problem.OutOfMemory(FfiConverterString.read(buf))
+            26 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
+            27 -> Problem.RandomFailed(FfiConverterString.read(buf))
+            28 -> Problem.ReadOnly(FfiConverterString.read(buf))
+            29 -> Problem.Removed(FfiConverterString.read(buf))
+            30 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
+            31 -> Problem.StorageChanged(FfiConverterString.read(buf))
+            32 -> Problem.TooLarge(FfiConverterString.read(buf))
+            33 -> Problem.TooSoon(FfiConverterString.read(buf))
+            34 -> Problem.TwoStates(FfiConverterString.read(buf))
+            35 -> Problem.TypingMistake(FfiConverterString.read(buf))
+            36 -> Problem.Unavailable(FfiConverterString.read(buf))
+            37 -> Problem.UnknownFormat(FfiConverterString.read(buf))
+            38 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
+            39 -> Problem.WrongCredential(FfiConverterString.read(buf))
+            40 -> Problem.WrongPlace(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -1544,152 +1556,160 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
                 buf.putInt(1)
                 Unit
             }
-            is Problem.ClockExhausted -> {
+            is Problem.Changed -> {
                 buf.putInt(2)
                 Unit
             }
-            is Problem.Damaged -> {
+            is Problem.ClockExhausted -> {
                 buf.putInt(3)
                 Unit
             }
-            is Problem.DamagedDatabase -> {
+            is Problem.Damaged -> {
                 buf.putInt(4)
                 Unit
             }
-            is Problem.Full -> {
+            is Problem.DamagedDatabase -> {
                 buf.putInt(5)
                 Unit
             }
-            is Problem.HasDatabase -> {
+            is Problem.Full -> {
                 buf.putInt(6)
                 Unit
             }
-            is Problem.HasVault -> {
+            is Problem.HasDatabase -> {
                 buf.putInt(7)
                 Unit
             }
-            is Problem.InvalidContents -> {
+            is Problem.HasVault -> {
                 buf.putInt(8)
                 Unit
             }
-            is Problem.InvalidValue -> {
+            is Problem.InvalidContents -> {
                 buf.putInt(9)
                 Unit
             }
-            is Problem.Locked -> {
+            is Problem.InvalidValue -> {
                 buf.putInt(10)
                 Unit
             }
-            is Problem.LostDatabase -> {
+            is Problem.Locked -> {
                 buf.putInt(11)
                 Unit
             }
-            is Problem.MaybeSaved -> {
+            is Problem.LostDatabase -> {
                 buf.putInt(12)
                 Unit
             }
-            is Problem.NeedsNewerVersion -> {
+            is Problem.MaybeSaved -> {
                 buf.putInt(13)
                 Unit
             }
-            is Problem.NewerDatabase -> {
+            is Problem.NeedsNewerVersion -> {
                 buf.putInt(14)
                 Unit
             }
-            is Problem.NoBackup -> {
+            is Problem.NewerDatabase -> {
                 buf.putInt(15)
                 Unit
             }
-            is Problem.NoDatabase -> {
+            is Problem.NoBackup -> {
                 buf.putInt(16)
                 Unit
             }
-            is Problem.NoDraft -> {
+            is Problem.NoDatabase -> {
                 buf.putInt(17)
                 Unit
             }
-            is Problem.NoVault -> {
+            is Problem.NoDraft -> {
                 buf.putInt(18)
                 Unit
             }
-            is Problem.NotAllowedForType -> {
+            is Problem.NoVault -> {
                 buf.putInt(19)
                 Unit
             }
-            is Problem.NotFound -> {
+            is Problem.NotConfirmed -> {
                 buf.putInt(20)
                 Unit
             }
-            is Problem.NotOpen -> {
+            is Problem.NotAllowedForType -> {
                 buf.putInt(21)
                 Unit
             }
-            is Problem.OtherKit -> {
+            is Problem.NotFound -> {
                 buf.putInt(22)
                 Unit
             }
-            is Problem.OutOfMemory -> {
+            is Problem.NotOpen -> {
                 buf.putInt(23)
                 Unit
             }
-            is Problem.PasswordTooShort -> {
+            is Problem.OtherKit -> {
                 buf.putInt(24)
                 Unit
             }
-            is Problem.RandomFailed -> {
+            is Problem.OutOfMemory -> {
                 buf.putInt(25)
                 Unit
             }
-            is Problem.ReadOnly -> {
+            is Problem.PasswordTooShort -> {
                 buf.putInt(26)
                 Unit
             }
-            is Problem.Removed -> {
+            is Problem.RandomFailed -> {
                 buf.putInt(27)
                 Unit
             }
-            is Problem.SavedVaultChanged -> {
+            is Problem.ReadOnly -> {
                 buf.putInt(28)
                 Unit
             }
-            is Problem.StorageChanged -> {
+            is Problem.Removed -> {
                 buf.putInt(29)
                 Unit
             }
-            is Problem.TooLarge -> {
+            is Problem.SavedVaultChanged -> {
                 buf.putInt(30)
                 Unit
             }
-            is Problem.TooSoon -> {
+            is Problem.StorageChanged -> {
                 buf.putInt(31)
                 Unit
             }
-            is Problem.TwoStates -> {
+            is Problem.TooLarge -> {
                 buf.putInt(32)
                 Unit
             }
-            is Problem.TypingMistake -> {
+            is Problem.TooSoon -> {
                 buf.putInt(33)
                 Unit
             }
-            is Problem.Unavailable -> {
+            is Problem.TwoStates -> {
                 buf.putInt(34)
                 Unit
             }
-            is Problem.UnknownFormat -> {
+            is Problem.TypingMistake -> {
                 buf.putInt(35)
                 Unit
             }
-            is Problem.WrongCodeKind -> {
+            is Problem.Unavailable -> {
                 buf.putInt(36)
                 Unit
             }
-            is Problem.WrongCredential -> {
+            is Problem.UnknownFormat -> {
                 buf.putInt(37)
                 Unit
             }
-            is Problem.WrongPlace -> {
+            is Problem.WrongCodeKind -> {
                 buf.putInt(38)
+                Unit
+            }
+            is Problem.WrongCredential -> {
+                buf.putInt(39)
+                Unit
+            }
+            is Problem.WrongPlace -> {
+                buf.putInt(40)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }

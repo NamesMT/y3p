@@ -13,6 +13,7 @@ import 'rust/dart.dart';
 import 'rust/dart/entries.dart' hide EntryForm;
 import 'tile.dart';
 
+import 'rust/dart/safety.dart';
 import 'seconds.dart';
 import 'settings.dart';
 import 'shell.dart';
@@ -31,7 +32,9 @@ IconData iconOf(Kind kind) => switch (kind) {
 
 /// The list of an open vault, with the codes of now.
 class Entries extends StatefulWidget {
-  const Entries({super.key, required this.vault});
+  const Entries({super.key, required this.vault, required this.backup, required this.readOnly});
+  final Reading? backup;
+  final bool readOnly;
 
   final String vault;
 
@@ -61,17 +64,13 @@ class _EntriesState extends State<Entries> with Follow {
     final List<Entry> all;
     try {
       all = await entries(vault: widget.vault);
-      _safety = await safety(vault: widget.vault);
-      _drafts = await drafts(vault: widget.vault);
-      final notes = await takeNotes();
-      final before = _notes;
-      // Each comes once, and stays until the user has read it.
-      _notes = Notes(
-        secondCopyFailed: notes.secondCopyFailed,
-        secondCopyDamaged: notes.secondCopyDamaged || (before?.secondCopyDamaged ?? false),
-        deletedCopies: notes.deletedCopies + (before?.deletedCopies ?? 0),
-        oldAccessLeft: notes.oldAccessLeft || (before?.oldAccessLeft ?? false),
-      );
+      if (widget.backup == null) {
+        _notes = await notes();
+        if (!widget.readOnly) {
+          _safety = await safety(vault: widget.vault);
+          _drafts = await drafts(vault: widget.vault);
+        }
+      }
     } catch (_) {
       // It was locked meanwhile: the lock screen is on its way.
       return;
@@ -131,6 +130,15 @@ class _EntriesState extends State<Entries> with Follow {
   List<Widget> _notices() {
     final notes = _notes;
     return [
+      if (widget.backup case final backup?)
+        Warning(
+          title: t('backup.readOnlyTitle', {'vault': isolated(backup.name)}),
+          text: t('backup.readOnlyAbout'),
+          button: t('backup.closeIt'),
+          onPressed: closeReading,
+        )
+      else if (widget.readOnly)
+        Warning(title: t('errors.readOnly'), text: t('errors.newerVersion')),
       if (notes != null && notes.secondCopyFailed)
         Warning(title: t('native.copyFailed'), text: t('native.copyFailedAbout')),
       if (notes != null && (notes.secondCopyDamaged || notes.deletedCopies > 0 || notes.oldAccessLeft))
@@ -142,17 +150,10 @@ class _EntriesState extends State<Entries> with Follow {
             if (notes.oldAccessLeft) t('native.oldAccess'),
           ]),
           button: t('common.gotIt'),
-          onPressed: () => setState(() {
-            _notes = Notes(
-              secondCopyFailed: notes.secondCopyFailed,
-              secondCopyDamaged: false,
-              deletedCopies: 0,
-              oldAccessLeft: false,
-            );
-          }),
+          onPressed: notesRead,
         ),
       for (final draft in _drafts) _draftNotice(draft),
-      if (_safety case final safety? when _all.isNotEmpty || !safety.hasKit)
+      if (_safety case final safety? when _all.isNotEmpty || !safety.hasKit || safety.waitsFor != null)
         if (dangerOf(safety) case final danger?)
           Warning(
             title: danger,
@@ -203,8 +204,8 @@ class _EntriesState extends State<Entries> with Follow {
             ),
           const PopupMenuDivider(),
         ],
-        item(t('backup.title'), () => _open(BackupPage(vault: vault))),
-        item(t('trash.title'), () => _open(TrashPage(vault: vault))),
+        if (!widget.readOnly) item(t('backup.title'), () => _open(BackupPage(vault: vault))),
+        if (!widget.readOnly) item(t('trash.title'), () => _open(TrashPage(vault: vault))),
         item(t('settings.title'), () => _open(SettingsPage(vault: vault))),
       ],
     );
@@ -212,11 +213,13 @@ class _EntriesState extends State<Entries> with Follow {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    floatingActionButton: FloatingActionButton(
-      onPressed: _add,
-      tooltip: t('entry.add', {'kind': _kind.name}),
-      child: const Icon(Icons.add),
-    ),
+    floatingActionButton: widget.readOnly
+        ? null
+        : FloatingActionButton(
+            onPressed: _add,
+            tooltip: t('entry.add', {'kind': _kind.name}),
+            child: const Icon(Icons.add),
+          ),
     bottomNavigationBar: NavigationBar(
       selectedIndex: kinds.indexOf(_kind),
       onDestinationSelected: _choose,
@@ -252,7 +255,7 @@ class _EntriesState extends State<Entries> with Follow {
                   ),
                 ),
                 IconButton(onPressed: lock, icon: const Icon(Icons.lock_outline), tooltip: t('native.lock')),
-                _menu(context),
+                if (widget.backup == null) _menu(context),
               ],
             ),
           ),
@@ -293,7 +296,8 @@ class _EntriesState extends State<Entries> with Follow {
                           key: ValueKey(entry.id),
                           vault: widget.vault,
                           entry: entry,
-                          onOpen: () => _open(EntryPage(vault: widget.vault, entry: entry.id)),
+                          onOpen: () =>
+                              _open(EntryPage(vault: widget.vault, entry: entry.id, readOnly: widget.readOnly)),
                         );
                       },
                     ),

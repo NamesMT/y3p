@@ -132,6 +132,8 @@ fn dart_and_kotlin_share_the_open_vaults() {
     dart::keys::unlock(id, password.clone()).unwrap();
     a_new_vault_gets_a_kit_an_entry_and_a_backup();
     a_vault_locks_by_itself_and_opens_in_each_way();
+    recovery_after_damage(&folder);
+    state::stop();
     fs::remove_dir_all(&folder).unwrap();
 }
 
@@ -147,7 +149,7 @@ fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
     assert_eq!(kit.code.split('-').count(), 6);
     assert_eq!(kit.squares.len(), usize::try_from(kit.size.pow(2)).unwrap());
     assert!(!safety().has_kit);
-    dart::keys::confirm_kit(id.clone(), kit.id).unwrap();
+    dart::keys::confirm_kit(id.clone(), kit.id.clone()).unwrap();
     assert!(safety().has_kit);
 
     let drafts = || dart::entries::drafts(id.clone()).unwrap();
@@ -237,9 +239,54 @@ fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
         dart::finish_backup(id.clone(), half),
         Err(Problem::NoBackup)
     );
-    dart::finish_backup(id.clone(), file).unwrap();
+    dart::finish_backup(id.clone(), file.clone()).unwrap();
     assert!(safety().backup_ms.is_some());
-    assert_eq!(safety().missing, Some(0));
+    let lacks = safety().lacks.unwrap();
+    assert_eq!((lacks.entries, lacks.others), (0, 0));
+    use dart::safety::{self as recovery, BackupPlace, FieldKind, Pick};
+    assert!(matches!(
+        recovery::backup_of(file.clone()).unwrap().place,
+        BackupPlace::Here
+    ));
+    let mut rename = now().unwrap();
+    rename.values.name = "Renamed".to_owned();
+    rename.values.secret = Some("three".to_owned());
+    save(&keep(None, rename)).unwrap();
+    assert_eq!(safety().lacks.unwrap().names, ["Renamed"]);
+    let compared = recovery::compare_backup(id.clone(), file, None).unwrap();
+    let fields = &compared.differences[0].fields;
+    let field = fields
+        .iter()
+        .position(|field| field.field == FieldKind::Password)
+        .unwrap();
+    let field = i64::try_from(field).unwrap();
+    assert_eq!(
+        recovery::reveal_difference(entry.clone(), field, true)
+            .unwrap()
+            .text,
+        "two"
+    );
+    let picks = || {
+        vec![Pick {
+            entry: entry.clone(),
+            fields: Some(vec![field]),
+        }]
+    };
+    recovery::bring_back(picks()).unwrap();
+    assert_eq!(now().unwrap().values.name, "Renamed");
+    assert_eq!(
+        kotlin::secret(&id, &entry, kotlin::Secret::Password).unwrap(),
+        "two"
+    );
+    assert_eq!(recovery::bring_back(picks()), Err(Problem::Changed));
+    recovery::close_comparison();
+    assert_eq!(recovery::bring_back(picks()), Err(Problem::NotOpen));
+    let next = dart::keys::make_kit(id.clone(), password.clone(), false).unwrap();
+    assert_eq!(safety().old_kit.unwrap().id, kit.id);
+    assert!(!safety().has_kit);
+    recovery::confirm_access(id.clone(), Some(next.code), String::new()).unwrap();
+    assert!(safety().old_kit.is_none());
+    assert!(safety().has_kit);
     dart::entries::trash_entry(id.clone(), entry.clone()).unwrap();
     assert!(entries()[0].in_trash);
     assert_eq!(now().err(), Some(Problem::NotFound));
@@ -349,4 +396,77 @@ fn a_vault_locks_by_itself_and_opens_in_each_way() {
     assert!(here().removed_ms.is_some());
     dart::keys::erase_vault(id.clone()).unwrap();
     assert!(dart::vaults().unwrap().iter().all(|vault| vault.id != id));
+}
+
+fn recovery_after_damage(folder: &std::path::Path) {
+    use dart::safety as recovery;
+
+    let password = "invented words for recovery".to_owned();
+    let id = dart::keys::create("Spare".into(), "Phone".into(), password.clone()).unwrap();
+    state::stop();
+    fs::write(folder.join("vaults.db"), b"damaged").unwrap();
+    dart::start(folder.to_str().unwrap().to_owned()).unwrap();
+    assert_eq!(dart::vaults().err(), Some(Problem::DamagedDatabase));
+    let report = recovery::damage().unwrap();
+    assert!(!report.is_list_whole);
+    assert!(report.vaults.iter().any(|found| found.saved_ms.is_some()));
+    recovery::replace_database().unwrap();
+    assert_eq!(recovery::replace_database(), Err(Problem::HasDatabase));
+    assert!(!recovery::damaged_files().unwrap().is_empty());
+    let here = || {
+        dart::vaults()
+            .unwrap()
+            .into_iter()
+            .find(|found| found.id == id)
+            .unwrap()
+    };
+    assert!(here().two.is_some());
+    let open = || recovery::open_states(id.clone(), None, password.clone()).unwrap();
+    open();
+    assert!(
+        recovery::states(id.clone())
+            .unwrap()
+            .unwrap()
+            .copy
+            .is_some()
+    );
+    dart::lock();
+    assert!(recovery::states(id.clone()).unwrap().is_none());
+    assert_eq!(
+        recovery::take_state(id.clone(), true),
+        Err(Problem::NotOpen)
+    );
+    open();
+    recovery::take_state(id.clone(), true).unwrap();
+    assert!(here().is_open);
+    assert!(here().two.is_none());
+
+    // The database goes back, but the second copy has an extra entry.
+    state::stop();
+    let path = folder.join("vaults.db");
+    let earlier = fs::read(&path).unwrap();
+    let start = || dart::start(folder.to_str().unwrap().to_owned()).unwrap();
+    start();
+    dart::keys::unlock(id.clone(), password.clone()).unwrap();
+    let mut form = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    form.values.name = "Travel".to_owned();
+    form.values.secret = Some("sample".to_owned());
+    let draft = dart::entries::keep_form(id.clone(), None, form).unwrap();
+    dart::entries::save_form(id.clone(), draft, None).unwrap();
+    state::stop();
+    fs::write(path, earlier).unwrap();
+    start();
+    assert!(here().two.unwrap().here_ms.is_some());
+    open();
+    let both = recovery::states(id.clone()).unwrap().unwrap();
+    assert_eq!(both.here.unwrap().passwords, 0);
+    assert_eq!(both.copy.unwrap().only_here, ["Travel"]);
+    recovery::take_state(id.clone(), false).unwrap();
+    assert!(dart::entries::entries(id.clone()).unwrap().is_empty());
+    let copies = recovery::earlier_copies(id.clone()).unwrap();
+    assert!(
+        copies
+            .iter()
+            .any(|copy| matches!(copy.before, Some(recovery::CopyReason::Damage)))
+    );
 }

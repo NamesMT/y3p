@@ -35,6 +35,8 @@ pub enum Error {
     /// The database and the second copy have different states of this vault, and the user has to
     /// choose: [`Client::unsettled`](crate::Client::unsettled).
     TwoStates,
+    /// The user has not shown the new password or kit yet, and the old one still needs this copy.
+    NotConfirmed,
     /// Another process or screen has saved the vault since. Nothing was changed: try again.
     SavedSince,
     /// This draft is gone, because what was in it is saved, or because the user dropped it.
@@ -67,6 +69,7 @@ impl fmt::Display for Error {
             Self::NoBackup => "the backup does not count",
             Self::OtherKit => "another recovery kit",
             Self::TwoStates => "two states of the vault",
+            Self::NotConfirmed => "the new password or kit is not confirmed",
             Self::SavedSince => "saved since",
             Self::NoDraft => "no such draft",
             Self::MaybeSaved => "nobody knows whether it was saved",

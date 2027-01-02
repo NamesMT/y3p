@@ -6,6 +6,8 @@ use std::fmt;
 #[uniffi(flat_error)]
 pub enum Problem {
     Busy,
+    /// Something else was saved since.
+    Changed,
     ClockExhausted,
     Damaged,
     DamagedDatabase,
@@ -23,6 +25,8 @@ pub enum Problem {
     NoDatabase,
     NoDraft,
     NoVault,
+    /// The old password or kit still needs this earlier copy.
+    NotConfirmed,
     NotAllowedForType,
     NotFound,
     NotOpen,
@@ -96,7 +100,9 @@ impl From<y3p_client::Error> for Problem {
             Error::NoVault => Self::NoVault,
             Error::HasVault(_) => Self::HasVault,
             Error::Removed => Self::Removed,
-            Error::SavedSince | Error::Busy => Self::Busy,
+            Error::SavedSince => Self::Changed,
+            Error::Busy => Self::Busy,
+            Error::NotConfirmed => Self::NotConfirmed,
             Error::NotOpen => Self::NotOpen,
             Error::NoDraft => Self::NoDraft,
             Error::NoCopy => Self::NotFound,

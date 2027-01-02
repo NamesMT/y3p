@@ -37,7 +37,7 @@ class _KitStepsState extends State<KitSteps> with Try {
   final _password = TextEditingController();
   final _typed = TextEditingController();
   late _Step _step = _hasOld ? _Step.why : _Step.choose;
-  late bool _isStrict = widget.old?.isStrict ?? false;
+  late bool _isStrict = _wasStrict;
 
   /// Somebody may have the old one.
   bool? _isKnown;
@@ -48,8 +48,8 @@ class _KitStepsState extends State<KitSteps> with Try {
   String? _error;
 
   bool get _isFirst => widget.password != null;
-  bool get _hasOld => widget.old?.hasKit ?? false;
-  bool get _wasStrict => widget.old?.isStrict ?? false;
+  bool get _hasOld => widget.old?.oldKit != null || widget.old?.hasKit == true;
+  bool get _wasStrict => widget.old?.oldKit?.isStrict ?? widget.old?.isStrict ?? false;
   List<String> get _groups => _kit!.code.split('-');
 
   void _go(_Step step) => setState(() {
@@ -141,7 +141,7 @@ class _KitStepsState extends State<KitSteps> with Try {
     final failed = problem == null || problem == Problem.wrongCredential
         ? null
         : ProblemText(problem, title: t('keys.kitNotMade'));
-    final old = {'id': widget.old?.kit ?? '', 'vault': vault};
+    final old = {'id': widget.old?.oldKit?.id ?? widget.old?.kit ?? '', 'vault': vault};
     return switch (_step) {
       _Step.why => FormPage(
         title: t('keys.newKit'),
@@ -287,7 +287,7 @@ class _KitStepsState extends State<KitSteps> with Try {
                 ? t('kit.skipFirst', {'vault': vault})
                 : _wasStrict
                 ? t('kit.skipStrict', {...old})
-                : t('kit.skipReplaced', {...old}),
+                : t('keys.unsavedNormal', {...old}),
           ),
           Text(_hasOld ? t('kit.marked', {'vault': vault}) : t('kit.staysMarked', {'vault': vault})),
           FilledButton(onPressed: () => _go(kit == null ? _Step.choose : _Step.show), child: Text(t('kit.backToKit'))),

@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
 import 'rust/dart/keys.dart';
+import 'rust/dart/safety.dart';
 import 'rust/problem.dart';
 import 'system.dart';
 import 'texts.dart';
@@ -13,9 +14,16 @@ import 'unlock.dart';
 
 /// A vault from a backup, with its recovery kit.
 class Restore extends StatefulWidget {
-  const Restore({super.key, required this.deviceName, required this.onRestored, required this.onBack});
+  const Restore({
+    super.key,
+    required this.deviceName,
+    required this.onRestored,
+    required this.onCompare,
+    required this.onBack,
+  });
 
   final String deviceName;
+  final void Function(String, List<int>) onCompare;
 
   /// With the kit, if the password was not typed
   final void Function(Restored restored, String? kit) onRestored;
@@ -30,15 +38,22 @@ class _RestoreState extends State<Restore> with Try {
   final _password = TextEditingController();
   late final _device = TextEditingController(text: widget.deviceName);
   Uint8List? _backup;
+  String? _here;
   bool _isStrict = false;
 
   Future<void> _choose() => attempt(() async {
-    // The one from before would look as if it were this one.
-    final before = _backup;
-    setState(() => _backup = null);
     try {
       final chosen = await openFile();
-      if (mounted) setState(() => _backup = chosen ?? before);
+      if (chosen == null || !mounted) return;
+      _backup = null;
+      _here = null;
+      _kit.clear();
+      _password.clear();
+      _isStrict = false;
+      final owner = await backupOf(backup: chosen);
+      if (owner.place == BackupPlace.removed) throw Problem.removed;
+      if (owner.place == BackupPlace.here) _here = owner.vault;
+      _backup = chosen;
     } on PlatformException {
       throw Problem.damaged;
     }
@@ -74,13 +89,18 @@ class _RestoreState extends State<Restore> with Try {
     onBack: isBusy ? null : widget.onBack,
     children: [
       Text(t('backup.chooseAbout')),
-      if (_backup != null) Text(t('native.chosen')),
+      if (_here != null) Text(t('native.hasVault')) else if (_backup != null) Text(t('native.chosen')),
       OutlinedButton.icon(
         onPressed: isBusy ? null : _choose,
         icon: const Icon(Icons.folder_open_outlined),
         label: Text(_backup == null ? t('backup.choose') : t('backup.chooseOther')),
       ),
-      if (_backup != null) ...[
+      if (_here case final vault?)
+        FilledButton(
+          onPressed: isBusy ? null : () => widget.onCompare(vault, _backup!),
+          child: Text(t('compare.compare')),
+        )
+      else if (_backup != null) ...[
         KitField(
           controller: _kit,
           onChanged: () => setState(() {
@@ -105,7 +125,7 @@ class _RestoreState extends State<Restore> with Try {
       ],
       if (problem case final problem?)
         problem == Problem.wrongCredential ? ProblemText.text(t('native.wrongBackupKit')) : ProblemText(problem),
-      if (_backup != null) BusyButton(text: t('start.restore'), isBusy: isBusy, onPressed: _restore),
+      if (_backup != null && _here == null) BusyButton(text: t('start.restore'), isBusy: isBusy, onPressed: _restore),
     ],
   );
 }

@@ -25,6 +25,12 @@ After a change of `dart/`, `settings.rs`, `kotlin.rs` or `problem.rs` in `crates
 
 The texts are in `locals/locales/src/sheets`. The build takes them from there, and stops if one is missing. `node apps/native/scripts/texts.mjs` only checks them.
 
+## Recovery
+
+Under **Backup and recovery**, open **Earlier copies** to compare a saved copy or backup with the open vault. Choose the entries or individual values to bring back. When you replace a recovery kit, keep the old one until you confirm the new one. Older backups still need the kit from the time of export.
+
+If the database is missing or damaged, review what can be recovered before making a new database. y3p keeps damaged files separately. When two states of a vault are available, unlock them and choose which to use. If the other state has entries or values to bring back, you can compare it under **Earlier copies**.
+
 ## Try it out
 
 - This writes a backup with 500 invented entries, and says its password and kit:

@@ -18,7 +18,8 @@ import 'texts.dart';
 
 /// One entry. Its secrets come here only when the user shows them.
 class EntryPage extends StatefulWidget {
-  const EntryPage({super.key, required this.vault, required this.entry});
+  const EntryPage({super.key, required this.vault, required this.entry, this.readOnly = false});
+  final bool readOnly;
 
   final String vault;
   final String entry;
@@ -75,8 +76,10 @@ class _EntryPageState extends State<EntryPage> with Follow {
           title: SecretText(code.text),
           subtitle: Text(t('entry.codeUsed')),
           value: code.used,
-          onChanged: (used) =>
-              _try(() => markRecoveryCode(vault: widget.vault, entry: widget.entry, code: code.id, used: used!)),
+          onChanged: widget.readOnly
+              ? null
+              : (used) =>
+                    _try(() => markRecoveryCode(vault: widget.vault, entry: widget.entry, code: code.id, used: used!)),
           secondary: IconButton(
             icon: const Icon(Icons.copy_outlined),
             tooltip: t('common.copy'),
@@ -162,11 +165,14 @@ class _EntryPageState extends State<EntryPage> with Follow {
     return FormPage(
       title: entry.name.isEmpty ? t('entry.noName') : entry.name,
       picture: EntryTile(name: entry.name, icon: entry.icon, hue: entry.hue),
-      onBack: () => Navigator.pop(context),
-      actions: [
-        if (canRead) IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined), tooltip: t('entry.edit')),
-        IconButton(onPressed: _trash, icon: const Icon(Icons.delete_outline), tooltip: t('entry.toTrash')),
-      ],
+      onBack: () => Navigator.of(context).pop(),
+      actions: widget.readOnly
+          ? const []
+          : [
+              if (canRead)
+                IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined), tooltip: t('entry.edit')),
+              IconButton(onPressed: _trash, icon: const Icon(Icons.delete_outline), tooltip: t('entry.toTrash')),
+            ],
       children: [
         if (entry.account case final account? when account.isNotEmpty)
           _Value(label: entry.kind == Kind.token ? t('field.usedFor') : t('field.account'), text: account),
@@ -216,7 +222,7 @@ class _EntryPageState extends State<EntryPage> with Follow {
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute<void>(
-                builder: (_) => VersionsPage(vault: vault, entry: entry),
+                builder: (_) => VersionsPage(vault: vault, entry: entry, readOnly: widget.readOnly),
               ),
             ),
             child: Text(
@@ -227,7 +233,7 @@ class _EntryPageState extends State<EntryPage> with Follow {
                   : t('entry.earlierVersions'),
             ),
           ),
-        if (canRead && Shell.of(context).vaults.length > 1)
+        if (!widget.readOnly && canRead && Shell.of(context).vaults.length > 1)
           OutlinedButton(onPressed: _moving ? null : () => _move(entry), child: Text(t('entry.toVault'))),
         if (_problem == Problem.maybeSaved && _moveFailed)
           ProblemText.text(t('page.moveUnknown'))

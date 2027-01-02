@@ -5,9 +5,12 @@
 //! An app and a part of it that runs in another process, such as the one that fills in passwords,
 //! can use the same database at the same time.
 
+mod access;
 mod backup;
 mod client;
+mod compare;
 mod copies;
+mod damage;
 mod device;
 mod env;
 mod error;
@@ -16,13 +19,17 @@ mod link;
 mod password;
 mod recovery_codes;
 mod second;
+mod states;
 mod store;
 #[cfg(test)]
 mod tests;
 
-pub use backup::{Backup, NewBackup};
+pub use access::{KitInHand, Pending, Shown};
+pub use backup::{Backup, Lacks, NewBackup};
 pub use client::{Asked, Changed, Client, Closed, Draft, DraftId, Opened, Typed};
-pub use copies::{CopyId, EarlierCopy, Notes, Saved, Unsettled};
+pub use compare::{Comparison, Picked};
+pub use copies::{Before, CopyId, EarlierCopy, Notes};
+pub use damage::{Damage, DamagedFile, DamagedVault, Fate, damaged_files, drop_damaged_file};
 pub use device::{BackupNote, FingerSecret, NewFingerprint, Place};
 pub use env::System;
 pub use error::Error;
@@ -32,4 +39,5 @@ pub use form::{
 pub use link::{LinkProblem, read_setup_link};
 pub use password::{PASSWORD_KINDS, Strength, strength, suggest_password, suggest_words};
 pub use recovery_codes::{mark_recovery_code, recovery_codes};
+pub use states::{BothStates, OpenState, Saved, Unsettled, Whose};
 pub use store::Store;

@@ -11,6 +11,9 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// `y3p_core::Error`, which say what they mean.
 enum Problem {
   busy,
+
+  /// Something else was saved since.
+  changed,
   clockExhausted,
   damaged,
   damagedDatabase,
@@ -28,6 +31,9 @@ enum Problem {
   noDatabase,
   noDraft,
   noVault,
+
+  /// The old password or kit still needs this earlier copy.
+  notConfirmed,
   notAllowedForType,
   notFound,
   notOpen,
