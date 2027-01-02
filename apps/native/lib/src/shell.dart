@@ -32,8 +32,8 @@ class Shell extends InheritedWidget {
   /// Goes to the steps for one more vault.
   final VoidCallback addVault;
 
-  /// The vault is being opened with this kit: then the user should choose a new password. Nothing: it was not.
-  final void Function(String vault, String? kit) forgotPassword;
+  /// The vault is being opened with this kit: then the user should choose a new password.
+  final Future<void> Function(String vault, String kit) forgotPassword;
 
   static Shell of(BuildContext context) => context.dependOnInheritedWidgetOfExactType<Shell>()!;
 

@@ -48,7 +48,10 @@ class _ManageVaultsState extends State<ManageVaults> with Follow {
             contentPadding: EdgeInsets.zero,
             title: Text(nameOf(vault)),
             subtitle: Text(vault.isOpen ? t('vaults.state', {'state': 'open'}) : t('vaults.lockedAbout')),
-            onTap: () => shell.choose(vault.id),
+            onTap: () {
+              Navigator.of(context).pop();
+              shell.choose(vault.id);
+            },
             trailing: Row(
               mainAxisSize: MainAxisSize.min,
               children: [

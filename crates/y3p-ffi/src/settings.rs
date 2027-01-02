@@ -9,6 +9,7 @@ pub struct Settings {
     pub lock_after: i32,
     /// Also once the screen is off
     pub lock_with_screen: bool,
+    pub allow_screenshots: bool,
     /// Seconds until a copied secret leaves the clipboard. `None`: never
     pub clear_after: Option<i32>,
     /// Seconds until a shown secret is hidden again
@@ -44,6 +45,7 @@ impl Settings {
             chosen.unwrap_or(otherwise).to_owned()
         };
         Self {
+            allow_screenshots: text("allowScreenshots") == Some("yes"),
             lock_after: number("lockAfter", 5),
             lock_with_screen: text("lockWithScreen") != Some("no"),
             clear_after: limit("clearAfter", 30),
@@ -57,11 +59,12 @@ impl Settings {
     }
 
     /// Each with its name.
-    pub fn write(&self) -> [(&'static str, Option<String>); 9] {
+    pub fn write(&self) -> [(&'static str, Option<String>); 10] {
         let limit =
             |limit: Option<i32>| limit.map_or_else(|| NEVER.to_owned(), |limit| limit.to_string());
         let switch = |is_on| Some(if is_on { "yes" } else { "no" }.to_owned());
         [
+            ("allowScreenshots", switch(self.allow_screenshots)),
             ("lockAfter", Some(self.lock_after.to_string())),
             ("lockWithScreen", switch(self.lock_with_screen)),
             ("clearAfter", Some(limit(self.clear_after))),
@@ -85,6 +88,7 @@ mod tests {
     fn what_was_written_is_read_again_and_damage_is_not() {
         let first = Settings::read(&BTreeMap::new());
         let chosen = Settings {
+            allow_screenshots: true,
             lock_after: 60,
             lock_with_screen: false,
             clear_after: None,

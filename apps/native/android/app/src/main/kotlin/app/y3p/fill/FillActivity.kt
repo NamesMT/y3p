@@ -12,7 +12,9 @@ import android.view.inputmethod.EditorInfo
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
-import app.y3p.Finger
+import android.widget.ArrayAdapter
+import android.widget.Spinner
+import app.y3p.rust.LockedVault
 import app.y3p.R
 import app.y3p.inChosenLanguage
 import app.y3p.rust.Problem
@@ -47,12 +49,23 @@ class FillActivity : Activity() {
     private fun <T> later(work: () -> T, then: (Result<T>) -> Unit) {
         thread {
             val done = runCatching(work)
-            runOnUiThread { if (!isDestroyed) then(done) }
+            runOnUiThread { if (!isDestroyed && !isFinishing) then(done) }
         }
     }
 
     private fun ask() {
+        val requested = intent.getStringExtra(VAULT)
+        later({ vaults().filter { requested == null || it.id == requested } }) { found ->
+            val choices = found.getOrNull()
+            if (choices.isNullOrEmpty()) say(R.string.native_failed) else ask(choices)
+        }
+    }
+
+    private fun ask(choices: List<LockedVault>) {
         setContentView(R.layout.unlock)
+        val picker = findViewById<Spinner>(R.id.vault)
+        val labels = choices.map { it.name ?: getString(R.string.vault_unnamed, it.number.toString().padStart(2, '0')) }
+        picker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         val typed = findViewById<EditText>(R.id.password)
         val button = findViewById<Button>(R.id.unlock)
         val problem = findViewById<TextView>(R.id.problem)
@@ -60,14 +73,19 @@ class FillActivity : Activity() {
             if (!button.isEnabled) return
             button.isEnabled = false
             problem.text = ""
+            val id = choices[picker.selectedItemPosition].id
+            picker.isEnabled = false
             val text = typed.text.toString()
+            typed.text.clear()
             later({
-                open(text)
+                unlock(id, text)
                 answer()
             }) { done ->
+                picker.isEnabled = true
                 button.isEnabled = true
                 when (done.exceptionOrNull()) {
                     null -> finish(done.getOrNull())
+                    is Problem.TooSoon -> problem.setText(R.string.native_busy)
                     is Problem.WrongCredential -> problem.setText(R.string.lock_wrong)
                     else -> problem.setText(R.string.native_failed)
                 }
@@ -76,18 +94,6 @@ class FillActivity : Activity() {
         button.setOnClickListener { open() }
         typed.setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_DONE).also { if (it) open() } }
         typed.requestFocus()
-    }
-
-    /** The vault of the entry that the user chose, or the first one with this password. */
-    private fun open(password: String) {
-        val vaults = intent.getStringExtra(VAULT)?.let(::listOf) ?: vaults()
-        for (vault in vaults) {
-            try {
-                return unlock(vault, password)
-            } catch (wrong: Problem.WrongCredential) {
-                if (vault == vaults.last()) throw wrong
-            }
-        }
     }
 
     /** `null` if there is nothing to fill in. */

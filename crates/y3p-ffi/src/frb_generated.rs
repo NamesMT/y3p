@@ -1894,6 +1894,7 @@ impl SseDecode for crate::settings::Settings {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_lockAfter = <i32>::sse_decode(deserializer);
         let mut var_lockWithScreen = <bool>::sse_decode(deserializer);
+        let mut var_allowScreenshots = <bool>::sse_decode(deserializer);
         let mut var_clearAfter = <Option<i32>>::sse_decode(deserializer);
         let mut var_hideAfter = <i32>::sse_decode(deserializer);
         let mut var_passwordReminder = <Option<i32>>::sse_decode(deserializer);
@@ -1904,6 +1905,7 @@ impl SseDecode for crate::settings::Settings {
         return crate::settings::Settings {
             lock_after: var_lockAfter,
             lock_with_screen: var_lockWithScreen,
+            allow_screenshots: var_allowScreenshots,
             clear_after: var_clearAfter,
             hide_after: var_hideAfter,
             password_reminder: var_passwordReminder,
@@ -2337,6 +2339,7 @@ impl flutter_rust_bridge::IntoDart for crate::settings::Settings {
         [
             self.lock_after.into_into_dart().into_dart(),
             self.lock_with_screen.into_into_dart().into_dart(),
+            self.allow_screenshots.into_into_dart().into_dart(),
             self.clear_after.into_into_dart().into_dart(),
             self.hide_after.into_into_dart().into_dart(),
             self.password_reminder.into_into_dart().into_dart(),
@@ -2746,6 +2749,7 @@ impl SseEncode for crate::settings::Settings {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(self.lock_after, serializer);
         <bool>::sse_encode(self.lock_with_screen, serializer);
+        <bool>::sse_encode(self.allow_screenshots, serializer);
         <Option<i32>>::sse_encode(self.clear_after, serializer);
         <i32>::sse_encode(self.hide_after, serializer);
         <Option<i32>>::sse_encode(self.password_reminder, serializer);

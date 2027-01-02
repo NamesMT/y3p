@@ -32,7 +32,7 @@ class _BackupPageState extends State<BackupPage> with Follow, Try {
   Safety? _safety;
 
   /// The name of the file that was just saved
-  String? _saved;
+  (String, String)? _saved;
 
   @override
   Future<void> read() async {
@@ -54,7 +54,7 @@ class _BackupPageState extends State<BackupPage> with Follow, Try {
     if (place == null) return;
     final written = await writeFile(place, await startBackup(vault: widget.vault));
     await finishBackup(vault: widget.vault, read: written);
-    if (mounted) setState(() => _saved = name);
+    if (mounted) setState(() => _saved = (name, kit));
   });
 
   void _makeKit() {
@@ -102,7 +102,7 @@ class _BackupPageState extends State<BackupPage> with Follow, Try {
               ]),
             ),
         ],
-        if (_saved case final file?)
+        if (_saved case (final file, final savedKit) when savedKit == kit && hasKit)
           Warning(
             isQuiet: true,
             title: t('backup.saved'),

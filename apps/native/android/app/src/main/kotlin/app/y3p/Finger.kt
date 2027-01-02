@@ -9,6 +9,7 @@ import android.os.CancellationSignal
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
 import android.security.keystore.KeyProperties
+import app.y3p.rust.cancelFingerprint
 import app.y3p.rust.finishFingerprint
 import app.y3p.rust.fingerSecret
 import app.y3p.rust.fingerprint
@@ -51,21 +52,32 @@ fun Context.hasFinger(): Boolean {
  * checked the password before: see `start_fingerprint` there.
  */
 fun Activity.addFinger(vault: String, done: (Finger) -> Unit) {
+    val finish = { result: Finger ->
+        if (result != Finger.DONE) cancelFingerprint()
+        done(result)
+    }
     val cipher = runCatching { cipher().apply { init(Cipher.ENCRYPT_MODE, newKey(vault)) } }
-        .getOrElse { return done(Finger.FAILED) }
-    ask(inChosenLanguage().getString(R.string.native_fingerAdd), null, cipher, done) {
-        finishFingerprint(it.iv + it.doFinal(fingerSecret()))
+        .getOrElse { return finish(Finger.FAILED) }
+    ask(inChosenLanguage().getString(R.string.native_fingerAdd), null, cipher, finish) {
+        val secret = fingerSecret()
+        try {
+            finishFingerprint(it.iv + it.doFinal(secret))
+        } finally {
+            secret.fill(0)
+        }
     }
 }
 
 /** Opens the vault. */
 fun Activity.unlockWithFinger(vault: String, title: String, done: (Finger) -> Unit) = openWithFinger(
     vault, title, null, done,
-) { unlockWithFingerprint(vault, it) }
+) { secret, locks -> unlockWithFingerprint(vault, secret, locks) }
 
 /** Gives the secret of the vault to `use`, which is not on the main thread. */
-fun Activity.openWithFinger(vault: String, title: String, about: String?, done: (Finger) -> Unit, use: (ByteArray) -> Unit) {
-    val sealed = runCatching { fingerprint(vault) }.getOrNull() ?: return done(Finger.OVER)
+fun Activity.openWithFinger(vault: String, title: String, about: String?, done: (Finger) -> Unit, use: (ByteArray, ULong) -> Unit) {
+    val prompt = runCatching { fingerprint(vault) }.getOrElse { return done(Finger.FAILED) }
+        ?: return done(Finger.OVER)
+    val sealed = prompt.sealed
     val cipher = try {
         val key = KeyStore.getInstance(STORE).apply { load(null) }.getKey(vault, null) ?: return done(Finger.OVER)
         cipher().apply { init(Cipher.DECRYPT_MODE, key, GCMParameterSpec(128, sealed, 0, NONCE)) }
@@ -74,7 +86,14 @@ fun Activity.openWithFinger(vault: String, title: String, about: String?, done: 
     } catch (_: Exception) {
         return done(Finger.FAILED)
     }
-    ask(title, about, cipher, done) { use(it.doFinal(sealed, NONCE, sealed.size - NONCE)) }
+    ask(title, about, cipher, done) {
+        val secret = it.doFinal(sealed, NONCE, sealed.size - NONCE)
+        try {
+            use(secret, prompt.locks)
+        } finally {
+            secret.fill(0)
+        }
+    }
 }
 
 fun forgetFinger(vault: String) {
@@ -102,23 +121,29 @@ private fun newKey(vault: String) = KeyGenerator.getInstance(KeyProperties.KEY_A
 private fun Activity.ask(
     title: String, about: String?, cipher: Cipher, done: (Finger) -> Unit, use: (Cipher) -> Unit,
 ) {
+    var answered = false
+    fun answer(result: Finger) {
+        if (answered) return
+        answered = true
+        done(result)
+    }
     val prompt = BiometricPrompt.Builder(this).setTitle(title)
-        .setNegativeButton(inChosenLanguage().getString(R.string.common_usePassword), mainExecutor) { _, _ -> done(Finger.NO) }
+        .setNegativeButton(inChosenLanguage().getString(R.string.common_usePassword), mainExecutor) { _, _ -> answer(Finger.NO) }
         // A face alone must not open it while somebody only looks at the phone.
         .setConfirmationRequired(true)
     about?.let(prompt::setDescription)
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
         prompt.setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
     }
-    val answer = object : BiometricPrompt.AuthenticationCallback() {
+    val callback = object : BiometricPrompt.AuthenticationCallback() {
         override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
             thread {
                 val used = runCatching { use(result.cryptoObject!!.cipher!!) }
-                runOnUiThread { done(if (used.isSuccess) Finger.DONE else Finger.OVER) }
+                runOnUiThread { answer(if (used.isSuccess) Finger.DONE else Finger.FAILED) }
             }
         }
 
-        override fun onAuthenticationError(code: Int, text: CharSequence) = done(Finger.NO)
+        override fun onAuthenticationError(code: Int, text: CharSequence) = answer(Finger.NO)
     }
-    prompt.build().authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), mainExecutor, answer)
+    prompt.build().authenticate(BiometricPrompt.CryptoObject(cipher), CancellationSignal(), mainExecutor, callback)
 }

@@ -176,11 +176,12 @@ class _RecoverState extends State<_Recover> with Try, Wait {
       if (!mounted) return;
       // It needs the password too, so it is asked for now.
       if (isStrict && !_isStrict) return setState(() => _isStrict = true);
-      // Before the vault is open: the page for a new password comes next, and not the list.
-      if (!isStrict) forgotPassword(id, _code.text);
-      await unlockWithKit(vault: id, kit: _code.text, password: _password.text);
+      if (isStrict) {
+        await unlockWithKit(vault: id, kit: _code.text, password: _password.text);
+      } else {
+        await forgotPassword(id, _code.text);
+      }
     });
-    if (problem != null) forgotPassword(id, null);
     if (mounted) unawaited(lookAtWait(id));
   }
 

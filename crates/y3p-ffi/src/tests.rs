@@ -219,6 +219,7 @@ fn a_vault_locks_by_itself_and_opens_in_each_way() {
 
     // Nobody can read it any more, and the thread locks it too.
     locking::forget_use();
+    dart::touch();
     assert_eq!(
         dart::entries::entries(id.clone()).err(),
         Some(Problem::NotOpen)
@@ -240,6 +241,15 @@ fn a_vault_locks_by_itself_and_opens_in_each_way() {
     kotlin::screen_off();
     assert!(!here().is_open);
     assert_eq!(here().name, None);
+    let listed = || {
+        kotlin::vaults()
+            .unwrap()
+            .into_iter()
+            .find(|place| place.id == id)
+            .unwrap()
+    };
+    assert_eq!(listed().name, None);
+    assert_eq!(listed().number, here().number);
 
     // The kit, for who forgot the password.
     let second = "other invented words".to_owned();
@@ -249,15 +259,18 @@ fn a_vault_locks_by_itself_and_opens_in_each_way() {
     dart::keys::rename_vault(id.clone(), "Office".to_owned()).unwrap();
     dart::lock();
     assert_eq!(here().name.as_deref(), Some("Office"));
+    assert_eq!(listed().name.as_deref(), Some("Office"));
 
     // Each wrong one counts, and from the fifth on the next has to wait, also a right one.
     for _ in 0..5 {
         assert_eq!(dart::keys::unlock(id.clone(), first.clone()), wrong);
     }
+    // The wait starts with the failed try, even if neither screen asks for a countdown.
+    thread::sleep(std::time::Duration::from_millis(100));
     let too_soon = dart::keys::unlock(id.clone(), second.clone());
     assert_eq!(too_soon, Err(Problem::TooSoon));
     let wait = dart::keys::wait_ms(id.clone()).unwrap();
-    assert!((1..=2000).contains(&wait));
+    assert!((1..=1950).contains(&wait));
     thread::sleep(std::time::Duration::from_millis(
         wait.unsigned_abs().saturating_add(10),
     ));
@@ -266,12 +279,26 @@ fn a_vault_locks_by_itself_and_opens_in_each_way() {
 
     assert_eq!(dart::keys::start_fingerprint(id.clone(), first), wrong);
     dart::keys::start_fingerprint(id.clone(), second.clone()).unwrap();
+    kotlin::cancel_fingerprint();
+    assert_eq!(kotlin::finger_secret().err(), Some(Problem::NotOpen));
+    dart::keys::start_fingerprint(id.clone(), second.clone()).unwrap();
     let secret = kotlin::finger_secret().unwrap();
     kotlin::finish_fingerprint(b"sealed".to_vec()).unwrap();
     dart::lock();
-    assert_eq!(kotlin::fingerprint(&id).unwrap().unwrap(), b"sealed");
-    assert_eq!(kotlin::unlock_with_fingerprint(&id, vec![0; 64]), wrong);
-    kotlin::unlock_with_fingerprint(&id, secret).unwrap();
+    let prompt = kotlin::fingerprint(&id).unwrap().unwrap();
+    assert_eq!(prompt.sealed, b"sealed");
+    kotlin::lock();
+    assert_eq!(
+        kotlin::unlock_with_fingerprint(&id, secret.clone(), prompt.locks),
+        Err(Problem::NotOpen)
+    );
+    assert!(!here().is_open);
+    let retry = kotlin::fingerprint(&id).unwrap().unwrap();
+    assert_eq!(
+        kotlin::unlock_with_fingerprint(&id, vec![0; 64], retry.locks),
+        wrong
+    );
+    kotlin::unlock_with_fingerprint(&id, secret, retry.locks).unwrap();
     dart::keys::change_password(id.clone(), second, "a third one for it".to_owned()).unwrap();
     assert!(!here().has_fingerprint);
 

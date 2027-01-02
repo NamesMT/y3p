@@ -31,9 +31,8 @@ class MainActivity : FlutterActivity() {
         // What is open is not in the pictures of the recent apps.
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             setRecentsScreenshotEnabled(false)
-        } else {
-            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         }
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
     }
 
     override fun getDartEntrypointArgs(): List<String> = listOf(
@@ -55,6 +54,11 @@ class MainActivity : FlutterActivity() {
                 }
                 "write" -> answer(result) { writeAndRead(call) }
                 "copy" -> copy(call, result)
+                "screenshots" -> {
+                    val flag = WindowManager.LayoutParams.FLAG_SECURE
+                    if (call.arguments<Boolean>() == true) window.clearFlags(flag) else window.addFlags(flag)
+                    result.success(null)
+                }
                 "language" -> {
                     keepLanguage(call.arguments())
                     result.success(null)

@@ -22,7 +22,6 @@ class Start extends StatefulWidget {
     required this.isLost,
     required this.isFirst,
     required this.deviceName,
-    required this.onCreating,
     required this.onDone,
     required this.onRestored,
     this.onBack,
@@ -33,11 +32,7 @@ class Start extends StatefulWidget {
   final bool isFirst;
   final String deviceName;
 
-  /// With the password of the vault that is made now, and with nothing if that fails.
-  final ValueChanged<String?> onCreating;
-
-  /// With the id of the new vault
-  final ValueChanged<String> onDone;
+  final void Function(String id, String password) onDone;
 
   /// With the kit, if the password was not typed
   final void Function(Restored restored, String? kit) onRestored;
@@ -112,7 +107,6 @@ class _StartState extends State<Start> {
     _Step.create => _CreateVault(
       isFirst: widget.isFirst,
       deviceName: widget.deviceName,
-      onCreating: widget.onCreating,
       onDone: widget.onDone,
       onBack: _toWelcome,
     ),
@@ -122,18 +116,11 @@ class _StartState extends State<Start> {
 }
 
 class _CreateVault extends StatefulWidget {
-  const _CreateVault({
-    required this.isFirst,
-    required this.deviceName,
-    required this.onCreating,
-    required this.onDone,
-    required this.onBack,
-  });
+  const _CreateVault({required this.isFirst, required this.deviceName, required this.onDone, required this.onBack});
 
   final bool isFirst;
   final String deviceName;
-  final ValueChanged<String?> onCreating;
-  final ValueChanged<String> onDone;
+  final void Function(String id, String password) onDone;
   final VoidCallback onBack;
 
   @override
@@ -151,15 +138,9 @@ class _CreateVaultState extends State<_CreateVault> with Try {
   }
 
   void _create(String password) => attempt(() async {
-    final (:onCreating, :onDone) = (onCreating: widget.onCreating, onDone: widget.onDone);
-    // Before the vault is there: the kit comes next, and not its empty list.
-    onCreating(password);
-    try {
-      onDone(await create(name: _name.text.trim(), deviceName: _device.text.trim(), password: password));
-    } catch (_) {
-      onCreating(null);
-      rethrow;
-    }
+    final onDone = widget.onDone;
+    final id = await create(name: _name.text.trim(), deviceName: _device.text.trim(), password: password);
+    onDone(id, password);
   });
 
   @override

@@ -37,11 +37,34 @@ pub fn is_open() -> bool {
     state::vaults().is_ok_and(|vaults| vaults.iter().any(|(_, is_open)| *is_open))
 }
 
-/// The vaults that are saved here. Empty if there are none yet.
+#[derive(uniffi::Record)]
+pub struct LockedVault {
+    pub id: String,
+    pub number: i64,
+    pub name: Option<String>,
+}
+
+/// Only the names that may be shown while locked.
 #[uniffi::export]
-pub fn vaults() -> Result<Vec<String>, Problem> {
-    let vaults = state::vaults()?;
-    Ok(vaults.iter().map(|(id, _)| write_id(&id.0)).collect())
+pub fn vaults() -> Result<Vec<LockedVault>, Problem> {
+    let places = match state::places() {
+        Err(Problem::NoDatabase) => return Ok(Vec::new()),
+        result => result?,
+    };
+    Ok(places
+        .into_iter()
+        .filter(|(place, _)| place.removed_at_ms.is_none())
+        .map(|(place, _)| LockedVault {
+            id: write_id(&place.id.0),
+            number: place.number,
+            name: place.name,
+        })
+        .collect())
+}
+
+#[uniffi::export]
+pub fn cancel_fingerprint() {
+    state::cancel_fingerprint();
 }
 
 /// See `dart::unlock`.
@@ -78,17 +101,24 @@ pub fn finish_fingerprint(sealed: Vec<u8>) -> Result<(), Problem> {
     state::finish_fingerprint(&sealed)
 }
 
+#[derive(uniffi::Record)]
+pub struct Fingerprint {
+    pub sealed: Vec<u8>,
+    /// A lock while the prompt is up cancels the unlock.
+    pub locks: u64,
+}
+
 /// What the fingerprint has to open, if it unlocks this vault now.
 #[uniffi::export]
-pub fn fingerprint(vault: &str) -> Result<Option<Vec<u8>>, Problem> {
-    state::fingerprint(vault_id(vault)?)
+pub fn fingerprint(vault: &str) -> Result<Option<Fingerprint>, Problem> {
+    Ok(state::fingerprint(vault_id(vault)?)?.map(|(sealed, locks)| Fingerprint { sealed, locks }))
 }
 
 #[uniffi::export]
-pub fn unlock_with_fingerprint(vault: &str, secret: Vec<u8>) -> Result<(), Problem> {
+pub fn unlock_with_fingerprint(vault: &str, secret: Vec<u8>, locks: u64) -> Result<(), Problem> {
     let secret = Zeroizing::new(secret);
     let secret = <[u8; 64]>::try_from(secret.as_slice()).map_err(|_| Problem::WrongCredential)?;
-    state::unlock_with_fingerprint(vault_id(vault)?, &Zeroizing::new(secret))
+    state::unlock_with_fingerprint(vault_id(vault)?, &Zeroizing::new(secret), locks)
 }
 
 /// Those of all open vaults for exactly this origin, such as `https://example.com`. Entries that count

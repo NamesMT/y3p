@@ -48,7 +48,7 @@ class _KitStepsState extends State<KitSteps> with Try {
   String? _error;
 
   bool get _isFirst => widget.password != null;
-  bool get _hasOld => widget.old?.kit != null;
+  bool get _hasOld => widget.old?.hasKit ?? false;
   bool get _wasStrict => widget.old?.isStrict ?? false;
   List<String> get _groups => _kit!.code.split('-');
 
@@ -209,6 +209,7 @@ class _KitStepsState extends State<KitSteps> with Try {
             controller: _password,
             autofocus: true,
             error: problem == Problem.wrongCredential ? t('lock.wrong') : null,
+            onChanged: () => setState(() => this.problem = null),
             onSubmitted: _make,
           ),
           ?failed,

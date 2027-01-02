@@ -413,12 +413,17 @@ impl Store {
         is_removed(&self.connection, vault)
     }
 
+    /// `Removed` also for who still has the vault open.
     pub(crate) fn revision(&self, vault: VaultId) -> Result<i64, Error> {
-        self.connection
-            .prepare("SELECT revision FROM vault WHERE id = ?")?
-            .query_row([vault.0], |row| row.get(0))
-            .optional()?
-            .ok_or(Error::NoVault)
+        let found = self
+            .connection
+            .prepare("SELECT revision, removed_at IS NOT NULL FROM vault WHERE id = ?")?
+            .query_row([vault.0], |row| Ok((row.get(0)?, row.get(1)?)))
+            .optional()?;
+        match found.ok_or(Error::NoVault)? {
+            (_, true) => Err(Error::Removed),
+            (revision, false) => Ok(revision),
+        }
     }
 
     pub(crate) fn read(&self, vault: VaultId) -> Result<Kept, Error> {
@@ -746,7 +751,7 @@ fn read(connection: &Connection, vault: VaultId) -> Result<Kept, Error> {
     connection
         .prepare(
             "SELECT device, secret, revision, file, mark_file, mark, removed, finished_digest,
-             finished_at, finished_repeats, saved_at FROM vault WHERE id = ?",
+             finished_at, finished_repeats, saved_at, removed_at IS NOT NULL FROM vault WHERE id = ?",
         )?
         .query_row([vault.0], |row| Ok(kept(row)))
         .optional()?
@@ -754,6 +759,9 @@ fn read(connection: &Connection, vault: VaultId) -> Result<Kept, Error> {
 }
 
 fn kept(row: &Row<'_>) -> Result<Kept, Error> {
+    if row.get(11)? {
+        return Err(Error::Removed);
+    }
     let secret = zeroize::Zeroizing::new(row.get::<_, [u8; 16]>(1)?);
     let mark = match row.get(5)? {
         0 => UploadMark::None,

@@ -74,15 +74,7 @@ pub fn show_name(vault: String, is_shown: bool) -> Result<(), Problem> {
 
 pub fn rename_vault(vault: String, name: String) -> Result<(), Problem> {
     let id = vault_id(&vault)?;
-    state::change(id, None, |vault, env| vault.rename_vault(env, &name))?;
-    let shows = state::places()?;
-    let shows = shows
-        .iter()
-        .any(|(place, _)| place.id == id && place.name.is_some());
-    if shows {
-        show_name(vault, true)?;
-    }
-    Ok(())
+    state::change(id, None, |vault, env| vault.rename_vault(env, &name))
 }
 
 /// Takes a vault away. It can be put back until it is erased.

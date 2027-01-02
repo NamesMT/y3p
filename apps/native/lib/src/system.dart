@@ -21,6 +21,8 @@ Future<void> copySecret(String vault, String entry, Secret what) =>
 /// What the user has chosen, for the parts in Kotlin. Nothing: that of the phone.
 Future<void> keepLanguage(String? language) => _system.invokeMethod('language', language);
 
+Future<void> allowScreenshots(bool allow) => _system.invokeMethod('screenshots', allow);
+
 enum Finger {
   done,
 

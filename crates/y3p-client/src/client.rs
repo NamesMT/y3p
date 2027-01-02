@@ -62,6 +62,7 @@ pub struct Asked {
     vault: Vault,
     secret: SecretKey,
     revision: i64,
+    pub(crate) file: Vec<u8>,
 }
 
 /// A vault with a new password, for [`Client::take_password`].
@@ -147,6 +148,7 @@ impl<E: Env> Client<E> {
         let now = self.env.now_ms();
         let (device, secret) = (vault.device(), vault.secret());
         let revision = change.put(id, device, &secret, &saved, now)?;
+        change.follow_name(&vault)?;
         let (mut deleted, mut is_new_access) = (0, false);
         if let Some(TwoStates { here, copy, .. }) = two {
             if vault.kit().is_some_and(|kit| kit.kind == KitKind::Strict) {
@@ -246,7 +248,8 @@ impl<E: Env> Client<E> {
     ///
     /// # Errors
     ///
-    /// What `look` gives, `NotOpen`, and those of the database.
+    /// What `look` gives, `NotOpen`, `Removed` if another process took the vault away, and those of the
+    /// database.
     pub fn read<T>(
         &mut self,
         id: VaultId,
@@ -273,7 +276,7 @@ impl<E: Env> Client<E> {
     ///
     /// # Errors
     ///
-    /// What `work` gives, `NotOpen`, and those of the core and the database. Then nothing of it
+    /// What `work` gives, `NotOpen`, `Removed`, and those of the core and the database. Then nothing of it
     /// stays, also not in memory.
     pub fn change<T>(
         &mut self,
@@ -323,6 +326,7 @@ impl<E: Env> Client<E> {
         if open.vault.needs_saving() {
             let sealed = open.vault.seal(&mut self.env, Some(&kept.saved))?;
             let revision = change.save(id, &sealed, self.env.now_ms())?;
+            change.follow_name(&open.vault)?;
             let old = open.vault.old_slots(&kept.saved.file)?;
             let is_new_access = old.password || old.kit;
             let vault = &open.vault;
@@ -396,6 +400,7 @@ impl<E: Env> Client<E> {
             vault: now.vault,
             secret: kept.secret,
             revision: kept.revision,
+            file: kept.saved.file,
         })
     }
 
@@ -484,6 +489,10 @@ impl Typed<'_> {
 }
 
 impl Asked {
+    pub(crate) fn id(&self) -> VaultId {
+        self.vault.id()
+    }
+
     /// Takes about a second for a password.
     ///
     /// # Errors

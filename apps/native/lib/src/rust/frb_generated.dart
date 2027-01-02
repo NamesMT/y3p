@@ -1867,18 +1867,19 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Settings dco_decode_settings(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 10)
+      throw Exception('unexpected arr length: expect 10 but see ${arr.length}');
     return Settings(
       lockAfter: dco_decode_i_32(arr[0]),
       lockWithScreen: dco_decode_bool(arr[1]),
-      clearAfter: dco_decode_opt_box_autoadd_i_32(arr[2]),
-      hideAfter: dco_decode_i_32(arr[3]),
-      passwordReminder: dco_decode_opt_box_autoadd_i_32(arr[4]),
-      showsCodes: dco_decode_bool(arr[5]),
-      language: dco_decode_opt_String(arr[6]),
-      look: dco_decode_String(arr[7]),
-      mode: dco_decode_String(arr[8]),
+      allowScreenshots: dco_decode_bool(arr[2]),
+      clearAfter: dco_decode_opt_box_autoadd_i_32(arr[3]),
+      hideAfter: dco_decode_i_32(arr[4]),
+      passwordReminder: dco_decode_opt_box_autoadd_i_32(arr[5]),
+      showsCodes: dco_decode_bool(arr[6]),
+      language: dco_decode_opt_String(arr[7]),
+      look: dco_decode_String(arr[8]),
+      mode: dco_decode_String(arr[9]),
     );
   }
 
@@ -2299,6 +2300,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_lockAfter = sse_decode_i_32(deserializer);
     var var_lockWithScreen = sse_decode_bool(deserializer);
+    var var_allowScreenshots = sse_decode_bool(deserializer);
     var var_clearAfter = sse_decode_opt_box_autoadd_i_32(deserializer);
     var var_hideAfter = sse_decode_i_32(deserializer);
     var var_passwordReminder = sse_decode_opt_box_autoadd_i_32(deserializer);
@@ -2309,6 +2311,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     return Settings(
       lockAfter: var_lockAfter,
       lockWithScreen: var_lockWithScreen,
+      allowScreenshots: var_allowScreenshots,
       clearAfter: var_clearAfter,
       hideAfter: var_hideAfter,
       passwordReminder: var_passwordReminder,
@@ -2697,6 +2700,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.lockAfter, serializer);
     sse_encode_bool(self.lockWithScreen, serializer);
+    sse_encode_bool(self.allowScreenshots, serializer);
     sse_encode_opt_box_autoadd_i_32(self.clearAfter, serializer);
     sse_encode_i_32(self.hideAfter, serializer);
     sse_encode_opt_box_autoadd_i_32(self.passwordReminder, serializer);

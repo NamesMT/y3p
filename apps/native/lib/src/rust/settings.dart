@@ -14,6 +14,7 @@ class Settings {
 
   /// Also once the screen is off
   final bool lockWithScreen;
+  final bool allowScreenshots;
 
   /// Seconds until a copied secret leaves the clipboard. `None`: never
   final int? clearAfter;
@@ -39,6 +40,7 @@ class Settings {
   const Settings({
     required this.lockAfter,
     required this.lockWithScreen,
+    required this.allowScreenshots,
     this.clearAfter,
     required this.hideAfter,
     this.passwordReminder,
@@ -52,6 +54,7 @@ class Settings {
   int get hashCode =>
       lockAfter.hashCode ^
       lockWithScreen.hashCode ^
+      allowScreenshots.hashCode ^
       clearAfter.hashCode ^
       hideAfter.hashCode ^
       passwordReminder.hashCode ^
@@ -67,6 +70,7 @@ class Settings {
           runtimeType == other.runtimeType &&
           lockAfter == other.lockAfter &&
           lockWithScreen == other.lockWithScreen &&
+          allowScreenshots == other.allowScreenshots &&
           clearAfter == other.clearAfter &&
           hideAfter == other.hideAfter &&
           passwordReminder == other.passwordReminder &&

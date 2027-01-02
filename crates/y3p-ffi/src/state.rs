@@ -1,6 +1,6 @@
 //! The vaults of this process. Dart and Kotlin both begin here, whichever of them starts first.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
@@ -204,8 +204,29 @@ pub fn wait(id: VaultId) -> Result<Duration> {
     })
 }
 
+/// A password can be asked for by both the app and Android at once.
+static TRYING: Mutex<BTreeSet<VaultId>> = Mutex::new(BTreeSet::new());
+
+struct Trying(VaultId);
+impl Drop for Trying {
+    fn drop(&mut self) {
+        TRYING
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&self.0);
+    }
+}
+
 /// Counts the tries around `work`, which hashes what was typed.
 fn try_typed<T>(id: VaultId, typed: &Typed<'_>, work: impl FnOnce() -> Result<T>) -> Result<T> {
+    if !TRYING
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
+        .insert(id)
+    {
+        return Err(Problem::TooSoon);
+    }
+    let _trying = Trying(id);
     if !wait(id)?.is_zero() {
         return Err(Problem::TooSoon);
     }
@@ -221,7 +242,9 @@ fn try_typed<T>(id: VaultId, typed: &Typed<'_>, work: impl FnOnce() -> Result<T>
         state.waits.restart(id);
         let client = state.client.as_mut().map_err(|problem| *problem)?;
         // What was typed stays right if this cannot be saved.
-        let _ = client.count_try(id, is_right);
+        if client.count_try(id, is_right).is_ok() && !is_right {
+            state.waits.left(id, place(client, id)?.tries);
+        }
         if is_right && has_password {
             let _ = client.password_typed(id);
         }
@@ -238,8 +261,8 @@ pub fn unlock(id: VaultId, typed: Typed<'_>) -> Result<()> {
     })?;
     with_client(|client| {
         // Before the time is looked at again.
-        touch();
         client.enter(opened)?;
+        touch();
         if let Typed::Kit(_) | Typed::StrictKit(..) = typed
             && let Some(kit) = client.read(id, |vault, _| Ok(vault.kit()))?
         {
@@ -280,6 +303,14 @@ pub fn change_settings(settings: Settings) -> Result<()> {
     Ok(())
 }
 
+/// Check the old deadline under the same lock before extending it.
+pub fn used() {
+    let _ = with_state(|_| {
+        touch();
+        Ok(())
+    });
+}
+
 /// The screen is off.
 pub fn screen_off() {
     if settings().is_ok_and(|settings| settings.lock_with_screen) {
@@ -297,7 +328,7 @@ pub fn change_password(id: VaultId, typed: Typed<'_>, password: &str) -> Result<
         let taken = with_client(|client| {
             let taken = client.take_password(changed);
             if taken.is_ok() {
-                client.password_typed(id)?;
+                let _ = client.password_typed(id);
             }
             Ok(taken)
         })?;
@@ -320,9 +351,18 @@ pub fn start_fingerprint(id: VaultId, password: &str) -> Result<()> {
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         let client = state.client.as_mut().map_err(|problem| *problem)?;
-        state.finger = Some((id, client.new_fingerprint(id, approval)?));
+        state.finger = Some((id, client.new_fingerprint(asked, approval)?));
         Ok(())
     })
+}
+
+pub fn cancel_fingerprint() {
+    let _ = with_state(|state| {
+        if let Some(state) = state {
+            state.finger = None;
+        }
+        Ok(())
+    });
 }
 
 /// What the system seals with the fingerprint.
@@ -353,8 +393,12 @@ pub fn drop_fingerprint(id: VaultId) -> Result<()> {
 }
 
 /// The sealed secret, if a fingerprint opens this vault now.
-pub fn fingerprint(id: VaultId) -> Result<Option<Vec<u8>>> {
-    with_client(|client| Ok(client.fingerprint(id)?))
+pub fn fingerprint(id: VaultId) -> Result<Option<(Vec<u8>, u64)>> {
+    with_state(|state| {
+        let state = state.as_ref().ok_or(Problem::NoDatabase)?;
+        let client = state.client.as_ref().map_err(|problem| *problem)?;
+        Ok(client.fingerprint(id)?.map(|sealed| (sealed, state.locks)))
+    })
 }
 
 /// Whether the user has to type the password this time.
@@ -366,16 +410,20 @@ pub fn is_password_due(typed_at_ms: u64, reminder: Option<i32>) -> bool {
     age >= limit.saturating_mul(86_400_000)
 }
 
-pub fn unlock_with_fingerprint(id: VaultId, secret: &FingerSecret) -> Result<()> {
+pub fn unlock_with_fingerprint(id: VaultId, secret: &FingerSecret, locks: u64) -> Result<()> {
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         let client = state.client.as_mut().map_err(|problem| *problem)?;
+        if state.locks != locks {
+            return Err(Problem::NotOpen);
+        }
         let typed_at = place(client, id)?.typed_at_ms;
         if is_password_due(typed_at, state.settings.password_reminder) {
             return Err(Problem::WrongCredential);
         }
+        client.open_with_fingerprint(id, secret)?;
         touch();
-        Ok(client.open_with_fingerprint(id, secret)?)
+        Ok(())
     })?;
     watch_time(look_at_time);
     tell();
@@ -574,16 +622,16 @@ fn keep(vault: Vault, locks: u64, has_password: bool, kit: Option<KitInfo>) -> R
         }
         let client = state.client.as_mut().map_err(|problem| *problem)?;
         let id = client.keep(vault)?;
-        touch();
         if has_password {
-            client.password_typed(id)?;
+            let _ = client.password_typed(id);
         }
-        if let Some(kit) = kit {
-            client.confirm_kit(id, &kit.id)?;
-        }
-        if locks != state.locks {
+        let confirmed = kit.map(|kit| client.confirm_kit(id, &kit.id)).transpose();
+        if locks != state.locks || confirmed.is_err() {
             client.lock(id);
+        } else {
+            touch();
         }
+        confirmed?;
         Ok(())
     })?;
     watch_time(look_at_time);

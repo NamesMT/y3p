@@ -3,10 +3,10 @@
 use std::collections::BTreeMap;
 
 use rusqlite::{OptionalExtension, params};
-use y3p_core::{Approval, Env, Lock, SealedForPasskey, VaultId, open_with_passkey};
+use y3p_core::{Approval, Env, Lock, SealedForPasskey, Vault, VaultId, open_with_passkey};
 use zeroize::Zeroizing;
 
-use crate::client::{Closed, Opened};
+use crate::client::{Asked, Closed, Opened};
 use crate::second::Second;
 use crate::store::Change;
 use crate::{Client, Error, Store};
@@ -36,7 +36,7 @@ pub struct BackupNote {
     pub written_at_ms: u64,
     /// The kit that opens it. Without one, it opens only here.
     pub kit: Option<String>,
-    /// The user has confirmed that kit, or a later one.
+    /// The user has confirmed that kit.
     pub has_kit: bool,
     /// Nobody has begun to write over it since.
     pub is_whole: bool,
@@ -47,7 +47,7 @@ pub type FingerSecret = Zeroizing<[u8; 64]>;
 
 /// For [`Client::keep_fingerprint`], once the system has sealed the secret of it.
 pub struct NewFingerprint {
-    /// The vault of that time
+    /// The vault of the time when the password was asked for
     file: Vec<u8>,
     sealed: SealedForPasskey,
     secret: FingerSecret,
@@ -72,7 +72,7 @@ impl Store {
     fn places(&self) -> Result<Vec<Place>, Error> {
         let mut found = self.connection.prepare(
             "SELECT id, number, shown_name, tries, typed_at, finger_secret IS NOT NULL, saved_at,
-             removed_at, backup_at, backup_kit, saved_kit IS NOT NULL, backup_mark IS NOT NULL
+             removed_at, backup_at, backup_kit, coalesce(backup_kit = saved_kit, 0), backup_mark IS NOT NULL
              FROM vault ORDER BY number",
         )?;
         let places = found.query_map([], |row| {
@@ -121,6 +121,14 @@ impl Store {
 }
 
 impl Change<'_> {
+    /// If the name can be read while the vault is locked, it is always the one of now.
+    pub fn follow_name(&self, vault: &Vault) -> Result<(), Error> {
+        self.run(
+            "UPDATE vault SET shown_name = ? WHERE id = ? AND shown_name IS NOT NULL",
+            params![vault.name().as_str(), vault.id().0],
+        )
+    }
+
     /// A new password ends it: the user would forget the new one, and whoever knew the old one could have added a
     /// finger of their own.
     pub fn drop_fingerprint(&self, id: VaultId) -> Result<(), Error> {
@@ -191,9 +199,14 @@ impl<E: Env> Client<E> {
     ///
     /// `NotOpen`, and those of the core and the database.
     pub fn show_name(&mut self, id: VaultId, is_shown: bool) -> Result<(), Error> {
-        let name = self.read(id, |vault, _| Ok(vault.name()))?;
-        let name = is_shown.then(|| name.to_string());
-        self.store.update(id, "shown_name = ?", name)
+        self.edit(id, |change, open, _, _| {
+            let name = is_shown.then(|| open.vault.name());
+            let name = name.as_ref().map(|name| name.as_str());
+            change.run(
+                "UPDATE vault SET shown_name = ? WHERE id = ?",
+                params![name, id.0],
+            )
+        })
     }
 
     /// Somebody typed a wrong password or a right one.
@@ -226,9 +239,10 @@ impl<E: Env> Client<E> {
     ///
     /// Those of the database.
     pub fn remove_vault(&mut self, id: VaultId) -> Result<(), Error> {
-        self.lock(id);
         let now = self.env().now_ms().cast_signed();
-        self.store.update(id, "removed_at = ?", now)
+        self.store.update(id, "removed_at = ?", now)?;
+        self.lock(id);
+        Ok(())
     }
 
     /// # Errors
@@ -255,24 +269,23 @@ impl<E: Env> Client<E> {
         Ok(())
     }
 
-    /// Makes the keys for a fingerprint. The user has just typed the master password or the kit.
+    /// Makes the keys for a fingerprint, with what [`Asked::approve`] gave.
     ///
     /// # Errors
     ///
     /// `NotOpen`, and those of the core.
     pub fn new_fingerprint(
         &mut self,
-        id: VaultId,
+        asked: Asked,
         approval: Approval,
     ) -> Result<NewFingerprint, Error> {
-        let file = self.store.read(id)?.saved.file;
         let mut secret = FingerSecret::new([0; 64]);
-        let (vault, env) = self.open_vault(id)?;
+        let (vault, env) = self.open_vault(asked.id())?;
         env.fill_random(&mut *secret)?;
         let (first, second) = halves(&secret)?;
         let sealed = vault.seal_for_passkey(env, approval, first, second)?;
         Ok(NewFingerprint {
-            file,
+            file: asked.file,
             sealed,
             secret,
         })

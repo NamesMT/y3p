@@ -85,7 +85,7 @@ pub fn vaults() -> Result<Vec<VaultState>, Problem> {
 /// Somebody uses the app: the vaults stay open for some more time.
 #[frb(sync)]
 pub fn touch() {
-    crate::locking::touch();
+    state::used();
 }
 
 pub fn lock() {

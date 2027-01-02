@@ -140,7 +140,14 @@ class _EntriesState extends State<Entries> with Follow {
             if (notes.oldAccessLeft) t('native.oldAccess'),
           ]),
           button: t('common.gotIt'),
-          onPressed: () => setState(() => _notes = null),
+          onPressed: () => setState(() {
+            _notes = Notes(
+              secondCopyFailed: notes.secondCopyFailed,
+              secondCopyDamaged: false,
+              deletedCopies: 0,
+              oldAccessLeft: false,
+            );
+          }),
         ),
       for (final draft in _drafts) _draftNotice(draft),
       if (_safety case final safety? when _all.isNotEmpty || !safety.hasKit)

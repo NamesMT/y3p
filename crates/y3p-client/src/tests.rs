@@ -1073,6 +1073,33 @@ fn a_backup_counts_once_it_was_read_back_and_the_kit_is_there() {
     assert_eq!(client.backup(id), Ok(None));
 }
 
+#[test]
+fn a_locked_vault_knows_whether_the_user_has_the_kit_of_its_backup() {
+    let (_folder, mut client, id) = device();
+    change_password(&mut client, id);
+    let has_kit = |client: &Client<System>| place(client, id).backup.unwrap().has_kit;
+    let back_up = |client: &mut Client<System>| {
+        let new = client.start_backup(id).unwrap();
+        client.finish_backup(id, &new, new.file()).unwrap();
+    };
+    let first = client.read(id, |vault, _| Ok(vault.kit())).unwrap();
+    back_up(&mut client);
+    assert!(!has_kit(&client));
+    client.confirm_kit(id, &first.unwrap().id).unwrap();
+    assert!(has_kit(&client));
+
+    // Another kit does not take the first one away from the user, but it opens another file.
+    let second = new_kit(&mut client, id, KitKind::Normal);
+    assert!(has_kit(&client));
+    back_up(&mut client);
+    assert!(!has_kit(&client));
+    client.confirm_kit(id, &second).unwrap();
+    assert!(has_kit(&client));
+    let third = new_kit(&mut client, id, KitKind::Normal);
+    client.confirm_kit(id, &third).unwrap();
+    assert!(!has_kit(&client));
+}
+
 /// Gives its id.
 fn new_kit(client: &mut Client<System>, id: VaultId, kind: KitKind) -> String {
     let secret = client.read(id, |vault, _| Ok(vault.secret())).unwrap();
@@ -1478,8 +1505,9 @@ fn a_new_password_is_saved_unless_something_else_was_since() {
 fn a_fingerprint_opens_the_vault_until_there_is_a_new_password() {
     let (folder, mut client, id) = device();
     let new = |client: &mut Client<System>, password| {
-        let approval = client.ask(id).unwrap().approve(Typed::Password(password));
-        client.new_fingerprint(id, approval.unwrap()).unwrap()
+        let asked = client.ask(id).unwrap();
+        let approval = asked.approve(Typed::Password(password)).unwrap();
+        client.new_fingerprint(asked, approval).unwrap()
     };
     let first = new(&mut client, PASSWORD);
     client.keep_fingerprint(id, &first, b"sealed").unwrap();
@@ -1495,8 +1523,13 @@ fn a_fingerprint_opens_the_vault_until_there_is_a_new_password() {
     assert!(lock.is_ok());
 
     let late = new(&mut client, PASSWORD);
+    let asked = client.ask(id).unwrap();
+    let approval = asked.approve(Typed::Password(PASSWORD)).unwrap();
     change_password(&mut client, id);
     assert_eq!(client.keep_fingerprint(id, &late, b"late"), wrong);
+    // Also if the keys are made only after that.
+    let later = client.new_fingerprint(asked, approval).unwrap();
+    assert_eq!(client.keep_fingerprint(id, &later, b"later"), wrong);
     assert!(!place(&client, id).has_fingerprint);
     client.lock(id);
     assert_eq!(client.open_with_fingerprint(id, first.secret()), wrong);
@@ -1543,6 +1576,52 @@ fn a_removed_vault_can_come_back_until_it_is_erased() {
     assert_eq!(client.keep(backup.vault), Ok(id));
     assert!(client.store.revision(id).unwrap() > revision);
     assert_eq!(place(&client, id).number, 2);
+}
+
+#[test]
+fn a_removed_vault_changes_nowhere() {
+    let (folder, mut client, id) = device();
+    let mut other = folder.open_with(id);
+    other.remove_vault(id).unwrap();
+    let read = client.read(id, |vault, _| Ok(vault.name()));
+    assert_eq!(read.err(), Some(Error::Removed));
+    assert_eq!(add(&mut client, id, "late").err(), Some(Error::Removed));
+    let backup = client.start_backup(id).err();
+    assert_eq!(backup, Some(Error::Removed));
+
+    other.put_back_vault(id).unwrap();
+    add(&mut client, id, "again").unwrap();
+    other.remove_vault(id).unwrap();
+    other.erase_vault(id).unwrap();
+    assert_eq!(add(&mut client, id, "late").err(), Some(Error::NoVault));
+}
+
+#[test]
+fn a_vault_that_cannot_be_removed_stays_open() {
+    let (_folder, mut client, id) = device();
+    let refuse = "CREATE TEMP TRIGGER refuse BEFORE UPDATE OF removed_at ON vault
+        BEGIN SELECT raise(ABORT, 'on purpose'); END";
+    client.store.connection.execute_batch(refuse).unwrap();
+    assert!(client.remove_vault(id).is_err());
+    assert!(client.is_open(id));
+}
+
+#[test]
+fn the_shown_name_is_always_the_one_of_now() {
+    let (folder, mut client, id) = device();
+    let rename = |client: &mut Client<System>, name: &str| {
+        client
+            .change(id, None, |vault, env| vault.rename_vault(env, name))
+            .unwrap();
+        place(client, id).name
+    };
+    assert_eq!(rename(&mut client, "Work"), None);
+    client.show_name(id, true).unwrap();
+    assert_eq!(place(&client, id).name.as_deref(), Some("Work"));
+    let mut other = folder.open_with(id);
+    assert_eq!(rename(&mut other, "Office").as_deref(), Some("Office"));
+    client.show_name(id, false).unwrap();
+    assert_eq!(rename(&mut client, "Home"), None);
 }
 
 #[test]

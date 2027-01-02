@@ -741,6 +741,8 @@ internal object IntegrityCheckingUniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_y3p_ffi_checksum_func_cancel_fingerprint(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_clear_after(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_finger_secret(
@@ -785,6 +787,8 @@ internal object UniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
+    external fun uniffi_y3p_ffi_fn_func_cancel_fingerprint(uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_clear_after(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_finger_secret(uniffi_out_err: Pointer, 
@@ -809,7 +813,7 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_unlock(`vault`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(`vault`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(`vault`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,`locks`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_vaults(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1048,6 +1052,52 @@ public object FfiConverterInt: FfiConverter<Int, Int> {
 /**
  * @suppress
  */
+public object FfiConverterULong: FfiConverter<ULong, Long> {
+    override fun lift(value: Long): ULong {
+        return value.toULong()
+    }
+
+    override fun read(buf: ByteBuffer): ULong {
+        return lift(buf.getLong())
+    }
+
+    override fun lower(value: ULong): Long {
+        return value.toLong()
+    }
+
+    override fun allocationSize(value: ULong) = 8UL
+
+    override fun write(value: ULong, buf: ByteBuffer) {
+        buf.putLong(value.toLong())
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
+    }
+}
+
+/**
+ * @suppress
+ */
 public object FfiConverterBoolean: FfiConverter<Boolean, Byte> {
     override fun lift(value: Byte): Boolean {
         return value.toInt() != 0
@@ -1190,6 +1240,90 @@ public object FfiConverterTypeFilling: FfiConverterRustBuffer<Filling> {
             FfiConverterString.write(value.`name`, buf)
             FfiConverterOptionalString.write(value.`account`, buf)
             FfiConverterString.write(value.`password`, buf)
+    }
+}
+
+
+
+data class Fingerprint (
+    var `sealed`: kotlin.ByteArray
+    , 
+    /**
+     * A lock while the prompt is up cancels the unlock.
+     */
+    var `locks`: kotlin.ULong
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFingerprint: FfiConverterRustBuffer<Fingerprint> {
+    override fun read(buf: ByteBuffer): Fingerprint {
+        return Fingerprint(
+            FfiConverterByteArray.read(buf),
+            FfiConverterULong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Fingerprint) = (
+            FfiConverterByteArray.allocationSize(value.`sealed`) +
+            FfiConverterULong.allocationSize(value.`locks`)
+    )
+
+    override fun write(value: Fingerprint, buf: ByteBuffer) {
+            FfiConverterByteArray.write(value.`sealed`, buf)
+            FfiConverterULong.write(value.`locks`, buf)
+    }
+}
+
+
+
+data class LockedVault (
+    var `id`: kotlin.String
+    , 
+    var `number`: kotlin.Long
+    , 
+    var `name`: kotlin.String?
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeLockedVault: FfiConverterRustBuffer<LockedVault> {
+    override fun read(buf: ByteBuffer): LockedVault {
+        return LockedVault(
+            FfiConverterString.read(buf),
+            FfiConverterLong.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: LockedVault) = (
+            FfiConverterString.allocationSize(value.`id`) +
+            FfiConverterLong.allocationSize(value.`number`) +
+            FfiConverterOptionalString.allocationSize(value.`name`)
+    )
+
+    override fun write(value: LockedVault, buf: ByteBuffer) {
+            FfiConverterString.write(value.`id`, buf)
+            FfiConverterLong.write(value.`number`, buf)
+            FfiConverterOptionalString.write(value.`name`, buf)
     }
 }
 
@@ -1663,28 +1797,28 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
-public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
-    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+public object FfiConverterOptionalTypeFingerprint: FfiConverterRustBuffer<Fingerprint?> {
+    override fun read(buf: ByteBuffer): Fingerprint? {
         if (buf.get().toInt() == 0) {
             return null
         }
-        return FfiConverterByteArray.read(buf)
+        return FfiConverterTypeFingerprint.read(buf)
     }
 
-    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+    override fun allocationSize(value: Fingerprint?): ULong {
         if (value == null) {
             return 1UL
         } else {
-            return 1UL + FfiConverterByteArray.allocationSize(value)
+            return 1UL + FfiConverterTypeFingerprint.allocationSize(value)
         }
     }
 
-    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+    override fun write(value: Fingerprint?, buf: ByteBuffer) {
         if (value == null) {
             buf.put(0)
         } else {
             buf.put(1)
-            FfiConverterByteArray.write(value, buf)
+            FfiConverterTypeFingerprint.write(value, buf)
         }
     }
 }
@@ -1695,24 +1829,24 @@ public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteA
 /**
  * @suppress
  */
-public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
-    override fun read(buf: ByteBuffer): List<kotlin.String> {
+public object FfiConverterSequenceTypeLockedVault: FfiConverterRustBuffer<List<LockedVault>> {
+    override fun read(buf: ByteBuffer): List<LockedVault> {
         val len = buf.getInt()
-        return List<kotlin.String>(len) {
-            FfiConverterString.read(buf)
+        return List<LockedVault>(len) {
+            FfiConverterTypeLockedVault.read(buf)
         }
     }
 
-    override fun allocationSize(value: List<kotlin.String>): ULong {
+    override fun allocationSize(value: List<LockedVault>): ULong {
         val sizeForLength = 4UL
-        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        val sizeForItems = value.map { FfiConverterTypeLockedVault.allocationSize(it) }.sum()
         return sizeForLength + sizeForItems
     }
 
-    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+    override fun write(value: List<LockedVault>, buf: ByteBuffer) {
         buf.putInt(value.size)
         value.iterator().forEach {
-            FfiConverterString.write(it, buf)
+            FfiConverterTypeLockedVault.write(it, buf)
         }
     }
 }
@@ -1743,7 +1877,16 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
             FfiConverterTypeLogin.write(it, buf)
         }
     }
+} fun `cancelFingerprint`()
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_cancel_fingerprint(
+    
+        _status)
 }
+    
+    
+
         /**
          * Seconds until a copied secret leaves the clipboard, if it ever does.
          */ fun `clearAfter`(): kotlin.Int? {
@@ -1774,8 +1917,8 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
         /**
          * What the fingerprint has to open, if it unlocks this vault now.
          */
-    @Throws(Problem::class) fun `fingerprint`(`vault`: kotlin.String): kotlin.ByteArray? {
-            return FfiConverterOptionalByteArray.lift(
+    @Throws(Problem::class) fun `fingerprint`(`vault`: kotlin.String): Fingerprint? {
+            return FfiConverterOptionalTypeFingerprint.lift(
     uniffiRustCallWithError(Problem) { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_fingerprint(
     
@@ -1908,23 +2051,24 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
     
 
-    @Throws(Problem::class) fun `unlockWithFingerprint`(`vault`: kotlin.String, `secret`: kotlin.ByteArray)
+    @Throws(Problem::class) fun `unlockWithFingerprint`(`vault`: kotlin.String, `secret`: kotlin.ByteArray, `locks`: kotlin.ULong)
         = 
     uniffiRustCallWithError(Problem) { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(
     
         
         FfiConverterString.lower(`vault`),
-        FfiConverterByteArray.lower(`secret`),_status)
+        FfiConverterByteArray.lower(`secret`),
+        FfiConverterULong.lower(`locks`),_status)
 }
     
     
 
         /**
-         * The vaults that are saved here. Empty if there are none yet.
+         * Only the names that may be shown while locked.
          */
-    @Throws(Problem::class) fun `vaults`(): List<kotlin.String> {
-            return FfiConverterSequenceString.lift(
+    @Throws(Problem::class) fun `vaults`(): List<LockedVault> {
+            return FfiConverterSequenceTypeLockedVault.lift(
     uniffiRustCallWithError(Problem) { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_vaults(
     

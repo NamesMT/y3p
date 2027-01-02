@@ -172,9 +172,10 @@ class _SetPasswordState extends State<SetPassword> with Try {
           button: t('keys.setPassword'),
           isBusy: isBusy,
           onSubmitted: _set,
-          problem: problem,
+          problem: problem == Problem.maybeSaved ? null : problem,
           problemTitle: t('keys.passwordNotChanged'),
         ),
+        if (problem == Problem.maybeSaved) Warning(title: t('keys.resetUnknown')),
         TextButton(onPressed: isBusy ? null : widget.onDone, child: Text(t('common.notNow'))),
       ],
     );
@@ -306,9 +307,10 @@ class _ChangePasswordState extends State<ChangePassword> with Try {
             button: t('common.changePassword'),
             isBusy: isBusy,
             onSubmitted: _change,
-            problem: problem,
+            problem: problem == Problem.maybeSaved ? null : problem,
             problemTitle: t('keys.passwordNotChanged'),
           ),
+          if (problem == Problem.maybeSaved) Warning(title: t('keys.passwordUnknown')),
         ],
       ),
       _Step.done => FormPage(

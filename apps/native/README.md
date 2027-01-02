@@ -4,6 +4,8 @@ Flutter draws the screens. Kotlin does what Android asks of an app, such as fill
 
 It isn't released yet.
 
+Screenshots and screen recordings are blocked by default. You can allow them under **Advanced**. The Android Autofill prompt always blocks them. When several vaults are locked, choose one in the prompt before typing its password.
+
 ## Build
 
 You need Flutter, the Android SDK with the NDK, and for Rust:

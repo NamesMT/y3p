@@ -20,6 +20,7 @@ extension But on Settings {
   Settings but({
     int? lockAfter,
     bool? lockWithScreen,
+    bool? allowScreenshots,
     Object? clearAfter = _same,
     int? hideAfter,
     Object? passwordReminder = _same,
@@ -29,6 +30,7 @@ extension But on Settings {
     String? mode,
   }) => Settings(
     lockAfter: lockAfter ?? this.lockAfter,
+    allowScreenshots: allowScreenshots ?? this.allowScreenshots,
     lockWithScreen: lockWithScreen ?? this.lockWithScreen,
     clearAfter: clearAfter == _same ? this.clearAfter : clearAfter as int?,
     hideAfter: hideAfter ?? this.hideAfter,
@@ -170,6 +172,12 @@ class _SettingsPageState extends State<SettingsPage> with Try {
           t('native.showCodesHint'),
         ),
         Section(t('settings.advanced')),
+        toggle(
+          t('native.screenshots'),
+          settings.allowScreenshots,
+          (isOn) => _change(settings.but(allowScreenshots: isOn)),
+          t('native.screenshotsAbout'),
+        ),
         Choose(
           label: t('settings.clearAfter'),
           hint: settings.clearAfter == null ? t('settings.clearNever') : t('native.clearLimits'),

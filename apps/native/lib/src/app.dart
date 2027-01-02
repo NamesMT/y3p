@@ -8,6 +8,7 @@ import 'look.dart';
 import 'parts.dart';
 import 'password.dart';
 import 'rust/dart.dart';
+import 'rust/dart/keys.dart';
 import 'rust/dart/settings.dart';
 import 'rust/problem.dart';
 import 'rust/settings.dart';
@@ -44,7 +45,8 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
   List<String> _cameBack = const [];
 
   /// Of a vault that is made now, until its kit is saved or skipped.
-  String? _newPassword;
+  (String, String)? _newPassword;
+  String? _recovering;
 
   /// The vault and the kit that opened it, until there is a new password.
   (String, String)? _forgotten;
@@ -60,6 +62,11 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) unawaited(refresh());
   }
 
   @override
@@ -80,6 +87,8 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
     } catch (error) {
       problem = error;
     }
+    final allow = chosen?.allowScreenshots ?? false;
+    if (allow != _settings?.allowScreenshots) await allowScreenshots(allow);
     final wanted = chosen?.language;
     final language = languages.containsKey(wanted)
         ? wanted!
@@ -94,13 +103,19 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
       _vaults = now;
       _settings = chosen;
       _problem = problem;
-      if (now == null) return;
+      if (now == null) {
+        _newPassword = null;
+        _forgotten = null;
+        _cameBack = const [];
+        return;
+      }
       bool isOpen(String id) => now!.any((vault) => vault.id == id && vault.isOpen);
       if (!now.any((vault) => vault.id == _current)) {
         _current = (now.where((vault) => vault.isOpen).firstOrNull ?? now.firstOrNull)?.id;
       }
       // Once it is locked, the user types it again.
-      if (_current case final current? when !isOpen(current)) _newPassword = null;
+      if (_newPassword case (final id, _) when !isOpen(id)) _newPassword = null;
+      if (_current case final current? when !isOpen(current)) _cameBack = const [];
       if (_forgotten case (final id, _) when !isOpen(id)) _forgotten = null;
     });
   }
@@ -119,12 +134,20 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
     _isAdding = false;
   });
 
+  Future<void> _recover(String id, String kit) async {
+    _recovering = id;
+    try {
+      await unlockWithKit(vault: id, kit: kit, password: '');
+      _forgotten = (id, kit);
+    } finally {
+      _recovering = null;
+      if (mounted) unawaited(refresh());
+    }
+  }
+
   Widget _page() {
     final problem = _problem;
     if (problem != null && problem != Problem.lostDatabase) return Failed(problem: problem, onRetry: refresh);
-    if (_cameBack.isNotEmpty) {
-      return CameBack(devices: _cameBack, onRead: () => setState(() => _cameBack = const []));
-    }
     final vaults = _vaults;
     if (problem == null && vaults == null) return const Scaffold();
     final current = vaults?.where((vault) => vault.id == _current).firstOrNull;
@@ -133,10 +156,14 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
         isLost: problem != null,
         isFirst: vaults?.isEmpty ?? true,
         deviceName: widget.deviceName,
-        onCreating: (password) => _newPassword = password,
-        onDone: _show,
+        onDone: (id, password) {
+          _newPassword = (id, password);
+          _show(id);
+          unawaited(refresh());
+        },
         onRestored: (restored, kit) {
           _show(restored.vault);
+          unawaited(refresh());
           setState(() {
             _cameBack = restored.cameBack;
             if (kit != null) _forgotten = (restored.vault, kit);
@@ -147,7 +174,11 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
     }
     final VaultState(:id, :isOpen) = current;
     if (!isOpen) return Unlock(key: ValueKey(id), vault: current);
-    if (_newPassword case final password?) {
+    if (_recovering == id) return const Scaffold();
+    if (_cameBack.isNotEmpty) {
+      return CameBack(devices: _cameBack, onRead: () => setState(() => _cameBack = const []));
+    }
+    if (_newPassword case (final created, final password) when created == id) {
       return KitSteps(vault: id, password: password, onDone: () => setState(() => _newPassword = null));
     }
     if (_forgotten case (final forgotten, final kit) when forgotten == id) {
@@ -184,7 +215,7 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
                 language: _language ?? 'en',
                 choose: _show,
                 addVault: () => setState(() => _isAdding = true),
-                forgotPassword: (vault, kit) => setState(() => _forgotten = kit == null ? null : (vault, kit)),
+                forgotPassword: _recover,
                 child: Listener(
                   onPointerDown: (_) => _touch(),
                   onPointerSignal: (_) => _touch(),
