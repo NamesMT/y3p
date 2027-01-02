@@ -5,8 +5,7 @@ use std::fmt;
 
 use y3p_core::crypto::RecoveryCode;
 use y3p_core::{
-    ClockReport, Credential, DeviceId, Env, LocalPurpose, NewDevice, NewKit, NewVault, Report,
-    Vault, VaultId, open_local, read_header, seal_local,
+    ClockReport, Credential, DeviceId, Env, LocalPurpose, Vault, VaultId, open_local, seal_local,
 };
 use zeroize::Zeroizing;
 
@@ -39,18 +38,18 @@ impl fmt::Debug for Draft {
     }
 }
 
-/// A backup that was opened.
-#[derive(Debug)]
-pub enum Restored {
-    /// It is saved and open.
-    New {
-        vault: VaultId,
-        reports: Vec<Report>,
-        /// See [`NewDevice::not_removed`]: the app names them.
-        not_removed: Vec<DeviceId>,
-    },
-    /// It needs a later version, so it is only shown, and nothing is saved.
-    ReadOnly(Box<Vault>),
+/// A vault that is saved here and locked. See [`Client::closed`].
+pub struct Closed {
+    id: VaultId,
+    kept: Kept,
+    locks: u64,
+}
+
+/// For [`Client::enter`].
+pub struct Opened {
+    id: VaultId,
+    open: Open,
+    locks: u64,
 }
 
 struct Open {
@@ -66,6 +65,8 @@ pub struct Client<E> {
     pub(crate) store: Store,
     env: E,
     open: BTreeMap<VaultId, Open>,
+    /// How many times something was locked.
+    locks: u64,
 }
 
 impl<E: Env> Client<E> {
@@ -74,6 +75,7 @@ impl<E: Env> Client<E> {
             store,
             env,
             open: BTreeMap::new(),
+            locks: 0,
         }
     }
 
@@ -86,55 +88,15 @@ impl<E: Env> Client<E> {
         self.store.vaults()
     }
 
-    /// Makes a vault, and leaves it open. The kit opens it from now on, because it is saved.
+    /// Saves a vault that exists only in memory, from [`Vault::create`] or
+    /// [`Vault::restore_backup`], and leaves it open. Its new kit opens it from now on.
     ///
     /// # Errors
     ///
-    /// Those of [`Vault::create`] and of the database. Then there is no vault, except after
-    /// `MaybeSaved`: one that is there then needs a new kit, because nobody has seen this one.
-    pub fn create(&mut self, new: &NewVault<'_>) -> Result<(VaultId, Option<NewKit>), Error> {
-        let (vault, kit) = Vault::create(&mut self.env, new, ClockReport::default())?;
-        Ok((self.keep(vault)?, kit))
-    }
-
-    /// Restores a backup on this device, and leaves the vault open.
-    ///
-    /// # Errors
-    ///
-    /// Those of [`Vault::restore_backup`] and of the database. `HasVault` if the vault is here:
-    /// a backup never replaces it.
-    pub fn restore(
-        &mut self,
-        backup: &[u8],
-        credential: Credential<'_>,
-        device_name: &str,
-    ) -> Result<Restored, Error> {
-        let id = read_header(backup)?.vault;
-        // Before the slow part. What counts is the look in `keep`.
-        if self.store.vaults()?.contains(&id) {
-            return Err(Error::HasVault(id));
-        }
-        let clock = ClockReport::default();
-        match Vault::restore_backup(&mut self.env, backup, credential, device_name, clock)? {
-            y3p_core::Restored::ReadOnly(vault) => Ok(Restored::ReadOnly(vault)),
-            y3p_core::Restored::New(new) => {
-                let NewDevice {
-                    vault,
-                    reports,
-                    not_removed,
-                    ..
-                } = *new;
-                Ok(Restored::New {
-                    vault: self.keep(vault)?,
-                    reports,
-                    not_removed,
-                })
-            }
-        }
-    }
-
-    /// Saves a vault that exists only in memory.
-    fn keep(&mut self, mut vault: Vault) -> Result<VaultId, Error> {
+    /// Those of the core and of the database. `HasVault` if the vault is here: a backup never
+    /// replaces it. Then nothing is saved, except after `MaybeSaved`: a new vault that is there then
+    /// needs a new kit, because nobody has seen this one.
+    pub fn keep(&mut self, mut vault: Vault) -> Result<VaultId, Error> {
         let id = vault.id();
         let change = self.store.change()?;
         if change.has(id)? {
@@ -152,22 +114,28 @@ impl<E: Env> Client<E> {
         Ok(id)
     }
 
-    /// Opens a saved vault.
+    /// Begins to open a saved vault. The slow part is [`Closed::open`], and needs nothing from here,
+    /// so that the others can go on meanwhile. Then it comes back with [`Client::enter`].
     ///
     /// # Errors
     ///
-    /// Those of [`Vault::unlock`] and of the database.
-    pub fn unlock(&mut self, id: VaultId, typed: Typed<'_>) -> Result<(), Error> {
-        let kept = self.store.read(id)?;
-        let credential = match typed {
-            Typed::Password(password) => Credential::Password {
-                password,
-                secret: &kept.secret,
-            },
-            Typed::Kit(code) => Credential::Recovery(code),
-        };
-        let open = opened(&self.env, id, &kept, credential)?;
-        self.open.insert(id, open);
+    /// Those of the database.
+    pub fn closed(&self, id: VaultId) -> Result<Closed, Error> {
+        Ok(Closed {
+            id,
+            kept: self.store.read(id)?,
+            locks: self.locks,
+        })
+    }
+
+    /// # Errors
+    ///
+    /// `NotOpen` if the user locked meanwhile: then it stays locked.
+    pub fn enter(&mut self, opened: Opened) -> Result<(), Error> {
+        if opened.locks != self.locks {
+            return Err(Error::NotOpen);
+        }
+        self.open.insert(opened.id, opened.open);
         Ok(())
     }
 
@@ -177,10 +145,12 @@ impl<E: Env> Client<E> {
 
     /// Wipes an open vault from memory.
     pub fn lock(&mut self, id: VaultId) {
+        self.locks = self.locks.wrapping_add(1);
         self.open.remove(&id);
     }
 
     pub fn lock_all(&mut self) {
+        self.locks = self.locks.wrapping_add(1);
         self.open.clear();
     }
 
@@ -315,6 +285,28 @@ impl<E: Env> Client<E> {
         let change = self.store.change()?;
         change.drop_draft(id, draft)?;
         change.commit()
+    }
+}
+
+impl Closed {
+    /// Takes about a second: what the user types is hashed.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`Vault::unlock`].
+    pub fn open(&self, env: &impl Env, typed: Typed<'_>) -> Result<Opened, Error> {
+        let credential = match typed {
+            Typed::Password(password) => Credential::Password {
+                password,
+                secret: &self.kept.secret,
+            },
+            Typed::Kit(code) => Credential::Recovery(code),
+        };
+        Ok(Opened {
+            id: self.id,
+            open: opened(env, self.id, &self.kept, credential)?,
+            locks: self.locks,
+        })
     }
 }
 

@@ -1,0 +1,65 @@
+plugins {
+    id("com.android.application")
+    id("kotlin-parcelize")
+    // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
+    id("dev.flutter.flutter-gradle-plugin")
+}
+
+android {
+    namespace = "app.y3p"
+    compileSdk = flutter.compileSdkVersion
+    ndkVersion = flutter.ndkVersion
+
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    defaultConfig {
+        applicationId = "app.y3p"
+        minSdk = 29
+        targetSdk = flutter.targetSdkVersion
+        versionCode = flutter.versionCode
+        versionName = flutter.versionName
+    }
+
+    buildTypes {
+        release {
+            // Only to try it out. What is released is signed elsewhere.
+            signingConfig = signingConfigs.getByName("debug")
+            proguardFiles("proguard-rules.pro")
+        }
+    }
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
+}
+
+flutter {
+    source = "../.."
+}
+
+dependencies {
+    implementation("net.java.dev.jna:jna:5.19.1@aar")
+}
+
+// The Rust library, for the processors that Flutter builds for. Cargo knows what is up to date.
+val rustLibraries = layout.buildDirectory.dir("rust")
+val rust = tasks.register<Exec>("rust") {
+    val processors = mapOf("android-arm64" to "arm64-v8a", "android-arm" to "armeabi-v7a", "android-x64" to "x86_64")
+    val platforms = (findProperty("target-platform") as String? ?: "android-arm64").split(",")
+    val out = rustLibraries.get().asFile
+    workingDir = rootDir.resolve("../../..")
+    environment("ANDROID_NDK_HOME", android.ndkDirectory.path)
+    commandLine(
+        listOf("cargo", "ndk", "--platform", "29", "--output-dir", out.path) +
+            platforms.mapNotNull(processors::get).flatMap { listOf("--target", it) } +
+            listOf("build", "--profile", "app", "--package", "y3p-ffi", "--lib", "--locked"),
+    )
+    doFirst { out.deleteRecursively() }
+}
+android.sourceSets["main"].jniLibs.srcDir(rustLibraries.get().asFile)
+tasks.named("preBuild") { dependsOn(rust) }

@@ -1,0 +1,72 @@
+package app.y3p.fill
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.IntentSender
+import android.service.autofill.Dataset
+import android.service.autofill.FillResponse
+import android.view.View
+import android.view.autofill.AutofillValue
+import android.widget.RemoteViews
+import app.y3p.R
+import app.y3p.rust.isOpen
+import app.y3p.rust.logins
+import app.y3p.rust.password
+import app.y3p.rust.vaults
+
+const val FORM = "form"
+const val VAULT = "vault"
+const val ENTRY = "entry"
+
+/**
+ * The rows below a form, or `null` if there is nothing to offer. They have no password: only the one that
+ * the user touches is read, by [FillActivity].
+ */
+fun Context.answer(form: Form): FillResponse? {
+    val fields = listOfNotNull(form.account, form.password).toTypedArray()
+    if (!isOpen()) {
+        if (vaults().isEmpty()) return null
+        return FillResponse.Builder()
+            .setAuthentication(fields, ask(0) { putExtra(FORM, form) }, row(getString(R.string.unlock), null))
+            .build()
+    }
+    val found = logins(form.origin).ifEmpty { return null }
+    val answer = FillResponse.Builder()
+    found.forEachIndexed { index, login ->
+        val row = Dataset.Builder(row(login.name, login.account))
+        fields.forEach { row.setValue(it, null) }
+        row.setAuthentication(
+            ask(index + 1) {
+                putExtra(FORM, form)
+                putExtra(VAULT, login.vault)
+                putExtra(ENTRY, login.entry)
+            },
+        )
+        answer.addDataset(row.build())
+    }
+    return answer.build()
+}
+
+/** What goes into the form. Looks again whether the entry belongs to this website. */
+fun Context.filled(form: Form, vault: String, entry: String): Dataset? {
+    val login = logins(form.origin).firstOrNull { it.vault == vault && it.entry == entry } ?: return null
+    val filled = Dataset.Builder(row(login.name, login.account))
+    form.account?.let { filled.setValue(it, AutofillValue.forText(login.account.orEmpty())) }
+    filled.setValue(form.password, AutofillValue.forText(password(vault, entry)))
+    return filled.build()
+}
+
+private fun Context.row(name: String, account: String?) = RemoteViews(packageName, R.layout.fill_row).apply {
+    setTextViewText(R.id.name, name)
+    setTextViewText(R.id.account, account)
+    setViewVisibility(R.id.account, if (account.isNullOrEmpty()) View.GONE else View.VISIBLE)
+}
+
+/** Android adds its own values to it, so it has to be mutable. It can only start our own activity. */
+private fun Context.ask(number: Int, extras: Intent.() -> Unit): IntentSender = PendingIntent.getActivity(
+    this,
+    number,
+    Intent(this, FillActivity::class.java).apply(extras),
+    PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+).intentSender

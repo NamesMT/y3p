@@ -1,0 +1,32 @@
+# The y3p app
+
+Flutter draws the screens. Kotlin does what Android asks of an app, such as filling in a password, also while Flutter doesn't run. Both call the same Rust library, `crates/y3p-ffi`, which holds the open vaults.
+
+It isn't released yet.
+
+## Build
+
+You need Flutter, the Android SDK with the NDK, and for Rust:
+
+```sh
+rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
+cargo install --locked cargo-ndk
+```
+
+```sh
+flutter build apk --release --target-platform android-arm64  # a phone
+flutter build apk --release --target-platform android-x64    # the emulator
+```
+
+After a change of `dart.rs`, `kotlin.rs` or `problem.rs` in `crates/y3p-ffi`, run `node scripts/bindings.mjs` in the root of the repository.
+
+## Try it out
+
+- This writes a backup with 500 invented entries, and says its password and kit:
+
+  ```sh
+  cargo run -p y3p-ffi --example trial-vault -- trial.y3p
+  ```
+
+- If the emulator closes as soon as the app opens, start it with `-gpu swiftshader`.
+- Chrome asks y3p only after you choose **Autofill using another service** in its settings. It forgets that when the app is stopped by force.

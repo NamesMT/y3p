@@ -12,7 +12,19 @@ exceptions = [
   # A part of axum, only in the server.
   { crate = "matchit", allow = [ "BSD-3-Clause" ] },
   # A part of p256. Its notice is in the `licenses.txt` of the module.
-  { crate = "subtle", allow = [ "BSD-3-Clause" ] }
+  { crate = "subtle", allow = [ "BSD-3-Clause" ] },
+  # The bindings of the apps for Kotlin. Unchanged, and the notices of the apps say where its source is.
+  { crate = "uniffi", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_bindgen", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_core", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_internal_macros", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_macros", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_meta", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_parse_rs", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_pipeline", allow = [ "MPL-2.0" ] },
+  { crate = "uniffi_udl", allow = [ "MPL-2.0" ] },
+  # Only in the program that writes these bindings.
+  { crate = "target-lexicon", allow = [ "Apache-2.0 WITH LLVM-exception" ] }
 ]
 
 [bans]

@@ -12,7 +12,7 @@ mod store;
 #[cfg(test)]
 mod tests;
 
-pub use client::{Client, Draft, DraftId, Restored, Typed};
+pub use client::{Client, Closed, Draft, DraftId, Opened, Typed};
 pub use env::System;
 pub use error::Error;
 pub use store::Store;

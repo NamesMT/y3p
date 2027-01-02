@@ -1,0 +1,8 @@
+rust_input: crate::dart
+rust_root: ../../crates/y3p-ffi/
+dart_output: lib/src/rust
+web: false
+# What should be wiped or saved is in Rust. Nothing here is big enough for BigInt.
+type_64bit_int: true
+stop_on_error: true
+auto_upgrade_dependency: false

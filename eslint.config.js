@@ -112,6 +112,9 @@ export default antfu(
       // What a release wrote is never changed.
       'apps/extension/test/released',
       '**/pkg',
+      // Flutter and Gradle write there.
+      'apps/native/{build,.dart_tool}',
+      'apps/native/android/{.gradle,.kotlin}',
     ],
   },
   {
