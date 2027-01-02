@@ -11,8 +11,8 @@ import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
 import app.y3p.R
 import app.y3p.rust.isOpen
+import app.y3p.rust.login
 import app.y3p.rust.logins
-import app.y3p.rust.password
 import app.y3p.rust.vaults
 import java.util.UUID
 
@@ -49,12 +49,15 @@ fun Context.answer(form: Form): FillResponse? {
     return answer.build()
 }
 
-/** What goes into the form. Looks again whether the entry belongs to this website. */
-fun Context.filled(form: Form, vault: String, entry: String): Dataset? {
-    val login = logins(form.origin).firstOrNull { it.vault == vault && it.entry == entry } ?: return null
+/** What goes into the form. What the user typed as the account stays if the entry has none. */
+fun Context.filled(form: Form, vault: String, entry: String): Dataset {
+    val login = login(vault, entry, form.origin)
     val filled = Dataset.Builder(row(login.name, login.account))
-    form.account?.let { filled.setValue(it, AutofillValue.forText(login.account.orEmpty())) }
-    filled.setValue(form.password, AutofillValue.forText(password(vault, entry)))
+    val account = login.account
+    if (form.account != null && !account.isNullOrEmpty()) {
+        filled.setValue(form.account, AutofillValue.forText(account))
+    }
+    filled.setValue(form.password, AutofillValue.forText(login.password))
     return filled.build()
 }
 

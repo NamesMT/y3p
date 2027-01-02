@@ -293,6 +293,9 @@ impl<E: Env> Client<E> {
     ///
     /// `NoDraft`, and those of the database.
     pub fn drop_draft(&mut self, id: VaultId, draft: DraftId) -> Result<(), Error> {
+        if !self.is_open(id) {
+            return Err(Error::NotOpen);
+        }
         let change = self.store.change()?;
         change.drop_draft(id, draft)?;
         change.commit()

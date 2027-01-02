@@ -235,6 +235,9 @@ fn a_draft_that_cannot_be_read_stays() {
         .execute("UPDATE draft SET sealed = x'00'", [])
         .unwrap();
     assert!(client.drafts(id).unwrap()[0].contents.is_none());
+    client.lock(id);
+    assert_eq!(client.drop_draft(id, draft), Err(Error::NotOpen));
+    unlock(&mut client, id, Typed::Password(PASSWORD)).unwrap();
     client.drop_draft(id, draft).unwrap();
     assert_eq!(client.drop_draft(id, draft), Err(Error::NoDraft));
 }

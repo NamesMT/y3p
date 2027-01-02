@@ -66,10 +66,13 @@ fn dart_and_kotlin_share_the_open_vaults() {
     for other in ["http://forum.example", "https://a.forum.example", ""] {
         assert!(kotlin::logins(other).unwrap().is_empty());
     }
-    assert!(
-        !kotlin::password(&login.vault, &login.entry)
-            .unwrap()
-            .is_empty()
+    let filling = |origin| kotlin::login(&login.vault, &login.entry, origin);
+    let filled = filling("https://forum.example").unwrap();
+    assert!(!filled.password.is_empty());
+    assert_eq!(filled.account, login.account);
+    assert_eq!(
+        filling("https://a.forum.example").err(),
+        Some(Problem::NotFound)
     );
     let entries = dart::entries(id.clone()).unwrap();
     let with_code = entries
@@ -85,8 +88,8 @@ fn dart_and_kotlin_share_the_open_vaults() {
     assert_eq!(changed(), 1);
     assert!(kotlin::logins("https://forum.example").unwrap().is_empty());
     assert_eq!(
-        kotlin::password(&login.vault, &login.entry),
-        Err(Problem::NotOpen)
+        filling("https://forum.example").err(),
+        Some(Problem::NotOpen)
     );
     let wrong = dart::unlock(id.clone(), "another one".to_owned());
     assert_eq!(wrong, Err(Problem::WrongCredential));

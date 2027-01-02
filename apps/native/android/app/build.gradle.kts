@@ -44,6 +44,7 @@ flutter {
 
 dependencies {
     implementation("net.java.dev.jna:jna:5.19.1@aar")
+    testImplementation(kotlin("test-junit"))
 }
 
 // The Rust library, for the processors that Flutter builds for. Cargo knows what is up to date.

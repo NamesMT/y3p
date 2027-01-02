@@ -161,8 +161,10 @@ pub fn restore(backup: &[u8], kit: &Kit, password: &str, device_name: &str) -> R
         .filter(|device| new.not_removed.contains(&device.id))
         .map(|device| device.name)
         .collect();
-    keep(new.vault, locks)?;
+    let kept = keep(new.vault, locks);
+    // Also after an error: it can be saved all the same.
     tell();
+    kept?;
     Ok(Restored {
         vault: id,
         came_back,
@@ -174,7 +176,12 @@ fn keep(vault: Vault, locks: u64) -> Result<()> {
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         if let Err(Problem::NoDatabase | Problem::LostDatabase) = state.client {
-            state.client = Ok(Client::new(Store::create(&state.file)?, System));
+            let store = match Store::create(&state.file) {
+                // Another process was faster.
+                Err(y3p_client::Error::HasDatabase) => Store::open(&state.file),
+                made => made,
+            };
+            state.client = Ok(Client::new(store?, System));
         }
         let client = state.client.as_mut().map_err(|problem| *problem)?;
         let id = client.keep(vault)?;

@@ -26,6 +26,10 @@ const PATIENCE: Duration = Duration::from_secs(5);
 /// Never makes a file.
 const FLAGS: OpenFlags = OpenFlags::SQLITE_OPEN_READ_WRITE.union(OpenFlags::SQLITE_OPEN_NO_MUTEX);
 
+/// What was saved is still there after the power was cut. Apple needs the two with `fullfsync`.
+const LASTING: &str =
+    "PRAGMA synchronous = FULL; PRAGMA fullfsync = ON; PRAGMA checkpoint_fullfsync = ON;";
+
 /// The vaults of this device, in one database.
 pub struct Store {
     pub(crate) connection: Connection,
@@ -80,6 +84,7 @@ impl Store {
             }
             new_file().create_new(true).open(&new)?;
             let mut connection = Connection::open_with_flags(&new, FLAGS)?;
+            connection.execute_batch(LASTING)?;
             let start = connection.transaction()?;
             start.execute_batch(include_str!("schema.sql"))?;
             start.pragma_update(None, "application_id", OURS)?;
@@ -89,8 +94,12 @@ impl Store {
         fs::rename(&new, path)?;
         #[cfg(unix)]
         if let Some(folder) = path.parent() {
+            let is_here = folder.as_os_str().is_empty();
+            let folder = if is_here { Path::new(".") } else { folder };
             fs::File::open(folder)?.sync_all()?;
         }
+        mark_made(&lock)?;
+        drop(lock);
         Self::open(path)
     }
 
@@ -110,16 +119,14 @@ impl Store {
             });
         }
         let connection = connect(path)?;
-        // What was saved is still there after the power was cut. Apple needs the two with `fullfsync`.
+        connection.execute_batch(LASTING)?;
         connection.execute_batch(
-            "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA fullfsync = ON;
-             PRAGMA checkpoint_fullfsync = ON; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
+            "PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
         )?;
-        // From now on, a missing database is a loss and not a first start.
-        let mut lock = new_file().create(true).open(beside(path, ".lock"))?;
+        let lock = new_file().create(true).open(beside(path, ".lock"))?;
         if lock.metadata()?.len() == 0 {
-            lock.write_all(b"made")?;
-            lock.sync_all()?;
+            lock.lock()?;
+            mark_made(&lock)?;
         }
         Ok(Self { connection })
     }
@@ -334,6 +341,13 @@ fn connect(path: &Path) -> Result<Connection, Error> {
         return Err(Error::NewerDatabase);
     }
     Ok(connection)
+}
+
+/// From now on, a missing database is a loss and not a first start. Only for who holds the lock:
+/// Windows refuses everybody else.
+fn mark_made(mut lock: &fs::File) -> Result<(), Error> {
+    lock.write_all(b"made")?;
+    Ok(lock.sync_all()?)
 }
 
 /// Only this user can read it.

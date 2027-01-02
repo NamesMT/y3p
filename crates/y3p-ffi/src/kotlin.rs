@@ -1,6 +1,6 @@
 //! What Android asks for through Kotlin, also while Flutter does not run.
 
-use y3p_core::HistoryField;
+use y3p_core::{EntrySummary, HistoryField};
 
 use crate::Problem;
 use crate::state::{self, entry_id, vault_id, write_id};
@@ -12,6 +12,14 @@ pub struct Login {
     pub entry: String,
     pub name: String,
     pub account: Option<String>,
+}
+
+/// What goes into a form.
+#[derive(uniffi::Record)]
+pub struct Filling {
+    pub name: String,
+    pub account: Option<String>,
+    pub password: String,
 }
 
 /// See `dart::start`. Whichever comes first opens the database.
@@ -50,16 +58,8 @@ pub fn logins(origin: &str) -> Result<Vec<Login>, Problem> {
     let mut all = Vec::new();
     for (id, _) in state::vaults()?.into_iter().filter(|(_, is_open)| *is_open) {
         let list = state::read(id, |vault, _| Ok(vault.list()))?;
-        let can_fill = |entry: &&y3p_core::EntrySummary| {
-            entry.has_password
-                && entry.in_trash.is_none()
-                && !entry.locked
-                && entry
-                    .websites
-                    .iter()
-                    .any(|(address, _)| **address == *origin)
-        };
-        all.extend(list.iter().filter(can_fill).map(|entry| Login {
+        let fitting = list.iter().filter(|entry| fits(entry, origin));
+        all.extend(fitting.map(|entry| Login {
             vault: write_id(&id.0),
             entry: write_id(&entry.id.0),
             name: entry.name.to_string(),
@@ -69,13 +69,29 @@ pub fn logins(origin: &str) -> Result<Vec<Login>, Problem> {
     Ok(all)
 }
 
-/// The password that is in use.
+fn fits(entry: &EntrySummary, origin: &str) -> bool {
+    let mut websites = entry.websites.iter();
+    entry.has_password
+        && entry.in_trash.is_none()
+        && !entry.locked
+        && websites.any(|(address, _)| **address == *origin)
+}
+
+/// One of `logins`, with the password that is in use. `NotFound` if it does not fit any more.
 #[uniffi::export]
-pub fn password(vault: &str, entry: &str) -> Result<String, Problem> {
-    let entry = entry_id(entry)?;
+pub fn login(vault: &str, entry: &str, origin: &str) -> Result<Filling, Problem> {
+    let id = entry_id(entry)?;
     state::read(vault_id(vault)?, |vault, _| {
-        let versions = vault.reveal(entry, HistoryField::Password)?;
+        let list = vault.list();
+        let mut fitting = list.iter().filter(|entry| fits(entry, origin));
+        let entry = fitting.find(|entry| entry.id == id);
+        let entry = entry.ok_or(y3p_core::Error::NotFound)?;
+        let versions = vault.reveal(id, HistoryField::Password)?;
         let current = versions.iter().find(|version| version.current);
-        Ok(current.ok_or(y3p_core::Error::NotFound)?.value.to_string())
+        Ok(Filling {
+            name: entry.name.to_string(),
+            account: entry.account.as_deref().cloned(),
+            password: current.ok_or(y3p_core::Error::NotFound)?.value.to_string(),
+        })
     })
 }

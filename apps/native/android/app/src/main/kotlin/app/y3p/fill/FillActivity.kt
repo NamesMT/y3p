@@ -29,7 +29,8 @@ class FillActivity : Activity() {
         form = intent.getParcelableExtra(FORM) ?: return finish()
         later({
             start(noBackupFilesDir.path)
-            isOpen() to if (isOpen()) answer() else null
+            val isOpen = isOpen()
+            isOpen to if (isOpen) answer() else null
         }) { done ->
             val (isOpen, answer) = done.getOrElse { return@later finish() }
             if (isOpen) finish(answer) else ask()
@@ -55,7 +56,7 @@ class FillActivity : Activity() {
             problem.text = ""
             val text = typed.text.toString()
             later({
-                unlock(vaults().first(), text)
+                open(text)
                 answer()
             }) { done ->
                 button.isEnabled = true
@@ -69,6 +70,18 @@ class FillActivity : Activity() {
         button.setOnClickListener { open() }
         typed.setOnEditorActionListener { _, action, _ -> (action == EditorInfo.IME_ACTION_DONE).also { if (it) open() } }
         typed.requestFocus()
+    }
+
+    /** The vault of the entry that the user chose, or the first one with this password. */
+    private fun open(password: String) {
+        val vaults = intent.getStringExtra(VAULT)?.let(::listOf) ?: vaults()
+        for (vault in vaults) {
+            try {
+                return unlock(vault, password)
+            } catch (wrong: Problem.WrongCredential) {
+                if (vault == vaults.last()) throw wrong
+            }
+        }
     }
 
     /** `null` if there is nothing to fill in. */

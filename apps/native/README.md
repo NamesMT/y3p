@@ -16,6 +16,7 @@ cargo install --locked cargo-ndk
 ```sh
 flutter build apk --release --target-platform android-arm64  # a phone
 flutter build apk --release --target-platform android-x64    # the emulator
+(cd android && ./gradlew :app:testDebugUnitTest)             # which fields of a page are a login
 ```
 
 After a change of `dart.rs`, `kotlin.rs` or `problem.rs` in `crates/y3p-ffi`, run `node scripts/bindings.mjs` in the root of the repository.

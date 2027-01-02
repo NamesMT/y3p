@@ -745,9 +745,9 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_lock(
     ): Int
-    external fun uniffi_y3p_ffi_checksum_func_logins(
+    external fun uniffi_y3p_ffi_checksum_func_login(
     ): Int
-    external fun uniffi_y3p_ffi_checksum_func_password(
+    external fun uniffi_y3p_ffi_checksum_func_logins(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_start(
     ): Int
@@ -775,9 +775,9 @@ internal object UniffiLib {
     ): Byte
     external fun uniffi_y3p_ffi_fn_func_lock(uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_y3p_ffi_fn_func_password(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_start(`folder`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
@@ -1071,6 +1071,52 @@ public object FfiConverterString: FfiConverter<String, RustBuffer.ByValue> {
         val byteBuf = toUtf8(value)
         buf.putInt(byteBuf.limit())
         buf.put(byteBuf)
+    }
+}
+
+
+
+/**
+ * What goes into a form.
+ */
+data class Filling (
+    var `name`: kotlin.String
+    , 
+    var `account`: kotlin.String?
+    , 
+    var `password`: kotlin.String
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFilling: FfiConverterRustBuffer<Filling> {
+    override fun read(buf: ByteBuffer): Filling {
+        return Filling(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: Filling) = (
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterOptionalString.allocationSize(value.`account`) +
+            FfiConverterString.allocationSize(value.`password`)
+    )
+
+    override fun write(value: Filling, buf: ByteBuffer) {
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterOptionalString.write(value.`account`, buf)
+            FfiConverterString.write(value.`password`, buf)
     }
 }
 
@@ -1502,6 +1548,23 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
 
         /**
+         * One of `logins`, with the password that is in use. `NotFound` if it does not fit any more.
+         */
+    @Throws(Problem::class) fun `login`(`vault`: kotlin.String, `entry`: kotlin.String, `origin`: kotlin.String): Filling {
+            return FfiConverterTypeFilling.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_login(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`entry`),
+        FfiConverterString.lower(`origin`),_status)
+}
+    )
+    }
+    
+
+        /**
          * Those of all open vaults for exactly this origin, such as `https://example.com`. Entries that count
          * for subdomains too are only found on their own address: that needs the Public Suffix List.
          */
@@ -1512,22 +1575,6 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
         
         FfiConverterString.lower(`origin`),_status)
-}
-    )
-    }
-    
-
-        /**
-         * The password that is in use.
-         */
-    @Throws(Problem::class) fun `password`(`vault`: kotlin.String, `entry`: kotlin.String): kotlin.String {
-            return FfiConverterString.lift(
-    uniffiRustCallWithError(Problem) { _status ->
-    UniffiLib.uniffi_y3p_ffi_fn_func_password(
-    
-        
-        FfiConverterString.lower(`vault`),
-        FfiConverterString.lower(`entry`),_status)
 }
     )
     }
