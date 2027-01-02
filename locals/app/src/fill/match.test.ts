@@ -1,7 +1,9 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { coversRpId, websiteAddress } from '@y3p/core'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { publicSuffixRules } from '../../scripts/public-suffixes.mjs'
+import cases from './match.cases.json'
 
 const list = readFileSync(path.join(import.meta.dirname, 'public-suffixes.txt'), 'utf8')
 const rules = publicSuffixRules(list)
@@ -54,54 +56,27 @@ describe('with the list', () => {
     ],
   })
 
-  it.each<[string, boolean]>([
-    ['com', true],
-    ['co.uk', true],
-    ['github.com', false],
-    ['github.io', true],
-    ['someone.github.io', false],
-    ['xn--55qx5d.cn', true],
-    ['example.xn--55qx5d.cn', false],
+  // `crates/y3p-client/src/website.rs` runs the same ones.
+  it.each(cases.addresses)('gives the written form of %j: %j', (text, address) => {
+    expect(websiteAddress(text!)).toBe(address)
+  })
 
-    // Rules with a star, and what they leave out
-    ['ck', true],
-    ['anything.ck', true],
-    ['shop.anything.ck', false],
-    ['www.ck', false],
-    ['kobe.jp', true],
-    ['city.kobe.jp', false],
-    // No rule names it, but everybody has names directly below it.
-    ['compute.amazonaws.com', true],
-
-    // The list cannot tell.
-    ['router', true],
-    ['router.home-of-nobody', true],
-    ['127.0.0.1', true],
-    ['[::1]', true],
-    ['', true],
-  ])('says whether %s is a public suffix: %s', async (host, expected) => {
+  it.each(cases.publicSuffixes as [string, boolean][])('says whether %s is a public suffix: %s', async (host, expected) => {
     expect((await match.publicSuffixes())(host)).toBe(expected)
   })
 
-  it.each<[string, boolean]>([
-    ['https://github.com', true],
-    ['https://github.com:8443', true],
-    ['https://xn--mnchen-3ya.de', true],
-    ['https://github.io', false],
-    ['https://co.uk', false],
-    ['https://compute.amazonaws.com', false],
-    ['https://127.0.0.1', false],
-    ['http://127.0.0.1', false],
-    ['http://localhost:3000', false],
-    ['https://[::1]', false],
-    ['https://router', false],
-    // Not in the written form
-    ['https://github.com/', false],
-    ['http://github.com', false],
-    ['github.com', false],
-    ['', false],
-  ])('says whether subdomains can be chosen for %s: %s', async (address, expected) => {
+  it.each(cases.subdomains as [string, boolean][])('says whether subdomains can be chosen for %s: %s', async (address, expected) => {
     expect(await match.canCoverSubdomains(address)).toBe(expected)
+  })
+
+  it.each(cases.websites as [string, boolean, string, boolean][])('%s with subdomains %s covers %s: %s', async (address, subdomains, origin, expected) => {
+    expect(await match.matching([
+      entry(address, subdomains),
+    ], origin)).toHaveLength(expected ? 1 : 0)
+  })
+
+  it.each(cases.rpIds as [string, string, boolean][])('the RP ID %s for %s: %s', async (rpId, origin, expected) => {
+    expect(coversRpId(rpId, origin, await match.publicSuffixes())).toBe(expected)
   })
 
   it.each([

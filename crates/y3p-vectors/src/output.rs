@@ -40,8 +40,8 @@ const FIELDS: &[&str] = &[
     "next", "notice", "same", "same_name", "repeated", "differences", "here", "can_take",
     "earlier", "unknown_in", "important", "others", "copied", "left", "conflicts", "not_removed", "read_only",
     "old_password", "old_kit", "object_key", "canonical", "to_sign", "signature", "authorization",
-    "rp_id", "origin", "top_origin", "user_handle", "user_name", "display_name", "verified", "open_vault_verifies", "backed_up", "prf",
-    "create", "sign_in", "export", "credential_id", "client_data", "authenticator_data",
+    "rp_id", "origin", "top_origin", "certificate", "user_handle", "user_name", "display_name", "verified", "open_vault_verifies", "backed_up", "prf",
+    "create", "create_hash", "sign_in", "sign_in_hash", "export", "credential_id", "client_data", "authenticator_data",
     "attestation_object", "public_key", "private_key", "prf_secret", "counts_by_time",
 ];
 

@@ -254,18 +254,26 @@ fn add_site_passkeys(add: &mut AddVector<'_>) {
         let input = &case["input"];
         let prf = input["prf"].as_array().unwrap();
         let mut flags = u8::from(input["verified"] == true);
-        flags |= u8::from(!input["top_origin"].is_null()) << 1;
+        flags |= u8::from(input["top_origin"].is_string()) << 1;
         flags |= u8::from(!prf.is_empty()) << 2;
         flags |= u8::from(prf.len() == 2) << 3;
         flags |= u8::from(input["backed_up"] == true) << 4;
         flags |= u8::from(input["open_vault_verifies"] == true) << 5;
+        flags |= u8::from(input["certificate"].is_string()) << 6;
+        let is_browser = input["create_hash"].is_string();
+        flags |= u8::from(is_browser) << 7;
+        let [create, sign_in] = if is_browser {
+            ["create_hash", "sign_in_hash"]
+        } else {
+            ["create", "sign_in"]
+        };
         let mut data = vec![flags];
         data.extend(part(&plain(&input["user_handle"])));
-        data.extend(part(&plain(&input["create"])));
+        data.extend(part(&plain(&input[create])));
         for value in prf {
             data.extend(part(&plain(value)));
         }
-        data.extend(plain(&input["sign_in"]));
+        data.extend(plain(&input[sign_in]));
         add("site_passkey", &name, Expected::Accepted, &[&data]);
     }
 }

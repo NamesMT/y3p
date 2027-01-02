@@ -32,6 +32,17 @@ if (unknown.length) {
 
 const line = '='.repeat(80)
 const block = (names, notice) => `${line}\n${names.join('\n')}\n${line}\n\n${notice}\n`
+const psl = repoText('locals/app/src/fill/public-suffixes.txt')
+const [, pslVersion] = psl.match(/^\/\/ VERSION: (\S+)$/m)
+const [, pslCommit] = psl.match(/^\/\/ COMMIT: (\S+)$/m)
+const pslNotice = `Source: https://raw.githubusercontent.com/publicsuffix/list/${pslCommit}/public_suffix_list.dat
+The newest one: https://publicsuffix.org/list/public_suffix_list.dat
+
+Changed: the built list has the rules alone, without the comments, and with names in punycode. The rules
+and their order are the same. It is under the same licence.
+
+${repoText('apps/extension/licenses/mpl-2.0.txt')}`
+
 const all = [
   crates,
   block(['Frequent passwords of SecLists, 2026-09-08 (MIT)'], repoText('locals/ui/src/first-run/common-passwords-LICENSE.txt')),
@@ -39,6 +50,7 @@ const all = [
     ['EFF large word list, 2016-07-18 (CC-BY-3.0-US)'],
     `${repoText('locals/ui/src/generator/eff-large-wordlist-LICENSE.txt')}\n\n${repoText('apps/extension/licenses/cc-by-3.0-us.txt')}`,
   ),
+  block([`Public Suffix List ${pslVersion} (MPL-2.0)`], pslNotice),
   block(libraries.map(name => `${name} (Apache-2.0)`), text('apache-2.0')),
   block(['libffi, in JNA (MIT)'], text('libffi')),
 ].join('\n')

@@ -37,6 +37,10 @@ y3p-import = { workspace = true, features = [ "answer" ] }
 
 zeroize.workspace = true
 
+# The Public Suffix List in punycode
+[build-dependencies]
+url.workspace = true
+
 [dev-dependencies]
 rusqlite = { workspace = true, features = [ "hooks" ] }
 y3p-core = { workspace = true, features = [ "test-tools" ] }

@@ -1529,7 +1529,9 @@ fn prf_bytes(results: Option<y3p_core::PrfResults>) -> Vec<String> {
 }
 
 fn site_ceremony(fields: &mut Fields) -> Result<Json, Error> {
-    use y3p_core::{Ceremony, NewSitePasskey, PrfInputs};
+    use y3p_core::{
+        AppCeremony, BrowserCeremony, Ceremony, NewSitePasskey, PrfInputs, SiteRequest,
+    };
 
     let Opened {
         mut vault,
@@ -1539,22 +1541,57 @@ fn site_ceremony(fields: &mut Fields) -> Result<Json, Error> {
     } = open(fields);
     let verified = flag(fields, "verified");
     let rp = text(&take(fields, "rp_id"));
-    let origin = text(&take(fields, "origin"));
-    let top = take(fields, "top_origin");
-    let create = raw(&take(fields, "create"));
-    let sign_in = raw(&take(fields, "sign_in"));
+    // Only for an app, which has no origin, and only for a browser, which gives no challenge.
+    let certificate = fields.remove("certificate").map(|hash| raw(&hash));
+    let is_browser = fields.contains_key("create_hash");
+    let [origin, top] = ["origin", "top_origin"].map(|name| fields.remove(name));
+    let [create, sign_in] = if is_browser {
+        ["create_hash", "sign_in_hash"]
+    } else {
+        ["create", "sign_in"]
+    }
+    .map(|name| raw(&take(fields, name)));
     let inputs: Vec<_> = items(take(fields, "prf")).iter().map(raw).collect();
-    let mut request = Ceremony {
-        open_vault_verifies: flag(fields, "open_vault_verifies"),
-        backed_up: flag(fields, "backed_up"),
-        rp_id: &rp,
-        origin: &origin,
-        top_origin: top.as_str(),
-        challenge: &create,
-        prf: inputs.first().map(|first| PrfInputs {
-            first,
-            second: inputs.get(1).map(Vec::as_slice),
-        }),
+    let open_vault_verifies = flag(fields, "open_vault_verifies");
+    let backed_up = flag(fields, "backed_up");
+    let prf = inputs.first().map(|first| PrfInputs {
+        first,
+        second: inputs.get(1).map(Vec::as_slice),
+    });
+    let request = |given| {
+        if let Some(certificate) = &certificate {
+            assert!(!is_browser && origin.is_none() && top.is_none());
+            return SiteRequest::linked_app(AppCeremony {
+                rp_id: &rp,
+                challenge: given,
+                certificate: certificate[..].try_into().unwrap(),
+                open_vault_verifies,
+                backed_up,
+                prf,
+            });
+        }
+        let origin = origin.as_ref().unwrap().as_str().unwrap();
+        if is_browser {
+            assert!(top.is_none());
+            return SiteRequest::known_browser(BrowserCeremony {
+                rp_id: &rp,
+                origin,
+                client_data_hash: given.try_into().unwrap(),
+                open_vault_verifies,
+                backed_up,
+                prf,
+            });
+        }
+        (&Ceremony {
+            rp_id: &rp,
+            challenge: given,
+            origin,
+            top_origin: top.as_ref().unwrap().as_str(),
+            open_vault_verifies,
+            backed_up,
+            prf,
+        })
+            .into()
     };
     let user = NewSitePasskey {
         user_handle: &raw(&take(fields, "user_handle")),
@@ -1565,16 +1602,20 @@ fn site_ceremony(fields: &mut Fields) -> Result<Json, Error> {
     let signing = random.split_off(96);
     clock.env.random = random;
     let lock = verified.then(|| Approval::for_tests(&vault).into_lock());
-    let (id, created) =
-        vault.create_site_passkey(&mut clock.env, vec![], &request, &user, lock.as_ref())?;
+    let (id, created) = vault.create_site_passkey(
+        &mut clock.env,
+        vec![],
+        request(&create),
+        &user,
+        lock.as_ref(),
+    )?;
     assert!(clock.env.random.is_empty());
     let after = contents(&mut vault, Some(&saved), &mut clock.env);
     let stored = &after.shared["3"][0][1]["3"];
     let vault = unlock(&after.sealed.unwrap(), (vault.id(), vault.device()), &clock)?;
-    request.challenge = &sign_in;
     clock.env.random = signing;
     let proof = verified.then(|| Approval::for_tests(&vault).into_lock());
-    let signed = vault.sign_in(&mut clock.env, id, &request, proof.as_ref())?;
+    let signed = vault.sign_in(&mut clock.env, id, request(&sign_in), proof.as_ref())?;
     assert!(clock.env.random.is_empty());
     let exported = vault
         .export_site_passkeys(Approval::for_tests(&vault), &[id])?

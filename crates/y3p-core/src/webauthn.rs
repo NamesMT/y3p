@@ -39,7 +39,7 @@ const PKCS8: &[u8] =
 /// What is between the private key and the point there.
 const PKCS8_POINT: &[u8] = b"\xa1\x44\x03\x42\x00";
 
-/// What a website asks for. The client has a click of the user for this very request.
+/// What a web page asks for. The client has a click of the user for this very request.
 #[derive(Clone, Copy)]
 pub struct Ceremony<'a> {
     /// The client checks the public suffix rules and any related origin authorization.
@@ -59,18 +59,67 @@ pub struct Ceremony<'a> {
     pub prf: Option<PrfInputs<'a>>,
 }
 
-/// A ceremony with its origin authorization. Ordinary callers pass a borrowed ceremony.
+/// What a native app on Android asks for. It has no origin of the web: that is made from its
+/// certificate.
+#[derive(Clone, Copy)]
+pub struct AppCeremony<'a> {
+    pub rp_id: &'a str,
+    /// 1 to 1,024 bytes.
+    pub challenge: &'a [u8],
+    /// SHA-256 of the signing certificate of the app. From Android, never from the app.
+    pub certificate: &'a [u8; 32],
+    /// As in [`Ceremony`], and so are the next two.
+    pub open_vault_verifies: bool,
+    pub backed_up: bool,
+    pub prf: Option<PrfInputs<'a>>,
+}
+
+/// What a browser on Android asks for. It has made the client data itself, and the website never gets
+/// any from here.
+#[derive(Clone, Copy)]
+pub struct BrowserCeremony<'a> {
+    pub rp_id: &'a str,
+    /// Of the page, as the browser says, but without the final `/` that Chrome adds.
+    pub origin: &'a str,
+    /// SHA-256 of its client data. Nothing here can tell what is in them.
+    pub client_data_hash: &'a [u8; 32],
+    /// As in [`Ceremony`], and so are the next two.
+    pub open_vault_verifies: bool,
+    pub backed_up: bool,
+    pub prf: Option<PrfInputs<'a>>,
+}
+
+/// A request of one kind, with what the client has checked for it. Web pages pass a borrowed
+/// [`Ceremony`].
 pub struct SiteRequest<'a> {
-    ceremony: Ceremony<'a>,
-    related: bool,
+    pub(crate) rp_id: &'a str,
+    asker: Asker<'a>,
+    open_vault_verifies: bool,
+    backed_up: bool,
+    pub(crate) prf: Option<PrfInputs<'a>>,
+}
+
+enum Asker<'a> {
+    Page {
+        challenge: &'a [u8],
+        origin: &'a str,
+        top_origin: Option<&'a str>,
+        related: bool,
+    },
+    App {
+        challenge: &'a [u8],
+        certificate: &'a [u8; 32],
+    },
+    Browser {
+        origin: &'a str,
+        client_data_hash: &'a [u8; 32],
+        related: bool,
+    },
 }
 
 impl<'a> From<&Ceremony<'a>> for SiteRequest<'a> {
     fn from(ceremony: &Ceremony<'a>) -> Self {
-        Self {
-            ceremony: *ceremony,
-            related: false,
-        }
+        Self::page(*ceremony, false)
     }
 }
 
@@ -78,15 +127,62 @@ impl<'a> SiteRequest<'a> {
     /// Only after the client verified this exact origin in the RP's WebAuthn document.
     /// The core has no network access and cannot check that authorization itself.
     pub fn related(ceremony: Ceremony<'a>) -> Self {
+        Self::page(ceremony, true)
+    }
+
+    /// Only after the client verified that the website of the RP ID names this very app in its Digital
+    /// Asset Links, with the relation `delegate_permission/common.get_login_creds`. The core cannot
+    /// check that: without it, any app gets the passkeys of any website.
+    pub fn linked_app(ceremony: AppCeremony<'a>) -> Self {
         Self {
-            ceremony,
-            related: true,
+            rp_id: ceremony.rp_id,
+            asker: Asker::App {
+                challenge: ceremony.challenge,
+                certificate: ceremony.certificate,
+            },
+            open_vault_verifies: ceremony.open_vault_verifies,
+            backed_up: ceremony.backed_up,
+            prf: ceremony.prf,
         }
     }
 
-    pub(crate) fn checked(self) -> Result<Ceremony<'a>, Error> {
-        self.ceremony.check(self.related)?;
-        Ok(self.ceremony)
+    /// Only for an app that the client knows as a browser, by its package name and certificate.
+    pub fn known_browser(ceremony: BrowserCeremony<'a>) -> Self {
+        Self::browser(ceremony, false)
+    }
+
+    /// As [`SiteRequest::known_browser`] and [`SiteRequest::related`] together.
+    pub fn related_in_known_browser(ceremony: BrowserCeremony<'a>) -> Self {
+        Self::browser(ceremony, true)
+    }
+
+    fn page(ceremony: Ceremony<'a>, related: bool) -> Self {
+        Self {
+            rp_id: ceremony.rp_id,
+            asker: Asker::Page {
+                challenge: ceremony.challenge,
+                origin: ceremony.origin,
+                top_origin: ceremony.top_origin,
+                related,
+            },
+            open_vault_verifies: ceremony.open_vault_verifies,
+            backed_up: ceremony.backed_up,
+            prf: ceremony.prf,
+        }
+    }
+
+    fn browser(ceremony: BrowserCeremony<'a>, related: bool) -> Self {
+        Self {
+            rp_id: ceremony.rp_id,
+            asker: Asker::Browser {
+                origin: ceremony.origin,
+                client_data_hash: ceremony.client_data_hash,
+                related,
+            },
+            open_vault_verifies: ceremony.open_vault_verifies,
+            backed_up: ceremony.backed_up,
+            prf: ceremony.prf,
+        }
     }
 }
 
@@ -118,7 +214,7 @@ pub struct PrfResults {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Attestation {
     pub credential_id: Vec<u8>,
-    /// `clientDataJSON`.
+    /// `clientDataJSON`. Empty for a [`BrowserCeremony`]: the browser puts its own there.
     pub client_data: Vec<u8>,
     pub authenticator_data: Vec<u8>,
     /// Has the authenticator data too.
@@ -132,7 +228,7 @@ pub struct Attestation {
 #[derive(Clone, PartialEq, Eq)]
 pub struct Assertion {
     pub credential_id: Vec<u8>,
-    /// `clientDataJSON`.
+    /// `clientDataJSON`. Empty for a [`BrowserCeremony`]: the browser puts its own there.
     pub client_data: Vec<u8>,
     pub authenticator_data: Vec<u8>,
     /// In DER.
@@ -157,47 +253,94 @@ impl fmt::Debug for Assertion {
     }
 }
 
-impl Ceremony<'_> {
+impl SiteRequest<'_> {
     /// Whether the user counts as verified. A lock key is always the proof of that.
     pub(crate) fn is_verified(&self, lock: Option<&Lock>) -> bool {
         self.open_vault_verifies || lock.is_some()
     }
 
     /// `InvalidValue` for a request that is not valid (section 1).
-    fn check(&self, related: bool) -> Result<(), Error> {
-        let has_length = (1..=MAX_CHALLENGE_BYTES).contains(&self.challenge.len());
-        let is_inside = self.top_origin.is_none_or(|top| host_of(top).is_some());
-        let is_for = |host| {
-            if !related {
-                return can_have_passkeys(self.rp_id, host);
+    pub(crate) fn check(&self) -> Result<(), Error> {
+        let has_length = |challenge: &[u8]| (1..=MAX_CHALLENGE_BYTES).contains(&challenge.len());
+        let is_valid = match self.asker {
+            Asker::Page {
+                challenge,
+                origin,
+                top_origin,
+                related,
+            } => {
+                let is_inside = top_origin.is_none_or(|top| host_of(top).is_some());
+                has_length(challenge)
+                    && is_inside
+                    && !(related && top_origin.is_some())
+                    && self.is_for(origin, related)
             }
-            self.origin.starts_with("https://")
-                && self.top_origin.is_none()
-                && host.contains('.')
-                && self.rp_id.contains('.')
-                && host_of(&format!("https://{}", self.rp_id)) == Some(self.rp_id)
-                && can_have_passkeys(self.rp_id, self.rp_id)
-                && can_have_passkeys(host, host)
+            Asker::App { challenge, .. } => has_length(challenge) && self.has_domain(),
+            Asker::Browser {
+                origin, related, ..
+            } => self.is_for(origin, related),
         };
-        if has_length && is_inside && host_of(self.origin).is_some_and(is_for) {
+        if is_valid {
             Ok(())
         } else {
             Err(Error::InvalidValue)
         }
     }
 
-    /// For a request that is valid: then nothing in it has to be escaped.
-    fn client_data(&self, kind: &str) -> Vec<u8> {
-        let challenge = Base64UrlUnpadded::encode_string(self.challenge);
-        let origin = self.origin;
-        let inside = match self.top_origin {
+    /// Whether a page of this origin can use passkeys for the RP ID.
+    fn is_for(&self, origin: &str, related: bool) -> bool {
+        host_of(origin).is_some_and(|host| {
+            if !related {
+                return can_have_passkeys(self.rp_id, host);
+            }
+            // So it is no host of this device, and only these may use `http`.
+            host.contains('.') && can_have_passkeys(host, host) && self.has_domain()
+        })
+    }
+
+    /// Whether the RP ID is a domain by itself, without an origin to compare it with.
+    fn has_domain(&self) -> bool {
+        self.rp_id.contains('.')
+            && host_of(&format!("https://{}", self.rp_id)) == Some(self.rp_id)
+            && can_have_passkeys(self.rp_id, self.rp_id)
+    }
+
+    /// The client data and their hash, for a request that is valid: then nothing in it has to be
+    /// escaped.
+    fn client_data(&self, kind: &str) -> (Vec<u8>, [u8; 32]) {
+        let (challenge, origin, top_origin) = match self.asker {
+            Asker::Page {
+                challenge,
+                origin,
+                top_origin,
+                ..
+            } => (challenge, origin.to_owned(), top_origin),
+            Asker::App {
+                challenge,
+                certificate,
+            } => {
+                let certificate = Base64UrlUnpadded::encode_string(certificate);
+                (
+                    challenge,
+                    format!("android:apk-key-hash:{certificate}"),
+                    None,
+                )
+            }
+            Asker::Browser {
+                client_data_hash, ..
+            } => return (vec![], *client_data_hash),
+        };
+        let challenge = Base64UrlUnpadded::encode_string(challenge);
+        let inside = match top_origin {
             Some(top) => format!(r#"true,"topOrigin":"{top}""#),
             None => "false".to_owned(),
         };
-        format!(
+        let data = format!(
             r#"{{"type":"{kind}","challenge":"{challenge}","origin":"{origin}","crossOrigin":{inside}}}"#
         )
-        .into_bytes()
+        .into_bytes();
+        let hash = Sha256::digest(&data).into();
+        (data, hash)
     }
 
     fn authenticator_data(&self, flags: u8, is_verified: bool, counter: u32) -> Vec<u8> {
@@ -250,7 +393,7 @@ impl Ceremony<'_> {
         attestation.extend_from_slice(&encode(&Value::Bytes(data.clone()))?);
         Ok(Attestation {
             credential_id: credential_id.to_vec(),
-            client_data: self.client_data("webauthn.create"),
+            client_data: self.client_data("webauthn.create").0,
             authenticator_data: data,
             attestation_object: attestation,
             public_key: [SPKI, &point].concat(),
@@ -268,12 +411,12 @@ impl Ceremony<'_> {
         counter: u32,
         is_verified: bool,
     ) -> Result<Assertion, Error> {
-        let client_data = self.client_data("webauthn.get");
+        let (client_data, hash) = self.client_data("webauthn.get");
         let backup = if self.backed_up { BACKED_UP } else { 0 };
         let authenticator_data = self.authenticator_data(backup, is_verified, counter);
         let message = Sha256::new()
             .chain_update(&authenticator_data)
-            .chain_update(Sha256::digest(&client_data));
+            .chain_update(hash);
         Ok(Assertion {
             credential_id: vec![],
             signature: sign(private_key, &message.finalize().into(), random)?,
@@ -317,9 +460,13 @@ fn can_have_passkeys(rp_id: &str, host: &str) -> bool {
         rp_id.contains('.') && below.is_some_and(|below| below.ends_with('.'))
     };
     let mut parts = rp_id.rsplit('.');
-    let is_address = parts
-        .next()
-        .is_some_and(|last| last.bytes().all(|byte| byte.is_ascii_digit()));
+    // Browsers read `127.0.0.0x1` as an address too.
+    let is_address = parts.next().is_some_and(|last| {
+        last.bytes().all(|byte| byte.is_ascii_digit())
+            || last
+                .strip_prefix("0x")
+                .is_some_and(|hex| hex.bytes().all(|byte| byte.is_ascii_hexdigit()))
+    });
     rp_id.len() <= MAX_RP_ID_BYTES && (rp_id == host || is_parent()) && !is_address
 }
 
@@ -405,8 +552,8 @@ mod tests {
     use sha2::{Digest, Sha256};
 
     use super::{
-        Ceremony, PrfInputs, evaluate, host_of, is_private_key, pkcs8, public_point, sign,
-        time_counter,
+        AppCeremony, BrowserCeremony, Ceremony, PrfInputs, SiteRequest, evaluate, host_of,
+        is_private_key, pkcs8, public_point, sign, time_counter,
     };
     use crate::Error;
     use crate::testing::hex;
@@ -440,18 +587,17 @@ mod tests {
             origin,
             ..request(b"x", top_origin)
         };
-        request.check(false)
+        SiteRequest::from(&request).check()
     }
 
     #[test]
     fn related_origins_require_a_top_level_https_domain() {
         let related = |origin, top_origin| {
-            super::SiteRequest::related(Ceremony {
+            SiteRequest::related(Ceremony {
                 origin,
                 ..request(b"x", top_origin)
             })
-            .checked()
-            .map(|_| ())
+            .check()
         };
         assert_eq!(related("https://shop.example.com:8443", None), Ok(()));
         for origin in [
@@ -459,6 +605,7 @@ mod tests {
             "https://intranet",
             "https://127.0.0.1",
             "http://localhost",
+            "http://127.0.0.1",
         ] {
             assert_eq!(related(origin, None), Err(Error::InvalidValue));
         }
@@ -466,6 +613,35 @@ mod tests {
             related("https://shop.example.com", Some("https://example.org")),
             Err(Error::InvalidValue)
         );
+    }
+
+    /// Nothing else looks at the RP ID there.
+    #[test]
+    fn related_origins_require_a_domain_as_rp_id() {
+        let origin = "https://shop.example.com";
+        let check = |rp_id| {
+            let page = Ceremony {
+                rp_id,
+                origin,
+                ..request(b"x", None)
+            };
+            let browser = BrowserCeremony {
+                rp_id,
+                origin,
+                client_data_hash: &[7; 32],
+                open_vault_verifies: false,
+                backed_up: false,
+                prf: None,
+            };
+            [
+                SiteRequest::related(page).check(),
+                SiteRequest::related_in_known_browser(browser).check(),
+            ]
+        };
+        assert_eq!(check("example.org"), [Ok(()); 2]);
+        for rp_id in ["", "com", "localhost", "127.0.0.1", "Example.org"] {
+            assert_eq!(check(rp_id), [Err(Error::InvalidValue); 2], "{rp_id}");
+        }
     }
 
     /// Without random bytes it is the signature of the RFC.
@@ -527,7 +703,7 @@ mod tests {
                     "{found}\n{expected}"
                 );
             };
-            let request_of = |challenge| request(challenge, top);
+            let request_of = |challenge| SiteRequest::from(&request(challenge, top));
             let (key, id) = (&case["private_key"], &case["credential_id"]);
             let aaguid = case["aaguid"][..].try_into().unwrap();
             let create = request_of(&case["create_challenge"]);
@@ -570,6 +746,7 @@ mod tests {
         };
         let mut request = request(b"x", None);
         request.prf = Some(inputs);
+        let request = SiteRequest::from(&request);
         let results = request.prf(Some(&prf["secret"])).unwrap();
         assert_eq!(results.first[..], prf["first_result"]);
         assert_eq!(results.second.unwrap()[..], prf["second_result"]);
@@ -581,7 +758,9 @@ mod tests {
     fn client_data_has_the_form_of_the_standard() {
         let data = |top| {
             let request = request(&[0xfb, 0xff, 0], top);
-            String::from_utf8(request.client_data("webauthn.get")).unwrap()
+            let (data, hash) = SiteRequest::from(&request).client_data("webauthn.get");
+            assert_eq!(hash[..], Sha256::digest(&data)[..]);
+            String::from_utf8(data).unwrap()
         };
         assert_eq!(
             data(None),
@@ -593,9 +772,101 @@ mod tests {
         );
     }
 
+    fn app<'a>(rp_id: &'a str, challenge: &'a [u8]) -> SiteRequest<'a> {
+        SiteRequest::linked_app(AppCeremony {
+            rp_id,
+            challenge,
+            certificate: &[0xfb; 32],
+            open_vault_verifies: false,
+            backed_up: false,
+            prf: None,
+        })
+    }
+
+    #[test]
+    fn an_app_has_its_certificate_as_origin() {
+        let (data, hash) = app("example.org", &[0xfb, 0xff, 0]).client_data("webauthn.create");
+        assert_eq!(
+            str::from_utf8(&data).unwrap(),
+            r#"{"type":"webauthn.create","challenge":"-_8A","origin":"android:apk-key-hash:-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_v7-_s","crossOrigin":false}"#
+        );
+        assert_eq!(hash[..], Sha256::digest(&data)[..]);
+    }
+
+    #[test]
+    fn an_app_needs_a_domain() {
+        let long = format!("{}.example", "a".repeat(245));
+        for rp_id in ["example.org", "login.example.org", "example.0xhost", &long] {
+            assert_eq!(app(rp_id, b"x").check(), Ok(()), "{rp_id}");
+        }
+        for rp_id in [
+            "",
+            ".org",
+            "localhost",
+            "intranet",
+            "127.0.0.1",
+            "127.0.0.0x1",
+            "1.0x7f",
+            "1.0x",
+            "Example.org",
+            "example.org.",
+            "example.org:8443",
+            "https://example.org",
+            "exa\"mple.org",
+            &format!("a{long}"),
+        ] {
+            assert_eq!(
+                app(rp_id, b"x").check(),
+                Err(Error::InvalidValue),
+                "{rp_id}"
+            );
+        }
+    }
+
+    #[test]
+    fn a_browser_gives_an_origin_and_the_hash() {
+        let browser = |rp_id, origin| BrowserCeremony {
+            rp_id,
+            origin,
+            client_data_hash: &[7; 32],
+            open_vault_verifies: false,
+            backed_up: false,
+            prf: None,
+        };
+        let request = SiteRequest::known_browser(browser("example.org", "https://a.example.org"));
+        assert_eq!(request.check(), Ok(()));
+        assert_eq!(request.client_data("webauthn.get"), (vec![], [7; 32]));
+        // The signature is about the hash as it came.
+        let made = request.assert(&[1; 32], None, &[9; 32], 0, false).unwrap();
+        let message = [&made.authenticator_data[..], &[7; 32]].concat();
+        let key = SigningKey::from_slice(&[1; 32]).unwrap();
+        let signature = Signature::from_der(&made.signature).unwrap();
+        key.verifying_key()
+            .verify_prehash(&Sha256::digest(message), &signature)
+            .unwrap();
+
+        let refused = Err(Error::InvalidValue);
+        for (rp_id, origin) in [
+            ("example.org", "https://example.com"),
+            ("example.org", "http://example.org"),
+            ("example.org", "https://example.org/"),
+            ("example.org", "android:apk-key-hash:-_s"),
+            ("example.org", ""),
+            ("192.168.1.2", "https://192.168.1.2"),
+        ] {
+            let request = browser(rp_id, origin);
+            assert_eq!(SiteRequest::known_browser(request).check(), refused);
+        }
+        let related =
+            |origin| SiteRequest::related_in_known_browser(browser("example.org", origin)).check();
+        assert_eq!(related("https://example.com:8443"), Ok(()));
+        assert_eq!(related("https://localhost"), refused);
+        assert_eq!(related("https://127.0.0.1"), refused);
+    }
+
     #[test]
     fn flags_and_counter() {
-        let request = request(b"x", None);
+        let request = SiteRequest::from(&request(b"x", None));
         for (is_new, is_verified, flags) in [
             (false, false, 0x09),
             (false, true, 0x0d),
@@ -731,7 +1002,12 @@ mod tests {
             (1024, Ok(())),
             (1025, Err(Error::InvalidValue)),
         ] {
-            assert_eq!(request(&vec![7; length], None).check(false), expected);
+            let challenge = &vec![7; length];
+            assert_eq!(
+                SiteRequest::from(&request(challenge, None)).check(),
+                expected
+            );
+            assert_eq!(app("example.org", challenge).check(), expected);
         }
     }
 
