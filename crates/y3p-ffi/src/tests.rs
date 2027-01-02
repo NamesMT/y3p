@@ -295,6 +295,42 @@ fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
     dart::entries::trash_entry(id.clone(), entry.clone()).unwrap();
     dart::entries::erase_entry(id.clone(), entry.clone()).unwrap();
     assert!(entries().is_empty());
+
+    use dart::transfer::{ExportKind, begin_transfer, prepare_export, review_import, save_import};
+    // A single scan has a draft before the page receives its id.
+    let scan = begin_transfer(id.clone(), false).unwrap();
+    let one = y3p_import::Answer::of_text(b"otpauth://totp/Forum?secret=GEZDGNBV").write();
+    assert_eq!(
+        kotlin::take_answer(scan, "links", one.to_vec(), false, false, false).unwrap(),
+        "Form"
+    );
+    let draft = review_import(scan).unwrap().draft.unwrap();
+    dart::transfer::end_transfer(scan).unwrap();
+    let saved = dart::entries::draft_form(id.clone(), draft.clone()).unwrap();
+    assert_eq!(saved.form.values.secret.as_deref(), Some("GEZDGNBV"));
+    dart::entries::drop_draft(id.clone(), draft).unwrap();
+
+    let token = begin_transfer(id.clone(), false).unwrap();
+    let links = b"otpauth://totp/One?secret=GEZDGNBV\notpauth://totp/Two?secret=GEZDGNBW";
+    let answer = y3p_import::Answer::of_text(links).write();
+    assert_eq!(
+        kotlin::take_answer(token, "links", answer.to_vec(), false, false, false).unwrap(),
+        "List"
+    );
+    let review = review_import(token).unwrap();
+    assert_eq!(review.rows.len(), 2);
+    assert_eq!(save_import(token, vec![1]).unwrap(), 1);
+    assert_eq!(entries()[0].name, "Two");
+    let export = begin_transfer(id.clone(), false).unwrap();
+    assert_eq!(review_import(token).err(), Some(Problem::NotOpen));
+    let summary = prepare_export(export, password.clone(), ExportKind::Links).unwrap();
+    assert_eq!(summary.codes, 1);
+    let bytes = kotlin::take_plain(export).unwrap();
+    assert!(std::str::from_utf8(&bytes).unwrap().contains("Two"));
+    assert_eq!(kotlin::take_plain(export), Err(Problem::NotFound));
+    prepare_export(export, password, ExportKind::Json).unwrap();
+    dart::lock();
+    assert_eq!(kotlin::take_plain(export), Err(Problem::NotOpen));
 }
 
 fn a_vault_locks_by_itself_and_opens_in_each_way() {

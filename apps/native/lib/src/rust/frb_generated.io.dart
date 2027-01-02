@@ -8,6 +8,7 @@ import 'dart/entries.dart';
 import 'dart/keys.dart';
 import 'dart/safety.dart';
 import 'dart/settings.dart';
+import 'dart/transfer.dart';
 
 import 'dart:async';
 import 'dart:convert';
@@ -33,6 +34,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int dco_decode_CastedPrimitive_i_64(dynamic raw);
+
+  @protected
+  int dco_decode_CastedPrimitive_usize(dynamic raw);
 
   @protected
   RustStreamSink<void> dco_decode_StreamSink_unit_Sse(dynamic raw);
@@ -161,6 +165,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryValues dco_decode_entry_values(dynamic raw);
 
   @protected
+  ExportKind dco_decode_export_kind(dynamic raw);
+
+  @protected
+  ExportSummary dco_decode_export_summary(dynamic raw);
+
+  @protected
   FieldKind dco_decode_field_kind(dynamic raw);
 
   @protected
@@ -180,6 +190,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   IfGone dco_decode_if_gone(dynamic raw);
+
+  @protected
+  ImportRow dco_decode_import_row(dynamic raw);
 
   @protected
   Kind dco_decode_kind(dynamic raw);
@@ -224,7 +237,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FormField> dco_decode_list_form_field(dynamic raw);
 
   @protected
+  List<ImportRow> dco_decode_list_import_row(dynamic raw);
+
+  @protected
   List<Pick> dco_decode_list_pick(dynamic raw);
+
+  @protected
+  List<int> dco_decode_list_prim_u_32_loose(dynamic raw);
+
+  @protected
+  Uint32List dco_decode_list_prim_u_32_strict(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -356,6 +378,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Revealed dco_decode_revealed(dynamic raw);
 
   @protected
+  Review dco_decode_review(dynamic raw);
+
+  @protected
   Safety dco_decode_safety(dynamic raw);
 
   @protected
@@ -383,6 +408,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void dco_decode_unit(dynamic raw);
 
   @protected
+  BigInt dco_decode_usize(dynamic raw);
+
+  @protected
   VaultState dco_decode_vault_state(dynamic raw);
 
   @protected
@@ -402,6 +430,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   int sse_decode_CastedPrimitive_i_64(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_CastedPrimitive_usize(SseDeserializer deserializer);
 
   @protected
   RustStreamSink<void> sse_decode_StreamSink_unit_Sse(
@@ -536,6 +567,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   EntryValues sse_decode_entry_values(SseDeserializer deserializer);
 
   @protected
+  ExportKind sse_decode_export_kind(SseDeserializer deserializer);
+
+  @protected
+  ExportSummary sse_decode_export_summary(SseDeserializer deserializer);
+
+  @protected
   FieldKind sse_decode_field_kind(SseDeserializer deserializer);
 
   @protected
@@ -555,6 +592,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   IfGone sse_decode_if_gone(SseDeserializer deserializer);
+
+  @protected
+  ImportRow sse_decode_import_row(SseDeserializer deserializer);
 
   @protected
   Kind sse_decode_kind(SseDeserializer deserializer);
@@ -603,7 +643,16 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   List<FormField> sse_decode_list_form_field(SseDeserializer deserializer);
 
   @protected
+  List<ImportRow> sse_decode_list_import_row(SseDeserializer deserializer);
+
+  @protected
   List<Pick> sse_decode_list_pick(SseDeserializer deserializer);
+
+  @protected
+  List<int> sse_decode_list_prim_u_32_loose(SseDeserializer deserializer);
+
+  @protected
+  Uint32List sse_decode_list_prim_u_32_strict(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
@@ -755,6 +804,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Revealed sse_decode_revealed(SseDeserializer deserializer);
 
   @protected
+  Review sse_decode_review(SseDeserializer deserializer);
+
+  @protected
   Safety sse_decode_safety(SseDeserializer deserializer);
 
   @protected
@@ -782,6 +834,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_decode_unit(SseDeserializer deserializer);
 
   @protected
+  BigInt sse_decode_usize(SseDeserializer deserializer);
+
+  @protected
   VaultState sse_decode_vault_state(SseDeserializer deserializer);
 
   @protected
@@ -804,6 +859,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_CastedPrimitive_i_64(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_CastedPrimitive_usize(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_StreamSink_unit_Sse(
@@ -965,6 +1023,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_entry_values(EntryValues self, SseSerializer serializer);
 
   @protected
+  void sse_encode_export_kind(ExportKind self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_export_summary(ExportSummary self, SseSerializer serializer);
+
+  @protected
   void sse_encode_field_kind(FieldKind self, SseSerializer serializer);
 
   @protected
@@ -984,6 +1048,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_if_gone(IfGone self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_import_row(ImportRow self, SseSerializer serializer);
 
   @protected
   void sse_encode_kind(Kind self, SseSerializer serializer);
@@ -1049,7 +1116,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_list_import_row(
+    List<ImportRow> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_pick(List<Pick> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_prim_u_32_loose(
+    List<int> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_prim_u_32_strict(
+    Uint32List self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
@@ -1235,6 +1320,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_revealed(Revealed self, SseSerializer serializer);
 
   @protected
+  void sse_encode_review(Review self, SseSerializer serializer);
+
+  @protected
   void sse_encode_safety(Safety self, SseSerializer serializer);
 
   @protected
@@ -1260,6 +1348,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_unit(void self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_usize(BigInt self, SseSerializer serializer);
 
   @protected
   void sse_encode_vault_state(VaultState self, SseSerializer serializer);

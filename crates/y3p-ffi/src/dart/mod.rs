@@ -4,6 +4,7 @@ pub mod entries;
 pub mod keys;
 pub mod safety;
 pub mod settings;
+pub mod transfer;
 
 use flutter_rust_bridge::frb;
 use y3p_core::{KitKind, read_kit};

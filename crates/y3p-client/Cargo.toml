@@ -16,25 +16,29 @@ repository.workspace = true
 publish.workspace = true
 
 [dependencies]
+base64ct.workspace = true
+
 getrandom.workspace = true
 
 rusqlite.workspace = true
 
+serde.workspace = true
+
+serde_json.workspace = true
+
 unicode-normalization.workspace = true
+
+url.workspace = true
 
 y3p-core.workspace = true
 
-y3p-import.workspace = true
+# Only what it gives. What it reads, another process reads.
+y3p-import = { workspace = true, features = [ "answer" ] }
 
 zeroize.workspace = true
 
 [dev-dependencies]
-base64ct.workspace = true
-
 rusqlite = { workspace = true, features = [ "hooks" ] }
-
-serde_json.workspace = true
-
 y3p-core = { workspace = true, features = [ "test-tools" ] }
 
 [lints]

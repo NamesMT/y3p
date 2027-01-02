@@ -21,6 +21,10 @@ android {
 
     defaultConfig {
         applicationId = "app.y3p"
+        // Install a test build beside the previous trial, with its own data.
+        val trial = providers.gradleProperty("y3pTrial").orNull == "true"
+        if (trial) applicationIdSuffix = ".trial"
+        manifestPlaceholders["appLabel"] = if (trial) "y3p Trial" else "y3p"
         minSdk = 29
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
@@ -62,7 +66,7 @@ val rust = tasks.register<Exec>("rust") {
     commandLine(
         listOf("cargo", "ndk", "--platform", "29", "--output-dir", out.path) +
             platforms.mapNotNull(processors::get).flatMap { listOf("--target", it) } +
-            listOf("build", "--profile", "app", "--package", "y3p-ffi", "--lib", "--locked"),
+            listOf("build", "--profile", "app", "--package", "y3p-ffi", "--package", "y3p-reader", "--lib", "--locked"),
     )
     doFirst { out.deleteRecursively() }
 }

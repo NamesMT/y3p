@@ -1,0 +1,2 @@
+otpauth://totp/A%20%20B%20%26%20C:alex%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=6&period=30&issuer=A%3A%20B%20%26%20C
+otpauth://totp/alex?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA512&digits=7&period=300

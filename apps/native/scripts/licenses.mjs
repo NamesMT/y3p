@@ -9,9 +9,11 @@ import process from 'node:process'
 import { licenses } from '../../../scripts/licenses.mjs'
 
 const app = path.resolve(import.meta.dirname, '..')
+const repo = path.resolve(app, '../..')
 const text = name => readFileSync(path.join(app, 'licenses', `${name}.txt`), 'utf8').trim()
+const repoText = file => readFileSync(path.join(repo, file), 'utf8').trim()
 
-const crates = licenses('y3p-ffi', 'aarch64-linux-android', {
+const crates = licenses(['y3p-ffi', 'y3p-reader'], 'aarch64-linux-android', {
   'dart-sys': text('dart-sys'),
   'flutter_rust_bridge': text('flutter_rust_bridge'),
   'uniffi': text('uniffi'),
@@ -32,6 +34,11 @@ const line = '='.repeat(80)
 const block = (names, notice) => `${line}\n${names.join('\n')}\n${line}\n\n${notice}\n`
 const all = [
   crates,
+  block(['Frequent passwords of SecLists, 2026-09-08 (MIT)'], repoText('locals/ui/src/first-run/common-passwords-LICENSE.txt')),
+  block(
+    ['EFF large word list, 2016-07-18 (CC-BY-3.0-US)'],
+    `${repoText('locals/ui/src/generator/eff-large-wordlist-LICENSE.txt')}\n\n${repoText('apps/extension/licenses/cc-by-3.0-us.txt')}`,
+  ),
   block(libraries.map(name => `${name} (Apache-2.0)`), text('apache-2.0')),
   block(['libffi, in JNA (MIT)'], text('libffi')),
 ].join('\n')

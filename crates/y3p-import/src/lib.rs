@@ -7,6 +7,8 @@
 
 #![cfg_attr(test, allow(clippy::arithmetic_side_effects))]
 
+#[cfg(feature = "answer")]
+mod answer;
 mod authenticator;
 mod base32;
 mod bitwarden;
@@ -24,6 +26,8 @@ mod protobuf;
 mod testing;
 mod twofas;
 
+#[cfg(feature = "answer")]
+pub use answer::{Answer, rows};
 pub use found::{
     Algorithm, Earlier, EntryKind, Error, Extra, Found, Item, Lack, Look, Otp, Part, Reason,
     RecoveryCode, Refused, Secret,

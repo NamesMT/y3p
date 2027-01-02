@@ -28,6 +28,7 @@ type Result<T> = std::result::Result<T, Problem>;
 pub type Watcher = Arc<dyn Fn() -> bool + Send + Sync>;
 
 struct State {
+    transfer: Option<Transfer>,
     file: PathBuf,
     /// Without one: `NoDatabase` until the first vault is saved, or what is wrong.
     client: Result<Client<System>>,
@@ -65,11 +66,13 @@ impl State {
             compared: None,
             reading: None,
             both: None,
+            transfer: None,
         }
     }
 
     fn lock(&mut self) {
         self.locks = self.locks.wrapping_add(1);
+        self.transfer = None;
         self.finger = None;
         self.compared = None;
         self.reading = None;
@@ -730,6 +733,106 @@ pub fn move_entry(from: VaultId, entry: y3p_core::EntryId, to: VaultId) -> Resul
     result
 }
 
+/// Only the page that started a transfer can continue it, even after a lock and another unlock.
+struct Transfer {
+    token: i64,
+    id: VaultId,
+    import: y3p_client::Import,
+    plain: Option<zeroize::Zeroizing<Vec<u8>>>,
+}
+
+pub fn begin(id: VaultId, authenticator: bool) -> Result<i64> {
+    use std::sync::atomic::{AtomicI64, Ordering};
+    static NEXT: AtomicI64 = AtomicI64::new(1);
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NotOpen)?;
+        if !state.client.as_ref().is_ok_and(|client| client.is_open(id)) {
+            return Err(Problem::NotOpen);
+        }
+        let token = NEXT.fetch_add(1, Ordering::Relaxed);
+        state.transfer = Some(Transfer {
+            token,
+            id,
+            import: y3p_client::Import::new(authenticator),
+            plain: None,
+        });
+        Ok(token)
+    })
+}
+
+pub fn end(token: i64) -> Result<()> {
+    with_state(|state| {
+        if let Some(state) = state
+            && state
+                .transfer
+                .as_ref()
+                .is_some_and(|job| job.token == token)
+        {
+            state.transfer = None;
+        }
+        Ok(())
+    })
+}
+
+fn transfer<T>(
+    token: i64,
+    work: impl FnOnce(&mut Transfer, &mut Client<System>) -> Result<T>,
+) -> Result<T> {
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NotOpen)?;
+        let client = state.client.as_mut().map_err(|problem| *problem)?;
+        let job = state
+            .transfer
+            .as_mut()
+            .filter(|job| job.token == token && client.is_open(job.id))
+            .ok_or(Problem::NotOpen)?;
+        work(job, client)
+    })
+}
+
+pub fn take_answer(
+    token: i64,
+    input: y3p_client::Input,
+    answer: &[u8],
+) -> Result<y3p_client::Outcome> {
+    // Parsing a large answer must not delay a lock.
+    let mut import = transfer(token, |job, _| Ok(std::mem::take(&mut job.import)))?;
+    let result = import.take(&mut System, input, answer);
+    transfer(token, |job, _| {
+        job.import = import;
+        Ok(result?)
+    })
+}
+
+pub fn review(token: i64) -> Result<crate::dart::transfer::Review> {
+    transfer(token, |job, client| {
+        let import = &mut job.import;
+        let rows = client.read(job.id, |vault, _| import.rows(vault))?;
+        let draft = import
+            .take_form()
+            .map(|form| client.keep_form(job.id, None, &form))
+            .transpose()?;
+        let draft = draft.map(|id| write_id(&id.0));
+        Ok(crate::dart::transfer::reviewed(import, rows, draft))
+    })
+}
+
+pub fn add_import(token: i64, chosen: &[u32]) -> Result<usize> {
+    let result = transfer(token, |job, client| {
+        let import = &mut job.import;
+        import.select(chosen);
+        let added = client.change(job.id, None, |vault, env| import.add(vault, env));
+        if added.is_ok() {
+            import.finish()
+        } else {
+            import.doubt()
+        }
+        Ok(added?)
+    });
+    tell();
+    result
+}
+
 #[cfg(test)]
 pub fn stop() {
     with_state(|state| {
@@ -737,4 +840,32 @@ pub fn stop() {
         Ok(())
     })
     .unwrap();
+}
+
+pub fn prepare_plain(
+    token: i64,
+    password: &str,
+    format: y3p_client::PlainFormat,
+) -> Result<y3p_client::PlainParts> {
+    let (id, asked) = transfer(token, |job, client| {
+        job.plain = None;
+        Ok((job.id, client.ask(job.id)?))
+    })?;
+    let typed = Typed::Password(password);
+    let export = try_typed(id, &typed, || {
+        Ok(asked.export_plain(&System, typed, format)?)
+    })?;
+    transfer(token, |job, _| {
+        job.plain = Some(export.file);
+        Ok(export.parts)
+    })
+}
+
+pub fn take_plain(token: i64) -> Result<Vec<u8>> {
+    transfer(token, |job, _| {
+        job.plain
+            .take()
+            .map(|mut file| std::mem::take(&mut *file))
+            .ok_or(Problem::NotFound)
+    })
 }

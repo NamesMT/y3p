@@ -28,8 +28,15 @@ const wasm = 'wasm32-unknown-unknown'
  * lacks its own.
  */
 export function licenses(crate, target = wasm, own = {}) {
-  const tree = run('cargo', 'tree', '--locked', '-p', crate, '-e', 'normal,no-proc-macro', '--target', target, '--prefix', 'none', '--format', '{p}')
-  const used = new Set(tree.split('\n').map(line => line.split(' ').slice(0, 2).join(' ')))
+  const cratesList = Array.isArray(crate)
+    ? crate
+    : [crate]
+  const used = new Set()
+  for (const one of cratesList) {
+    const tree = run('cargo', 'tree', '--locked', '-p', one, '-e', 'normal,no-proc-macro', '--target', target, '--prefix', 'none', '--format', '{p}')
+    for (const line of tree.split('\n'))
+      used.add(line.split(' ').slice(0, 2).join(' '))
+  }
   const { packages } = JSON.parse(run('cargo', 'metadata', '--locked', '--format-version', '1', '--filter-platform', target))
 
   const crates = new Map()
@@ -53,7 +60,7 @@ export function licenses(crate, target = wasm, own = {}) {
   standardLibrary(target).forEach(([name, text]) => add(name, text))
   // The C library is a part of such a program. The text is from the release that Rust has, 1.2.5.
   if (target.endsWith('-musl'))
-    add('musl 1.2.5 (MIT)', readFileSync(path.join(root, 'crates', crate, 'licenses/musl.txt'), 'utf8').trim())
+    add('musl 1.2.5 (MIT)', readFileSync(path.join(root, 'crates', cratesList[0], 'licenses/musl.txt'), 'utf8').trim())
   const line = '='.repeat(80)
   return Array.from(crates, ([text, names]) => `${line}\n${names.join('\n')}\n${line}\n\n${text}\n`).join('\n')
 }

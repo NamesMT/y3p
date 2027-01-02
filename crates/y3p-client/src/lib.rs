@@ -15,14 +15,17 @@ mod device;
 mod env;
 mod error;
 mod form;
+mod import;
 mod link;
 mod password;
+mod plain;
 mod recovery_codes;
 mod second;
 mod states;
 mod store;
 #[cfg(test)]
 mod tests;
+mod website;
 
 pub use access::{KitInHand, Pending, Shown};
 pub use backup::{Backup, Lacks, NewBackup};
@@ -36,8 +39,13 @@ pub use error::Error;
 pub use form::{
     Form, FormAnswer, FormDraft, FormField, IfGone, Start, Values, hue_of, saved_secret,
 };
+pub use import::{Detail, HasPasskey, Here, Import, Input, Outcome, Row, Why};
 pub use link::{LinkProblem, read_setup_link};
 pub use password::{PASSWORD_KINDS, Strength, strength, suggest_password, suggest_words};
+pub use plain::{PlainExport, PlainFormat, PlainParts};
 pub use recovery_codes::{mark_recovery_code, recovery_codes};
 pub use states::{BothStates, OpenState, Saved, Unsettled, Whose};
 pub use store::Store;
+pub use website::website_address;
+/// What a file says about an entry
+pub use y3p_import::{Lack, Reason};

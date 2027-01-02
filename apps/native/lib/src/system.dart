@@ -64,3 +64,27 @@ Future<void> printKit({
   required Uint8List squares,
   required int size,
 }) => _system.invokeMethod('print', {'title': title, 'texts': texts, 'code': code, 'squares': squares, 'size': size});
+
+/// Only the isolated reader decodes the selected document.
+Future<String?> pickDocument() => _system.invokeMethod<String>('pick');
+
+Future<String?> readSource(
+  int token,
+  String source, {
+  String? file,
+  String? links,
+  String? password,
+  bool again = false,
+}) => _system.invokeMethod<String>('read', {
+  'token': token,
+  'source': source,
+  'file': file,
+  'links': links,
+  'password': password,
+  'again': again,
+});
+
+Future<void> stopReading(int token) => _system.invokeMethod<void>('stop', token);
+
+Future<void> writePlain(int token, String file) =>
+    _system.invokeMethod<Uint8List>('plain', {'token': token, 'file': file});

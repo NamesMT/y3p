@@ -222,3 +222,32 @@ pub fn draft_password(vault: &str, draft: &str) -> Result<String, Problem> {
     let (vault, draft) = (vault_id(vault)?, draft_id(draft)?);
     state::with_drafts(|client| Ok(client.copy_from_draft(vault, draft)?.to_string()))
 }
+
+/// The reader's answer stays out of the screens. They get only what is needed to review it.
+#[uniffi::export]
+pub fn take_answer(
+    token: i64,
+    source: &str,
+    answer: Vec<u8>,
+    is_json: bool,
+    had_password: bool,
+    is_again: bool,
+) -> Result<String, Problem> {
+    use y3p_client::Input;
+    let input = match source {
+        "picture" | "camera" => Input::Codes,
+        "links" => Input::Links,
+        "file" => Input::File {
+            is_json,
+            had_password,
+            is_again,
+        },
+        _ => return Err(Problem::InvalidValue),
+    };
+    Ok(format!("{:?}", state::take_answer(token, input, &answer)?))
+}
+
+#[uniffi::export]
+pub fn take_plain(token: i64) -> Result<Vec<u8>, Problem> {
+    state::take_plain(token)
+}

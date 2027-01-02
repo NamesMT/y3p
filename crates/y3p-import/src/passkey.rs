@@ -10,6 +10,7 @@ use crate::link::number;
 
 /// ES256 on P-256. Even the names and ids are wiped.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Passkey {
     pub credential_id: Zeroizing<Vec<u8>>,
     /// The 32-byte number, most significant byte first.

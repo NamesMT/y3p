@@ -84,6 +84,8 @@ jobs:
         working-directory: apps/native
       - run: flutter analyze && dart format --output none --set-exit-if-changed lib/main.dart lib/src/*.dart
         working-directory: apps/native
+      - run: flutter test --no-pub
+        working-directory: apps/native
       - run: ./gradlew :app:testDebugUnitTest -Ptarget-platform=android-arm64
         working-directory: apps/native/android
 
