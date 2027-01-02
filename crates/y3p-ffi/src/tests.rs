@@ -7,6 +7,7 @@ use serde_json::Value;
 use y3p_client::System;
 use y3p_core::Env;
 
+use crate::dart::entries::{FormField, Outcome};
 use crate::{Problem, dart, kotlin, locking, state};
 
 /// One test, because the state is that of the process.
@@ -135,7 +136,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
 }
 
 fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
-    let password = dart::keys::random_words().unwrap();
+    let password = dart::keys::random_words(5).unwrap();
     let id = dart::keys::create("Home".to_owned(), "Phone".to_owned(), password.clone()).unwrap();
     let safety = || dart::safety(id.clone()).unwrap();
     assert_eq!(safety().vault_name, "Home");
@@ -149,43 +150,85 @@ fn a_new_vault_gets_a_kit_an_entry_and_a_backup() {
     dart::keys::confirm_kit(id.clone(), kit.id).unwrap();
     assert!(safety().has_kit);
 
-    let values = |name: &str, secret: &str| dart::entries::EntryValues {
-        kind: dart::entries::Kind::Password,
-        name: name.to_owned(),
-        account: String::new(),
-        secret: secret.to_owned(),
-        hash: dart::entries::Hash::Sha1,
-        digits: 6,
-        period: 30,
-        websites: Vec::new(),
-        notes: String::new(),
-    };
-    let draft = dart::entries::add_draft(id.clone(), "first".to_owned()).unwrap();
-    dart::entries::save_draft(id.clone(), draft.clone(), "second".to_owned()).unwrap();
-    let drafts = dart::entries::drafts(id.clone()).unwrap();
-    assert_eq!(drafts[0].contents.as_deref(), Some("second"));
-    let save = |entry, draft: &Option<String>, before, now| {
-        dart::entries::save_entry(id.clone(), entry, draft.clone(), before, now)
-    };
-    let draft = Some(draft);
-    save(None, &draft, values("", ""), values("Forum", "one")).unwrap();
-    let again = save(None, &draft, values("", ""), values("Forum", "one"));
-    assert_eq!(again, Err(Problem::NoDraft));
-    assert!(dart::entries::drafts(id.clone()).unwrap().is_empty());
+    let drafts = || dart::entries::drafts(id.clone()).unwrap();
+    let keep = |draft, form| dart::entries::keep_form(id.clone(), draft, form).unwrap();
+    let save = |draft: &str| dart::entries::save_form(id.clone(), draft.to_owned(), None);
+    let mut form = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    form.values.name = "Forum".to_owned();
+    form.values.secret = Some("one".to_owned());
+    form.values.recovery_codes = Some("aaaa\nbbbb".to_owned());
+    let draft = keep(None, form);
+    assert_eq!(drafts()[0].name, "Forum");
+    assert_eq!(kotlin::draft_password(&id, &draft).unwrap(), "one");
+    let saved = dart::entries::draft_form(id.clone(), draft.clone()).unwrap();
+    assert!(saved.is_copied);
+    assert_eq!(keep(Some(draft.clone()), saved.form), draft);
+    assert!(matches!(save(&draft).unwrap().outcome, Outcome::Saved));
+    assert_eq!(save(&draft).err(), Some(Problem::NoDraft));
+    assert!(drafts().is_empty());
+
     let entries = || dart::entries::entries(id.clone()).unwrap();
     assert_eq!(entries().len(), 1);
+    assert_eq!(entries()[0].changed_on.as_deref(), Some("Phone"));
     let entry = entries()[0].id.clone();
-    let now = || dart::entries::entry_values(id.clone(), entry.clone());
-    save(Some(entry.clone()), &None, now().unwrap(), now().unwrap()).unwrap();
-    save(
-        Some(entry.clone()),
-        &None,
-        now().unwrap(),
-        values("Forum", "two"),
-    )
-    .unwrap();
+    let now = || dart::entries::entry_form(id.clone(), entry.clone());
+    let edit = |account: &str| {
+        let mut form = now().unwrap();
+        form.values.account = account.to_owned();
+        keep(None, form)
+    };
+    let (first, second) = (edit("alex"), edit("root"));
+    save(&first).unwrap();
+    let answer = save(&second).unwrap();
+    assert!(matches!(answer.outcome, Outcome::Changed));
+    assert!(matches!(answer.fields[..], [FormField::Account]));
+    assert_eq!(answer.theirs.unwrap().account, "alex");
+    keep(Some(second.clone()), answer.form.unwrap());
+    save(&second).unwrap();
+    assert_eq!(entries()[0].account.as_deref(), Some("root"));
+
     let copied = kotlin::secret(&id, &entry, kotlin::Secret::Password);
-    assert_eq!(copied.unwrap(), "two");
+    assert_eq!(copied.unwrap(), "one");
+    let history = || {
+        dart::entries::versions(
+            id.clone(),
+            entry.clone(),
+            dart::entries::VersionField::Password,
+        )
+        .unwrap()
+        .into_iter()
+        .map(|item| item.id)
+        .collect::<Vec<_>>()
+    };
+    let before = history();
+    let mut changed = now().unwrap();
+    changed.values.secret = Some("two".to_owned());
+    save(&keep(None, changed)).unwrap();
+    let after = history();
+    assert!(after.len() > before.len());
+    let clear = |seen| {
+        dart::entries::change_versions(
+            id.clone(),
+            entry.clone(),
+            dart::entries::VersionField::Password,
+            seen,
+            None,
+        )
+    };
+    assert_eq!(clear(before), Err(Problem::NotFound));
+    assert_eq!(history(), after);
+    clear(after).unwrap();
+    assert_eq!(history().len(), 1);
+    assert_eq!(
+        kotlin::secret(&id, &entry, kotlin::Secret::Password).unwrap(),
+        "two"
+    );
+
+    let codes = || dart::entries::recovery_codes(id.clone(), entry.clone()).unwrap();
+    let code = codes()[1].id.clone();
+    dart::entries::mark_recovery_code(id.clone(), entry.clone(), code.clone(), true).unwrap();
+    assert!(codes()[1].used);
+    assert_eq!(kotlin::recovery_code(&id, &entry, &code).unwrap(), "bbbb");
 
     assert!(safety().backup_ms.is_none());
     let file = dart::start_backup(id.clone()).unwrap();

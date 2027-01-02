@@ -12,11 +12,18 @@ Future<String?> createFile(String name) => _system.invokeMethod<String>('create'
 Future<Uint8List> writeFile(String place, Uint8List bytes) async =>
     (await _system.invokeMethod<Uint8List>('write', {'file': place, 'bytes': bytes}))!;
 
-enum Secret { code, password, token }
+enum Secret { code, password, token, notes }
 
 /// Never comes through here as text.
 Future<void> copySecret(String vault, String entry, Secret what) =>
     _system.invokeMethod('copy', {'vault': vault, 'entry': entry, 'what': what.name.toUpperCase()});
+
+Future<void> copyRecoveryCode(String vault, String entry, String code) =>
+    _system.invokeMethod('copyRecoveryCode', {'vault': vault, 'entry': entry, 'code': code});
+
+/// The password in a form that is not saved.
+Future<void> copyFromDraft(String vault, String draft) =>
+    _system.invokeMethod('copyFromDraft', {'vault': vault, 'draft': draft});
 
 /// What the user has chosen, for the parts in Kotlin. Nothing: that of the phone.
 Future<void> keepLanguage(String? language) => _system.invokeMethod('language', language);

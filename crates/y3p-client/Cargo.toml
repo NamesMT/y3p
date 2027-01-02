@@ -24,6 +24,8 @@ unicode-normalization.workspace = true
 
 y3p-core.workspace = true
 
+y3p-import.workspace = true
+
 zeroize.workspace = true
 
 [dev-dependencies]

@@ -19,7 +19,7 @@ const _colours = {
 
 /// What a look changes beside the colours.
 class Shapes extends ThemeExtension<Shapes> {
-  const Shapes({required this.corner, required this.row, required this.code});
+  const Shapes({required this.corner, required this.row, required this.code, required this.tile});
 
   final double corner;
 
@@ -28,6 +28,9 @@ class Shapes extends ThemeExtension<Shapes> {
 
   /// The size of the digits of a code
   final double code;
+
+  /// The side of the icon of an entry
+  final double tile;
 
   static Shapes of(BuildContext context) => Theme.of(context).extension<Shapes>()!;
 
@@ -39,9 +42,9 @@ class Shapes extends ThemeExtension<Shapes> {
 }
 
 const _shapes = {
-  'calm': Shapes(corner: 14, row: 12, code: 26),
-  'compact': Shapes(corner: 8, row: 6, code: 22),
-  'large': Shapes(corner: 18, row: 16, code: 34),
+  'calm': Shapes(corner: 14, row: 12, code: 26, tile: 34),
+  'compact': Shapes(corner: 8, row: 6, code: 22, tile: 28),
+  'large': Shapes(corner: 18, row: 16, code: 34, tile: 44),
 };
 
 /// `look`: `calm`, `compact` or `large`.

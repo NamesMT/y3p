@@ -6,7 +6,7 @@ use y3p_client::Typed;
 use zeroize::Zeroizing;
 
 use crate::Problem;
-use crate::state::{self, entry_id, vault_id, write_id};
+use crate::state::{self, draft_id, entry_id, read_id, vault_id, write_id};
 
 /// A login that can be filled in. Without its password.
 #[derive(uniffi::Record)]
@@ -190,6 +190,7 @@ pub enum Secret {
     Code,
     Password,
     Token,
+    Notes,
 }
 
 /// For the clipboard, so that Dart never has it.
@@ -200,5 +201,24 @@ pub fn secret(vault: &str, entry: &str, what: Secret) -> Result<String, Problem>
         Secret::Code => Ok(vault.code(env, entry)?.code.to_string()),
         Secret::Password => current(vault, entry, HistoryField::Password),
         Secret::Token => current(vault, entry, HistoryField::Token),
+        Secret::Notes => current(vault, entry, HistoryField::Notes),
     })
+}
+
+/// One recovery code of a website, by its id
+#[uniffi::export]
+pub fn recovery_code(vault: &str, entry: &str, code: &str) -> Result<String, Problem> {
+    let (entry, id) = (entry_id(entry)?, read_id(code)?);
+    state::read(vault_id(vault)?, |vault, _| {
+        let codes = y3p_client::recovery_codes(vault, entry)?;
+        let code = codes.iter().find(|code| code.id == id);
+        Ok(code.ok_or(Error::NotFound)?.text.to_string())
+    })
+}
+
+/// The password in a form that is not saved: see `y3p_client::Client::copy_from_draft`.
+#[uniffi::export]
+pub fn draft_password(vault: &str, draft: &str) -> Result<String, Problem> {
+    let (vault, draft) = (vault_id(vault)?, draft_id(draft)?);
+    state::with_drafts(|client| Ok(client.copy_from_draft(vault, draft)?.to_string()))
 }

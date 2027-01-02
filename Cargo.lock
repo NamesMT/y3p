@@ -2555,6 +2555,7 @@ dependencies = [
  "serde_json",
  "unicode-normalization",
  "y3p-core",
+ "y3p-import",
  "zeroize",
 ]
 

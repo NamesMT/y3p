@@ -8,7 +8,8 @@ import '../problem.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `from_form`, `into_form`
+// These functions are ignored because they are not marked as `pub`: `history`, `into_form`, `into_values`, `kind_of`, `of`, `of`, `of`, `of`, `version_id`
+// These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `clone`
 
 Future<List<Entry>> entries({required String vault}) =>
     RustLib.instance.api.crateDartEntriesEntries(vault: vault);
@@ -17,29 +18,51 @@ Future<List<Entry>> entries({required String vault}) =>
 Future<Code> code({required String vault, required String entry}) =>
     RustLib.instance.api.crateDartEntriesCode(vault: vault, entry: entry);
 
-/// An entry with its secrets. Only once the user wants to see or change it.
-Future<EntryValues> entryValues({
+Future<EntryForm> newForm({required Kind kind}) =>
+    RustLib.instance.api.crateDartEntriesNewForm(kind: kind);
+
+/// For an entry that exists. Without its secrets
+Future<EntryForm> entryForm({required String vault, required String entry}) =>
+    RustLib.instance.api.crateDartEntriesEntryForm(vault: vault, entry: entry);
+
+/// For a new entry with what a setup link says. Whoever scanned it keeps the form before they show it.
+Future<EntryForm> linkForm({required String link}) =>
+    RustLib.instance.api.crateDartEntriesLinkForm(link: link);
+
+/// The colour that a new entry gets from its name
+int hueOf({required String name}) =>
+    RustLib.instance.api.crateDartEntriesHueOf(name: name);
+
+/// A secret of an entry, once the user wants to see it. Empty if there is none
+Future<String> entrySecret({
   required String vault,
   required String entry,
-}) => RustLib.instance.api.crateDartEntriesEntryValues(
+  required FormField what,
+}) => RustLib.instance.api.crateDartEntriesEntrySecret(
+  vault: vault,
+  entry: entry,
+  what: what,
+);
+
+Future<List<RecoveryCode>> recoveryCodes({
+  required String vault,
+  required String entry,
+}) => RustLib.instance.api.crateDartEntriesRecoveryCodes(
   vault: vault,
   entry: entry,
 );
 
-/// Saves a form: as a new entry without `entry`. `before` is what the form began with. The draft goes in
-/// the same step: `NoDraft` if this was saved already.
-Future<void> saveEntry({
+/// `NotFound` if somebody changed the codes meanwhile.
+Future<void> markRecoveryCode({
   required String vault,
-  String? entry,
-  String? draft,
-  required EntryValues before,
-  required EntryValues now,
-}) => RustLib.instance.api.crateDartEntriesSaveEntry(
+  required String entry,
+  required String code,
+  required bool used,
+}) => RustLib.instance.api.crateDartEntriesMarkRecoveryCode(
   vault: vault,
   entry: entry,
-  draft: draft,
-  before: before,
-  now: now,
+  code: code,
+  used: used,
 );
 
 Future<void> trashEntry({required String vault, required String entry}) =>
@@ -56,29 +79,99 @@ Future<void> putBackEntry({required String vault, required String entry}) =>
 Future<void> eraseEntry({required String vault, required String entry}) =>
     RustLib.instance.api.crateDartEntriesEraseEntry(vault: vault, entry: entry);
 
+/// The newest first
 Future<List<Draft>> drafts({required String vault}) =>
     RustLib.instance.api.crateDartEntriesDrafts(vault: vault);
 
-/// Keeps what is in a form. Before anything is shown that was made or scanned. Gives its id.
-Future<String> addDraft({required String vault, required String contents}) =>
-    RustLib.instance.api.crateDartEntriesAddDraft(
-      vault: vault,
-      contents: contents,
-    );
+Future<DraftForm> draftForm({required String vault, required String draft}) =>
+    RustLib.instance.api.crateDartEntriesDraftForm(vault: vault, draft: draft);
 
-/// `NoDraft` once the form is saved or dropped.
-Future<void> saveDraft({
+/// Keeps what is in a form, and gives the id of its draft. Before anything is shown that was made or scanned, and
+/// before the form is saved. `NoDraft` once it is saved or dropped.
+Future<String> keepForm({
   required String vault,
-  required String draft,
-  required String contents,
-}) => RustLib.instance.api.crateDartEntriesSaveDraft(
+  String? draft,
+  required EntryForm form,
+}) => RustLib.instance.api.crateDartEntriesKeepForm(
   vault: vault,
   draft: draft,
-  contents: contents,
+  form: form,
+);
+
+/// The form goes on in another open vault. Gives the id of its draft there.
+Future<String> moveDraft({
+  required String vault,
+  required String draft,
+  required String to,
+}) => RustLib.instance.api.crateDartEntriesMoveDraft(
+  vault: vault,
+  draft: draft,
+  to: to,
 );
 
 Future<void> dropDraft({required String vault, required String draft}) =>
     RustLib.instance.api.crateDartEntriesDropDraft(vault: vault, draft: draft);
+
+/// Saves what is in a draft, which goes in the same step. `NoDraft` if this was saved already.
+Future<FormAnswer> saveForm({
+  required String vault,
+  required String draft,
+  IfGone? gone,
+}) => RustLib.instance.api.crateDartEntriesSaveForm(
+  vault: vault,
+  draft: draft,
+  gone: gone,
+);
+
+/// The list never carries the secrets.
+Future<List<Version>> versions({
+  required String vault,
+  required String entry,
+  required VersionField field,
+}) => RustLib.instance.api.crateDartEntriesVersions(
+  vault: vault,
+  entry: entry,
+  field: field,
+);
+
+Future<VersionValue> versionValue({
+  required String vault,
+  required String entry,
+  required VersionField field,
+  required String version,
+  String? password,
+}) => RustLib.instance.api.crateDartEntriesVersionValue(
+  vault: vault,
+  entry: entry,
+  field: field,
+  version: version,
+  password: password,
+);
+
+/// Refuse a stale choice, especially before clearing earlier versions.
+Future<void> changeVersions({
+  required String vault,
+  required String entry,
+  required VersionField field,
+  required List<String> seen,
+  String? pick,
+}) => RustLib.instance.api.crateDartEntriesChangeVersions(
+  vault: vault,
+  entry: entry,
+  field: field,
+  seen: seen,
+  pick: pick,
+);
+
+Future<Moved> moveEntry({
+  required String vault,
+  required String entry,
+  required String to,
+}) => RustLib.instance.api.crateDartEntriesMoveEntry(
+  vault: vault,
+  entry: entry,
+  to: to,
+);
 
 class Code {
   final String digits;
@@ -104,16 +197,31 @@ class Code {
           period == other.period;
 }
 
+/// A form that is not saved
 class Draft {
   final String id;
+  final int savedMs;
 
-  /// What the screens wrote. `None` if nobody can read it.
-  final String? contents;
+  /// Nothing if nobody can read it
+  final Kind? kind;
+  final String name;
+  final bool isNew;
 
-  const Draft({required this.id, this.contents});
+  const Draft({
+    required this.id,
+    required this.savedMs,
+    this.kind,
+    required this.name,
+    required this.isNew,
+  });
 
   @override
-  int get hashCode => id.hashCode ^ contents.hashCode;
+  int get hashCode =>
+      id.hashCode ^
+      savedMs.hashCode ^
+      kind.hashCode ^
+      name.hashCode ^
+      isNew.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -121,7 +229,36 @@ class Draft {
       other is Draft &&
           runtimeType == other.runtimeType &&
           id == other.id &&
-          contents == other.contents;
+          savedMs == other.savedMs &&
+          kind == other.kind &&
+          name == other.name &&
+          isNew == other.isNew;
+}
+
+class DraftForm {
+  final EntryForm form;
+
+  /// A password was copied from it, and whether that is the one in it now
+  final bool hasCopied;
+  final bool isCopied;
+
+  const DraftForm({
+    required this.form,
+    required this.hasCopied,
+    required this.isCopied,
+  });
+
+  @override
+  int get hashCode => form.hashCode ^ hasCopied.hashCode ^ isCopied.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is DraftForm &&
+          runtimeType == other.runtimeType &&
+          form == other.form &&
+          hasCopied == other.hasCopied &&
+          isCopied == other.isCopied;
 }
 
 /// An entry in the list. It has no secrets.
@@ -131,10 +268,24 @@ class Entry {
   final String name;
   final String? account;
 
-  /// Without `https://`
-  final List<String> websites;
+  /// The name of a symbol, or what stands in its place. Nothing: the first letter of the name
+  final String? icon;
+
+  /// 0 to 359. Nothing: grey
+  final int? hue;
+
+  /// The last day of a token, counted since 1970
+  final int? expiresOn;
+  final List<Website> websites;
   final bool hasCode;
   final bool hasPassword;
+  final bool hasRecoveryCodes;
+  final bool hasConflicts;
+  final bool partlyLocked;
+  final int? changedMs;
+
+  /// The name of the device that changed it last
+  final String? changedOn;
   final bool inTrash;
 
   /// Its secrets have the extra lock.
@@ -145,9 +296,17 @@ class Entry {
     required this.kind,
     required this.name,
     this.account,
+    this.icon,
+    this.hue,
+    this.expiresOn,
     required this.websites,
     required this.hasCode,
     required this.hasPassword,
+    required this.hasRecoveryCodes,
+    required this.hasConflicts,
+    required this.partlyLocked,
+    this.changedMs,
+    this.changedOn,
     required this.inTrash,
     required this.isLocked,
   });
@@ -158,9 +317,17 @@ class Entry {
       kind.hashCode ^
       name.hashCode ^
       account.hashCode ^
+      icon.hashCode ^
+      hue.hashCode ^
+      expiresOn.hashCode ^
       websites.hashCode ^
       hasCode.hashCode ^
       hasPassword.hashCode ^
+      hasRecoveryCodes.hashCode ^
+      hasConflicts.hashCode ^
+      partlyLocked.hashCode ^
+      changedMs.hashCode ^
+      changedOn.hashCode ^
       inTrash.hashCode ^
       isLocked.hashCode;
 
@@ -173,42 +340,90 @@ class Entry {
           kind == other.kind &&
           name == other.name &&
           account == other.account &&
+          icon == other.icon &&
+          hue == other.hue &&
+          expiresOn == other.expiresOn &&
           websites == other.websites &&
           hasCode == other.hasCode &&
           hasPassword == other.hasPassword &&
+          hasRecoveryCodes == other.hasRecoveryCodes &&
+          hasConflicts == other.hasConflicts &&
+          partlyLocked == other.partlyLocked &&
+          changedMs == other.changedMs &&
+          changedOn == other.changedOn &&
           inTrash == other.inTrash &&
           isLocked == other.isLocked;
 }
 
-/// What a form holds: `y3p_client::Form`.
-class EntryValues {
+/// See `y3p_client::Form`.
+class EntryForm {
   final Kind kind;
-  final String name;
-  final String account;
 
-  /// The setup key, the password or the token
-  final String secret;
-  final Hash hash;
-  final int digits;
-  final int period;
-  final List<Website> websites;
-  final String notes;
+  /// Nothing for a new one
+  final String? entry;
+  final EntryValues values;
 
-  const EntryValues({
+  /// For `keep_form`, as it is. What the form began with, without secrets
+  final Uint8List start;
+
+  const EntryForm({
     required this.kind,
-    required this.name,
-    required this.account,
-    required this.secret,
-    required this.hash,
-    required this.digits,
-    required this.period,
-    required this.websites,
-    required this.notes,
+    this.entry,
+    required this.values,
+    required this.start,
   });
 
   @override
   int get hashCode =>
-      kind.hashCode ^
+      kind.hashCode ^ entry.hashCode ^ values.hashCode ^ start.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is EntryForm &&
+          runtimeType == other.runtimeType &&
+          kind == other.kind &&
+          entry == other.entry &&
+          values == other.values &&
+          start == other.start;
+}
+
+/// What a form holds: `y3p_client::Values`. Nothing in a secret: nobody has touched it, and it stays.
+class EntryValues {
+  final String name;
+  final String account;
+
+  /// The setup key, the password or the token
+  final String? secret;
+  final Hash hash;
+  final int digits;
+  final int period;
+  final List<Website> websites;
+  final int? expiresOn;
+  final String? icon;
+  final int? hue;
+  final String? notes;
+
+  /// Those of the website, one per line
+  final String? recoveryCodes;
+
+  const EntryValues({
+    required this.name,
+    required this.account,
+    this.secret,
+    required this.hash,
+    required this.digits,
+    required this.period,
+    required this.websites,
+    this.expiresOn,
+    this.icon,
+    this.hue,
+    this.notes,
+    this.recoveryCodes,
+  });
+
+  @override
+  int get hashCode =>
       name.hashCode ^
       account.hashCode ^
       secret.hashCode ^
@@ -216,14 +431,17 @@ class EntryValues {
       digits.hashCode ^
       period.hashCode ^
       websites.hashCode ^
-      notes.hashCode;
+      expiresOn.hashCode ^
+      icon.hashCode ^
+      hue.hashCode ^
+      notes.hashCode ^
+      recoveryCodes.hashCode;
 
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       other is EntryValues &&
           runtimeType == other.runtimeType &&
-          kind == other.kind &&
           name == other.name &&
           account == other.account &&
           secret == other.secret &&
@@ -231,10 +449,67 @@ class EntryValues {
           digits == other.digits &&
           period == other.period &&
           websites == other.websites &&
-          notes == other.notes;
+          expiresOn == other.expiresOn &&
+          icon == other.icon &&
+          hue == other.hue &&
+          notes == other.notes &&
+          recoveryCodes == other.recoveryCodes;
+}
+
+class FormAnswer {
+  final Outcome outcome;
+
+  /// What was changed twice
+  final List<FormField> fields;
+
+  /// The entry as it is now, without secrets
+  final EntryValues? theirs;
+
+  /// To save next, once `theirs` are in it where the user wants that: see `y3p_client::FormAnswer`.
+  final EntryForm? form;
+
+  const FormAnswer({
+    required this.outcome,
+    required this.fields,
+    this.theirs,
+    this.form,
+  });
+
+  @override
+  int get hashCode =>
+      outcome.hashCode ^ fields.hashCode ^ theirs.hashCode ^ form.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is FormAnswer &&
+          runtimeType == other.runtimeType &&
+          outcome == other.outcome &&
+          fields == other.fields &&
+          theirs == other.theirs &&
+          form == other.form;
+}
+
+/// A field of a form
+enum FormField {
+  name,
+  account,
+  secret,
+  hash,
+  digits,
+  period,
+  websites,
+  expiresOn,
+  icon,
+  hue,
+  notes,
+  recoveryCodes,
 }
 
 enum Hash { sha1, sha256, sha512 }
+
+/// What the user chose after `InTrash` or `Erased`
+enum IfGone { restore, saveAsNew }
 
 /// What an entry is for.
 enum Kind {
@@ -244,6 +519,128 @@ enum Kind {
 
   /// Of a later version
   unknown,
+}
+
+/// See `y3p_client::LinkProblem`.
+enum LinkProblem { noLink, recoveryKit, export_, unsupported }
+
+class Moved {
+  final bool trashed;
+  final bool conflicts;
+
+  const Moved({required this.trashed, required this.conflicts});
+
+  @override
+  int get hashCode => trashed.hashCode ^ conflicts.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Moved &&
+          runtimeType == other.runtimeType &&
+          trashed == other.trashed &&
+          conflicts == other.conflicts;
+}
+
+/// Only after `Saved`, something has changed.
+enum Outcome {
+  saved,
+
+  /// Also elsewhere: then the user chooses.
+  changed,
+  inTrash,
+  erased,
+  noSecret,
+  noSetupKey,
+}
+
+/// For signing in to a website without the second step
+class RecoveryCode {
+  final String id;
+  final String text;
+  final bool used;
+
+  const RecoveryCode({
+    required this.id,
+    required this.text,
+    required this.used,
+  });
+
+  @override
+  int get hashCode => id.hashCode ^ text.hashCode ^ used.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is RecoveryCode &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          text == other.text &&
+          used == other.used;
+}
+
+class Version {
+  final String id;
+  final int dateMs;
+  final bool current;
+  final bool conflicting;
+  final bool locked;
+  final bool unreadable;
+
+  const Version({
+    required this.id,
+    required this.dateMs,
+    required this.current,
+    required this.conflicting,
+    required this.locked,
+    required this.unreadable,
+  });
+
+  @override
+  int get hashCode =>
+      id.hashCode ^
+      dateMs.hashCode ^
+      current.hashCode ^
+      conflicting.hashCode ^
+      locked.hashCode ^
+      unreadable.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Version &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          dateMs == other.dateMs &&
+          current == other.current &&
+          conflicting == other.conflicting &&
+          locked == other.locked &&
+          unreadable == other.unreadable;
+}
+
+enum VersionField { password, token, otp, notes, recoveryCodes }
+
+class VersionValue {
+  final String text;
+  final Hash? hash;
+  final int? digits;
+  final int? period;
+
+  const VersionValue({required this.text, this.hash, this.digits, this.period});
+
+  @override
+  int get hashCode =>
+      text.hashCode ^ hash.hashCode ^ digits.hashCode ^ period.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is VersionValue &&
+          runtimeType == other.runtimeType &&
+          text == other.text &&
+          hash == other.hash &&
+          digits == other.digits &&
+          period == other.period;
 }
 
 class Website {

@@ -745,6 +745,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_clear_after(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_draft_password(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_finger_secret(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_fingerprint(
@@ -758,6 +760,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_y3p_ffi_checksum_func_login(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_recovery_code(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_screen_off(
     ): Int
@@ -791,6 +795,8 @@ internal object UniffiLib {
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_clear_after(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_draft_password(`vault`: RustBuffer.ByValue,`draft`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_finger_secret(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_fingerprint(`vault`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -804,6 +810,8 @@ internal object UniffiLib {
     external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`withPassword`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_recovery_code(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`code`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_screen_off(uniffi_out_err: Pointer, 
     ): Unit
@@ -1699,7 +1707,8 @@ enum class Secret {
     
     CODE,
     PASSWORD,
-    TOKEN;
+    TOKEN,
+    NOTES;
 
     
 
@@ -1901,6 +1910,22 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
 
         /**
+         * The password in a form that is not saved: see `y3p_client::Client::copy_from_draft`.
+         */
+    @Throws(Problem::class) fun `draftPassword`(`vault`: kotlin.String, `draft`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_draft_password(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`draft`),_status)
+}
+    )
+    }
+    
+
+        /**
          * What the key of the new fingerprint has to seal: see `dart::keys::start_fingerprint`.
          */
     @Throws(Problem::class) fun `fingerSecret`(): kotlin.ByteArray {
@@ -1988,6 +2013,23 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
         
         FfiConverterString.lower(`origin`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * One recovery code of a website, by its id
+         */
+    @Throws(Problem::class) fun `recoveryCode`(`vault`: kotlin.String, `entry`: kotlin.String, `code`: kotlin.String): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_recovery_code(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`entry`),
+        FfiConverterString.lower(`code`),_status)
 }
     )
     }

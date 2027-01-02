@@ -48,7 +48,7 @@ pub use site_passkey::{SitePasskey, SitePasskeyInfo};
 pub use site_recovery_codes::SiteRecoveryCode;
 pub use slots::{KeysToWrap, Slot, Slots, unwrap_password, unwrap_recovery};
 pub use stamp::{Seen, Stamp, next_tick};
-pub use totp::{Algorithm, OtpSettings, read_setup_key, totp};
+pub use totp::{Algorithm, OtpSettings, base32, read_setup_key, totp};
 pub use vault::{
     Already, Answer, Answers, Approval, ChangedSince, Copied, Credential, DeviceInfo, Difference,
     DifferentField, EntryRemoval, FieldName, FinishedUpload, Here, Join, KitInfo, KitKind,

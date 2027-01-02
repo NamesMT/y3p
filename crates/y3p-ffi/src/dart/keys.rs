@@ -1,6 +1,7 @@
 //! New vaults, their passwords and kits, and what opens them.
 
-use y3p_client::{System, Typed, suggest_password, suggest_words};
+use flutter_rust_bridge::frb;
+use y3p_client::{PASSWORD_KINDS, System, Typed, suggest_password, suggest_words};
 use y3p_core::{Kit, KitKind, draw_kit, read_kit, write_kit};
 
 use crate::Problem;
@@ -111,14 +112,36 @@ pub fn password_strength(password: String) -> PasswordStrength {
     }
 }
 
-/// 5 random words for a master password.
-pub fn random_words() -> Result<String, Problem> {
-    Ok(suggest_words(&mut System)?.to_string())
+/// Random words. 5 are good for a master password.
+pub fn random_words(count: u8) -> Result<String, Problem> {
+    Ok(suggest_words(&mut System, count.into())?.to_string())
 }
 
-/// A password for a website.
-pub fn random_password() -> Result<String, Problem> {
-    Ok(suggest_password(&mut System)?.to_string())
+/// What a password can have
+pub struct PasswordKinds {
+    pub lower: bool,
+    pub upper: bool,
+    pub digits: bool,
+    pub symbols: bool,
+}
+
+/// A password for a website. One kind at least has to be on.
+pub fn random_password(length: u8, kinds: PasswordKinds) -> Result<String, Problem> {
+    let PasswordKinds {
+        lower,
+        upper,
+        digits,
+        symbols,
+    } = kinds;
+    let kinds = [lower, upper, digits, symbols];
+    Ok(suggest_password(&mut System, length.into(), kinds)?.to_string())
+}
+
+/// All symbols that a password can have
+#[frb(sync)]
+pub fn password_symbols() -> String {
+    let [.., symbols] = PASSWORD_KINDS;
+    symbols.to_owned()
 }
 
 /// Makes a vault, saves it and leaves it open. It has no kit yet. Gives its id, and takes about a second.

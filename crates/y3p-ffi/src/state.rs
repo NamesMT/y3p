@@ -7,8 +7,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
 use y3p_client::{
-    Backup, Client, DraftId, FingerSecret, NewBackup, NewFingerprint, Notes, Place, Store, System,
-    Typed,
+    Backup, Client, DraftId, FingerSecret, FormAnswer, IfGone, NewBackup, NewFingerprint, Notes,
+    Place, Store, System, Typed,
 };
 use y3p_core::crypto::HashSetting;
 use y3p_core::{
@@ -564,6 +564,14 @@ pub fn change<T>(
     changed
 }
 
+/// See `Client::save_form`.
+pub fn save_form(id: VaultId, draft: DraftId, gone: Option<IfGone>) -> Result<FormAnswer> {
+    let saved = with_client(|client| Ok(client.save_form(id, draft, gone)?));
+    // Also after an error: it can be saved all the same.
+    tell();
+    saved
+}
+
 /// Everything about drafts that is quick and changes nothing in the vault.
 pub fn with_drafts<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>) -> Result<T> {
     with_client(work)
@@ -649,7 +657,7 @@ pub fn write_id(id: &[u8; 16]) -> String {
     format!("{:032x}", u128::from_be_bytes(*id))
 }
 
-fn read_id(text: &str) -> Result<[u8; 16]> {
+pub fn read_id(text: &str) -> Result<[u8; 16]> {
     u128::from_str_radix(text, 16)
         .map(u128::to_be_bytes)
         .map_err(|_| Problem::NotFound)
@@ -665,4 +673,22 @@ pub fn entry_id(text: &str) -> Result<EntryId> {
 
 pub fn draft_id(text: &str) -> Result<DraftId> {
     read_id(text).map(DraftId)
+}
+
+/// Hash outside the shared state. Only this request gets the key.
+pub fn entry_key(
+    id: VaultId,
+    entry: y3p_core::EntryId,
+    password: &str,
+) -> Result<y3p_core::EntryLock> {
+    let typed = Typed::Password(password);
+    let asked = with_client(|client| Ok(client.ask(id)?))?;
+    let approval = try_typed(id, &typed, || Ok(asked.approve(typed)?))?;
+    Ok(approval.into_lock().entry(entry))
+}
+
+pub fn move_entry(from: VaultId, entry: y3p_core::EntryId, to: VaultId) -> Result<(bool, bool)> {
+    let result = with_client(|client| Ok(client.move_entry(from, entry, to)?));
+    tell();
+    result
 }
