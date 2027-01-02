@@ -6,22 +6,28 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Parcelable
 import android.service.autofill.Dataset
+import android.view.View
 import android.view.WindowManager
 import android.view.autofill.AutofillManager
 import android.view.inputmethod.EditorInfo
+import android.widget.AdapterView
 import android.widget.Button
 import android.widget.EditText
 import android.widget.TextView
 import android.widget.ArrayAdapter
 import android.widget.Spinner
+import app.y3p.Finger
+import app.y3p.hasFinger
 import app.y3p.rust.LockedVault
 import app.y3p.R
 import app.y3p.inChosenLanguage
 import app.y3p.rust.Problem
+import app.y3p.rust.fingerprint
 import app.y3p.rust.isOpen
 import app.y3p.rust.start
 import app.y3p.rust.unlock
 import app.y3p.rust.vaults
+import app.y3p.unlockWithFinger
 import kotlin.concurrent.thread
 
 /** Opens the vault if it is locked, and hands over what the user chose. */
@@ -68,10 +74,66 @@ class FillActivity : Activity() {
         picker.adapter = ArrayAdapter(this, android.R.layout.simple_spinner_dropdown_item, labels)
         val typed = findViewById<EditText>(R.id.password)
         val button = findViewById<Button>(R.id.unlock)
+        val finger = findViewById<Button>(R.id.finger)
         val problem = findViewById<TextView>(R.id.problem)
+        var chosenId = choices[0].id
+        fun refreshFinger(id: String) {
+            chosenId = id
+            finger.visibility = View.GONE
+            later({ hasFinger() && fingerprint(id) != null }) { ready ->
+                if (chosenId == id && ready.getOrNull() == true) {
+                    finger.visibility = View.VISIBLE
+                }
+            }
+        }
+        picker.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
+            override fun onItemSelected(parent: AdapterView<*>?, view: View?, position: Int, id: Long) {
+                refreshFinger(choices[position].id)
+            }
+            override fun onNothingSelected(parent: AdapterView<*>?) {}
+        }
+        refreshFinger(choices[0].id)
+        finger.setOnClickListener {
+            if (!button.isEnabled) return@setOnClickListener
+            val id = choices[picker.selectedItemPosition].id
+            problem.text = ""
+            button.isEnabled = false
+            picker.isEnabled = false
+            finger.isEnabled = false
+            unlockWithFinger(id, getString(R.string.native_unlock)) { result ->
+                if (isDestroyed || isFinishing) return@unlockWithFinger
+                when (result) {
+                    Finger.DONE -> later({ answer() }) { done ->
+                        button.isEnabled = true
+                        picker.isEnabled = true
+                        finger.isEnabled = true
+                        done.fold(onSuccess = { finish(it) }, onFailure = { problem.setText(R.string.native_failed) })
+                    }
+                    Finger.OVER -> {
+                        button.isEnabled = true
+                        picker.isEnabled = true
+                        finger.isEnabled = true
+                        finger.visibility = View.GONE
+                        problem.setText(R.string.native_fingerOver)
+                    }
+                    Finger.NO -> {
+                        button.isEnabled = true
+                        picker.isEnabled = true
+                        finger.isEnabled = true
+                    }
+                    Finger.FAILED -> {
+                        button.isEnabled = true
+                        picker.isEnabled = true
+                        finger.isEnabled = true
+                        problem.setText(R.string.native_failed)
+                    }
+                }
+            }
+        }
         fun open() {
             if (!button.isEnabled) return
             button.isEnabled = false
+            finger.isEnabled = false
             problem.text = ""
             val id = choices[picker.selectedItemPosition].id
             picker.isEnabled = false
@@ -83,6 +145,7 @@ class FillActivity : Activity() {
             }) { done ->
                 picker.isEnabled = true
                 button.isEnabled = true
+                finger.isEnabled = true
                 when (done.exceptionOrNull()) {
                     null -> finish(done.getOrNull())
                     is Problem.TooSoon -> problem.setText(R.string.native_busy)

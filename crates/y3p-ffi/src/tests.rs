@@ -132,6 +132,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     dart::keys::unlock(id, password.clone()).unwrap();
     a_new_vault_gets_a_kit_an_entry_and_a_backup();
     a_vault_locks_by_itself_and_opens_in_each_way();
+    autofill_subdomains_save_and_passkeys();
     recovery_after_damage(&folder);
     state::stop();
     fs::remove_dir_all(&folder).unwrap();
@@ -504,5 +505,402 @@ fn recovery_after_damage(folder: &std::path::Path) {
         copies
             .iter()
             .any(|copy| matches!(copy.before, Some(recovery::CopyReason::Damage)))
+    );
+}
+
+fn autofill_subdomains_save_and_passkeys() {
+    use base64ct::Base64UrlUnpadded;
+    use serde_json::json;
+
+    dart::lock();
+    let pw = dart::keys::random_words(5).unwrap();
+    let v1 = dart::keys::create("Alpha".to_owned(), "Phone".to_owned(), pw.clone()).unwrap();
+
+    // 1. Subdomain matching with Public Suffix List
+    assert!(dart::entries::can_cover_subdomains(
+        "https://example.com".to_owned()
+    ));
+    assert!(!dart::entries::can_cover_subdomains(
+        "https://github.io".to_owned()
+    ));
+    assert_eq!(
+        dart::entries::website_address("Example.com/login".to_owned()).as_deref(),
+        Some("https://example.com")
+    );
+    let mut form = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    form.values.name = "Example".to_owned();
+    form.values.account = "alex".to_owned();
+    form.values.secret = Some("first-pw".to_owned());
+    form.values.websites = vec![
+        dart::entries::Website {
+            address: "https://example.com".to_owned(),
+            subdomains: true,
+        },
+        dart::entries::Website {
+            address: "https://github.io".to_owned(),
+            subdomains: true,
+        },
+    ];
+    let draft = dart::entries::keep_form(v1.clone(), None, form).unwrap();
+    dart::entries::save_form(v1.clone(), draft, None).unwrap();
+    assert_eq!(
+        kotlin::logins("https://login.example.com").unwrap().len(),
+        1
+    );
+    assert!(kotlin::logins("https://evil.github.io").unwrap().is_empty());
+
+    // 2. Save-login flow (AlreadySaved, direct save when 1 vault open, update, Ask when 2 open or locked)
+    assert!(matches!(
+        kotlin::prepare_save_login(
+            "https://example.com",
+            Some("alex".to_owned()),
+            "first-pw".to_owned()
+        )
+        .unwrap(),
+        kotlin::SavePlan::AlreadySaved
+    ));
+    assert!(matches!(
+        kotlin::prepare_save_login(
+            "https://new.example",
+            Some("sam".to_owned()),
+            "saved-direct".to_owned()
+        )
+        .unwrap(),
+        kotlin::SavePlan::Saved
+    ));
+    assert_eq!(kotlin::logins("https://new.example").unwrap().len(), 1);
+    // Update existing account password
+    assert!(matches!(
+        kotlin::prepare_save_login(
+            "https://example.com",
+            Some(" ALEX ".to_owned()),
+            "second-pw".to_owned()
+        )
+        .unwrap(),
+        kotlin::SavePlan::Saved
+    ));
+    let ex_entry = kotlin::logins("https://example.com")
+        .unwrap()
+        .remove(0)
+        .entry;
+    assert_eq!(
+        kotlin::secret(&v1, &ex_entry, kotlin::Secret::Password).unwrap(),
+        "second-pw"
+    );
+
+    // Cancel path + locked path
+    dart::lock();
+    let kotlin::SavePlan::Ask { token: cancel_tok } = kotlin::prepare_save_login(
+        "https://cancel.example",
+        Some("u".to_owned()),
+        "pw".to_owned(),
+    )
+    .unwrap() else {
+        panic!("expected Ask while locked");
+    };
+    assert_eq!(
+        kotlin::preview_save_login(cancel_tok, None).unwrap().origin,
+        "https://cancel.example"
+    );
+    kotlin::cancel_save_login(cancel_tok);
+    assert_eq!(
+        kotlin::preview_save_login(cancel_tok, None).err(),
+        Some(Problem::NotFound)
+    );
+
+    // Ask while locked -> unlock -> commit
+    let kotlin::SavePlan::Ask { token: save_tok } = kotlin::prepare_save_login(
+        "https://after-lock.example",
+        Some("u".to_owned()),
+        "after-pw".to_owned(),
+    )
+    .unwrap() else {
+        panic!("expected Ask while locked");
+    };
+    dart::keys::unlock(v1.clone(), pw.clone()).unwrap();
+    kotlin::commit_save_login(save_tok, &v1).unwrap();
+    assert_eq!(
+        kotlin::logins("https://after-lock.example").unwrap().len(),
+        1
+    );
+
+    // Ask while locked -> unlock -> commit is a no-op if already saved
+    dart::lock();
+    let kotlin::SavePlan::Ask { token: dup_tok } = kotlin::prepare_save_login(
+        "https://after-lock.example",
+        Some("u".to_owned()),
+        "after-pw".to_owned(),
+    )
+    .unwrap() else {
+        panic!("expected Ask while locked for duplicate login");
+    };
+    dart::keys::unlock(v1.clone(), pw.clone()).unwrap();
+    kotlin::commit_save_login(dup_tok, &v1).unwrap();
+    assert_eq!(
+        kotlin::logins("https://after-lock.example").unwrap().len(),
+        1
+    );
+    assert_eq!(
+        kotlin::preview_save_login(dup_tok, None).err(),
+        Some(Problem::NotFound)
+    );
+
+    // Two open vaults -> Ask -> commit to v2
+    let v2 = dart::keys::create("Beta".to_owned(), "Phone".to_owned(), pw.clone()).unwrap();
+    let kotlin::SavePlan::Ask { token: two_tok } = kotlin::prepare_save_login(
+        "https://two.example",
+        Some("u2".to_owned()),
+        "pw2".to_owned(),
+    )
+    .unwrap() else {
+        panic!("expected Ask with two writable open vaults");
+    };
+    assert_eq!(
+        kotlin::preview_save_login(two_tok, Some(v2.clone()))
+            .unwrap()
+            .account
+            .as_deref(),
+        Some("u2")
+    );
+    kotlin::commit_save_login(two_tok, &v2).unwrap();
+    assert!(
+        kotlin::logins("https://two.example")
+            .unwrap()
+            .iter()
+            .all(|login| login.vault == v2)
+    );
+
+    // 3. Credential Manager passkeys (browser with hash, browser without hash, native app DAL, PRF, exclude, extra lock)
+    let b64 = |bytes: &[u8]| Base64UrlUnpadded::encode_string(bytes);
+    let create_req = json!({
+        "challenge": b64(b"create-challenge"),
+        "rp": { "id": "example.com", "name": "Example" },
+        "user": { "id": b64(b"user-1"), "name": "alex", "displayName": "Alex" },
+        "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+        "extensions": {
+            "credProps": true,
+            "prf": { "eval": { "first": b64(b"prf-1") } }
+        }
+    })
+    .to_string();
+    let browser_hash = kotlin::PasskeyCaller::Browser {
+        origin: "https://login.example.com/".to_owned(),
+        client_data_hash: Some(vec![7u8; 32]),
+    };
+    let created: Value = serde_json::from_str(
+        &kotlin::create_passkey(&v1, &create_req, browser_hash, None, None, None).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(created["response"]["clientDataJSON"], "");
+    assert_eq!(created["clientExtensionResults"]["credProps"]["rk"], true);
+    assert!(
+        created["clientExtensionResults"]["prf"]["results"]["first"]
+            .as_str()
+            .is_some()
+    );
+    let cred_id = created["id"].as_str().unwrap().to_owned();
+
+    // Preview detects existing account & excludeCredentials
+    let no_prf_req = json!({
+        "challenge": b64(b"create-no-prf"),
+        "rp": { "id": "noprof.example", "name": "NoPrf" },
+        "user": { "id": b64(b"user-2"), "name": "sam", "displayName": "Sam" },
+        "pubKeyCredParams": [{ "type": "public-key", "alg": -7 }],
+    })
+    .to_string();
+    let no_prf_created: Value = serde_json::from_str(
+        &kotlin::create_passkey(
+            &v1,
+            &no_prf_req,
+            kotlin::PasskeyCaller::Browser {
+                origin: "https://noprof.example/".to_owned(),
+                client_data_hash: None,
+            },
+            None,
+            None,
+            None,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert!(
+        no_prf_created["clientExtensionResults"]
+            .get("prf")
+            .is_none()
+    );
+
+    let excl_req = json!({
+        "challenge": b64(b"create-2"),
+        "rp": { "id": "example.com", "name": "Example" },
+        "user": { "id": b64(b"user-1"), "name": "alex", "displayName": "Alex" },
+        "excludeCredentials": [{ "type": "public-key", "id": cred_id }],
+    })
+    .to_string();
+    let preview =
+        kotlin::preview_create_passkey(&v1, &excl_req, Some("https://example.com/".to_owned()))
+            .unwrap();
+    assert!(preview.already_excluded);
+    assert!(preview.existing_name.is_some());
+    assert_eq!(
+        kotlin::create_passkey(
+            &v1,
+            &excl_req,
+            kotlin::PasskeyCaller::Browser {
+                origin: "https://example.com/".to_owned(),
+                client_data_hash: None,
+            },
+            None,
+            None,
+            None,
+        )
+        .err(),
+        Some(Problem::AlreadyExists)
+    );
+
+    // Get with allowCredentials & sign in from linked native app
+    let get_req = json!({
+        "challenge": b64(b"get-challenge"),
+        "rpId": "example.com",
+        "allowCredentials": [{ "type": "public-key", "id": cred_id }],
+        "extensions": { "prf": { "eval": { "first": b64(b"prf-1") } } }
+    })
+    .to_string();
+    let found = kotlin::passkeys_for_get(&get_req, None).unwrap();
+    assert_eq!(found.len(), 1);
+    let pk_entry = found[0].entry.clone();
+    assert_eq!(
+        dart::entries::entries(v1.clone())
+            .unwrap()
+            .iter()
+            .find(|item| item.id == pk_entry)
+            .unwrap()
+            .site_passkey
+            .as_ref()
+            .unwrap()
+            .rp_id,
+        "example.com"
+    );
+
+    let bad_allow_req = json!({
+        "challenge": b64(b"get-bad-allow"),
+        "rpId": "example.com",
+        "allowCredentials": [{ "type": "public-key", "id": b64(b"other-cred-id") }],
+    })
+    .to_string();
+    assert_eq!(
+        kotlin::sign_in_passkey(
+            &v1,
+            &pk_entry,
+            &bad_allow_req,
+            kotlin::PasskeyCaller::Browser {
+                origin: "https://login.example.com/".to_owned(),
+                client_data_hash: None,
+            },
+            None,
+            None,
+            None,
+        )
+        .err(),
+        Some(Problem::NotFound)
+    );
+
+    let cert = vec![2u8; 32];
+    let bad_links = json!([]).to_string().into_bytes();
+    assert_eq!(
+        kotlin::sign_in_passkey(
+            &v1,
+            &pk_entry,
+            &get_req,
+            kotlin::PasskeyCaller::App {
+                package: "com.example.app".to_owned(),
+                certificate: cert.clone(),
+                certificates: vec![cert.clone()],
+                asset_links: bad_links,
+            },
+            None,
+            None,
+            None,
+        )
+        .err(),
+        Some(Problem::InvalidValue)
+    );
+    let good_links = json!([{
+        "relation": ["delegate_permission/common.get_login_creds"],
+        "target": {
+            "namespace": "android_app",
+            "package_name": "com.example.app",
+            "sha256_cert_fingerprints": ["02:".repeat(31) + "02"],
+        },
+    }])
+    .to_string()
+    .into_bytes();
+    let signed: Value = serde_json::from_str(
+        &kotlin::sign_in_passkey(
+            &v1,
+            &pk_entry,
+            &get_req,
+            kotlin::PasskeyCaller::App {
+                package: "com.example.app".to_owned(),
+                certificate: cert.clone(),
+                certificates: vec![cert],
+                asset_links: good_links,
+            },
+            None,
+            None,
+            None,
+        )
+        .unwrap(),
+    )
+    .unwrap();
+    assert_eq!(signed["id"], cred_id);
+    assert_eq!(
+        signed["clientExtensionResults"]["prf"]["results"]["first"],
+        created["clientExtensionResults"]["prf"]["results"]["first"]
+    );
+
+    // Extra lock on passkey entry denies signing without key, succeeds with password
+    let lock_key = state::entry_key(
+        state::vault_id(&v1).unwrap(),
+        state::entry_id(&pk_entry).unwrap(),
+        &pw,
+    )
+    .unwrap();
+    state::change(state::vault_id(&v1).unwrap(), None, |vault, env| {
+        vault.lock_entry(env, &lock_key)
+    })
+    .unwrap();
+    let browser_no_hash = || kotlin::PasskeyCaller::Browser {
+        origin: "https://login.example.com/".to_owned(),
+        client_data_hash: None,
+    };
+    assert_eq!(
+        kotlin::sign_in_passkey(
+            &v1,
+            &pk_entry,
+            &get_req,
+            browser_no_hash(),
+            None,
+            None,
+            None
+        )
+        .err(),
+        Some(Problem::Locked)
+    );
+    let signed_locked = kotlin::sign_in_passkey(
+        &v1,
+        &pk_entry,
+        &get_req,
+        browser_no_hash(),
+        Some(pw.clone()),
+        None,
+        None,
+    )
+    .unwrap();
+    let signed_locked: Value = serde_json::from_str(&signed_locked).unwrap();
+    assert_eq!(signed_locked["id"], cred_id);
+    assert!(
+        signed_locked["response"]["clientDataJSON"]
+            .as_str()
+            .is_some_and(|s| !s.is_empty())
     );
 }

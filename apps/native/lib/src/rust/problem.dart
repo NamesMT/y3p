@@ -10,6 +10,7 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 /// Every way a call can fail, for the apps. The names are those of `y3p_client::Error` and
 /// `y3p_core::Error`, which say what they mean.
 enum Problem {
+  alreadyExists,
   busy,
 
   /// Something else was saved since.

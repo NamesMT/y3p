@@ -13,6 +13,7 @@ pub mod dart;
 mod frb_generated;
 pub mod kotlin;
 mod locking;
+mod passkeys;
 mod problem;
 mod settings;
 mod state;

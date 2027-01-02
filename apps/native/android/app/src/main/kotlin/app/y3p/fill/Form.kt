@@ -14,13 +14,30 @@ class Form(val origin: String, val account: AutofillId?, val password: AutofillI
 fun findForm(structure: AssistStructure, focused: AutofillId?, isBrowser: (String) -> Boolean): Form? {
     // Only a browser can say which website it shows: any other app could claim to be one.
     if (!isBrowser(structure.activityComponent.packageName)) return null
-    val page = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode.part(focused) }
+    val page = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode.part(focused, false) }
     return findLogin(page, focused)?.let { Form(it.origin, it.account, it.password) }
 }
 
-private fun ViewNode.part(focused: AutofillId?): Part<AutofillId> {
+fun findSaveForm(
+    structure: AssistStructure,
+    focused: AutofillId?,
+    isBrowser: (String) -> Boolean,
+): SaveForm<AutofillId>? {
+    if (!isBrowser(structure.activityComponent.packageName)) return null
+    val page = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode.part(focused, false) }
+    return findSaveForm(page, focused)
+}
+
+fun readSaveLogin(structure: AssistStructure, isBrowser: (String) -> Boolean): SavedLogin? {
+    if (!isBrowser(structure.activityComponent.packageName)) return null
+    val page = (0 until structure.windowNodeCount).map { structure.getWindowNodeAt(it).rootViewNode.part(null, true) }
+    return findSaveLogin(page)
+}
+
+private fun ViewNode.part(focused: AutofillId?, withText: Boolean): Part<AutofillId> {
     val isInput = htmlInfo?.tag.equals("input", ignoreCase = true)
     val type = if (isInput) attribute("type").orEmpty() else null
+    val value = if (withText) autofillValue?.takeIf { it.isText }?.textValue?.toString() else null
     return Part(
         id = autofillId,
         scheme = webScheme,
@@ -32,7 +49,8 @@ private fun ViewNode.part(focused: AutofillId?): Part<AutofillId> {
         // user touches is there.
         isShown = visibility == View.VISIBLE && (type == null || (autofillId != null && autofillId == focused) ||
             (attribute("visibility") != "invisible" && width >= 2 && height >= 2)),
-        parts = (0 until childCount).map { getChildAt(it).part(focused) },
+        parts = (0 until childCount).map { getChildAt(it).part(focused, withText) },
+        text = value,
     )
 }
 

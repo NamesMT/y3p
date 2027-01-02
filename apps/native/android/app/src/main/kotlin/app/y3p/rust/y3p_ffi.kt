@@ -743,7 +743,13 @@ internal object IntegrityCheckingUniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_y3p_ffi_checksum_func_cancel_fingerprint(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_cancel_save_login(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_clear_after(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_commit_save_login(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_create_passkey(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_draft_password(
     ): Int
@@ -761,11 +767,23 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_passkey_rp_id(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_passkeys_for_get(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_prepare_save_login(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_preview_create_passkey(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_preview_save_login(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_recovery_code(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_screen_off(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_secret(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_sign_in_passkey(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_start(
     ): Int
@@ -778,6 +796,8 @@ internal object IntegrityCheckingUniffiLib {
     external fun uniffi_y3p_ffi_checksum_func_unlock_with_fingerprint(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_vaults(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_writable_open_vaults(
     ): Int
     external fun ffi_y3p_ffi_uniffi_contract_version(
     ): Int
@@ -797,7 +817,13 @@ internal object UniffiLib {
     internal fun ensureInitialized() = Unit
     external fun uniffi_y3p_ffi_fn_func_cancel_fingerprint(uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_y3p_ffi_fn_func_cancel_save_login(`token`: Long,uniffi_out_err: Pointer, 
+    ): Unit
     external fun uniffi_y3p_ffi_fn_func_clear_after(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_commit_save_login(`token`: Long,`vault`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): Unit
+    external fun uniffi_y3p_ffi_fn_func_create_passkey(`vault`: RustBuffer.ByValue,`requestJson`: RustBuffer.ByValue,`caller`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`fingerSecret`: RustBuffer.ByValue,`fingerLocks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_draft_password(`vault`: RustBuffer.ByValue,`draft`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -815,11 +841,23 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_passkey_rp_id(`requestJson`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`isCreate`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_passkeys_for_get(`requestJson`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_prepare_save_login(`origin`: RustBuffer.ByValue,`account`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_preview_create_passkey(`vault`: RustBuffer.ByValue,`requestJson`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_preview_save_login(`token`: Long,`vault`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_recovery_code(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`code`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_screen_off(uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_secret(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`what`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_sign_in_passkey(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`requestJson`: RustBuffer.ByValue,`caller`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,`fingerSecret`: RustBuffer.ByValue,`fingerLocks`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_start(`folder`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
@@ -832,6 +870,8 @@ internal object UniffiLib {
     external fun uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(`vault`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,`locks`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_vaults(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_writable_open_vaults(uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_y3p_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
@@ -1396,6 +1436,269 @@ public object FfiConverterTypeLogin: FfiConverterRustBuffer<Login> {
 
 
 
+data class PasskeyCreatePreview (
+    var `rpId`: kotlin.String
+    , 
+    var `userName`: kotlin.String
+    , 
+    var `displayName`: kotlin.String
+    , 
+    var `existingName`: kotlin.String?
+    , 
+    var `alreadyExcluded`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePasskeyCreatePreview: FfiConverterRustBuffer<PasskeyCreatePreview> {
+    override fun read(buf: ByteBuffer): PasskeyCreatePreview {
+        return PasskeyCreatePreview(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PasskeyCreatePreview) = (
+            FfiConverterString.allocationSize(value.`rpId`) +
+            FfiConverterString.allocationSize(value.`userName`) +
+            FfiConverterString.allocationSize(value.`displayName`) +
+            FfiConverterOptionalString.allocationSize(value.`existingName`) +
+            FfiConverterBoolean.allocationSize(value.`alreadyExcluded`)
+    )
+
+    override fun write(value: PasskeyCreatePreview, buf: ByteBuffer) {
+            FfiConverterString.write(value.`rpId`, buf)
+            FfiConverterString.write(value.`userName`, buf)
+            FfiConverterString.write(value.`displayName`, buf)
+            FfiConverterOptionalString.write(value.`existingName`, buf)
+            FfiConverterBoolean.write(value.`alreadyExcluded`, buf)
+    }
+}
+
+
+
+data class PasskeyOption (
+    var `vault`: kotlin.String
+    , 
+    var `entry`: kotlin.String
+    , 
+    var `rpId`: kotlin.String
+    , 
+    var `userName`: kotlin.String
+    , 
+    var `displayName`: kotlin.String
+    , 
+    var `vaultName`: kotlin.String?
+    , 
+    var `isLocked`: kotlin.Boolean
+    , 
+    var `createdMs`: kotlin.Long
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePasskeyOption: FfiConverterRustBuffer<PasskeyOption> {
+    override fun read(buf: ByteBuffer): PasskeyOption {
+        return PasskeyOption(
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterLong.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PasskeyOption) = (
+            FfiConverterString.allocationSize(value.`vault`) +
+            FfiConverterString.allocationSize(value.`entry`) +
+            FfiConverterString.allocationSize(value.`rpId`) +
+            FfiConverterString.allocationSize(value.`userName`) +
+            FfiConverterString.allocationSize(value.`displayName`) +
+            FfiConverterOptionalString.allocationSize(value.`vaultName`) +
+            FfiConverterBoolean.allocationSize(value.`isLocked`) +
+            FfiConverterLong.allocationSize(value.`createdMs`)
+    )
+
+    override fun write(value: PasskeyOption, buf: ByteBuffer) {
+            FfiConverterString.write(value.`vault`, buf)
+            FfiConverterString.write(value.`entry`, buf)
+            FfiConverterString.write(value.`rpId`, buf)
+            FfiConverterString.write(value.`userName`, buf)
+            FfiConverterString.write(value.`displayName`, buf)
+            FfiConverterOptionalString.write(value.`vaultName`, buf)
+            FfiConverterBoolean.write(value.`isLocked`, buf)
+            FfiConverterLong.write(value.`createdMs`, buf)
+    }
+}
+
+
+
+data class SavePreview (
+    var `origin`: kotlin.String
+    , 
+    var `account`: kotlin.String?
+    , 
+    var `isUpdate`: kotlin.Boolean
+    
+){
+    
+
+    
+
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSavePreview: FfiConverterRustBuffer<SavePreview> {
+    override fun read(buf: ByteBuffer): SavePreview {
+        return SavePreview(
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterBoolean.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: SavePreview) = (
+            FfiConverterString.allocationSize(value.`origin`) +
+            FfiConverterOptionalString.allocationSize(value.`account`) +
+            FfiConverterBoolean.allocationSize(value.`isUpdate`)
+    )
+
+    override fun write(value: SavePreview, buf: ByteBuffer) {
+            FfiConverterString.write(value.`origin`, buf)
+            FfiConverterOptionalString.write(value.`account`, buf)
+            FfiConverterBoolean.write(value.`isUpdate`, buf)
+    }
+}
+
+
+
+sealed class PasskeyCaller {
+    
+    data class Browser(
+        val `origin`: kotlin.String, 
+        val `clientDataHash`: kotlin.ByteArray?) : PasskeyCaller()
+        
+    {
+        
+
+        companion object
+    }
+    
+    data class App(
+        val `package`: kotlin.String, 
+        val `certificate`: kotlin.ByteArray, 
+        val `certificates`: List<kotlin.ByteArray>, 
+        val `assetLinks`: kotlin.ByteArray) : PasskeyCaller()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePasskeyCaller : FfiConverterRustBuffer<PasskeyCaller>{
+    override fun read(buf: ByteBuffer): PasskeyCaller {
+        return when(buf.getInt()) {
+            1 -> PasskeyCaller.Browser(
+                FfiConverterString.read(buf),
+                FfiConverterOptionalByteArray.read(buf),
+                )
+            2 -> PasskeyCaller.App(
+                FfiConverterString.read(buf),
+                FfiConverterByteArray.read(buf),
+                FfiConverterSequenceByteArray.read(buf),
+                FfiConverterByteArray.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: PasskeyCaller): ULong = when(value) {
+        is PasskeyCaller.Browser -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`origin`)
+                + FfiConverterOptionalByteArray.allocationSize(value.`clientDataHash`)
+            )
+        }
+        is PasskeyCaller.App -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterString.allocationSize(value.`package`)
+                + FfiConverterByteArray.allocationSize(value.`certificate`)
+                + FfiConverterSequenceByteArray.allocationSize(value.`certificates`)
+                + FfiConverterByteArray.allocationSize(value.`assetLinks`)
+            )
+        }
+    }
+
+    override fun write(value: PasskeyCaller, buf: ByteBuffer) {
+        when(value) {
+            is PasskeyCaller.Browser -> {
+                buf.putInt(1)
+                FfiConverterString.write(value.`origin`, buf)
+                FfiConverterOptionalByteArray.write(value.`clientDataHash`, buf)
+                Unit
+            }
+            is PasskeyCaller.App -> {
+                buf.putInt(2)
+                FfiConverterString.write(value.`package`, buf)
+                FfiConverterByteArray.write(value.`certificate`, buf)
+                FfiConverterSequenceByteArray.write(value.`certificates`, buf)
+                FfiConverterByteArray.write(value.`assetLinks`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
+
+
+
 
 
 /**
@@ -1403,6 +1706,8 @@ public object FfiConverterTypeLogin: FfiConverterRustBuffer<Login> {
  * `y3p_core::Error`, which say what they mean.
  */
 sealed class Problem(message: String): kotlin.Exception(message) {
+        
+        class AlreadyExists(message: String) : Problem(message)
         
         class Busy(message: String) : Problem(message)
         
@@ -1509,46 +1814,47 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
     override fun read(buf: ByteBuffer): Problem {
         
             return when(buf.getInt()) {
-            1 -> Problem.Busy(FfiConverterString.read(buf))
-            2 -> Problem.Changed(FfiConverterString.read(buf))
-            3 -> Problem.ClockExhausted(FfiConverterString.read(buf))
-            4 -> Problem.Damaged(FfiConverterString.read(buf))
-            5 -> Problem.DamagedDatabase(FfiConverterString.read(buf))
-            6 -> Problem.Full(FfiConverterString.read(buf))
-            7 -> Problem.HasDatabase(FfiConverterString.read(buf))
-            8 -> Problem.HasVault(FfiConverterString.read(buf))
-            9 -> Problem.InvalidContents(FfiConverterString.read(buf))
-            10 -> Problem.InvalidValue(FfiConverterString.read(buf))
-            11 -> Problem.Locked(FfiConverterString.read(buf))
-            12 -> Problem.LostDatabase(FfiConverterString.read(buf))
-            13 -> Problem.MaybeSaved(FfiConverterString.read(buf))
-            14 -> Problem.NeedsNewerVersion(FfiConverterString.read(buf))
-            15 -> Problem.NewerDatabase(FfiConverterString.read(buf))
-            16 -> Problem.NoBackup(FfiConverterString.read(buf))
-            17 -> Problem.NoDatabase(FfiConverterString.read(buf))
-            18 -> Problem.NoDraft(FfiConverterString.read(buf))
-            19 -> Problem.NoVault(FfiConverterString.read(buf))
-            20 -> Problem.NotConfirmed(FfiConverterString.read(buf))
-            21 -> Problem.NotAllowedForType(FfiConverterString.read(buf))
-            22 -> Problem.NotFound(FfiConverterString.read(buf))
-            23 -> Problem.NotOpen(FfiConverterString.read(buf))
-            24 -> Problem.OtherKit(FfiConverterString.read(buf))
-            25 -> Problem.OutOfMemory(FfiConverterString.read(buf))
-            26 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
-            27 -> Problem.RandomFailed(FfiConverterString.read(buf))
-            28 -> Problem.ReadOnly(FfiConverterString.read(buf))
-            29 -> Problem.Removed(FfiConverterString.read(buf))
-            30 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
-            31 -> Problem.StorageChanged(FfiConverterString.read(buf))
-            32 -> Problem.TooLarge(FfiConverterString.read(buf))
-            33 -> Problem.TooSoon(FfiConverterString.read(buf))
-            34 -> Problem.TwoStates(FfiConverterString.read(buf))
-            35 -> Problem.TypingMistake(FfiConverterString.read(buf))
-            36 -> Problem.Unavailable(FfiConverterString.read(buf))
-            37 -> Problem.UnknownFormat(FfiConverterString.read(buf))
-            38 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
-            39 -> Problem.WrongCredential(FfiConverterString.read(buf))
-            40 -> Problem.WrongPlace(FfiConverterString.read(buf))
+            1 -> Problem.AlreadyExists(FfiConverterString.read(buf))
+            2 -> Problem.Busy(FfiConverterString.read(buf))
+            3 -> Problem.Changed(FfiConverterString.read(buf))
+            4 -> Problem.ClockExhausted(FfiConverterString.read(buf))
+            5 -> Problem.Damaged(FfiConverterString.read(buf))
+            6 -> Problem.DamagedDatabase(FfiConverterString.read(buf))
+            7 -> Problem.Full(FfiConverterString.read(buf))
+            8 -> Problem.HasDatabase(FfiConverterString.read(buf))
+            9 -> Problem.HasVault(FfiConverterString.read(buf))
+            10 -> Problem.InvalidContents(FfiConverterString.read(buf))
+            11 -> Problem.InvalidValue(FfiConverterString.read(buf))
+            12 -> Problem.Locked(FfiConverterString.read(buf))
+            13 -> Problem.LostDatabase(FfiConverterString.read(buf))
+            14 -> Problem.MaybeSaved(FfiConverterString.read(buf))
+            15 -> Problem.NeedsNewerVersion(FfiConverterString.read(buf))
+            16 -> Problem.NewerDatabase(FfiConverterString.read(buf))
+            17 -> Problem.NoBackup(FfiConverterString.read(buf))
+            18 -> Problem.NoDatabase(FfiConverterString.read(buf))
+            19 -> Problem.NoDraft(FfiConverterString.read(buf))
+            20 -> Problem.NoVault(FfiConverterString.read(buf))
+            21 -> Problem.NotConfirmed(FfiConverterString.read(buf))
+            22 -> Problem.NotAllowedForType(FfiConverterString.read(buf))
+            23 -> Problem.NotFound(FfiConverterString.read(buf))
+            24 -> Problem.NotOpen(FfiConverterString.read(buf))
+            25 -> Problem.OtherKit(FfiConverterString.read(buf))
+            26 -> Problem.OutOfMemory(FfiConverterString.read(buf))
+            27 -> Problem.PasswordTooShort(FfiConverterString.read(buf))
+            28 -> Problem.RandomFailed(FfiConverterString.read(buf))
+            29 -> Problem.ReadOnly(FfiConverterString.read(buf))
+            30 -> Problem.Removed(FfiConverterString.read(buf))
+            31 -> Problem.SavedVaultChanged(FfiConverterString.read(buf))
+            32 -> Problem.StorageChanged(FfiConverterString.read(buf))
+            33 -> Problem.TooLarge(FfiConverterString.read(buf))
+            34 -> Problem.TooSoon(FfiConverterString.read(buf))
+            35 -> Problem.TwoStates(FfiConverterString.read(buf))
+            36 -> Problem.TypingMistake(FfiConverterString.read(buf))
+            37 -> Problem.Unavailable(FfiConverterString.read(buf))
+            38 -> Problem.UnknownFormat(FfiConverterString.read(buf))
+            39 -> Problem.WrongCodeKind(FfiConverterString.read(buf))
+            40 -> Problem.WrongCredential(FfiConverterString.read(buf))
+            41 -> Problem.WrongPlace(FfiConverterString.read(buf))
             else -> throw RuntimeException("invalid error enum value, something is very wrong!!")
         }
         
@@ -1560,170 +1866,261 @@ public object FfiConverterTypeProblem : FfiConverterRustBuffer<Problem> {
 
     override fun write(value: Problem, buf: ByteBuffer) {
         when(value) {
-            is Problem.Busy -> {
+            is Problem.AlreadyExists -> {
                 buf.putInt(1)
                 Unit
             }
-            is Problem.Changed -> {
+            is Problem.Busy -> {
                 buf.putInt(2)
                 Unit
             }
-            is Problem.ClockExhausted -> {
+            is Problem.Changed -> {
                 buf.putInt(3)
                 Unit
             }
-            is Problem.Damaged -> {
+            is Problem.ClockExhausted -> {
                 buf.putInt(4)
                 Unit
             }
-            is Problem.DamagedDatabase -> {
+            is Problem.Damaged -> {
                 buf.putInt(5)
                 Unit
             }
-            is Problem.Full -> {
+            is Problem.DamagedDatabase -> {
                 buf.putInt(6)
                 Unit
             }
-            is Problem.HasDatabase -> {
+            is Problem.Full -> {
                 buf.putInt(7)
                 Unit
             }
-            is Problem.HasVault -> {
+            is Problem.HasDatabase -> {
                 buf.putInt(8)
                 Unit
             }
-            is Problem.InvalidContents -> {
+            is Problem.HasVault -> {
                 buf.putInt(9)
                 Unit
             }
-            is Problem.InvalidValue -> {
+            is Problem.InvalidContents -> {
                 buf.putInt(10)
                 Unit
             }
-            is Problem.Locked -> {
+            is Problem.InvalidValue -> {
                 buf.putInt(11)
                 Unit
             }
-            is Problem.LostDatabase -> {
+            is Problem.Locked -> {
                 buf.putInt(12)
                 Unit
             }
-            is Problem.MaybeSaved -> {
+            is Problem.LostDatabase -> {
                 buf.putInt(13)
                 Unit
             }
-            is Problem.NeedsNewerVersion -> {
+            is Problem.MaybeSaved -> {
                 buf.putInt(14)
                 Unit
             }
-            is Problem.NewerDatabase -> {
+            is Problem.NeedsNewerVersion -> {
                 buf.putInt(15)
                 Unit
             }
-            is Problem.NoBackup -> {
+            is Problem.NewerDatabase -> {
                 buf.putInt(16)
                 Unit
             }
-            is Problem.NoDatabase -> {
+            is Problem.NoBackup -> {
                 buf.putInt(17)
                 Unit
             }
-            is Problem.NoDraft -> {
+            is Problem.NoDatabase -> {
                 buf.putInt(18)
                 Unit
             }
-            is Problem.NoVault -> {
+            is Problem.NoDraft -> {
                 buf.putInt(19)
                 Unit
             }
-            is Problem.NotConfirmed -> {
+            is Problem.NoVault -> {
                 buf.putInt(20)
                 Unit
             }
-            is Problem.NotAllowedForType -> {
+            is Problem.NotConfirmed -> {
                 buf.putInt(21)
                 Unit
             }
-            is Problem.NotFound -> {
+            is Problem.NotAllowedForType -> {
                 buf.putInt(22)
                 Unit
             }
-            is Problem.NotOpen -> {
+            is Problem.NotFound -> {
                 buf.putInt(23)
                 Unit
             }
-            is Problem.OtherKit -> {
+            is Problem.NotOpen -> {
                 buf.putInt(24)
                 Unit
             }
-            is Problem.OutOfMemory -> {
+            is Problem.OtherKit -> {
                 buf.putInt(25)
                 Unit
             }
-            is Problem.PasswordTooShort -> {
+            is Problem.OutOfMemory -> {
                 buf.putInt(26)
                 Unit
             }
-            is Problem.RandomFailed -> {
+            is Problem.PasswordTooShort -> {
                 buf.putInt(27)
                 Unit
             }
-            is Problem.ReadOnly -> {
+            is Problem.RandomFailed -> {
                 buf.putInt(28)
                 Unit
             }
-            is Problem.Removed -> {
+            is Problem.ReadOnly -> {
                 buf.putInt(29)
                 Unit
             }
-            is Problem.SavedVaultChanged -> {
+            is Problem.Removed -> {
                 buf.putInt(30)
                 Unit
             }
-            is Problem.StorageChanged -> {
+            is Problem.SavedVaultChanged -> {
                 buf.putInt(31)
                 Unit
             }
-            is Problem.TooLarge -> {
+            is Problem.StorageChanged -> {
                 buf.putInt(32)
                 Unit
             }
-            is Problem.TooSoon -> {
+            is Problem.TooLarge -> {
                 buf.putInt(33)
                 Unit
             }
-            is Problem.TwoStates -> {
+            is Problem.TooSoon -> {
                 buf.putInt(34)
                 Unit
             }
-            is Problem.TypingMistake -> {
+            is Problem.TwoStates -> {
                 buf.putInt(35)
                 Unit
             }
-            is Problem.Unavailable -> {
+            is Problem.TypingMistake -> {
                 buf.putInt(36)
                 Unit
             }
-            is Problem.UnknownFormat -> {
+            is Problem.Unavailable -> {
                 buf.putInt(37)
                 Unit
             }
-            is Problem.WrongCodeKind -> {
+            is Problem.UnknownFormat -> {
                 buf.putInt(38)
                 Unit
             }
-            is Problem.WrongCredential -> {
+            is Problem.WrongCodeKind -> {
                 buf.putInt(39)
                 Unit
             }
-            is Problem.WrongPlace -> {
+            is Problem.WrongCredential -> {
                 buf.putInt(40)
+                Unit
+            }
+            is Problem.WrongPlace -> {
+                buf.putInt(41)
                 Unit
             }
         }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
     }
 
 }
+
+
+
+sealed class SavePlan {
+    
+    object AlreadySaved : SavePlan()
+    
+    
+    object Saved : SavePlan()
+    
+    
+    data class Ask(
+        val `token`: kotlin.Long) : SavePlan()
+        
+    {
+        
+
+        companion object
+    }
+    
+
+    
+
+    
+    
+
+
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeSavePlan : FfiConverterRustBuffer<SavePlan>{
+    override fun read(buf: ByteBuffer): SavePlan {
+        return when(buf.getInt()) {
+            1 -> SavePlan.AlreadySaved
+            2 -> SavePlan.Saved
+            3 -> SavePlan.Ask(
+                FfiConverterLong.read(buf),
+                )
+            else -> throw RuntimeException("invalid enum value, something is very wrong!!")
+        }
+    }
+
+    override fun allocationSize(value: SavePlan): ULong = when(value) {
+        is SavePlan.AlreadySaved -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is SavePlan.Saved -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+            )
+        }
+        is SavePlan.Ask -> {
+            // Add the size for the Int that specifies the variant plus the size needed for all fields
+            (
+                4UL
+                + FfiConverterLong.allocationSize(value.`token`)
+            )
+        }
+    }
+
+    override fun write(value: SavePlan, buf: ByteBuffer) {
+        when(value) {
+            is SavePlan.AlreadySaved -> {
+                buf.putInt(1)
+                Unit
+            }
+            is SavePlan.Saved -> {
+                buf.putInt(2)
+                Unit
+            }
+            is SavePlan.Ask -> {
+                buf.putInt(3)
+                FfiConverterLong.write(value.`token`, buf)
+                Unit
+            }
+        }.let { /* this makes the `when` an expression, which ensures it is exhaustive */ }
+    }
+}
+
+
 
 
 
@@ -1802,6 +2199,38 @@ public object FfiConverterOptionalInt: FfiConverterRustBuffer<kotlin.Int?> {
 /**
  * @suppress
  */
+public object FfiConverterOptionalULong: FfiConverterRustBuffer<kotlin.ULong?> {
+    override fun read(buf: ByteBuffer): kotlin.ULong? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterULong.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ULong?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterULong.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ULong?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterULong.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?> {
     override fun read(buf: ByteBuffer): kotlin.String? {
         if (buf.get().toInt() == 0) {
@@ -1834,6 +2263,38 @@ public object FfiConverterOptionalString: FfiConverterRustBuffer<kotlin.String?>
 /**
  * @suppress
  */
+public object FfiConverterOptionalByteArray: FfiConverterRustBuffer<kotlin.ByteArray?> {
+    override fun read(buf: ByteBuffer): kotlin.ByteArray? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterByteArray.read(buf)
+    }
+
+    override fun allocationSize(value: kotlin.ByteArray?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterByteArray.allocationSize(value)
+        }
+    }
+
+    override fun write(value: kotlin.ByteArray?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterByteArray.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterOptionalTypeFingerprint: FfiConverterRustBuffer<Fingerprint?> {
     override fun read(buf: ByteBuffer): Fingerprint? {
         if (buf.get().toInt() == 0) {
@@ -1856,6 +2317,34 @@ public object FfiConverterOptionalTypeFingerprint: FfiConverterRustBuffer<Finger
         } else {
             buf.put(1)
             FfiConverterTypeFingerprint.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceByteArray: FfiConverterRustBuffer<List<kotlin.ByteArray>> {
+    override fun read(buf: ByteBuffer): List<kotlin.ByteArray> {
+        val len = buf.getInt()
+        return List<kotlin.ByteArray>(len) {
+            FfiConverterByteArray.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.ByteArray>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterByteArray.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.ByteArray>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterByteArray.write(it, buf)
         }
     }
 }
@@ -1914,12 +2403,50 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
             FfiConverterTypeLogin.write(it, buf)
         }
     }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceTypePasskeyOption: FfiConverterRustBuffer<List<PasskeyOption>> {
+    override fun read(buf: ByteBuffer): List<PasskeyOption> {
+        val len = buf.getInt()
+        return List<PasskeyOption>(len) {
+            FfiConverterTypePasskeyOption.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<PasskeyOption>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypePasskeyOption.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<PasskeyOption>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypePasskeyOption.write(it, buf)
+        }
+    }
 } fun `cancelFingerprint`()
         = 
     uniffiRustCall() { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_cancel_fingerprint(
     
         _status)
+}
+    
+    
+ fun `cancelSaveLogin`(`token`: kotlin.Long)
+        = 
+    uniffiRustCall() { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_cancel_save_login(
+    
+        
+        FfiConverterLong.lower(`token`),_status)
 }
     
     
@@ -1932,6 +2459,35 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     UniffiLib.uniffi_y3p_ffi_fn_func_clear_after(
     
         _status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `commitSaveLogin`(`token`: kotlin.Long, `vault`: kotlin.String)
+        = 
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_commit_save_login(
+    
+        
+        FfiConverterLong.lower(`token`),
+        FfiConverterString.lower(`vault`),_status)
+}
+    
+    
+
+    @Throws(Problem::class) fun `createPasskey`(`vault`: kotlin.String, `requestJson`: kotlin.String, `caller`: PasskeyCaller, `password`: kotlin.String?, `fingerSecret`: kotlin.ByteArray?, `fingerLocks`: kotlin.ULong?): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_create_passkey(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`requestJson`),
+        FfiConverterTypePasskeyCaller.lower(`caller`),
+        FfiConverterOptionalString.lower(`password`),
+        FfiConverterOptionalByteArray.lower(`fingerSecret`),
+        FfiConverterOptionalULong.lower(`fingerLocks`),_status)
 }
     )
     }
@@ -2031,8 +2587,8 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
 
         /**
-         * Those of all open vaults for exactly this origin, such as `https://example.com`. Entries that count
-         * for subdomains too are only found on their own address: that needs the Public Suffix List.
+         * Those of all open vaults for this origin, such as `https://example.com`, obeying the entry's
+         * subdomain flag and the Public Suffix List.
          */
     @Throws(Problem::class) fun `logins`(`origin`: kotlin.String): List<Login> {
             return FfiConverterSequenceTypeLogin.lift(
@@ -2041,6 +2597,74 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
     
         
         FfiConverterString.lower(`origin`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `passkeyRpId`(`requestJson`: kotlin.String, `origin`: kotlin.String?, `isCreate`: kotlin.Boolean): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_passkey_rp_id(
+    
+        
+        FfiConverterString.lower(`requestJson`),
+        FfiConverterOptionalString.lower(`origin`),
+        FfiConverterBoolean.lower(`isCreate`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `passkeysForGet`(`requestJson`: kotlin.String, `origin`: kotlin.String?): List<PasskeyOption> {
+            return FfiConverterSequenceTypePasskeyOption.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_passkeys_for_get(
+    
+        
+        FfiConverterString.lower(`requestJson`),
+        FfiConverterOptionalString.lower(`origin`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `prepareSaveLogin`(`origin`: kotlin.String, `account`: kotlin.String?, `password`: kotlin.String): SavePlan {
+            return FfiConverterTypeSavePlan.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_prepare_save_login(
+    
+        
+        FfiConverterString.lower(`origin`),
+        FfiConverterOptionalString.lower(`account`),
+        FfiConverterString.lower(`password`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `previewCreatePasskey`(`vault`: kotlin.String, `requestJson`: kotlin.String, `origin`: kotlin.String?): PasskeyCreatePreview {
+            return FfiConverterTypePasskeyCreatePreview.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_preview_create_passkey(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`requestJson`),
+        FfiConverterOptionalString.lower(`origin`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `previewSaveLogin`(`token`: kotlin.Long, `vault`: kotlin.String?): SavePreview {
+            return FfiConverterTypeSavePreview.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_preview_save_login(
+    
+        
+        FfiConverterLong.lower(`token`),
+        FfiConverterOptionalString.lower(`vault`),_status)
 }
     )
     }
@@ -2087,6 +2711,24 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
         FfiConverterString.lower(`vault`),
         FfiConverterString.lower(`entry`),
         FfiConverterTypeSecret.lower(`what`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `signInPasskey`(`vault`: kotlin.String, `entry`: kotlin.String, `requestJson`: kotlin.String, `caller`: PasskeyCaller, `password`: kotlin.String?, `fingerSecret`: kotlin.ByteArray?, `fingerLocks`: kotlin.ULong?): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_sign_in_passkey(
+    
+        
+        FfiConverterString.lower(`vault`),
+        FfiConverterString.lower(`entry`),
+        FfiConverterString.lower(`requestJson`),
+        FfiConverterTypePasskeyCaller.lower(`caller`),
+        FfiConverterOptionalString.lower(`password`),
+        FfiConverterOptionalByteArray.lower(`fingerSecret`),
+        FfiConverterOptionalULong.lower(`fingerLocks`),_status)
 }
     )
     }
@@ -2173,6 +2815,17 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
             return FfiConverterSequenceTypeLockedVault.lift(
     uniffiRustCallWithError(Problem) { _status ->
     UniffiLib.uniffi_y3p_ffi_fn_func_vaults(
+    
+        _status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `writableOpenVaults`(): List<LockedVault> {
+            return FfiConverterSequenceTypeLockedVault.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_writable_open_vaults(
     
         _status)
 }

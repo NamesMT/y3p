@@ -130,6 +130,10 @@ class MainActivity : FlutterActivity() {
                     forgetFinger(call.arguments<String>()!!)
                     result.success(null)
                 }
+                "openAutofillSettings" -> {
+                    val launched = openAutofillSettings()
+                    result.success(launched)
+                }
                 else -> result.notImplemented()
             }
         }
@@ -193,5 +197,18 @@ class MainActivity : FlutterActivity() {
         reader?.finish()
         reader = null
         super.onStop()
+    }
+
+    private fun openAutofillSettings(): Boolean {
+        val data = Uri.parse("package:$packageName")
+        val candidates = buildList {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                add(Intent("android.settings.CREDENTIAL_PROVIDER").setData(data))
+            }
+            add(Intent(Settings.ACTION_REQUEST_SET_AUTOFILL_SERVICE).setData(data))
+        }
+        return candidates.any { intent ->
+            runCatching { startActivity(intent) }.isSuccess
+        }
     }
 }

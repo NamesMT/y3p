@@ -39,7 +39,7 @@ flutter_rust_bridge::frb_generated_boilerplate!(
     default_rust_auto_opaque = RustAutoOpaqueMoi,
 );
 pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_VERSION: &str = "2.13.0";
-pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = -501118362;
+pub(crate) const FLUTTER_RUST_BRIDGE_CODEGEN_CONTENT_HASH: i32 = 96205780;
 
 // Section: executor
 
@@ -178,6 +178,37 @@ fn wire__crate__dart__came_back_read_impl(
                     std::result::Result::Ok(output_ok)
                 })())
             }
+        },
+    )
+}
+fn wire__crate__dart__entries__can_cover_subdomains_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "can_cover_subdomains",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_address = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok =
+                    Ok::<_, ()>(crate::dart::entries::can_cover_subdomains(api_address))?;
+                std::result::Result::Ok(output_ok)
+            })())
         },
     )
 }
@@ -2777,6 +2808,36 @@ fn wire__crate__dart__watch_impl(
         },
     )
 }
+fn wire__crate__dart__entries__website_address_impl(
+    ptr_: flutter_rust_bridge::for_generated::PlatformGeneralizedUint8ListPtr,
+    rust_vec_len_: i32,
+    data_len_: i32,
+) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
+    FLUTTER_RUST_BRIDGE_HANDLER.wrap_sync::<flutter_rust_bridge::for_generated::SseCodec, _>(
+        flutter_rust_bridge::for_generated::TaskInfo {
+            debug_name: "website_address",
+            port: None,
+            mode: flutter_rust_bridge::for_generated::FfiCallMode::Sync,
+        },
+        move || {
+            let message = unsafe {
+                flutter_rust_bridge::for_generated::Dart2RustMessageSse::from_wire(
+                    ptr_,
+                    rust_vec_len_,
+                    data_len_,
+                )
+            };
+            let mut deserializer =
+                flutter_rust_bridge::for_generated::SseDeserializer::new(message);
+            let api_text = <String>::sse_decode(&mut deserializer);
+            deserializer.end();
+            transform_result_sse::<_, ()>((move || {
+                let output_ok = Ok::<_, ()>(crate::dart::entries::website_address(api_text))?;
+                std::result::Result::Ok(output_ok)
+            })())
+        },
+    )
+}
 
 // Section: dart2rust
 
@@ -3064,6 +3125,8 @@ impl SseDecode for crate::dart::entries::Entry {
         let mut var_changedOn = <Option<String>>::sse_decode(deserializer);
         let mut var_inTrash = <bool>::sse_decode(deserializer);
         let mut var_isLocked = <bool>::sse_decode(deserializer);
+        let mut var_sitePasskey =
+            <Option<crate::dart::entries::SitePasskey>>::sse_decode(deserializer);
         return crate::dart::entries::Entry {
             id: var_id,
             kind: var_kind,
@@ -3082,6 +3145,7 @@ impl SseDecode for crate::dart::entries::Entry {
             changed_on: var_changedOn,
             in_trash: var_inTrash,
             is_locked: var_isLocked,
+            site_passkey: var_sitePasskey,
         };
     }
 }
@@ -3829,6 +3893,19 @@ impl SseDecode for Option<crate::dart::safety::Reading> {
     }
 }
 
+impl SseDecode for Option<crate::dart::entries::SitePasskey> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        if (<bool>::sse_decode(deserializer)) {
+            return Some(<crate::dart::entries::SitePasskey>::sse_decode(
+                deserializer,
+            ));
+        } else {
+            return None;
+        }
+    }
+}
+
 impl SseDecode for Option<crate::dart::safety::StateView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -3985,46 +4062,47 @@ impl SseDecode for crate::problem::Problem {
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut inner = <i32>::sse_decode(deserializer);
         return match inner {
-            0 => crate::problem::Problem::Busy,
-            1 => crate::problem::Problem::Changed,
-            2 => crate::problem::Problem::ClockExhausted,
-            3 => crate::problem::Problem::Damaged,
-            4 => crate::problem::Problem::DamagedDatabase,
-            5 => crate::problem::Problem::Full,
-            6 => crate::problem::Problem::HasDatabase,
-            7 => crate::problem::Problem::HasVault,
-            8 => crate::problem::Problem::InvalidContents,
-            9 => crate::problem::Problem::InvalidValue,
-            10 => crate::problem::Problem::Locked,
-            11 => crate::problem::Problem::LostDatabase,
-            12 => crate::problem::Problem::MaybeSaved,
-            13 => crate::problem::Problem::NeedsNewerVersion,
-            14 => crate::problem::Problem::NewerDatabase,
-            15 => crate::problem::Problem::NoBackup,
-            16 => crate::problem::Problem::NoDatabase,
-            17 => crate::problem::Problem::NoDraft,
-            18 => crate::problem::Problem::NoVault,
-            19 => crate::problem::Problem::NotConfirmed,
-            20 => crate::problem::Problem::NotAllowedForType,
-            21 => crate::problem::Problem::NotFound,
-            22 => crate::problem::Problem::NotOpen,
-            23 => crate::problem::Problem::OtherKit,
-            24 => crate::problem::Problem::OutOfMemory,
-            25 => crate::problem::Problem::PasswordTooShort,
-            26 => crate::problem::Problem::RandomFailed,
-            27 => crate::problem::Problem::ReadOnly,
-            28 => crate::problem::Problem::Removed,
-            29 => crate::problem::Problem::SavedVaultChanged,
-            30 => crate::problem::Problem::StorageChanged,
-            31 => crate::problem::Problem::TooLarge,
-            32 => crate::problem::Problem::TooSoon,
-            33 => crate::problem::Problem::TwoStates,
-            34 => crate::problem::Problem::TypingMistake,
-            35 => crate::problem::Problem::Unavailable,
-            36 => crate::problem::Problem::UnknownFormat,
-            37 => crate::problem::Problem::WrongCodeKind,
-            38 => crate::problem::Problem::WrongCredential,
-            39 => crate::problem::Problem::WrongPlace,
+            0 => crate::problem::Problem::AlreadyExists,
+            1 => crate::problem::Problem::Busy,
+            2 => crate::problem::Problem::Changed,
+            3 => crate::problem::Problem::ClockExhausted,
+            4 => crate::problem::Problem::Damaged,
+            5 => crate::problem::Problem::DamagedDatabase,
+            6 => crate::problem::Problem::Full,
+            7 => crate::problem::Problem::HasDatabase,
+            8 => crate::problem::Problem::HasVault,
+            9 => crate::problem::Problem::InvalidContents,
+            10 => crate::problem::Problem::InvalidValue,
+            11 => crate::problem::Problem::Locked,
+            12 => crate::problem::Problem::LostDatabase,
+            13 => crate::problem::Problem::MaybeSaved,
+            14 => crate::problem::Problem::NeedsNewerVersion,
+            15 => crate::problem::Problem::NewerDatabase,
+            16 => crate::problem::Problem::NoBackup,
+            17 => crate::problem::Problem::NoDatabase,
+            18 => crate::problem::Problem::NoDraft,
+            19 => crate::problem::Problem::NoVault,
+            20 => crate::problem::Problem::NotConfirmed,
+            21 => crate::problem::Problem::NotAllowedForType,
+            22 => crate::problem::Problem::NotFound,
+            23 => crate::problem::Problem::NotOpen,
+            24 => crate::problem::Problem::OtherKit,
+            25 => crate::problem::Problem::OutOfMemory,
+            26 => crate::problem::Problem::PasswordTooShort,
+            27 => crate::problem::Problem::RandomFailed,
+            28 => crate::problem::Problem::ReadOnly,
+            29 => crate::problem::Problem::Removed,
+            30 => crate::problem::Problem::SavedVaultChanged,
+            31 => crate::problem::Problem::StorageChanged,
+            32 => crate::problem::Problem::TooLarge,
+            33 => crate::problem::Problem::TooSoon,
+            34 => crate::problem::Problem::TwoStates,
+            35 => crate::problem::Problem::TypingMistake,
+            36 => crate::problem::Problem::Unavailable,
+            37 => crate::problem::Problem::UnknownFormat,
+            38 => crate::problem::Problem::WrongCodeKind,
+            39 => crate::problem::Problem::WrongCredential,
+            40 => crate::problem::Problem::WrongPlace,
             _ => unreachable!("Invalid variant for Problem: {}", inner),
         };
     }
@@ -4149,6 +4227,24 @@ impl SseDecode for crate::settings::Settings {
             language: var_language,
             look: var_look,
             mode: var_mode,
+        };
+    }
+}
+
+impl SseDecode for crate::dart::entries::SitePasskey {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_rpId = <String>::sse_decode(deserializer);
+        let mut var_userName = <String>::sse_decode(deserializer);
+        let mut var_displayName = <String>::sse_decode(deserializer);
+        let mut var_createdMs = <i64>::sse_decode(deserializer);
+        let mut var_isUnknown = <bool>::sse_decode(deserializer);
+        return crate::dart::entries::SitePasskey {
+            rp_id: var_rpId,
+            user_name: var_userName,
+            display_name: var_displayName,
+            created_ms: var_createdMs,
+            is_unknown: var_isUnknown,
         };
     }
 }
@@ -4338,83 +4434,83 @@ fn pde_ffi_dispatcher_primary_impl(
         2 => wire__crate__dart__transfer__begin_transfer_impl(port, ptr, rust_vec_len, data_len),
         3 => wire__crate__dart__safety__bring_back_impl(port, ptr, rust_vec_len, data_len),
         4 => wire__crate__dart__came_back_read_impl(port, ptr, rust_vec_len, data_len),
-        5 => wire__crate__dart__keys__change_password_impl(port, ptr, rust_vec_len, data_len),
-        6 => wire__crate__dart__settings__change_settings_impl(port, ptr, rust_vec_len, data_len),
-        7 => wire__crate__dart__entries__change_versions_impl(port, ptr, rust_vec_len, data_len),
-        8 => wire__crate__dart__safety__close_comparison_impl(port, ptr, rust_vec_len, data_len),
-        9 => wire__crate__dart__safety__close_reading_impl(port, ptr, rust_vec_len, data_len),
-        10 => wire__crate__dart__entries__code_impl(port, ptr, rust_vec_len, data_len),
-        11 => wire__crate__dart__safety__compare_backup_impl(port, ptr, rust_vec_len, data_len),
-        12 => wire__crate__dart__safety__compare_copy_impl(port, ptr, rust_vec_len, data_len),
-        13 => wire__crate__dart__safety__confirm_access_impl(port, ptr, rust_vec_len, data_len),
-        14 => wire__crate__dart__keys__confirm_kit_impl(port, ptr, rust_vec_len, data_len),
-        15 => wire__crate__dart__keys__create_impl(port, ptr, rust_vec_len, data_len),
-        16 => wire__crate__dart__safety__damage_impl(port, ptr, rust_vec_len, data_len),
-        17 => wire__crate__dart__safety__damaged_files_impl(port, ptr, rust_vec_len, data_len),
-        18 => wire__crate__dart__safety__delete_copy_impl(port, ptr, rust_vec_len, data_len),
-        19 => {
+        6 => wire__crate__dart__keys__change_password_impl(port, ptr, rust_vec_len, data_len),
+        7 => wire__crate__dart__settings__change_settings_impl(port, ptr, rust_vec_len, data_len),
+        8 => wire__crate__dart__entries__change_versions_impl(port, ptr, rust_vec_len, data_len),
+        9 => wire__crate__dart__safety__close_comparison_impl(port, ptr, rust_vec_len, data_len),
+        10 => wire__crate__dart__safety__close_reading_impl(port, ptr, rust_vec_len, data_len),
+        11 => wire__crate__dart__entries__code_impl(port, ptr, rust_vec_len, data_len),
+        12 => wire__crate__dart__safety__compare_backup_impl(port, ptr, rust_vec_len, data_len),
+        13 => wire__crate__dart__safety__compare_copy_impl(port, ptr, rust_vec_len, data_len),
+        14 => wire__crate__dart__safety__confirm_access_impl(port, ptr, rust_vec_len, data_len),
+        15 => wire__crate__dart__keys__confirm_kit_impl(port, ptr, rust_vec_len, data_len),
+        16 => wire__crate__dart__keys__create_impl(port, ptr, rust_vec_len, data_len),
+        17 => wire__crate__dart__safety__damage_impl(port, ptr, rust_vec_len, data_len),
+        18 => wire__crate__dart__safety__damaged_files_impl(port, ptr, rust_vec_len, data_len),
+        19 => wire__crate__dart__safety__delete_copy_impl(port, ptr, rust_vec_len, data_len),
+        20 => {
             wire__crate__dart__safety__delete_damaged_file_impl(port, ptr, rust_vec_len, data_len)
         }
-        20 => wire__crate__dart__entries__draft_form_impl(port, ptr, rust_vec_len, data_len),
-        21 => wire__crate__dart__entries__drafts_impl(port, ptr, rust_vec_len, data_len),
-        22 => wire__crate__dart__entries__drop_draft_impl(port, ptr, rust_vec_len, data_len),
-        23 => wire__crate__dart__keys__drop_fingerprint_impl(port, ptr, rust_vec_len, data_len),
-        24 => wire__crate__dart__safety__earlier_copies_impl(port, ptr, rust_vec_len, data_len),
-        25 => wire__crate__dart__transfer__end_transfer_impl(port, ptr, rust_vec_len, data_len),
-        26 => wire__crate__dart__entries__entries_impl(port, ptr, rust_vec_len, data_len),
-        27 => wire__crate__dart__entries__entry_form_impl(port, ptr, rust_vec_len, data_len),
-        28 => wire__crate__dart__entries__entry_secret_impl(port, ptr, rust_vec_len, data_len),
-        29 => wire__crate__dart__entries__erase_entry_impl(port, ptr, rust_vec_len, data_len),
-        30 => wire__crate__dart__keys__erase_vault_impl(port, ptr, rust_vec_len, data_len),
-        31 => wire__crate__dart__finish_backup_impl(port, ptr, rust_vec_len, data_len),
-        33 => wire__crate__dart__keys__is_strict_kit_impl(port, ptr, rust_vec_len, data_len),
-        34 => wire__crate__dart__entries__keep_form_impl(port, ptr, rust_vec_len, data_len),
-        35 => wire__crate__dart__lacks_default_impl(port, ptr, rust_vec_len, data_len),
-        36 => wire__crate__dart__entries__link_form_impl(port, ptr, rust_vec_len, data_len),
-        37 => wire__crate__dart__lock_impl(port, ptr, rust_vec_len, data_len),
-        38 => wire__crate__dart__keys__make_kit_impl(port, ptr, rust_vec_len, data_len),
-        39 => {
+        21 => wire__crate__dart__entries__draft_form_impl(port, ptr, rust_vec_len, data_len),
+        22 => wire__crate__dart__entries__drafts_impl(port, ptr, rust_vec_len, data_len),
+        23 => wire__crate__dart__entries__drop_draft_impl(port, ptr, rust_vec_len, data_len),
+        24 => wire__crate__dart__keys__drop_fingerprint_impl(port, ptr, rust_vec_len, data_len),
+        25 => wire__crate__dart__safety__earlier_copies_impl(port, ptr, rust_vec_len, data_len),
+        26 => wire__crate__dart__transfer__end_transfer_impl(port, ptr, rust_vec_len, data_len),
+        27 => wire__crate__dart__entries__entries_impl(port, ptr, rust_vec_len, data_len),
+        28 => wire__crate__dart__entries__entry_form_impl(port, ptr, rust_vec_len, data_len),
+        29 => wire__crate__dart__entries__entry_secret_impl(port, ptr, rust_vec_len, data_len),
+        30 => wire__crate__dart__entries__erase_entry_impl(port, ptr, rust_vec_len, data_len),
+        31 => wire__crate__dart__keys__erase_vault_impl(port, ptr, rust_vec_len, data_len),
+        32 => wire__crate__dart__finish_backup_impl(port, ptr, rust_vec_len, data_len),
+        34 => wire__crate__dart__keys__is_strict_kit_impl(port, ptr, rust_vec_len, data_len),
+        35 => wire__crate__dart__entries__keep_form_impl(port, ptr, rust_vec_len, data_len),
+        36 => wire__crate__dart__lacks_default_impl(port, ptr, rust_vec_len, data_len),
+        37 => wire__crate__dart__entries__link_form_impl(port, ptr, rust_vec_len, data_len),
+        38 => wire__crate__dart__lock_impl(port, ptr, rust_vec_len, data_len),
+        39 => wire__crate__dart__keys__make_kit_impl(port, ptr, rust_vec_len, data_len),
+        40 => {
             wire__crate__dart__entries__mark_recovery_code_impl(port, ptr, rust_vec_len, data_len)
         }
-        40 => wire__crate__dart__entries__move_draft_impl(port, ptr, rust_vec_len, data_len),
-        41 => wire__crate__dart__entries__move_entry_impl(port, ptr, rust_vec_len, data_len),
-        42 => wire__crate__dart__entries__new_form_impl(port, ptr, rust_vec_len, data_len),
-        43 => wire__crate__dart__notes_impl(port, ptr, rust_vec_len, data_len),
-        44 => wire__crate__dart__notes_read_impl(port, ptr, rust_vec_len, data_len),
-        45 => wire__crate__dart__safety__open_states_impl(port, ptr, rust_vec_len, data_len),
-        46 => wire__crate__dart__keys__password_strength_impl(port, ptr, rust_vec_len, data_len),
-        48 => wire__crate__dart__transfer__prepare_export_impl(port, ptr, rust_vec_len, data_len),
-        49 => wire__crate__dart__entries__put_back_entry_impl(port, ptr, rust_vec_len, data_len),
-        50 => wire__crate__dart__keys__put_back_vault_impl(port, ptr, rust_vec_len, data_len),
-        51 => wire__crate__dart__keys__random_password_impl(port, ptr, rust_vec_len, data_len),
-        52 => wire__crate__dart__keys__random_words_impl(port, ptr, rust_vec_len, data_len),
-        53 => wire__crate__dart__safety__reading_impl(port, ptr, rust_vec_len, data_len),
-        54 => wire__crate__dart__entries__recovery_codes_impl(port, ptr, rust_vec_len, data_len),
-        55 => wire__crate__dart__keys__remove_vault_impl(port, ptr, rust_vec_len, data_len),
-        56 => wire__crate__dart__keys__rename_vault_impl(port, ptr, rust_vec_len, data_len),
-        57 => wire__crate__dart__safety__replace_database_impl(port, ptr, rust_vec_len, data_len),
-        58 => wire__crate__dart__restore_impl(port, ptr, rust_vec_len, data_len),
-        59 => wire__crate__dart__safety__reveal_difference_impl(port, ptr, rust_vec_len, data_len),
-        60 => wire__crate__dart__transfer__review_import_impl(port, ptr, rust_vec_len, data_len),
-        61 => wire__crate__dart__safety_impl(port, ptr, rust_vec_len, data_len),
-        62 => wire__crate__dart__entries__save_form_impl(port, ptr, rust_vec_len, data_len),
-        63 => wire__crate__dart__transfer__save_import_impl(port, ptr, rust_vec_len, data_len),
-        64 => wire__crate__dart__keys__set_password_impl(port, ptr, rust_vec_len, data_len),
-        65 => wire__crate__dart__settings__settings_impl(port, ptr, rust_vec_len, data_len),
-        66 => wire__crate__dart__keys__show_name_impl(port, ptr, rust_vec_len, data_len),
-        67 => wire__crate__dart__start_impl(port, ptr, rust_vec_len, data_len),
-        68 => wire__crate__dart__start_backup_impl(port, ptr, rust_vec_len, data_len),
-        69 => wire__crate__dart__keys__start_fingerprint_impl(port, ptr, rust_vec_len, data_len),
-        70 => wire__crate__dart__safety__states_impl(port, ptr, rust_vec_len, data_len),
-        71 => wire__crate__dart__safety__take_state_impl(port, ptr, rust_vec_len, data_len),
-        73 => wire__crate__dart__entries__trash_entry_impl(port, ptr, rust_vec_len, data_len),
-        74 => wire__crate__dart__keys__unlock_impl(port, ptr, rust_vec_len, data_len),
-        75 => wire__crate__dart__keys__unlock_with_kit_impl(port, ptr, rust_vec_len, data_len),
-        76 => wire__crate__dart__vaults_impl(port, ptr, rust_vec_len, data_len),
-        77 => wire__crate__dart__entries__version_value_impl(port, ptr, rust_vec_len, data_len),
-        78 => wire__crate__dart__entries__versions_impl(port, ptr, rust_vec_len, data_len),
-        79 => wire__crate__dart__keys__wait_ms_impl(port, ptr, rust_vec_len, data_len),
-        80 => wire__crate__dart__watch_impl(port, ptr, rust_vec_len, data_len),
+        41 => wire__crate__dart__entries__move_draft_impl(port, ptr, rust_vec_len, data_len),
+        42 => wire__crate__dart__entries__move_entry_impl(port, ptr, rust_vec_len, data_len),
+        43 => wire__crate__dart__entries__new_form_impl(port, ptr, rust_vec_len, data_len),
+        44 => wire__crate__dart__notes_impl(port, ptr, rust_vec_len, data_len),
+        45 => wire__crate__dart__notes_read_impl(port, ptr, rust_vec_len, data_len),
+        46 => wire__crate__dart__safety__open_states_impl(port, ptr, rust_vec_len, data_len),
+        47 => wire__crate__dart__keys__password_strength_impl(port, ptr, rust_vec_len, data_len),
+        49 => wire__crate__dart__transfer__prepare_export_impl(port, ptr, rust_vec_len, data_len),
+        50 => wire__crate__dart__entries__put_back_entry_impl(port, ptr, rust_vec_len, data_len),
+        51 => wire__crate__dart__keys__put_back_vault_impl(port, ptr, rust_vec_len, data_len),
+        52 => wire__crate__dart__keys__random_password_impl(port, ptr, rust_vec_len, data_len),
+        53 => wire__crate__dart__keys__random_words_impl(port, ptr, rust_vec_len, data_len),
+        54 => wire__crate__dart__safety__reading_impl(port, ptr, rust_vec_len, data_len),
+        55 => wire__crate__dart__entries__recovery_codes_impl(port, ptr, rust_vec_len, data_len),
+        56 => wire__crate__dart__keys__remove_vault_impl(port, ptr, rust_vec_len, data_len),
+        57 => wire__crate__dart__keys__rename_vault_impl(port, ptr, rust_vec_len, data_len),
+        58 => wire__crate__dart__safety__replace_database_impl(port, ptr, rust_vec_len, data_len),
+        59 => wire__crate__dart__restore_impl(port, ptr, rust_vec_len, data_len),
+        60 => wire__crate__dart__safety__reveal_difference_impl(port, ptr, rust_vec_len, data_len),
+        61 => wire__crate__dart__transfer__review_import_impl(port, ptr, rust_vec_len, data_len),
+        62 => wire__crate__dart__safety_impl(port, ptr, rust_vec_len, data_len),
+        63 => wire__crate__dart__entries__save_form_impl(port, ptr, rust_vec_len, data_len),
+        64 => wire__crate__dart__transfer__save_import_impl(port, ptr, rust_vec_len, data_len),
+        65 => wire__crate__dart__keys__set_password_impl(port, ptr, rust_vec_len, data_len),
+        66 => wire__crate__dart__settings__settings_impl(port, ptr, rust_vec_len, data_len),
+        67 => wire__crate__dart__keys__show_name_impl(port, ptr, rust_vec_len, data_len),
+        68 => wire__crate__dart__start_impl(port, ptr, rust_vec_len, data_len),
+        69 => wire__crate__dart__start_backup_impl(port, ptr, rust_vec_len, data_len),
+        70 => wire__crate__dart__keys__start_fingerprint_impl(port, ptr, rust_vec_len, data_len),
+        71 => wire__crate__dart__safety__states_impl(port, ptr, rust_vec_len, data_len),
+        72 => wire__crate__dart__safety__take_state_impl(port, ptr, rust_vec_len, data_len),
+        74 => wire__crate__dart__entries__trash_entry_impl(port, ptr, rust_vec_len, data_len),
+        75 => wire__crate__dart__keys__unlock_impl(port, ptr, rust_vec_len, data_len),
+        76 => wire__crate__dart__keys__unlock_with_kit_impl(port, ptr, rust_vec_len, data_len),
+        77 => wire__crate__dart__vaults_impl(port, ptr, rust_vec_len, data_len),
+        78 => wire__crate__dart__entries__version_value_impl(port, ptr, rust_vec_len, data_len),
+        79 => wire__crate__dart__entries__versions_impl(port, ptr, rust_vec_len, data_len),
+        80 => wire__crate__dart__keys__wait_ms_impl(port, ptr, rust_vec_len, data_len),
+        81 => wire__crate__dart__watch_impl(port, ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4427,9 +4523,11 @@ fn pde_ffi_dispatcher_sync_impl(
 ) -> flutter_rust_bridge::for_generated::WireSyncRust2DartSse {
     // Codec=Pde (Serialization + dispatch), see doc to use other codecs
     match func_id {
-        32 => wire__crate__dart__entries__hue_of_impl(ptr, rust_vec_len, data_len),
-        47 => wire__crate__dart__keys__password_symbols_impl(ptr, rust_vec_len, data_len),
-        72 => wire__crate__dart__touch_impl(ptr, rust_vec_len, data_len),
+        5 => wire__crate__dart__entries__can_cover_subdomains_impl(ptr, rust_vec_len, data_len),
+        33 => wire__crate__dart__entries__hue_of_impl(ptr, rust_vec_len, data_len),
+        48 => wire__crate__dart__keys__password_symbols_impl(ptr, rust_vec_len, data_len),
+        73 => wire__crate__dart__touch_impl(ptr, rust_vec_len, data_len),
+        82 => wire__crate__dart__entries__website_address_impl(ptr, rust_vec_len, data_len),
         _ => unreachable!(),
     }
 }
@@ -4780,6 +4878,7 @@ impl flutter_rust_bridge::IntoDart for crate::dart::entries::Entry {
             self.changed_on.into_into_dart().into_dart(),
             self.in_trash.into_into_dart().into_dart(),
             self.is_locked.into_into_dart().into_dart(),
+            self.site_passkey.into_into_dart().into_dart(),
         ]
         .into_dart()
     }
@@ -5325,46 +5424,47 @@ impl flutter_rust_bridge::IntoIntoDart<crate::dart::safety::PlainValue>
 impl flutter_rust_bridge::IntoDart for crate::problem::Problem {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         match self {
-            Self::Busy => 0.into_dart(),
-            Self::Changed => 1.into_dart(),
-            Self::ClockExhausted => 2.into_dart(),
-            Self::Damaged => 3.into_dart(),
-            Self::DamagedDatabase => 4.into_dart(),
-            Self::Full => 5.into_dart(),
-            Self::HasDatabase => 6.into_dart(),
-            Self::HasVault => 7.into_dart(),
-            Self::InvalidContents => 8.into_dart(),
-            Self::InvalidValue => 9.into_dart(),
-            Self::Locked => 10.into_dart(),
-            Self::LostDatabase => 11.into_dart(),
-            Self::MaybeSaved => 12.into_dart(),
-            Self::NeedsNewerVersion => 13.into_dart(),
-            Self::NewerDatabase => 14.into_dart(),
-            Self::NoBackup => 15.into_dart(),
-            Self::NoDatabase => 16.into_dart(),
-            Self::NoDraft => 17.into_dart(),
-            Self::NoVault => 18.into_dart(),
-            Self::NotConfirmed => 19.into_dart(),
-            Self::NotAllowedForType => 20.into_dart(),
-            Self::NotFound => 21.into_dart(),
-            Self::NotOpen => 22.into_dart(),
-            Self::OtherKit => 23.into_dart(),
-            Self::OutOfMemory => 24.into_dart(),
-            Self::PasswordTooShort => 25.into_dart(),
-            Self::RandomFailed => 26.into_dart(),
-            Self::ReadOnly => 27.into_dart(),
-            Self::Removed => 28.into_dart(),
-            Self::SavedVaultChanged => 29.into_dart(),
-            Self::StorageChanged => 30.into_dart(),
-            Self::TooLarge => 31.into_dart(),
-            Self::TooSoon => 32.into_dart(),
-            Self::TwoStates => 33.into_dart(),
-            Self::TypingMistake => 34.into_dart(),
-            Self::Unavailable => 35.into_dart(),
-            Self::UnknownFormat => 36.into_dart(),
-            Self::WrongCodeKind => 37.into_dart(),
-            Self::WrongCredential => 38.into_dart(),
-            Self::WrongPlace => 39.into_dart(),
+            Self::AlreadyExists => 0.into_dart(),
+            Self::Busy => 1.into_dart(),
+            Self::Changed => 2.into_dart(),
+            Self::ClockExhausted => 3.into_dart(),
+            Self::Damaged => 4.into_dart(),
+            Self::DamagedDatabase => 5.into_dart(),
+            Self::Full => 6.into_dart(),
+            Self::HasDatabase => 7.into_dart(),
+            Self::HasVault => 8.into_dart(),
+            Self::InvalidContents => 9.into_dart(),
+            Self::InvalidValue => 10.into_dart(),
+            Self::Locked => 11.into_dart(),
+            Self::LostDatabase => 12.into_dart(),
+            Self::MaybeSaved => 13.into_dart(),
+            Self::NeedsNewerVersion => 14.into_dart(),
+            Self::NewerDatabase => 15.into_dart(),
+            Self::NoBackup => 16.into_dart(),
+            Self::NoDatabase => 17.into_dart(),
+            Self::NoDraft => 18.into_dart(),
+            Self::NoVault => 19.into_dart(),
+            Self::NotConfirmed => 20.into_dart(),
+            Self::NotAllowedForType => 21.into_dart(),
+            Self::NotFound => 22.into_dart(),
+            Self::NotOpen => 23.into_dart(),
+            Self::OtherKit => 24.into_dart(),
+            Self::OutOfMemory => 25.into_dart(),
+            Self::PasswordTooShort => 26.into_dart(),
+            Self::RandomFailed => 27.into_dart(),
+            Self::ReadOnly => 28.into_dart(),
+            Self::Removed => 29.into_dart(),
+            Self::SavedVaultChanged => 30.into_dart(),
+            Self::StorageChanged => 31.into_dart(),
+            Self::TooLarge => 32.into_dart(),
+            Self::TooSoon => 33.into_dart(),
+            Self::TwoStates => 34.into_dart(),
+            Self::TypingMistake => 35.into_dart(),
+            Self::Unavailable => 36.into_dart(),
+            Self::UnknownFormat => 37.into_dart(),
+            Self::WrongCodeKind => 38.into_dart(),
+            Self::WrongCredential => 39.into_dart(),
+            Self::WrongPlace => 40.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -5514,6 +5614,30 @@ impl flutter_rust_bridge::IntoDart for crate::settings::Settings {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::settings::Settings {}
 impl flutter_rust_bridge::IntoIntoDart<crate::settings::Settings> for crate::settings::Settings {
     fn into_into_dart(self) -> crate::settings::Settings {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::dart::entries::SitePasskey {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.rp_id.into_into_dart().into_dart(),
+            self.user_name.into_into_dart().into_dart(),
+            self.display_name.into_into_dart().into_dart(),
+            self.created_ms.into_into_dart().into_dart(),
+            self.is_unknown.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive
+    for crate::dart::entries::SitePasskey
+{
+}
+impl flutter_rust_bridge::IntoIntoDart<crate::dart::entries::SitePasskey>
+    for crate::dart::entries::SitePasskey
+{
+    fn into_into_dart(self) -> crate::dart::entries::SitePasskey {
         self
     }
 }
@@ -5909,6 +6033,7 @@ impl SseEncode for crate::dart::entries::Entry {
         <Option<String>>::sse_encode(self.changed_on, serializer);
         <bool>::sse_encode(self.in_trash, serializer);
         <bool>::sse_encode(self.is_locked, serializer);
+        <Option<crate::dart::entries::SitePasskey>>::sse_encode(self.site_passkey, serializer);
     }
 }
 
@@ -6535,6 +6660,16 @@ impl SseEncode for Option<crate::dart::safety::Reading> {
     }
 }
 
+impl SseEncode for Option<crate::dart::entries::SitePasskey> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <bool>::sse_encode(self.is_some(), serializer);
+        if let Some(value) = self {
+            <crate::dart::entries::SitePasskey>::sse_encode(value, serializer);
+        }
+    }
+}
+
 impl SseEncode for Option<crate::dart::safety::StateView> {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -6682,46 +6817,47 @@ impl SseEncode for crate::problem::Problem {
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <i32>::sse_encode(
             match self {
-                crate::problem::Problem::Busy => 0,
-                crate::problem::Problem::Changed => 1,
-                crate::problem::Problem::ClockExhausted => 2,
-                crate::problem::Problem::Damaged => 3,
-                crate::problem::Problem::DamagedDatabase => 4,
-                crate::problem::Problem::Full => 5,
-                crate::problem::Problem::HasDatabase => 6,
-                crate::problem::Problem::HasVault => 7,
-                crate::problem::Problem::InvalidContents => 8,
-                crate::problem::Problem::InvalidValue => 9,
-                crate::problem::Problem::Locked => 10,
-                crate::problem::Problem::LostDatabase => 11,
-                crate::problem::Problem::MaybeSaved => 12,
-                crate::problem::Problem::NeedsNewerVersion => 13,
-                crate::problem::Problem::NewerDatabase => 14,
-                crate::problem::Problem::NoBackup => 15,
-                crate::problem::Problem::NoDatabase => 16,
-                crate::problem::Problem::NoDraft => 17,
-                crate::problem::Problem::NoVault => 18,
-                crate::problem::Problem::NotConfirmed => 19,
-                crate::problem::Problem::NotAllowedForType => 20,
-                crate::problem::Problem::NotFound => 21,
-                crate::problem::Problem::NotOpen => 22,
-                crate::problem::Problem::OtherKit => 23,
-                crate::problem::Problem::OutOfMemory => 24,
-                crate::problem::Problem::PasswordTooShort => 25,
-                crate::problem::Problem::RandomFailed => 26,
-                crate::problem::Problem::ReadOnly => 27,
-                crate::problem::Problem::Removed => 28,
-                crate::problem::Problem::SavedVaultChanged => 29,
-                crate::problem::Problem::StorageChanged => 30,
-                crate::problem::Problem::TooLarge => 31,
-                crate::problem::Problem::TooSoon => 32,
-                crate::problem::Problem::TwoStates => 33,
-                crate::problem::Problem::TypingMistake => 34,
-                crate::problem::Problem::Unavailable => 35,
-                crate::problem::Problem::UnknownFormat => 36,
-                crate::problem::Problem::WrongCodeKind => 37,
-                crate::problem::Problem::WrongCredential => 38,
-                crate::problem::Problem::WrongPlace => 39,
+                crate::problem::Problem::AlreadyExists => 0,
+                crate::problem::Problem::Busy => 1,
+                crate::problem::Problem::Changed => 2,
+                crate::problem::Problem::ClockExhausted => 3,
+                crate::problem::Problem::Damaged => 4,
+                crate::problem::Problem::DamagedDatabase => 5,
+                crate::problem::Problem::Full => 6,
+                crate::problem::Problem::HasDatabase => 7,
+                crate::problem::Problem::HasVault => 8,
+                crate::problem::Problem::InvalidContents => 9,
+                crate::problem::Problem::InvalidValue => 10,
+                crate::problem::Problem::Locked => 11,
+                crate::problem::Problem::LostDatabase => 12,
+                crate::problem::Problem::MaybeSaved => 13,
+                crate::problem::Problem::NeedsNewerVersion => 14,
+                crate::problem::Problem::NewerDatabase => 15,
+                crate::problem::Problem::NoBackup => 16,
+                crate::problem::Problem::NoDatabase => 17,
+                crate::problem::Problem::NoDraft => 18,
+                crate::problem::Problem::NoVault => 19,
+                crate::problem::Problem::NotConfirmed => 20,
+                crate::problem::Problem::NotAllowedForType => 21,
+                crate::problem::Problem::NotFound => 22,
+                crate::problem::Problem::NotOpen => 23,
+                crate::problem::Problem::OtherKit => 24,
+                crate::problem::Problem::OutOfMemory => 25,
+                crate::problem::Problem::PasswordTooShort => 26,
+                crate::problem::Problem::RandomFailed => 27,
+                crate::problem::Problem::ReadOnly => 28,
+                crate::problem::Problem::Removed => 29,
+                crate::problem::Problem::SavedVaultChanged => 30,
+                crate::problem::Problem::StorageChanged => 31,
+                crate::problem::Problem::TooLarge => 32,
+                crate::problem::Problem::TooSoon => 33,
+                crate::problem::Problem::TwoStates => 34,
+                crate::problem::Problem::TypingMistake => 35,
+                crate::problem::Problem::Unavailable => 36,
+                crate::problem::Problem::UnknownFormat => 37,
+                crate::problem::Problem::WrongCodeKind => 38,
+                crate::problem::Problem::WrongCredential => 39,
+                crate::problem::Problem::WrongPlace => 40,
                 _ => {
                     unimplemented!("");
                 }
@@ -6803,6 +6939,17 @@ impl SseEncode for crate::settings::Settings {
         <Option<String>>::sse_encode(self.language, serializer);
         <String>::sse_encode(self.look, serializer);
         <String>::sse_encode(self.mode, serializer);
+    }
+}
+
+impl SseEncode for crate::dart::entries::SitePasskey {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.rp_id, serializer);
+        <String>::sse_encode(self.user_name, serializer);
+        <String>::sse_encode(self.display_name, serializer);
+        <i64>::sse_encode(self.created_ms, serializer);
+        <bool>::sse_encode(self.is_unknown, serializer);
     }
 }
 

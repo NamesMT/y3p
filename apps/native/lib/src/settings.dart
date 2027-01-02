@@ -147,6 +147,7 @@ class _SettingsPageState extends State<SettingsPage> with Try {
           t('settings.showNameHint'),
         ),
         link(Icons.password, t('common.changePassword'), ChangePassword(vault: widget.vault)),
+        link(Icons.login_outlined, t('native.autofillTitle'), const AutofillPage()),
         link(Icons.inventory_2_outlined, t('vaults.manage'), const ManageVaults()),
         Section(t('settings.look')),
         Choose(
@@ -265,6 +266,34 @@ class _AddFingerState extends State<AddFinger> with Try {
       if (problem case final problem? when problem != Problem.wrongCredential)
         ProblemText(problem, title: t('keys.passkeyNot')),
       BusyButton(text: t('keys.passkeyAdd'), isBusy: isBusy, onPressed: _add),
+    ],
+  );
+}
+
+class AutofillPage extends StatefulWidget {
+  const AutofillPage({super.key});
+
+  @override
+  State<AutofillPage> createState() => _AutofillPageState();
+}
+
+class _AutofillPageState extends State<AutofillPage> {
+  bool _noSettings = false;
+
+  Future<void> _open() async {
+    final ok = await openAutofillSettings();
+    if (!ok && mounted) setState(() => _noSettings = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => FormPage(
+    title: t('native.autofillTitle'),
+    onBack: () => Navigator.of(context).pop(),
+    children: [
+      Text(t('native.autofillAbout')),
+      FilledButton(onPressed: _open, child: Text(t('native.autofillOpen'))),
+      if (_noSettings) Hint(t('native.autofillNoSettings')),
+      Hint(t('native.autofillChrome')),
     ],
   );
 }

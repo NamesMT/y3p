@@ -12,10 +12,18 @@ class Part<Id>(
     val hints: List<String> = emptyList(),
     val isShown: Boolean = true,
     val parts: List<Part<Id>> = emptyList(),
+    /** Populated only when handling a save request, never during fill requests. */
+    val text: String? = null,
 )
 
 /** At least one of the two. */
 data class Login<Id>(val origin: String, val account: Id?, val password: Id?)
+
+/** Form fields that should trigger a save request when submitted. */
+data class SaveForm<Id>(val origin: String, val account: Id?, val passwords: List<Id>)
+
+/** A login extracted from a submitted browser form. */
+data class SavedLogin(val origin: String, val account: String?, val password: String, val isNew: Boolean)
 
 /**
  * The login with the field that the user touched, by the rules of the extension (`fill/page.ts`).
@@ -47,6 +55,79 @@ fun <Id : Any> findLogin(page: List<Part<Id>>, focused: Id?): Login<Id>? {
     return Login(origin, account?.id, password?.id)
 }
 
+/**
+ * Finds a form with 1 to 3 visible password fields (including sign-up and change-password forms)
+ * around [focused], requiring every field to name the same verified HTTPS origin.
+ */
+fun <Id : Any> findSaveForm(page: List<Part<Id>>, focused: Id?): SaveForm<Id>? {
+    val all = page.flatMap { fields(it, null, null) }
+    val touched = all.firstOrNull { focused != null && it.id == focused } ?: return null
+    val origin = touched.origin ?: return null
+    val fields = all.filter { it.origin == origin && it.form === touched.form }
+    if (fields.any { it.isOther }) return null
+    val passwords = fields.filter { it.isSavePassword }
+    if (passwords.isEmpty() || passwords.size > 3) return null
+    val account = fields.filter { it.type in listOf("text", "email", "tel") }.let { texts ->
+        texts.filter { it.says("username") }
+            .ifEmpty { texts.filter { it.says("email") } }
+            .singleOrNull()
+            ?: fields.takeWhile { it !== passwords.first() }
+                .lastOrNull { it.type in listOf("text", "email") && it.saysNothing }
+    }
+    if (focused != account?.id && passwords.none { it.id == focused }) return null
+    return SaveForm(origin, account?.id, passwords.map { it.id })
+}
+
+/**
+ * Extracts a submitted login from a save structure, following `apps/extension/src/fill/login.ts`.
+ * Returns `null` on ambiguity, missing origin, one-time-code/payment fields, or passwords over 1000 chars.
+ */
+fun <Id : Any> findSaveLogin(page: List<Part<Id>>): SavedLogin? {
+    val all = page.flatMap { fields(it, null, null, includeHidden = true) }
+    val passwords = all.filter { it.isShown && it.isSavePassword && !it.text.isNullOrEmpty() }
+    val first = passwords.firstOrNull() ?: return null
+    val origin = first.origin ?: return null
+    if (passwords.any { it.origin != origin || it.form !== first.form }) return null
+    val beside = all.filter { it.origin == origin && it.form === first.form }
+    if (beside.any { it.isOther }) return null
+    val (password, isNew) = when (passwords.size) {
+        1 -> first.text!! to first.says("new-password")
+        2 -> {
+            val second = passwords[1]
+            val isChange = first.says("current-password") && second.says("new-password")
+            if (isChange || first.text == second.text) second.text!! to true else return null
+        }
+        3 -> {
+            val second = passwords[1]
+            val third = passwords[2]
+            if (second.text == third.text && first.text != second.text) second.text!! to true else return null
+        }
+        else -> return null
+    }
+    if (password.length > 1000) return null
+    val passwordValues = passwords.mapNotNull { it.text }.toSet()
+    val named = beside.filter {
+        it.type in listOf("text", "email", "tel", "hidden") &&
+            !it.text.isNullOrBlank() &&
+            it.text !in passwordValues
+    }
+    val marked = listOf("username", "email")
+        .map { word -> named.filter { it.says(word) } }
+        .firstOrNull { it.isNotEmpty() }
+    val firstPasswordIndex = beside.indexOf(first)
+    val others = named.filter { field ->
+        field.isShown &&
+            !field.isSavePassword &&
+            (!isNew || field.type == "email") &&
+            field.isUnmarkedForSave &&
+            beside.indexOf(field) < firstPasswordIndex
+    }
+    val emails = others.filter { it.type == "email" }
+    val candidates = marked ?: emails.ifEmpty { others }
+    val account = if (candidates.size == 1) candidates.single().text!!.trim() else null
+    return SavedLogin(origin, account, password, isNew)
+}
+
 private val TYPED = setOf("text", "email", "tel", "number", "url", "date")
 
 /** The words of `autocomplete` that HTML knows for a field. A browser ignores others, such as `nope`. */
@@ -60,9 +141,21 @@ private val KNOWN = (
         "tel-local-prefix tel-local-suffix tel-extension email impp"
 ).split(" ").toSet()
 
-private class Field<Id>(val id: Id, val origin: String?, val form: Any?, val type: String, hints: List<String>) {
-    private val words = hints.flatMap { it.lowercase().split(Regex("\\s+")) }
+private class Field<Id>(
+    val id: Id,
+    val origin: String?,
+    val form: Any?,
+    val type: String,
+    hints: List<String>,
+    val isShown: Boolean = true,
+    val text: String? = null,
+) {
+    private val words = hints.flatMap { it.lowercase().split(Regex("\\s+")) }.filter { it.isNotEmpty() }
     val saysNothing = words.none { it in KNOWN }
+    val isUnmarkedForSave = words.all { it == "on" || it == "off" }
+    val isOther = words.any { it == "one-time-code" || it.startsWith("cc-") }
+    val isSavePassword = (type == "password" && !isOther) ||
+        (type == "text" && (says("current-password") || says("new-password")))
 
     fun says(word: String) = word in words
 }
@@ -82,8 +175,13 @@ private val OTHER_TYPES = setOf(
  * The visible ones, in the order of the page. [around] is the website that they are in, or `null` if
  * no part has said one yet. A part of another website, and all that is in it, is [NOWHERE].
  */
-private fun <Id : Any> fields(part: Part<Id>, around: String?, form: Any?): List<Field<Id>> {
-    if (!part.isShown) return emptyList()
+private fun <Id : Any> fields(
+    part: Part<Id>,
+    around: String?,
+    form: Any?,
+    includeHidden: Boolean = false,
+): List<Field<Id>> {
+    if (!part.isShown && !includeHidden) return emptyList()
     val own = when {
         part.domain == null && part.scheme == null -> around
         part.domain.isNullOrEmpty() || !part.scheme.equals("https", ignoreCase = true) -> NOWHERE
@@ -95,9 +193,9 @@ private fun <Id : Any> fields(part: Part<Id>, around: String?, form: Any?): List
         // A field has to name its website itself. Otherwise it can be in a frame of another one: Chrome puts
         // the fields of all frames into one form, and before version 145 it does not say where they are.
         val named = origin?.takeIf { it != NOWHERE && part.domain != null }
-        listOf(Field(part.id, named, inside, typeOf(part.type), part.hints))
+        listOf(Field(part.id, named, inside, typeOf(part.type), part.hints, part.isShown, part.text))
     } else {
         emptyList()
     }
-    return field + part.parts.flatMap { fields(it, origin, inside) }
+    return field + part.parts.flatMap { fields(it, origin, inside, includeHidden) }
 }

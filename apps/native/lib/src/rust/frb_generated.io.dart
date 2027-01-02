@@ -105,6 +105,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Settings dco_decode_box_autoadd_settings(dynamic raw);
 
   @protected
+  SitePasskey dco_decode_box_autoadd_site_passkey(dynamic raw);
+
+  @protected
   StateView dco_decode_box_autoadd_state_view(dynamic raw);
 
   @protected
@@ -327,6 +330,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Reading? dco_decode_opt_box_autoadd_reading(dynamic raw);
 
   @protected
+  SitePasskey? dco_decode_opt_box_autoadd_site_passkey(dynamic raw);
+
+  @protected
   StateView? dco_decode_opt_box_autoadd_state_view(dynamic raw);
 
   @protected
@@ -385,6 +391,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Settings dco_decode_settings(dynamic raw);
+
+  @protected
+  SitePasskey dco_decode_site_passkey(dynamic raw);
 
   @protected
   StateView dco_decode_state_view(dynamic raw);
@@ -505,6 +514,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
+
+  @protected
+  SitePasskey sse_decode_box_autoadd_site_passkey(SseDeserializer deserializer);
 
   @protected
   StateView sse_decode_box_autoadd_state_view(SseDeserializer deserializer);
@@ -747,6 +759,11 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Reading? sse_decode_opt_box_autoadd_reading(SseDeserializer deserializer);
 
   @protected
+  SitePasskey? sse_decode_opt_box_autoadd_site_passkey(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   StateView? sse_decode_opt_box_autoadd_state_view(
     SseDeserializer deserializer,
   );
@@ -811,6 +828,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   Settings sse_decode_settings(SseDeserializer deserializer);
+
+  @protected
+  SitePasskey sse_decode_site_passkey(SseDeserializer deserializer);
 
   @protected
   StateView sse_decode_state_view(SseDeserializer deserializer);
@@ -952,6 +972,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_site_passkey(
+    SitePasskey self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_state_view(
@@ -1254,6 +1280,12 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_opt_box_autoadd_site_passkey(
+    SitePasskey? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_state_view(
     StateView? self,
     SseSerializer serializer,
@@ -1327,6 +1359,9 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
 
   @protected
   void sse_encode_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_site_passkey(SitePasskey self, SseSerializer serializer);
 
   @protected
   void sse_encode_state_view(StateView self, SseSerializer serializer);

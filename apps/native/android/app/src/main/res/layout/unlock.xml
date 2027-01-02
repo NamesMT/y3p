@@ -36,4 +36,12 @@
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:text="@string/native_unlock" />
+
+    <Button
+        android:id="@+id/finger"
+        style="?android:attr/borderlessButtonStyle"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:text="@string/native_finger"
+        android:visibility="gone" />
 </LinearLayout>

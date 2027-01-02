@@ -51,6 +51,7 @@ flutter {
 }
 
 dependencies {
+    implementation("androidx.credentials:credentials:1.6.0")
     implementation("net.java.dev.jna:jna:5.19.1@aar")
     testImplementation(kotlin("test-junit"))
 }

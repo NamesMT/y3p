@@ -52,6 +52,15 @@ pub struct Entry {
     pub in_trash: bool,
     /// Its secrets have the extra lock.
     pub is_locked: bool,
+    pub site_passkey: Option<SitePasskey>,
+}
+
+pub struct SitePasskey {
+    pub rp_id: String,
+    pub user_name: String,
+    pub display_name: String,
+    pub created_ms: i64,
+    pub is_unknown: bool,
 }
 
 pub struct Code {
@@ -88,6 +97,13 @@ pub fn entries(vault: String) -> Result<Vec<Entry>, Problem> {
         changed_on: entry.last_change.and_then(|(_, device)| name_of(device)),
         in_trash: entry.in_trash.is_some(),
         is_locked: entry.locked,
+        site_passkey: entry.site_passkey.as_ref().map(|info| SitePasskey {
+            rp_id: info.rp_id.clone(),
+            user_name: info.user_name.to_string(),
+            display_name: info.display_name.to_string(),
+            created_ms: info.created_ms.cast_signed(),
+            is_unknown: info.algorithm != 1,
+        }),
     };
     Ok(list.iter().map(entry).collect())
 }
@@ -656,4 +672,14 @@ pub fn move_entry(vault: String, entry: String, to: String) -> Result<Moved, Pro
     let (trashed, conflicts) =
         state::move_entry(vault_id(&vault)?, entry_id(&entry)?, vault_id(&to)?)?;
     Ok(Moved { trashed, conflicts })
+}
+
+#[frb(sync)]
+pub fn website_address(text: String) -> Option<String> {
+    y3p_client::website_address(&text)
+}
+
+#[frb(sync)]
+pub fn can_cover_subdomains(address: String) -> bool {
+    y3p_client::can_cover_subdomains(&address)
 }

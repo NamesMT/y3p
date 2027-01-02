@@ -121,8 +121,8 @@ pub fn unlock_with_fingerprint(vault: &str, secret: Vec<u8>, locks: u64) -> Resu
     state::unlock_with_fingerprint(vault_id(vault)?, &Zeroizing::new(secret), locks)
 }
 
-/// Those of all open vaults for exactly this origin, such as `https://example.com`. Entries that count
-/// for subdomains too are only found on their own address: that needs the Public Suffix List.
+/// Those of all open vaults for this origin, such as `https://example.com`, obeying the entry's
+/// subdomain flag and the Public Suffix List.
 #[uniffi::export]
 pub fn logins(origin: &str) -> Result<Vec<Login>, Problem> {
     let mut all = Vec::new();
@@ -140,11 +140,10 @@ pub fn logins(origin: &str) -> Result<Vec<Login>, Problem> {
 }
 
 fn fits(entry: &EntrySummary, origin: &str) -> bool {
-    let mut websites = entry.websites.iter();
     entry.has_password
         && entry.in_trash.is_none()
         && !entry.locked
-        && websites.any(|(address, _)| **address == *origin)
+        && y3p_client::fits_website(&entry.websites, origin)
 }
 
 /// One of `logins`, if asked with the password that is in use. `NotFound` if it does not fit any more.
@@ -250,4 +249,132 @@ pub fn take_answer(
 #[uniffi::export]
 pub fn take_plain(token: i64) -> Result<Vec<u8>, Problem> {
     state::take_plain(token)
+}
+
+#[derive(uniffi::Enum)]
+pub enum SavePlan {
+    AlreadySaved,
+    Saved,
+    Ask { token: i64 },
+}
+
+#[derive(uniffi::Record)]
+pub struct SavePreview {
+    pub origin: String,
+    pub account: Option<String>,
+    pub is_update: bool,
+}
+
+#[uniffi::export]
+pub fn prepare_save_login(
+    origin: &str,
+    account: Option<String>,
+    password: String,
+) -> Result<SavePlan, Problem> {
+    match state::prepare_save_login(origin, account, password)? {
+        state::SavePlan::AlreadySaved => Ok(SavePlan::AlreadySaved),
+        state::SavePlan::Saved => Ok(SavePlan::Saved),
+        state::SavePlan::Ask { token } => Ok(SavePlan::Ask { token }),
+    }
+}
+
+#[uniffi::export]
+pub fn preview_save_login(token: i64, vault: Option<String>) -> Result<SavePreview, Problem> {
+    let vault = vault.as_deref().map(vault_id).transpose()?;
+    let preview = state::preview_save_login(token, vault)?;
+    Ok(SavePreview {
+        origin: preview.origin,
+        account: preview.account,
+        is_update: preview.is_update,
+    })
+}
+
+#[uniffi::export]
+pub fn commit_save_login(token: i64, vault: &str) -> Result<(), Problem> {
+    state::commit_save_login(token, vault_id(vault)?)
+}
+
+#[uniffi::export]
+pub fn cancel_save_login(token: i64) {
+    state::cancel_save_login(token);
+}
+
+#[uniffi::export]
+pub fn writable_open_vaults() -> Result<Vec<LockedVault>, Problem> {
+    Ok(state::writable_open_vaults()?
+        .into_iter()
+        .map(|place| LockedVault {
+            id: write_id(&place.id.0),
+            number: place.number,
+            name: place.name,
+        })
+        .collect())
+}
+
+pub use crate::passkeys::{PasskeyCaller, PasskeyCreatePreview, PasskeyOption};
+
+#[uniffi::export]
+pub fn passkey_rp_id(
+    request_json: &str,
+    origin: Option<String>,
+    is_create: bool,
+) -> Result<String, Problem> {
+    crate::passkeys::passkey_rp_id(request_json, origin, is_create)
+}
+
+#[uniffi::export]
+pub fn passkeys_for_get(
+    request_json: &str,
+    origin: Option<String>,
+) -> Result<Vec<PasskeyOption>, Problem> {
+    crate::passkeys::passkeys_for_get(request_json, origin)
+}
+
+#[uniffi::export]
+pub fn preview_create_passkey(
+    vault: &str,
+    request_json: &str,
+    origin: Option<String>,
+) -> Result<PasskeyCreatePreview, Problem> {
+    crate::passkeys::preview_create_passkey(vault, request_json, origin)
+}
+
+#[uniffi::export]
+pub fn sign_in_passkey(
+    vault: &str,
+    entry: &str,
+    request_json: &str,
+    caller: PasskeyCaller,
+    password: Option<String>,
+    finger_secret: Option<Vec<u8>>,
+    finger_locks: Option<u64>,
+) -> Result<String, Problem> {
+    crate::passkeys::sign_in_passkey(
+        vault,
+        entry,
+        request_json,
+        caller,
+        password,
+        finger_secret,
+        finger_locks,
+    )
+}
+
+#[uniffi::export]
+pub fn create_passkey(
+    vault: &str,
+    request_json: &str,
+    caller: PasskeyCaller,
+    password: Option<String>,
+    finger_secret: Option<Vec<u8>>,
+    finger_locks: Option<u64>,
+) -> Result<String, Problem> {
+    crate::passkeys::create_passkey(
+        vault,
+        request_json,
+        caller,
+        password,
+        finger_secret,
+        finger_locks,
+    )
 }

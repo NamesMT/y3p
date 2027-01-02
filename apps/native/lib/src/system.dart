@@ -88,3 +88,5 @@ Future<void> stopReading(int token) => _system.invokeMethod<void>('stop', token)
 
 Future<void> writePlain(int token, String file) =>
     _system.invokeMethod<Uint8List>('plain', {'token': token, 'file': file});
+
+Future<bool> openAutofillSettings() async => await _system.invokeMethod<bool>('openAutofillSettings') ?? false;

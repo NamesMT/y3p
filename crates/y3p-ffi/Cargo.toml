@@ -33,7 +33,11 @@ bindings = [
 ]
 
 [dependencies]
+base64ct.workspace = true
+
 flutter_rust_bridge.workspace = true
+
+serde_json.workspace = true
 
 uniffi.workspace = true
 
@@ -47,10 +51,6 @@ zeroizing-alloc.workspace = true
 
 [dev-dependencies]
 y3p-import = { workspace = true, features = [ "answer" ] }
-
-base64ct.workspace = true
-
-serde_json.workspace = true
 
 # As in the workspace, but what the generators write has `unsafe`.
 [lints.rust]

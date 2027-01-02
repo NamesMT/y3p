@@ -16,16 +16,6 @@ import 'texts.dart';
 import 'tidy.dart';
 import 'tile.dart';
 
-/// The address as a browser writes it, such as `https://example.com`. Nothing if it is none.
-String? websiteOf(String typed) {
-  final text = typed.trim();
-  final uri = Uri.tryParse(text.contains('://') ? text : 'https://$text');
-  if (uri == null || !(uri.isScheme('https') || uri.isScheme('http')) || uri.userInfo.isNotEmpty) return null;
-  // A browser gives the letters of other scripts in another form, which Dart can't make.
-  final isPlain = RegExp(r'^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$').hasMatch(uri.host);
-  return isPlain ? uri.origin : null;
-}
-
 /// Adds or changes an entry. Everything in it is in a draft half a second later, and Rust saves the draft.
 class EntryForm extends StatefulWidget {
   const EntryForm.add({super.key, required this.vault, required Kind this.kind}) : entry = null, draft = null;
@@ -58,20 +48,34 @@ String linkProblemText(LinkProblem problem) => switch (problem) {
 };
 
 class _EntryFormState extends State<EntryForm> {
-  late final Future<DraftForm> _begin = _read();
+  late final Future<(DraftForm, bool)> _begin = _read();
 
-  Future<DraftForm> _read() async {
+  Future<(DraftForm, bool)> _read() async {
     final EntryForm(:vault, :entry, :draft, :kind) = widget;
-    if (draft != null) return draftForm(vault: vault, draft: draft);
-    final form = entry == null ? await newForm(kind: kind!) : await entryForm(vault: vault, entry: entry);
-    return DraftForm(form: form, hasCopied: false, isCopied: false);
+    final begin = draft != null
+        ? await draftForm(vault: vault, draft: draft)
+        : DraftForm(
+            form: entry == null ? await newForm(kind: kind!) : await entryForm(vault: vault, entry: entry),
+            hasCopied: false,
+            isCopied: false,
+          );
+    final target = begin.form.entry;
+    var optionalPassword = false;
+    if (target != null) {
+      final all = await entries(vault: vault);
+      final found = all.where((item) => item.id == target).firstOrNull;
+      optionalPassword = found != null && found.sitePasskey != null && !found.hasPassword;
+    }
+    return (begin, optionalPassword);
   }
 
   @override
   Widget build(BuildContext context) => FutureBuilder(
     future: _begin,
     builder: (context, begin) {
-      if (begin.data case final begin?) return _Fields(vault: widget.vault, draft: widget.draft, begin: begin);
+      if (begin.data case (final data, final optionalPassword)?) {
+        return _Fields(vault: widget.vault, draft: widget.draft, begin: data, optionalPassword: optionalPassword);
+      }
       if (begin.error case final problem?) {
         return FormPage(
           title: t('form.editTitleUnnamed'),
@@ -85,11 +89,12 @@ class _EntryFormState extends State<EntryForm> {
 }
 
 class _Fields extends StatefulWidget {
-  const _Fields({required this.vault, required this.draft, required this.begin});
+  const _Fields({required this.vault, required this.draft, required this.begin, required this.optionalPassword});
 
   final String vault;
   final String? draft;
   final DraftForm begin;
+  final bool optionalPassword;
 
   @override
   State<_Fields> createState() => _FieldsState();
@@ -354,7 +359,7 @@ class _FieldsState extends State<_Fields> with Hiding {
   });
 
   bool _addWebsite() {
-    final address = websiteOf(_website.text);
+    final address = websiteAddress(text: _website.text);
     if (address == null || !address.startsWith('https://')) {
       setState(() => _websiteError = address == null ? t('form.enterWebsite') : t('form.httpsOnly'));
       return false;
@@ -449,26 +454,40 @@ class _FieldsState extends State<_Fields> with Hiding {
   List<Widget> _sites() => [
     Section(t('form.fillOn')),
     for (final site in _websites)
-      CheckboxListTile(
-        contentPadding: EdgeInsets.zero,
-        title: Text(site.address),
-        subtitle: Text(t('form.andSubdomains')),
-        value: site.subdomains,
-        onChanged: (value) {
-          _websites = [
-            for (final other in _websites) other == site ? Website(address: site.address, subdomains: value!) : other,
-          ];
-          _changed();
-        },
-        secondary: IconButton(
-          tooltip: t('form.removeWebsite', {'website': site.address}),
-          icon: const Icon(Icons.remove_circle_outline),
-          onPressed: () {
-            _websites = [..._websites]..remove(site);
+      if (canCoverSubdomains(address: site.address))
+        CheckboxListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(site.address),
+          subtitle: Text(t('form.andSubdomains')),
+          value: site.subdomains,
+          onChanged: (value) {
+            _websites = [
+              for (final other in _websites) other == site ? Website(address: site.address, subdomains: value!) : other,
+            ];
             _changed();
           },
+          secondary: IconButton(
+            tooltip: t('form.removeWebsite', {'website': site.address}),
+            icon: const Icon(Icons.remove_circle_outline),
+            onPressed: () {
+              _websites = [..._websites]..remove(site);
+              _changed();
+            },
+          ),
+        )
+      else
+        ListTile(
+          contentPadding: EdgeInsets.zero,
+          title: Text(site.address),
+          trailing: IconButton(
+            tooltip: t('form.removeWebsite', {'website': site.address}),
+            icon: const Icon(Icons.remove_circle_outline),
+            onPressed: () {
+              _websites = [..._websites]..remove(site);
+              _changed();
+            },
+          ),
         ),
-      ),
     TextField(
       controller: _website,
       keyboardType: TextInputType.url,
@@ -568,7 +587,7 @@ class _FieldsState extends State<_Fields> with Hiding {
             ),
           PasswordField(
             controller: _secret,
-            label: nameOfSecret(_kind),
+            label: widget.optionalPassword ? t('sitePasskeys.optionalPassword') : nameOfSecret(_kind),
             error: _secretError,
             isShown: _isShown,
             onShown: _show,

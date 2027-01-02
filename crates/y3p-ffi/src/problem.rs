@@ -5,6 +5,7 @@ use std::fmt;
 #[derive(Clone, Copy, Debug, PartialEq, Eq, uniffi::Error)]
 #[uniffi(flat_error)]
 pub enum Problem {
+    AlreadyExists,
     Busy,
     /// Something else was saved since.
     Changed,

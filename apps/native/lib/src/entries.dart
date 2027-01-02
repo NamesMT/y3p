@@ -91,6 +91,8 @@ class _EntriesState extends State<Entries> with Follow {
     bool fits(Entry entry) =>
         entry.name.toLowerCase().contains(wanted) ||
         (entry.account?.toLowerCase().contains(wanted) ?? false) ||
+        (entry.sitePasskey?.rpId.toLowerCase().contains(wanted) ?? false) ||
+        (entry.sitePasskey?.userName.toLowerCase().contains(wanted) ?? false) ||
         entry.websites.any((website) => website.address.toLowerCase().contains(wanted));
     // A search looks everywhere. What is not of the kind on the screen comes after the rest.
     final found = wanted.isEmpty ? _all.where(_isHere) : _all.where(fits);
@@ -362,6 +364,7 @@ class _Row extends StatelessWidget {
                     if (account != null && account.isNotEmpty)
                       Text(account, style: TextStyle(color: colours.onSurfaceVariant)),
                     if (entry.expiresOn case final day?) Text(expiry(day)),
+                    if (entry.sitePasskey != null) Text(t('sitePasskeys.inEntry')),
                     if (entry.hasConflicts) Text(t('versions.conflict')),
                     if (entry.isLocked) Text(t('locked.name')),
                     if (entry.hasCode && !entry.isLocked && Shell.of(context).settings.showsCodes)

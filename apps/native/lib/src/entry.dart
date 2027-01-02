@@ -135,13 +135,26 @@ class _EntryPageState extends State<EntryPage> with Follow {
     if (mounted) setState(() => _moving = false);
   }
 
-  Future<void> _trash() => _try(() async {
-    final bar = ScaffoldMessenger.of(context);
-    final text = t('page.trashed', {'name': _entry!.name});
-    // The page goes with the answer of `read`.
-    await trashEntry(vault: widget.vault, entry: widget.entry);
-    bar.showSnackBar(SnackBar(content: Text(text)));
-  });
+  Future<void> _trash() async {
+    final entry = _entry!;
+    if (entry.sitePasskey != null) {
+      final isSure = await ask(
+        context,
+        title: t('entry.toTrash'),
+        text: t('sitePasskeys.trashHasPasskey'),
+        yes: t('entry.toTrash'),
+        no: t('common.cancel'),
+      );
+      if (!isSure || !mounted) return;
+    }
+    await _try(() async {
+      final bar = ScaffoldMessenger.of(context);
+      final text = t('page.trashed', {'name': entry.name});
+      // The page goes with the answer of `read`.
+      await trashEntry(vault: widget.vault, entry: widget.entry);
+      bar.showSnackBar(SnackBar(content: Text(text)));
+    });
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -207,6 +220,17 @@ class _EntryPageState extends State<EntryPage> with Follow {
             builder: (_, codes) => _codes(codes),
           ),
         if (canRead) value(t('field.notes'), FormField.notes),
+        if (entry.sitePasskey case final passkey?) ...[
+          _Value(
+            label: t('sitePasskeys.inEntry'),
+            text: [
+              passkey.rpId,
+              if (passkey.userName.isNotEmpty) passkey.userName,
+              t('sitePasskeys.createdOn', {'date': momentText(passkey.createdMs)}),
+            ].join('\n'),
+          ),
+          if (passkey.isUnknown) Hint(t('sitePasskeys.unreadable')),
+        ],
         if (entry.websites.isNotEmpty)
           _Value(label: t('entry.fillsOn'), text: entry.websites.map(websiteText).join('\n')),
         if (entry.changedMs case final ms?)
@@ -332,7 +356,15 @@ class _TrashPageState extends State<TrashPage> with Follow {
           children: [
             EntryTile(name: entry.name, icon: entry.icon, hue: entry.hue),
             const SizedBox(width: 8),
-            Expanded(child: Text([entry.name.isEmpty ? t('entry.noName') : entry.name, ?entry.account].join('\n'))),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text([entry.name.isEmpty ? t('entry.noName') : entry.name, ?entry.account].join('\n')),
+                  if (entry.sitePasskey != null) Text(t('sitePasskeys.trashText')),
+                ],
+              ),
+            ),
             TextButton(
               onPressed: () => _try(() => putBackEntry(vault: widget.vault, entry: entry.id)),
               child: Text(t('common.putBack')),

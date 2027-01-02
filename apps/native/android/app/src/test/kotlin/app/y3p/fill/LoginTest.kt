@@ -130,4 +130,99 @@ class LoginTest {
             for (focused in listOf("name", "password")) assertNull(findLogin(mixed, focused))
         }
     }
+
+    private fun saveField(
+        id: String,
+        type: String,
+        text: String?,
+        vararg hints: String,
+        domain: String? = "a.example",
+        isShown: Boolean = true,
+    ) = Part(id, domain?.let { "https" }, domain, type = type, hints = hints.toList(), isShown = isShown, text = text)
+
+    @Test
+    fun `finds save forms for sign-in, sign-up and password change`() {
+        val signUp = page(
+            field("user", "email", "username"),
+            field("pw1", "password", "new-password"),
+            field("pw2", "password", "new-password"),
+        )
+        assertEquals(SaveForm("https://a.example", "user", listOf("pw1", "pw2")), findSaveForm(signUp, "pw1"))
+        val withCode = page(field("code", "text", "one-time-code"), field("pw", "password"))
+        assertNull(findSaveForm(withCode, "pw"))
+        val four = page(field("a", "password"), field("b", "password"), field("c", "password"), field("d", "password"))
+        assertNull(findSaveForm(four, "a"))
+    }
+
+    @Test
+    fun `extracts submitted logins following extension rules`() {
+        val signIn = page(
+            saveField("user", "email", " alex@example.com "),
+            saveField("pw", "password", "secret123"),
+        )
+        assertEquals(SavedLogin("https://a.example", "alex@example.com", "secret123", false), findSaveLogin(signIn))
+
+        val signUp = page(
+            saveField("user", "text", "alex", "username"),
+            saveField("pw1", "password", "newpw", "new-password"),
+            saveField("pw2", "password", "newpw", "new-password"),
+        )
+        assertEquals(SavedLogin("https://a.example", "alex", "newpw", true), findSaveLogin(signUp))
+
+        val mismatch = page(
+            saveField("pw1", "password", "one"),
+            saveField("pw2", "password", "two"),
+        )
+        assertNull(findSaveLogin(mismatch))
+
+        val change = page(
+            saveField("user", "hidden", "alex", "username", isShown = false),
+            saveField("old", "password", "oldpw", "current-password"),
+            saveField("new", "password", "newpw", "new-password"),
+        )
+        assertEquals(SavedLogin("https://a.example", "alex", "newpw", true), findSaveLogin(change))
+
+        val triple = page(
+            saveField("old", "password", "oldpw"),
+            saveField("new1", "password", "newpw"),
+            saveField("new2", "password", "newpw"),
+        )
+        assertEquals(SavedLogin("https://a.example", null, "newpw", true), findSaveLogin(triple))
+
+        val withOtp = page(
+            saveField("user", "text", "alex"),
+            saveField("otp", "text", "123456", "one-time-code"),
+            saveField("pw", "password", "pw"),
+        )
+        assertNull(findSaveLogin(withOtp))
+
+        val ambiguousAccount = page(
+            saveField("first", "text", "Alex"),
+            saveField("last", "text", "Smith"),
+            saveField("pw", "password", "pw"),
+        )
+        assertEquals(SavedLogin("https://a.example", null, "pw", false), findSaveLogin(ambiguousAccount))
+
+        val unmarkedWithNew = page(
+            saveField("oldShown", "text", "oldpw"),
+            saveField("pw", "password", "newpw", "new-password"),
+        )
+        assertEquals(SavedLogin("https://a.example", null, "newpw", true), findSaveLogin(unmarkedWithNew))
+
+        val tooLong = page(saveField("pw", "password", "x".repeat(1001)))
+        assertNull(findSaveLogin(tooLong))
+
+        val crossOrigin = page(
+            saveField("user", "text", "alex", domain = "a.example"),
+            saveField("pw", "password", "pw", domain = "b.example"),
+        )
+        assertNull(findSaveLogin(crossOrigin))
+
+        val afterPassword = page(
+            field("submit", "submit"),
+            saveField("pw", "password", "pw"),
+            saveField("after", "email", "later@example.com"),
+        )
+        assertEquals(SavedLogin("https://a.example", null, "pw", false), findSaveLogin(afterPassword))
+    }
 }

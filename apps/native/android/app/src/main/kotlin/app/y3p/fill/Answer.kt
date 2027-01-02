@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.IntentSender
 import android.service.autofill.Dataset
 import android.service.autofill.FillResponse
+import android.service.autofill.SaveInfo
 import android.view.View
 import android.view.autofill.AutofillValue
 import android.widget.RemoteViews
@@ -22,21 +23,38 @@ const val VAULT = "vault"
 const val ENTRY = "entry"
 
 /**
- * The rows below a form, or `null` if there is nothing to offer. They have no password: only the one that
+ * The rows below a form, or `null` if there is nothing to offer or save. They have no password: only the one that
  * the user touches is read, by [FillActivity].
  */
-fun Context.answer(form: Form): FillResponse? {
+fun Context.answer(form: Form?, save: SaveForm<android.view.autofill.AutofillId>? = null): FillResponse? {
+    val hasVaults = vaults().isNotEmpty()
+    val saveInfo = if (save != null && hasVaults) {
+        val kind = if (save.account != null) SaveInfo.SAVE_DATA_TYPE_USERNAME or SaveInfo.SAVE_DATA_TYPE_PASSWORD
+        else SaveInfo.SAVE_DATA_TYPE_PASSWORD
+        SaveInfo.Builder(kind, save.passwords.toTypedArray()).apply {
+            save.account?.let { setOptionalIds(arrayOf(it)) }
+            setFlags(SaveInfo.FLAG_SAVE_ON_ALL_VIEWS_INVISIBLE)
+        }.build()
+    } else {
+        null
+    }
+    if (form == null) {
+        return saveInfo?.let { FillResponse.Builder().setSaveInfo(it).build() }
+    }
     val fields = listOfNotNull(form.account, form.password).toTypedArray()
     if (!isOpen()) {
-        if (vaults().isEmpty()) return null
-        return FillResponse.Builder()
+        if (!hasVaults) return null
+        val answer = FillResponse.Builder()
             .setAuthentication(fields, ask { putExtra(FORM, form) }, row(inChosenLanguage().getString(R.string.native_unlock), null))
-            .build()
+        saveInfo?.let(answer::setSaveInfo)
+        return answer.build()
     }
     val fitting = logins(form.origin).filter { form.password != null || !it.account.isNullOrEmpty() }
-    val found = fitting.ifEmpty { return null }
+    if (fitting.isEmpty()) {
+        return saveInfo?.let { FillResponse.Builder().setSaveInfo(it).build() }
+    }
     val answer = FillResponse.Builder()
-    for (login in found) {
+    for (login in fitting) {
         val row = Dataset.Builder(row(login.name, login.account))
         fields.forEach { row.setValue(it, null) }
         row.setAuthentication(
@@ -48,6 +66,7 @@ fun Context.answer(form: Form): FillResponse? {
         )
         answer.addDataset(row.build())
     }
+    saveInfo?.let(answer::setSaveInfo)
     return answer.build()
 }
 

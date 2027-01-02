@@ -42,5 +42,6 @@ If the database is missing or damaged, review what can be recovered before makin
   ```
 
 - If the emulator closes as soon as the app opens, start it with `-gpu swiftshader`.
-- y3p fills in logins in Chrome 145 or newer. In an older one, a field doesn't say which website it belongs to.
+- y3p fills in and offers to save logins in trusted browsers (verified by package name and release signing certificate, including Chrome 145 or newer, Firefox, Edge, Brave, Vivaldi, Samsung Internet, Opera, DuckDuckGo, Vanadium, Waterfox, Yandex, and HeyTap). In an older browser, a field doesn't say which website it belongs to.
 - Chrome asks y3p only after you choose **Autofill using another service** in its settings. It forgets that when the app is stopped by force.
+- On Android 14 or newer, y3p also acts as a passkey provider (`CredentialProviderService`). It has the `INTERNET` permission solely to fetch `/.well-known/assetlinks.json` over HTTPS (no redirects, cleartext blocked except `localhost`/`127.0.0.1`) to verify native Android apps before signing passkey requests.

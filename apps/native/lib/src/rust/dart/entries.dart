@@ -173,6 +173,12 @@ Future<Moved> moveEntry({
   to: to,
 );
 
+String? websiteAddress({required String text}) =>
+    RustLib.instance.api.crateDartEntriesWebsiteAddress(text: text);
+
+bool canCoverSubdomains({required String address}) =>
+    RustLib.instance.api.crateDartEntriesCanCoverSubdomains(address: address);
+
 class Code {
   final String digits;
 
@@ -290,6 +296,7 @@ class Entry {
 
   /// Its secrets have the extra lock.
   final bool isLocked;
+  final SitePasskey? sitePasskey;
 
   const Entry({
     required this.id,
@@ -309,6 +316,7 @@ class Entry {
     this.changedOn,
     required this.inTrash,
     required this.isLocked,
+    this.sitePasskey,
   });
 
   @override
@@ -329,7 +337,8 @@ class Entry {
       changedMs.hashCode ^
       changedOn.hashCode ^
       inTrash.hashCode ^
-      isLocked.hashCode;
+      isLocked.hashCode ^
+      sitePasskey.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -352,7 +361,8 @@ class Entry {
           changedMs == other.changedMs &&
           changedOn == other.changedOn &&
           inTrash == other.inTrash &&
-          isLocked == other.isLocked;
+          isLocked == other.isLocked &&
+          sitePasskey == other.sitePasskey;
 }
 
 /// See `y3p_client::Form`.
@@ -577,6 +587,41 @@ class RecoveryCode {
           id == other.id &&
           text == other.text &&
           used == other.used;
+}
+
+class SitePasskey {
+  final String rpId;
+  final String userName;
+  final String displayName;
+  final int createdMs;
+  final bool isUnknown;
+
+  const SitePasskey({
+    required this.rpId,
+    required this.userName,
+    required this.displayName,
+    required this.createdMs,
+    required this.isUnknown,
+  });
+
+  @override
+  int get hashCode =>
+      rpId.hashCode ^
+      userName.hashCode ^
+      displayName.hashCode ^
+      createdMs.hashCode ^
+      isUnknown.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is SitePasskey &&
+          runtimeType == other.runtimeType &&
+          rpId == other.rpId &&
+          userName == other.userName &&
+          displayName == other.displayName &&
+          createdMs == other.createdMs &&
+          isUnknown == other.isUnknown;
 }
 
 class Version {
