@@ -24,9 +24,10 @@ const wasm = 'wasm32-unknown-unknown'
 
 /**
  * All crates from others that this one depends on, also those of which the linker leaves nothing,
- * and the standard library. Crates with the same text stand together.
+ * and the standard library. Crates with the same text stand together. `own` has texts by the name of a crate that
+ * lacks its own.
  */
-export function licenses(crate, target = wasm) {
+export function licenses(crate, target = wasm, own = {}) {
   const tree = run('cargo', 'tree', '--locked', '-p', crate, '-e', 'normal,no-proc-macro', '--target', target, '--prefix', 'none', '--format', '{p}')
   const used = new Set(tree.split('\n').map(line => line.split(' ').slice(0, 2).join(' ')))
   const { packages } = JSON.parse(run('cargo', 'metadata', '--locked', '--format-version', '1', '--filter-platform', target))
@@ -39,10 +40,15 @@ export function licenses(crate, target = wasm) {
   for (const { name, version, license, source, manifest_path: manifest } of packages) {
     if (!source || !used.has(`${name} v${version}`))
       continue
-    const text = notice(path.dirname(manifest), license)
+    const text = [
+      own[name],
+      notice(path.dirname(manifest), license),
+    ].filter(Boolean).join('\n\n')
     if (!text)
       throw new Error(`${name} ${version} has no licence file`)
-    add(`${name} ${version} (${license})`, text)
+    add(`${name} ${version}${license
+      ? ` (${license})`
+      : ''}`, text)
   }
   standardLibrary(target).forEach(([name, text]) => add(name, text))
   // The C library is a part of such a program. The text is from the release that Rust has, 1.2.5.

@@ -1,3 +1,5 @@
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 
 import 'src/app.dart';
@@ -8,5 +10,15 @@ Future<void> main(List<String> args) async {
   WidgetsFlutterBinding.ensureInitialized();
   await RustLib.init();
   final [folder, deviceName] = args;
+  LicenseRegistry.addLicense(_licenses);
   runApp(App(folder: folder, deviceName: deviceName));
+}
+
+/// What `scripts/licenses.mjs` has written: names between two lines, and then their text. Only read for its page.
+Stream<LicenseEntry> _licenses() async* {
+  final all = await rootBundle.loadString('assets/licenses.txt', cache: false);
+  final parts = all.split('${'=' * 80}\n');
+  for (var at = 1; at + 1 < parts.length; at += 2) {
+    yield LicenseEntryWithLineBreaks(parts[at].trim().split('\n'), parts[at + 1].trim());
+  }
 }

@@ -1,3 +1,7 @@
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
+import org.gradle.api.artifacts.result.ResolvedComponentResult
+import org.gradle.api.artifacts.result.ResolvedDependencyResult
+
 plugins {
     id("com.android.application")
     id("kotlin-parcelize")
@@ -72,5 +76,19 @@ val writeTexts = tasks.register<Exec>("texts") {
 }
 android.sourceSets["main"].res.srcDir(texts.get().asFile)
 tasks.named("preBuild") { dependsOn(writeTexts) }
+
+// The notices of what others made.
+val writeLicenses = tasks.register<Exec>("licenses") {
+    val libraries = configurations.named("releaseRuntimeClasspath").flatMap { it.incoming.resolutionResult.rootComponent }.map { root ->
+        val found = mutableSetOf<ResolvedComponentResult>()
+        fun add(one: ResolvedComponentResult) {
+            if (found.add(one)) one.dependencies.filterIsInstance<ResolvedDependencyResult>().forEach { add(it.selected) }
+        }
+        add(root)
+        found.map { it.id }.filterIsInstance<ModuleComponentIdentifier>().map { it.displayName }
+    }
+    commandLine("node", rootDir.resolve("../scripts/licenses.mjs").path)
+    argumentProviders.add { libraries.get() }
+}
 // Flutter packs its part before.
-tasks.matching { it.name.startsWith("compileFlutterBuild") }.configureEach { dependsOn(writeTexts) }
+tasks.matching { it.name.startsWith("compileFlutterBuild") }.configureEach { dependsOn(writeTexts, writeLicenses) }

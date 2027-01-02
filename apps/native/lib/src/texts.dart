@@ -236,10 +236,10 @@ class _Reader {
 String sentences(Iterable<String?> all) =>
     all.nonNulls.where((text) => text.isNotEmpty).join(const ['ja', 'zh-CN'].contains(_language) ? '' : ' ');
 
-/// The date here, such as "26 November". With the year if it is not this one.
-String dateText(int ms) {
+/// The date here, such as "26 November". With the year if it is not this one, or always for paper.
+String dateText(int ms, {bool withYear = false}) {
   final date = DateTime.fromMillisecondsSinceEpoch(ms);
-  final form = date.year == DateTime.now().year ? DateFormat.MMMMd(_intl) : DateFormat.yMMMMd(_intl);
+  final form = !withYear && date.year == DateTime.now().year ? DateFormat.MMMMd(_intl) : DateFormat.yMMMMd(_intl);
   return form.format(date);
 }
 

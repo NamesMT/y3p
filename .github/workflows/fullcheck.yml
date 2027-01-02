@@ -61,6 +61,32 @@ jobs:
       - run: pnpm -F @local/extension run build:firefox
       - run: pnpm -F @local/extension run test:firefox
 
+  android:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      FLUTTER: 3.50.4
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          rust: build
+      - run: rustup target add aarch64-linux-android
+      - run: cargo install --locked cargo-ndk@4.1.2
+      - run: |
+          git clone --quiet --depth 1 --branch "$FLUTTER" https://github.com/flutter/flutter.git "$RUNNER_TEMP/flutter"
+          echo "$RUNNER_TEMP/flutter/bin" >> "$GITHUB_PATH"
+      - run: pnpm -F @local/locales build
+      # Gradle gets the NDK that Flutter names, and the scripts write the texts and notices.
+      - run: flutter build apk --release --target-platform android-arm64
+        working-directory: apps/native
+      - run: flutter analyze && dart format --output none --set-exit-if-changed lib/main.dart lib/src/*.dart
+        working-directory: apps/native
+      - run: ./gradlew :app:testDebugUnitTest -Ptarget-platform=android-arm64
+        working-directory: apps/native/android
+
   fuzz:
     name: fuzz ${{ matrix.crate }}
     runs-on: ubuntu-latest

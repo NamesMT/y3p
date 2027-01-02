@@ -99,7 +99,7 @@ class _KitStepsState extends State<KitSteps> with Try {
   Future<void> _print(String vault) => attempt(() async {
     final kit = _kit!;
     final kind = kit.isStrict ? 'strict' : 'normal';
-    final date = dateText(DateTime.now().millisecondsSinceEpoch);
+    final date = dateText(DateTime.now().millisecondsSinceEpoch, withYear: true);
     await printKit(
       title: t('kit.printedTitle', {'id': kit.id}),
       code: kit.code,
