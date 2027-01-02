@@ -60,6 +60,7 @@ struct PendingSave {
     origin: String,
     account: Option<Zeroizing<String>>,
     password: Zeroizing<String>,
+    captured_while_open: bool,
     created: Instant,
 }
 
@@ -75,6 +76,7 @@ pub struct SavePreview {
     pub origin: String,
     pub account: Option<String>,
     pub is_update: bool,
+    pub entry_name: Option<String>,
 }
 
 impl State {
@@ -107,6 +109,7 @@ impl State {
         self.compared = None;
         self.reading = None;
         self.both = None;
+        self.pending_saves.retain(|item| !item.captured_while_open);
         if let Ok(client) = &mut self.client {
             client.lock_all();
         }
@@ -117,15 +120,28 @@ impl State {
         has_other || self.client.as_ref().is_ok_and(Client::has_open)
     }
 
-    /// Gives how long the vaults may still be open, or nothing if all are locked now.
+    /// Gives how long the vaults may still be open (or waiting saves live), or nothing if done.
     fn look_at_time(&mut self) -> Option<Duration> {
+        let now = Instant::now();
+        prune_saves(&mut self.pending_saves);
         let has_open = self.has_open();
         let minutes = u64::try_from(self.settings.lock_after).unwrap_or(1);
         let left = left(Duration::from_secs(minutes.saturating_mul(60)));
         if has_open && left.is_none() {
             self.lock();
         }
-        left.filter(|_| has_open)
+        let vault_left = left.filter(|_| has_open);
+        let save_left = self
+            .pending_saves
+            .iter()
+            .map(|item| SAVE_TTL.saturating_sub(now.saturating_duration_since(item.created)))
+            .min();
+        match (vault_left, save_left) {
+            (Some(a), Some(b)) => Some(a.min(b)),
+            (Some(a), None) => Some(a),
+            (None, Some(b)) => Some(b),
+            (None, None) => None,
+        }
     }
 }
 
@@ -270,13 +286,13 @@ pub(crate) fn keep_joined_db(
     locks: u64,
     has_password: bool,
     kit_id: Option<String>,
-    save: impl FnOnce() -> Result<VaultId>,
+    save: impl FnOnce(&mut Client<System>) -> Result<VaultId>,
 ) -> Result<VaultId> {
     ensure_database()?;
-    let id = save()?;
-    with_state(|state| {
+    let (id, stayed_open) = with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         let client = state.client.as_mut().map_err(|problem| *problem)?;
+        let id = save(client)?;
         if has_password {
             let _ = client.password_typed(id);
         }
@@ -284,16 +300,19 @@ pub(crate) fn keep_joined_db(
             .as_deref()
             .map(|kit| client.confirm_kit(id, kit))
             .transpose();
-        if locks != state.locks || confirmed.is_err() {
+        let stayed_open = locks == state.locks && confirmed.is_ok();
+        if !stayed_open {
             client.lock(id);
         } else {
             touch();
         }
         confirmed?;
-        Ok(())
+        Ok((id, stayed_open))
     })?;
-    watch_time(look_at_time);
-    crate::sync::on_vault_opened(id);
+    if stayed_open {
+        watch_time(look_at_time);
+        crate::sync::on_vault_opened(id);
+    }
     tell();
     Ok(id)
 }
@@ -913,15 +932,40 @@ pub fn is_backed_up(id: VaultId) -> bool {
         ) {
             return Ok(true);
         }
-        let synced = client.save_synced(id, |saving| {
-            Ok::<_, y3p_client::Error>(
-                saving
-                    .sync
-                    .as_ref()
-                    .is_some_and(y3p_client::SyncState::is_read_back),
-            )
-        });
-        Ok(matches!(synced, Ok(true)))
+        if !client.has_kit(id)? {
+            return Ok(false);
+        }
+        client.save_synced(id, |saving| {
+            if saving.vault.is_removed() {
+                return Ok::<_, Problem>(false);
+            }
+            let Some(kit_id) = saving.vault.kit().map(|kit| kit.id) else {
+                return Ok(false);
+            };
+            let Some(sync) = saving.sync.as_ref() else {
+                return Ok(false);
+            };
+            if !sync.is_read_back() {
+                return Ok(false);
+            }
+            let Some(copy) = sync.copy.as_ref() else {
+                return Ok(false);
+            };
+            if copy.sent.kit.as_deref() != Some(kit_id.as_str()) {
+                return Ok(false);
+            }
+            let Ok(plain) = y3p_core::open_local(
+                saving.vault.key(),
+                id,
+                saving.vault.device(),
+                y3p_core::LocalPurpose::Draft,
+                &copy.mark,
+            ) else {
+                return Ok(false);
+            };
+            let changed = saving.vault.changed_since(&plain)?;
+            Ok(changed.important.is_empty() && changed.others == 0)
+        })
     })
     .unwrap_or(false)
 }
@@ -939,6 +983,10 @@ pub fn entry_key(
 
 pub fn move_entry(from: VaultId, entry: y3p_core::EntryId, to: VaultId) -> Result<(bool, bool)> {
     let result = with_client(|client| Ok(client.move_entry(from, entry, to)?));
+    if result.is_ok() {
+        crate::sync::on_vault_edited(from);
+        crate::sync::on_vault_edited(to);
+    }
     tell();
     result
 }
@@ -1028,7 +1076,9 @@ pub fn review(token: i64) -> Result<crate::dart::transfer::Review> {
 }
 
 pub fn add_import(token: i64, chosen: &[u32]) -> Result<usize> {
+    let mut vault_id = None;
     let result = transfer(token, |job, client| {
+        vault_id = Some(job.id);
         let import = &mut job.import;
         import.select(chosen);
         let added = client.change(job.id, None, |vault, env| import.add(vault, env));
@@ -1039,6 +1089,11 @@ pub fn add_import(token: i64, chosen: &[u32]) -> Result<usize> {
         }
         Ok(added?)
     });
+    if result.is_ok()
+        && let Some(id) = vault_id
+    {
+        crate::sync::on_vault_edited(id);
+    }
     tell();
     result
 }
@@ -1094,21 +1149,68 @@ fn matching_entry(
     entries: &[EntrySummary],
     origin: &str,
     account: Option<&str>,
-) -> Option<EntryId> {
-    let target = account.map(norm_account).filter(|text| !text.is_empty())?;
-    entries
+) -> (Option<EntrySummary>, bool) {
+    let target = account.map(norm_account).unwrap_or_default();
+    let fitting: Vec<&EntrySummary> = entries
         .iter()
-        .find(|entry| {
+        .filter(|entry| {
             entry.in_trash.is_none()
                 && !entry.locked
                 && entry.has_password
                 && y3p_client::fits_website(&entry.websites, origin)
-                && entry
+        })
+        .collect();
+    if target.is_empty() {
+        return match fitting.as_slice() {
+            [only] => (Some((*only).clone()), false),
+            [] => (None, false),
+            _ => (None, true),
+        };
+    }
+    (
+        fitting
+            .into_iter()
+            .find(|entry| {
+                entry
                     .account
                     .as_ref()
                     .is_some_and(|have| norm_account(have) == target)
-        })
-        .map(|entry| entry.id)
+            })
+            .cloned(),
+        false,
+    )
+}
+
+fn has_locked_match(client: &mut Client<System>, origin: &str, account: Option<&str>) -> bool {
+    let Ok(ids) = client.places() else {
+        return false;
+    };
+    let target = account.map(norm_account).unwrap_or_default();
+    for place in ids {
+        if !client.is_open(place.id) {
+            continue;
+        }
+        let found = client.read(place.id, |vault, _| {
+            Ok(vault.list().into_iter().any(|entry| {
+                if entry.in_trash.is_some()
+                    || !entry.locked
+                    || !y3p_client::fits_website(&entry.websites, origin)
+                {
+                    return false;
+                }
+                let have = entry
+                    .account
+                    .as_deref()
+                    .map(|text| norm_account(text))
+                    .unwrap_or_default();
+                target.is_empty() || have.is_empty() || have == target
+            }))
+        });
+        if matches!(found, Ok(true)) {
+            return true;
+        }
+    }
+    false
 }
 
 fn already_saved(
@@ -1134,13 +1236,15 @@ fn already_saved(
                 {
                     continue;
                 }
-                let have = entry
-                    .account
-                    .as_deref()
-                    .map(|text| norm_account(text))
-                    .unwrap_or_default();
-                if have != target {
-                    continue;
+                if !target.is_empty() {
+                    let have = entry
+                        .account
+                        .as_deref()
+                        .map(|text| norm_account(text))
+                        .unwrap_or_default();
+                    if have != target {
+                        continue;
+                    }
                 }
                 if let Ok(versions) = vault.reveal(entry.id, HistoryField::Password)
                     && versions
@@ -1183,8 +1287,12 @@ fn save_into_vault(
         return Err(Problem::ReadOnly);
     }
     client.change(id, None, |vault, env| {
-        if let Some(entry) = matching_entry(&vault.list(), origin, account) {
-            return vault.edit(env, entry, vec![Edit::Password(password.to_owned().into())]);
+        if let (Some(entry), false) = matching_entry(&vault.list(), origin, account) {
+            return vault.edit(
+                env,
+                entry.id,
+                vec![Edit::Password(password.to_owned().into())],
+            );
         }
         let mut edits = vec![
             Edit::Name(origin_name(origin).into()),
@@ -1215,16 +1323,17 @@ pub fn prepare_save_login(
     if password.is_empty() || password.chars().count() > 1000 {
         return Err(Problem::InvalidValue);
     }
+    let mut saved_vault = None;
+    let mut started_timer = false;
     let result = with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         prune_saves(&mut state.pending_saves);
+        let captured_while_open = state.has_open();
         let client = state.client.as_mut().map_err(|problem| *problem)?;
-        if already_saved(
-            client,
-            &origin,
-            account.as_deref().map(String::as_str),
-            &password,
-        ) {
+        let account_ref = account.as_deref().map(String::as_str);
+        if has_locked_match(client, &origin, account_ref)
+            || already_saved(client, &origin, account_ref, &password)
+        {
             return Ok(SavePlan::AlreadySaved);
         }
         let mut writable = Vec::new();
@@ -1237,15 +1346,18 @@ pub fn prepare_save_login(
                 writable.push(place.id);
             }
         }
+        let account_empty = account_ref.is_none_or(|text| text.trim().is_empty());
         if let [only] = writable.as_slice() {
-            save_into_vault(
-                client,
-                *only,
-                &origin,
-                account.as_deref().map(String::as_str),
-                &password,
-            )?;
-            return Ok(SavePlan::Saved);
+            let (matched, ambiguous) = client
+                .read(*only, |vault, _| {
+                    Ok(matching_entry(&vault.list(), &origin, account_ref))
+                })
+                .unwrap_or((None, true));
+            if !account_empty && matched.is_none() && !ambiguous {
+                save_into_vault(client, *only, &origin, account_ref, &password)?;
+                saved_vault = Some(*only);
+                return Ok(SavePlan::Saved);
+            }
         }
         let mut bytes = [0u8; 8];
         System.fill_random(&mut bytes)?;
@@ -1259,11 +1371,17 @@ pub fn prepare_save_login(
             origin,
             account,
             password,
+            captured_while_open,
             created: Instant::now(),
         });
+        started_timer = true;
         Ok(SavePlan::Ask { token })
     })?;
-    if matches!(result, SavePlan::Saved) {
+    if started_timer {
+        watch_time(look_at_time);
+    }
+    if let Some(id) = saved_vault {
+        crate::sync::on_vault_edited(id);
         tell();
     }
     Ok(result)
@@ -1278,28 +1396,33 @@ pub fn preview_save_login(token: i64, vault: Option<VaultId>) -> Result<SavePrev
             .iter()
             .find(|item| item.token == token)
             .ok_or(Problem::NotFound)?;
-        let is_update = match (vault, state.client.as_mut()) {
+        let (is_update, entry_name) = match (vault, state.client.as_mut()) {
             (Some(id), Ok(client)) if client.is_open(id) => client
                 .read(id, |v, _| {
-                    Ok(matching_entry(
+                    let (matched, _) = matching_entry(
                         &v.list(),
                         &found.origin,
                         found.account.as_deref().map(String::as_str),
-                    )
-                    .is_some())
+                    );
+                    Ok(match matched {
+                        Some(entry) => (true, Some(entry.name.to_string())),
+                        None => (false, None),
+                    })
                 })
-                .unwrap_or(false),
-            _ => false,
+                .unwrap_or((false, None)),
+            _ => (false, None),
         };
         Ok(SavePreview {
             origin: found.origin.clone(),
             account: found.account.as_deref().cloned(),
             is_update,
+            entry_name,
         })
     })
 }
 
 pub fn commit_save_login(token: i64, vault: VaultId) -> Result<()> {
+    let mut did_save = false;
     with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
         prune_saves(&mut state.pending_saves);
@@ -1314,27 +1437,29 @@ pub fn commit_save_login(token: i64, vault: VaultId) -> Result<()> {
             state.pending_saves.push(pending);
             return Err(Problem::NotOpen);
         }
-        if already_saved(
-            client,
-            &pending.origin,
-            pending.account.as_deref().map(String::as_str),
-            &pending.password,
-        ) {
+        let account_ref = pending.account.as_deref().map(String::as_str);
+        if has_locked_match(client, &pending.origin, account_ref)
+            || already_saved(client, &pending.origin, account_ref, &pending.password)
+        {
             return Ok(());
         }
         if let Err(problem) = save_into_vault(
             client,
             vault,
             &pending.origin,
-            pending.account.as_deref().map(String::as_str),
+            account_ref,
             &pending.password,
         ) {
             state.pending_saves.push(pending);
             return Err(problem);
         }
+        did_save = true;
         Ok(())
     })?;
-    tell();
+    if did_save {
+        crate::sync::on_vault_edited(vault);
+        tell();
+    }
     Ok(())
 }
 

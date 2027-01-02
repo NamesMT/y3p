@@ -13,6 +13,7 @@ import android.widget.RemoteViews
 import app.y3p.R
 import app.y3p.inChosenLanguage
 import app.y3p.rust.isOpen
+import app.y3p.rust.lockedVaults
 import app.y3p.rust.login
 import app.y3p.rust.logins
 import app.y3p.rust.vaults
@@ -51,6 +52,16 @@ fun Context.answer(form: Form?, save: SaveForm<android.view.autofill.AutofillId>
     }
     val fitting = logins(form.origin).filter { form.password != null || !it.account.isNullOrEmpty() }
     if (fitting.isEmpty()) {
+        if (lockedVaults().isNotEmpty()) {
+            val answer = FillResponse.Builder()
+                .setAuthentication(
+                    fields,
+                    ask { putExtra(FORM, form) },
+                    row(inChosenLanguage().getString(R.string.native_unlock), null),
+                )
+            saveInfo?.let(answer::setSaveInfo)
+            return answer.build()
+        }
         return saveInfo?.let { FillResponse.Builder().setSaveInfo(it).build() }
     }
     val answer = FillResponse.Builder()

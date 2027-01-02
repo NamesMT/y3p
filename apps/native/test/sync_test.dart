@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:y3p/src/entries.dart';
 import 'package:y3p/src/fresh.dart';
 import 'package:y3p/src/look.dart';
+import 'package:y3p/src/restore.dart';
 import 'package:y3p/src/rust/dart.dart';
 import 'package:y3p/src/rust/dart/entries.dart';
 import 'package:y3p/src/rust/dart/fresh.dart';
@@ -12,13 +13,18 @@ import 'package:y3p/src/rust/frb_generated.dart';
 import 'package:y3p/src/rust/problem.dart';
 import 'package:y3p/src/rust/settings.dart';
 import 'package:y3p/src/shell.dart';
+import 'package:y3p/src/start.dart';
 import 'package:y3p/src/sync.dart';
+import 'package:y3p/src/sync_join.dart';
 import 'package:y3p/src/sync_texts.dart';
 import 'package:y3p/src/texts.dart';
 
 class _SyncApi extends Fake implements RustLibApi {
   List<SyncEntryAnswer>? answers;
   (String, String, bool)? ticked;
+
+  @override
+  Future<List<VaultState>> crateDartVaults() async => const [];
 
   @override
   Future<Stream<void>> crateDartWatch() async => const Stream<void>.empty();
@@ -153,6 +159,38 @@ void main() {
     RustLib.initMock(api: api);
     useTexts('en', {});
   });
+
+  for (final action in ['create', 'restore', 'join']) {
+    testWidgets('First start offers all vault options and opens $action', (tester) async {
+      await tester.pumpWidget(
+        _shell(
+          Start(
+            isFirst: true,
+            deviceName: 'Phone',
+            onCompare: (_, _) {},
+            onDone: (_, _) {},
+            onRestored: (_, _) {},
+            onJoined: (_) {},
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      for (final label in ['start.welcome', 'start.create', 'start.restore', 'start.join']) {
+        expect(find.text(label), findsOneWidget);
+      }
+      final button = find.text('start.$action');
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(find.text('start.welcome'), findsNothing);
+      expect(switch (action) {
+        'join' => find.byType(JoinVaultPage),
+        'restore' => find.byType(Restore),
+        _ => find.text('start.createVault'),
+      }, findsOneWidget);
+    });
+  }
 
   group('sync_texts', () {
     test('ago and lastSyncText handle now, minutes, hours, and older dates', () {
@@ -293,14 +331,22 @@ void main() {
     useTexts('en', {'entry.secondsLeft': '{seconds}s left'});
     addTearDown(() => useTexts('en', {}));
     final handle = tester.ensureSemantics();
-    addTearDown(handle.dispose);
+    try {
+      await tester.pumpWidget(
+        _shell(
+          const Scaffold(
+            body: RunningCode(vault: 'home', entry: 'c1'),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump();
 
-    await tester.pumpWidget(_shell(const Scaffold(body: RunningCode(vault: 'home', entry: 'c1'))));
-    await tester.pump();
-    await tester.pump();
-
-    expect(find.text('123 456'), findsOneWidget);
-    final node = tester.getSemantics(find.text('123 456'));
-    expect(node.label, matches(RegExp(r'^1 2 3 4 5 6, \d+s left$')));
+      expect(find.text('123 456'), findsOneWidget);
+      final node = tester.getSemantics(find.text('123 456'));
+      expect(node.label, matches(RegExp(r'^1 2 3 4 5 6, \d+s left$')));
+    } finally {
+      handle.dispose();
+    }
   });
 }

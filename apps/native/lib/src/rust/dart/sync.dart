@@ -8,7 +8,7 @@ import '../problem.dart';
 
 import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
-// These functions are ignored because they are not marked as `pub`: `build_notes`, `code_to_removal`, `code_view`, `device_view`, `into_s3`, `live_state`, `outcome_view_from_ref`, `outcome_view`, `place_input`, `prepare_join`, `question_view`, `read_device_id`, `removal_to_code`, `run_with_op`, `simple`, `with_auth`
+// These functions are ignored because they are not marked as `pub`: `build_notes`, `code_to_removal`, `code_view`, `device_view`, `into_s3`, `live_state`, `outcome_view_from_ref`, `outcome_view`, `place_input`, `prepare_join`, `question_view`, `read_device_id`, `removal_to_code`, `run_with_op`, `simple`, `verify_auth`, `with_auth`
 // These function are ignored because they are on traits that is not defined in current crate (put an empty `#[frb]` on it to unignore): `assert_fields_are_eq`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `clone`, `cmp`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `eq`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `fmt`, `from`, `from`, `from`, `from`, `from`, `partial_cmp`
 
 Future<SyncView?> syncView({required String vault}) =>

@@ -40,6 +40,7 @@ import app.y3p.rust.Problem
 import app.y3p.rust.createPasskey
 import app.y3p.rust.fingerprint
 import app.y3p.rust.isOpen
+import app.y3p.rust.lockedVaults
 import app.y3p.rust.passkeyRpId
 import app.y3p.rust.passkeysForGet
 import app.y3p.rust.previewCreatePasskey
@@ -60,6 +61,8 @@ internal const val EXTRA_ENTRY = "entry"
 @RequiresApi(Build.VERSION_CODES.UPSIDE_DOWN_CAKE)
 class PasskeyActivity : Activity() {
     private var finishedWithResult = false
+    @Volatile private var userCancelled = false
+    @Volatile private var saving = false
 
     override fun attachBaseContext(context: Context) = super.attachBaseContext(context.inChosenLanguage())
 
@@ -80,6 +83,7 @@ class PasskeyActivity : Activity() {
 
     @Deprecated("Activity back press")
     override fun onBackPressed() {
+        if (saving) return
         cancel()
     }
 
@@ -108,8 +112,15 @@ class PasskeyActivity : Activity() {
     }
 
     private fun finishUnlockGet(request: BeginGetCredentialRequest, browserOrigin: String?) {
-        later({ buildGetEntries(request, browserOrigin) }) { done ->
-            val entries = done.getOrElse { return@later cancel() }
+        later({
+            val entries = buildGetEntries(request, browserOrigin)
+            entries to if (entries.isEmpty()) lockedVaults() else emptyList()
+        }) { done ->
+            val (entries, locked) = done.getOrElse { return@later cancel() }
+            if (entries.isEmpty() && locked.isNotEmpty()) {
+                askUnlock(locked, null) { finishUnlockGet(request, browserOrigin) }
+                return@later
+            }
             val result = Intent()
             PendingIntentHandler.setBeginGetCredentialResponse(
                 result,
@@ -130,9 +141,19 @@ class PasskeyActivity : Activity() {
         val callerKind = inspectCaller(request.callingAppInfo)
         val browserOrigin = (callerKind as? CallerKind.Browser)?.origin
         if (callerKind is CallerKind.Refused) return fail(ACTION_GET, R.string.native_failed)
-        later({ passkeysForGet(option.requestJson, browserOrigin).firstOrNull { it.vault == vault && it.entry == entry } }) { done ->
-            val selected = done.getOrNull() ?: return@later fail(ACTION_GET, R.string.native_failed)
-            confirmGet(request.callingAppInfo, option, selected)
+        later({
+            val selected = passkeysForGet(option.requestJson, browserOrigin).firstOrNull { it.vault == vault && it.entry == entry }
+            val locked = if (selected == null) lockedVaults().filter { it.id == vault } else emptyList()
+            selected to locked
+        }) { done ->
+            val (selected, locked) = done.getOrNull() ?: return@later fail(ACTION_GET, R.string.native_failed)
+            if (selected != null) {
+                confirmGet(request.callingAppInfo, option, selected)
+            } else if (locked.isNotEmpty()) {
+                askUnlock(locked, vault) { handleGet() }
+            } else {
+                fail(ACTION_GET, R.string.native_failed)
+            }
         }
     }
 
@@ -229,15 +250,21 @@ class PasskeyActivity : Activity() {
         val requestedVault = intent.getStringExtra(EXTRA_VAULT)
         later({
             val open = writableOpenVaults()
-            val all = if (open.isEmpty()) vaults() else emptyList()
-            open to all
+            val locked = lockedVaults()
+            Triple(open, locked, if (open.isEmpty() && locked.isEmpty()) vaults() else emptyList())
         }) { done ->
-            val (open, all) = done.getOrElse { return@later fail(ACTION_CREATE, R.string.native_failed) }
+            val (open, locked, _) = done.getOrElse { return@later fail(ACTION_CREATE, R.string.native_failed) }
+            if (requestedVault == null && locked.isNotEmpty()) {
+                askUnlock(locked, null) { unlocked ->
+                    confirmCreate(request.callingAppInfo, calling, browserOrigin, unlocked)
+                }
+                return@later
+            }
             val chosen = open.firstOrNull { requestedVault == null || it.id == requestedVault }
             if (chosen != null) {
                 confirmCreate(request.callingAppInfo, calling, browserOrigin, chosen)
-            } else if (all.isNotEmpty()) {
-                askUnlock(all, requestedVault) { unlocked ->
+            } else if (locked.isNotEmpty()) {
+                askUnlock(locked, requestedVault) { unlocked ->
                     confirmCreate(request.callingAppInfo, calling, browserOrigin, unlocked)
                 }
             } else {
@@ -300,8 +327,13 @@ class PasskeyActivity : Activity() {
                         val rpId = passkeyRpId(calling.requestJson, browserOrigin, true)
                         val caller = resolveCaller(callingAppInfo, rpId, calling.clientDataHash)
                             ?: throw IllegalStateException("caller")
+                        if (userCancelled || isDestroyed || isFinishing) {
+                            throw java.util.concurrent.CancellationException()
+                        }
+                        saving = true
                         createPasskey(vault.id, calling.requestJson, caller, password, fingerSecret, fingerLocks)
                     } finally {
+                        saving = false
                         fingerSecret?.fill(0)
                     }
                 }) { created ->
@@ -502,6 +534,8 @@ class PasskeyActivity : Activity() {
     }
 
     private fun cancel() {
+        if (saving) return
+        userCancelled = true
         if (!finishedWithResult) {
             if (intent.action == ACTION_UNLOCK_GET) {
                 setResult(RESULT_CANCELED)

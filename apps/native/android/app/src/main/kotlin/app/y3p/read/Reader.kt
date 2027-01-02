@@ -20,14 +20,20 @@ import java.util.UUID
 import kotlin.concurrent.thread
 
 /** A frame at a time. No file contents, passwords or pixels in Binder messages. */
-class Reader(private val activity: Activity, private val call: MethodCall, private val result: MethodChannel.Result) :
-    ServiceConnection {
+class Reader(
+    private val activity: Activity,
+    private val call: MethodCall,
+    private val result: MethodChannel.Result,
+    private val finished: (Reader) -> Unit,
+) : ServiceConnection {
     val token = call.argument<Number>("token")!!.toLong()
     private val source = call.argument<String>("source")!!
     private val main = Handler(Looper.getMainLooper())
     private var bound = false
     private var ended = false
     private var socket: ParcelFileDescriptor? = null
+    private lateinit var input: DataInputStream
+    private lateinit var output: DataOutputStream
     private var scanner: Scanner? = null
     private val timeout = Runnable { finish("Slow") }
 
@@ -49,6 +55,7 @@ class Reader(private val activity: Activity, private val call: MethodCall, priva
         scanner?.close()
         socket?.close()
         if (bound) activity.unbindService(this)
+        finished(this)
         result.success(answer)
     }
 
@@ -62,6 +69,8 @@ class Reader(private val activity: Activity, private val call: MethodCall, priva
         runCatching {
             val (local, remote) = ParcelFileDescriptor.createSocketPair()
             socket = local
+            input = DataInputStream(ParcelFileDescriptor.AutoCloseInputStream(local))
+            output = DataOutputStream(ParcelFileDescriptor.AutoCloseOutputStream(local))
             remote.use {
                 val parcel = Parcel.obtain()
                 try {
@@ -80,13 +89,10 @@ class Reader(private val activity: Activity, private val call: MethodCall, priva
 
     private fun send(frame: ByteArray?, width: Int, height: Int) {
         if (ended) return
-        val local = socket ?: return
         main.removeCallbacks(timeout)
         main.postDelayed(timeout, 30000)
         thread {
             val answer = runCatching {
-                val output = DataOutputStream(ParcelFileDescriptor.AutoCloseOutputStream(local))
-                val input = DataInputStream(ParcelFileDescriptor.AutoCloseInputStream(local))
                 val password = call.argument<String>("password")
                 val file = call.argument<String>("file")
                 val data = frame ?: call.argument<String>("links")?.toByteArray() ?:
@@ -94,9 +100,12 @@ class Reader(private val activity: Activity, private val call: MethodCall, priva
                         readBounded(stream, MAX_FILE) ?: return@runCatching "TooLarge"
                     }
                 fun write(bytes: ByteArray) {
-                    output.writeInt(bytes.size)
-                    output.write(bytes)
-                    bytes.fill(0)
+                    try {
+                        output.writeInt(bytes.size)
+                        output.write(bytes)
+                    } finally {
+                        bytes.fill(0)
+                    }
                 }
                 output.writeUTF(source)
                 if (frame != null) {

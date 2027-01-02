@@ -16,6 +16,12 @@ class _Seconds extends ChangeNotifier {
     if (_timer == null) _plan();
   }
 
+  @override
+  void removeListener(VoidCallback listener) {
+    super.removeListener(listener);
+    if (!hasListeners) _stop();
+  }
+
   void _plan() {
     final after = DateTime.now().millisecond;
     _timer = Timer(Duration(milliseconds: 1000 - after), () {

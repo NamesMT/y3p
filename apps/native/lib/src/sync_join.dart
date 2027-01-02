@@ -131,10 +131,13 @@ class _JoinVaultPageState extends State<JoinVaultPage> with Try {
     } on Problem catch (error) {
       if (!mounted) return;
       setState(() {
-        if (!_byKit && (error == Problem.wrongCredential || error == Problem.code)) {
+        if (!_byKit && (error == Problem.wrongCredential || error == Problem.code || error == Problem.typingMistake)) {
           _wrong = 'pairing';
         } else if (!_byKit &&
-            (error == Problem.damaged || error == Problem.unknownFormat || error == Problem.invalidContents)) {
+            (error == Problem.damaged ||
+                error == Problem.unknownFormat ||
+                error == Problem.invalidContents ||
+                error == Problem.wrongCodeKind)) {
           _failure = (title: t('syncSetup.notWholePairingTitle'), text: t('syncSetup.notWholePairing'));
         } else if (error == Problem.hasVault) {
           _failure = (title: t('syncSetup.isHere'), text: t('native.hasVault'));
@@ -159,32 +162,32 @@ class _JoinVaultPageState extends State<JoinVaultPage> with Try {
     });
     if (_missingDevice) return;
 
-    SyncAuth auth;
-    if (_usesKit) {
-      if (symbolsOf(_kit.text).length != 30) {
-        setState(() => _missingFirst = true);
-        return;
-      }
-      final strict = await isStrictKit(kit: _kit.text);
-      if (!mounted) return;
-      if (strict && !_isStrict) {
-        setState(() => _isStrict = true);
-        return;
-      }
-      if (strict && _password.text.isEmpty) {
-        setState(() => _missingSecond = true);
-        return;
-      }
-      auth = SyncAuth(password: strict ? _password.text : '', kit: _kit.text);
-    } else {
-      if (_password.text.isEmpty) {
-        setState(() => _missingSecond = true);
-        return;
-      }
-      auth = SyncAuth(password: _password.text);
-    }
-
     try {
+      SyncAuth auth;
+      if (_usesKit) {
+        if (symbolsOf(_kit.text).length != 30) {
+          setState(() => _missingFirst = true);
+          return;
+        }
+        final strict = await isStrictKit(kit: _kit.text);
+        if (!mounted) return;
+        if (strict && !_isStrict) {
+          setState(() => _isStrict = true);
+          return;
+        }
+        if (strict && _password.text.isEmpty) {
+          setState(() => _missingSecond = true);
+          return;
+        }
+        auth = SyncAuth(password: strict ? _password.text : '', kit: _kit.text);
+      } else {
+        if (_password.text.isEmpty) {
+          setState(() => _missingSecond = true);
+          return;
+        }
+        auth = SyncAuth(password: _password.text);
+      }
+
       final id = await finishJoin(token: token, auth: auth, deviceName: _device.text.trim());
       _token = null;
       _preview = null;
@@ -192,7 +195,9 @@ class _JoinVaultPageState extends State<JoinVaultPage> with Try {
     } on Problem catch (error) {
       if (!mounted) return;
       setState(() {
-        if (error == Problem.wrongCredential) {
+        if (error == Problem.typingMistake || error == Problem.wrongCodeKind) {
+          _failure = (title: t('syncSetup.notSavedTitle'), text: t('errors.typingMistake'));
+        } else if (error == Problem.wrongCredential) {
           _failure = (
             title: t('syncSetup.notSavedTitle'),
             text: _usesKit ? t('syncSetup.wrongKit') : t('syncSetup.wrongPassword'),
@@ -298,26 +303,29 @@ class _JoinVaultPageState extends State<JoinVaultPage> with Try {
               alignment: Alignment.centerLeft,
               child: TextButton(onPressed: isBusy ? null : _pickFile, child: Text(t('syncSetup.chooseFile'))),
             ),
-            TextField(
-              controller: _pairingPassword,
-              autocorrect: false,
-              enableSuggestions: false,
-              enableIMEPersonalizedLearning: false,
-              decoration: InputDecoration(
-                labelText: t('syncSetup.pairingPassword'),
-                helperText: t('syncSetup.pairingPasswordHint'),
-                errorText: _missingSecond
-                    ? t('syncSetup.typePairingPassword')
-                    : _wrong == 'pairing'
-                    ? t('syncSetup.wrongPairing')
-                    : null,
-                errorMaxLines: 3,
+            NoCopy(
+              child: TextField(
+                controller: _pairingPassword,
+                contextMenuBuilder: pasteMenu,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                decoration: InputDecoration(
+                  labelText: t('syncSetup.pairingPassword'),
+                  helperText: t('syncSetup.pairingPasswordHint'),
+                  errorText: _missingSecond
+                      ? t('syncSetup.typePairingPassword')
+                      : _wrong == 'pairing'
+                      ? t('syncSetup.wrongPairing')
+                      : null,
+                  errorMaxLines: 3,
+                ),
+                onChanged: (_) => setState(() {
+                  _missingSecond = false;
+                  _wrong = null;
+                }),
+                onSubmitted: (_) => _start(),
               ),
-              onChanged: (_) => setState(() {
-                _missingSecond = false;
-                _wrong = null;
-              }),
-              onSubmitted: (_) => _start(),
             ),
           ],
           if (_failure case (:final title, :final text)) ProblemText.text(text, title: title),

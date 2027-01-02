@@ -135,6 +135,7 @@ fn dart_and_kotlin_share_the_open_vaults() {
     autofill_subdomains_save_and_passkeys();
     recovery_after_damage(&folder);
     sync_and_fresh_copy();
+    security_regressions();
     state::stop();
     fs::remove_dir_all(&folder).unwrap();
 }
@@ -570,16 +571,19 @@ fn autofill_subdomains_save_and_passkeys() {
         kotlin::SavePlan::Saved
     ));
     assert_eq!(kotlin::logins("https://new.example").unwrap().len(), 1);
-    // Update existing account password
-    assert!(matches!(
-        kotlin::prepare_save_login(
-            "https://example.com",
-            Some(" ALEX ".to_owned()),
-            "second-pw".to_owned()
-        )
-        .unwrap(),
-        kotlin::SavePlan::Saved
-    ));
+    // Update existing account password asks for confirmation before overwriting
+    let kotlin::SavePlan::Ask { token: update_tok } = kotlin::prepare_save_login(
+        "https://example.com",
+        Some(" ALEX ".to_owned()),
+        "second-pw".to_owned(),
+    )
+    .unwrap() else {
+        panic!("expected Ask before updating existing login");
+    };
+    let preview = kotlin::preview_save_login(update_tok, Some(v1.clone())).unwrap();
+    assert!(preview.is_update);
+    assert_eq!(preview.entry_name.as_deref(), Some("Example"));
+    kotlin::commit_save_login(update_tok, &v1).unwrap();
     let ex_entry = kotlin::logins("https://example.com")
         .unwrap()
         .remove(0)
@@ -1201,9 +1205,383 @@ fn sync_and_fresh_copy() {
 
     dart::fresh::end_fresh(copied.new_vault.clone()).unwrap();
     assert!(
-        dart::fresh::fresh_guide(copied.new_vault)
+        dart::fresh::fresh_guide(copied.new_vault.clone())
             .unwrap()
             .is_none()
     );
     dart::sync::disconnect_sync(joined).unwrap();
+}
+
+fn security_regressions() {
+    use base64ct::{Base64UrlUnpadded, Encoding};
+    use std::io::Read;
+    use std::sync::Arc;
+    use std::time::Duration;
+    use y3p_server::{App as Served, Limits, Store as ServerStore, serve};
+    use y3p_sync::{Http, NoAnswer, Request, Stop};
+
+    struct RemoveDir(std::path::PathBuf);
+    impl Drop for RemoveDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    // Spin up a local y3p-server for M5 (synced is_backed_up) and #4 (connect_again wrong pairing pw).
+    let srv_dir = env::temp_dir().join(format!("y3p-ffi-regsrv-{}", process::id()));
+    let _ = fs::remove_dir_all(&srv_dir);
+    fs::create_dir(&srv_dir).unwrap();
+    let _rm_srv = RemoveDir(srv_dir.clone());
+    let limits = Limits {
+        requests: 100_000,
+        joins: 100_000,
+        strangers: 100_000,
+        ..Limits::default()
+    };
+    let mut srv_store = ServerStore::open(
+        &srv_dir.join("y3p.sqlite"),
+        Arc::new(y3p_server::System),
+        limits,
+    )
+    .map_err(|_| "server store failed")
+    .unwrap();
+    let invite = srv_store.invite().map_err(|_| "invite failed").unwrap().0;
+    let rt = tokio::runtime::Runtime::new().unwrap();
+    let (address, handle) = rt.block_on(async {
+        let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+        let addr = format!("http://{}", listener.local_addr().unwrap());
+        let app = Arc::new(Served::new(srv_store, vec![]));
+        let task = tokio::spawn(serve(listener, app, std::future::pending()));
+        (addr, task)
+    });
+    struct AbortTask(tokio::task::JoinHandle<()>);
+    impl Drop for AbortTask {
+        fn drop(&mut self) {
+            self.0.abort();
+        }
+    }
+    let _abort = AbortTask(handle);
+
+    let folder = env::temp_dir().join(format!("y3p-ffi-reg-{}", process::id()));
+    let _ = fs::remove_dir_all(&folder);
+    fs::create_dir(&folder).unwrap();
+    let _rm_db = RemoveDir(folder.clone());
+    state::stop();
+    dart::start(folder.to_str().unwrap().to_owned()).unwrap();
+
+    struct RegHttp;
+    impl Http for RegHttp {
+        fn send(&self, request: &Request<'_>, stop: &Stop) -> Result<y3p_sync::Answer, NoAnswer> {
+            if stop.is_stopped() {
+                return Err(NoAnswer::Stopped);
+            }
+            let config = ureq::Agent::config_builder()
+                .http_status_as_error(false)
+                .max_redirects(0)
+                .max_redirects_will_error(false)
+                .max_idle_connections(0)
+                .timeout_global(Some(Duration::from_secs(30)));
+            let agent = config.build().new_agent();
+            let mut req = ureq::http::Request::builder()
+                .method(request.method)
+                .uri(request.url);
+            for (name, value) in &request.headers {
+                req = req.header(*name, value.as_str());
+            }
+            let answered = if request.body.is_empty() && request.method == "GET" {
+                agent.run(req.body(()).unwrap())
+            } else {
+                agent.run(req.body(request.body).unwrap())
+            };
+            let answer = answered.map_err(|error| match error {
+                ureq::Error::Timeout(_) => NoAnswer::Slow,
+                _ => NoAnswer::Offline,
+            })?;
+            let (parts, body) = answer.into_parts();
+            let headers = parts
+                .headers
+                .iter()
+                .map(|(name, value)| {
+                    (
+                        name.to_string(),
+                        String::from_utf8_lossy(value.as_bytes()).into_owned(),
+                    )
+                })
+                .collect();
+            let mut bytes = Vec::new();
+            let limit = u64::try_from(request.most).unwrap_or(u64::MAX);
+            body.into_reader()
+                .take(limit)
+                .read_to_end(&mut bytes)
+                .map_err(|_| NoAnswer::Offline)?;
+            if stop.is_stopped() {
+                return Err(NoAnswer::Stopped);
+            }
+            Ok(y3p_sync::Answer {
+                status: parts.status.as_u16(),
+                headers,
+                body: bytes,
+            })
+        }
+    }
+    struct ResetHttp;
+    impl Drop for ResetHttp {
+        fn drop(&mut self) {
+            crate::sync::set_test_http(None);
+        }
+    }
+    crate::sync::set_test_http(Some(Arc::new(RegHttp)));
+    let _reset = ResetHttp;
+
+    let pw = "a very strong regression password".to_owned();
+    let v1 = dart::keys::create("VaultA".to_owned(), "Phone".to_owned(), pw.clone()).unwrap();
+    let v1_id = state::vault_id(&v1).unwrap();
+    let kit1 = dart::keys::make_kit(v1.clone(), pw.clone(), false).unwrap();
+    dart::keys::confirm_kit(v1.clone(), kit1.id).unwrap();
+
+    // extra-locked entry must NOT be duplicated as an unlocked entry on save.
+    let mut locked_form = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    locked_form.values.name = "Bank".to_owned();
+    locked_form.values.account = "alex".to_owned();
+    locked_form.values.secret = Some("bank-secret".to_owned());
+    locked_form.values.websites = vec![dart::entries::Website {
+        address: "https://bank.example".to_owned(),
+        subdomains: false,
+    }];
+    let ld = dart::entries::keep_form(v1.clone(), None, locked_form).unwrap();
+    dart::entries::save_form(v1.clone(), ld, None).unwrap();
+    let bank_id = dart::entries::entries(v1.clone()).unwrap()[0].id.clone();
+    let bank_key = state::entry_key(v1_id, state::entry_id(&bank_id).unwrap(), &pw).unwrap();
+    state::change(v1_id, None, |vault, env| vault.lock_entry(env, &bank_key)).unwrap();
+    assert!(matches!(
+        kotlin::prepare_save_login(
+            "https://bank.example",
+            Some("alex".to_owned()),
+            "bank-secret".to_owned()
+        )
+        .unwrap(),
+        kotlin::SavePlan::AlreadySaved
+    ));
+    assert_eq!(dart::entries::entries(v1.clone()).unwrap().len(), 1);
+
+    // password-only change (account: None) on a site with 1 unlocked entry asks & updates.
+    let mut shop_form = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    shop_form.values.name = "Shop".to_owned();
+    shop_form.values.account = "alex".to_owned();
+    shop_form.values.secret = Some("old-pw".to_owned());
+    shop_form.values.websites = vec![dart::entries::Website {
+        address: "https://shop.example".to_owned(),
+        subdomains: false,
+    }];
+    let sd = dart::entries::keep_form(v1.clone(), None, shop_form).unwrap();
+    dart::entries::save_form(v1.clone(), sd, None).unwrap();
+    let plan =
+        kotlin::prepare_save_login("https://shop.example", None, "new-pw".to_owned()).unwrap();
+    let kotlin::SavePlan::Ask { token } = plan else {
+        panic!("expected Ask for password-only update");
+    };
+    let preview = kotlin::preview_save_login(token, Some(v1.clone())).unwrap();
+    assert!(preview.is_update);
+    assert_eq!(preview.entry_name.as_deref(), Some("Shop"));
+    kotlin::commit_save_login(token, &v1).unwrap();
+    let shop_entries: Vec<_> = dart::entries::entries(v1.clone())
+        .unwrap()
+        .into_iter()
+        .filter(|e| e.name == "Shop")
+        .collect();
+    assert_eq!(shop_entries.len(), 1);
+    assert_eq!(
+        dart::entries::entry_secret(
+            v1.clone(),
+            shop_entries[0].id.clone(),
+            dart::entries::FormField::Secret
+        )
+        .unwrap(),
+        "new-pw"
+    );
+
+    // PendingSave captured while open is dropped on lock(); captured while locked survives lock().
+    let open_plan = kotlin::prepare_save_login(
+        "https://open.example",
+        Some("alex".to_owned()),
+        "open-pw".to_owned(),
+    )
+    .unwrap();
+    assert!(matches!(open_plan, kotlin::SavePlan::Saved));
+    let v2 = dart::keys::create("VaultB".to_owned(), "Phone".to_owned(), pw.clone()).unwrap();
+    let kotlin::SavePlan::Ask { token: open_token } = kotlin::prepare_save_login(
+        "https://askopen.example",
+        Some("alex".to_owned()),
+        "pw".to_owned(),
+    )
+    .unwrap() else {
+        panic!("expected Ask with two open vaults");
+    };
+    kotlin::lock();
+    assert_eq!(
+        kotlin::preview_save_login(open_token, None).err(),
+        Some(Problem::NotFound)
+    );
+    let kotlin::SavePlan::Ask {
+        token: locked_token,
+    } = kotlin::prepare_save_login(
+        "https://locked.example",
+        Some("alex".to_owned()),
+        "pw".to_owned(),
+    )
+    .unwrap()
+    else {
+        panic!("expected Ask while locked");
+    };
+    kotlin::lock();
+    assert_eq!(
+        kotlin::preview_save_login(locked_token, None)
+            .unwrap()
+            .origin,
+        "https://locked.example"
+    );
+    kotlin::cancel_save_login(locked_token);
+
+    // Re-open both vaults for M6 (cross-vault excludeCredentials).
+    dart::keys::unlock(v1.clone(), pw.clone()).unwrap();
+    dart::keys::unlock(v2.clone(), pw.clone()).unwrap();
+    let create_req = format!(
+        r#"{{"rp":{{"id":"pk.example","name":"PK"}},"user":{{"id":"{}","name":"alex","displayName":"Alex"}},"challenge":"{}","pubKeyCredParams":[{{"type":"public-key","alg":-7}}]}}"#,
+        Base64UrlUnpadded::encode_string(b"user-1"),
+        Base64UrlUnpadded::encode_string(&[1u8; 32]),
+    );
+    let created_json = kotlin::create_passkey(
+        &v1,
+        &create_req,
+        kotlin::PasskeyCaller::Browser {
+            origin: "https://pk.example".to_owned(),
+            client_data_hash: None,
+        },
+        None,
+        None,
+        None,
+    )
+    .unwrap();
+    let created: serde_json::Value = serde_json::from_str(&created_json).unwrap();
+    let cred_id = created["id"].as_str().unwrap();
+    let excluded_req = format!(
+        r#"{{"rp":{{"id":"pk.example","name":"PK"}},"user":{{"id":"{}","name":"alex","displayName":"Alex"}},"challenge":"{}","pubKeyCredParams":[{{"type":"public-key","alg":-7}}],"excludeCredentials":[{{"type":"public-key","id":"{}"}}]}}"#,
+        Base64UrlUnpadded::encode_string(b"user-1"),
+        Base64UrlUnpadded::encode_string(&[2u8; 32]),
+        cred_id,
+    );
+    assert!(
+        kotlin::preview_create_passkey(&v2, &excluded_req, Some("https://pk.example".to_owned()),)
+            .unwrap()
+            .already_excluded
+    );
+    assert_eq!(
+        kotlin::create_passkey(
+            &v2,
+            &excluded_req,
+            kotlin::PasskeyCaller::Browser {
+                origin: "https://pk.example".to_owned(),
+                client_data_hash: None,
+            },
+            None,
+            None,
+            None,
+        )
+        .err(),
+        Some(Problem::AlreadyExists)
+    );
+
+    // is_backed_up is true right after sync read-back with confirmed kit, and false after new local edit.
+    let pw_auth = |password: &str| dart::sync::SyncAuth {
+        password: password.to_owned(),
+        kit: None,
+    };
+    dart::sync::connect_sync(
+        v1.clone(),
+        dart::sync::SyncPlaceInput {
+            kind: dart::sync::SyncPlaceKind::Server,
+            address: Some(address.clone()),
+            invite: Some(invite),
+            other_vault: None,
+            s3: None,
+        },
+        pw_auth(&pw),
+    )
+    .unwrap();
+    assert!(state::is_backed_up(v1_id));
+    let mut extra = dart::entries::new_form(dart::entries::Kind::Password).unwrap();
+    extra.values.name = "AfterSync".to_owned();
+    extra.values.secret = Some("s".to_owned());
+    let ed = dart::entries::keep_form(v1.clone(), None, extra).unwrap();
+    dart::entries::save_form(v1.clone(), ed, None).unwrap();
+    assert!(!state::is_backed_up(v1_id));
+    // One round can finish after uploading. The next reads the new file back.
+    dart::sync::sync_now(v1.clone()).unwrap();
+    dart::sync::sync_now(v1.clone()).unwrap();
+    assert!(state::is_backed_up(v1_id));
+
+    // connect_again with valid vault password + wrong pairing password returns Code, not WrongCredential.
+    let pairing = dart::sync::make_pairing_code(v1.clone(), pw_auth(&pw))
+        .unwrap()
+        .code
+        .unwrap();
+    // A malformed password fails the typing check before authentication.
+    let other = dart::sync::make_pairing_code(v1.clone(), pw_auth(&pw))
+        .unwrap()
+        .code
+        .unwrap();
+    assert_ne!(pairing.password, other.password);
+    let v3 = dart::keys::create("VaultC".to_owned(), "Phone".to_owned(), pw.clone()).unwrap();
+    assert_eq!(
+        dart::sync::connect_again(
+            v3.clone(),
+            dart::sync::JoinInput {
+                kind: dart::sync::JoinKind::Pairing,
+                code: Some(pairing.code),
+                password: Some(other.password),
+                address: None,
+                s3: None,
+            },
+            pw_auth(&pw),
+        )
+        .err(),
+        Some(Problem::Code)
+    );
+    assert_eq!(dart::keys::wait_ms(v3.clone()).unwrap(), 0);
+
+    // unlocked entry with sealed earlier version still requires old_password for fresh copy.
+    state::change(v1_id, None, |vault, env| vault.unlock_entry(env, &bank_key)).unwrap();
+    let bank_now = dart::entries::entries(v1.clone())
+        .unwrap()
+        .into_iter()
+        .find(|e| e.id == bank_id)
+        .unwrap();
+    assert!(!bank_now.is_locked);
+    assert_eq!(
+        dart::fresh::copy_to_fresh_vault(
+            v1.clone(),
+            "FreshReg".to_owned(),
+            "Phone".to_owned(),
+            None,
+            "brand new reg password".to_owned(),
+        )
+        .err(),
+        Some(Problem::Locked)
+    );
+    let copied = dart::fresh::copy_to_fresh_vault(
+        v1.clone(),
+        "FreshReg".to_owned(),
+        "Phone".to_owned(),
+        Some(pw),
+        "brand new reg password".to_owned(),
+    )
+    .unwrap();
+
+    // permanently erasing old vault marks from_is_removed == true in fresh_guide.
+    dart::sync::disconnect_sync(v1.clone()).unwrap();
+    dart::keys::remove_vault(v1.clone()).unwrap();
+    dart::keys::erase_vault(v1).unwrap();
+    let guide = dart::fresh::fresh_guide(copied.new_vault).unwrap().unwrap();
+    assert!(guide.from_is_removed);
+    assert!(!guide.from_is_open);
 }

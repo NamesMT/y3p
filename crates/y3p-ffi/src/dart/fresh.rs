@@ -168,7 +168,22 @@ pub fn copy_to_fresh_vault(
     let from_id = vault_id(&from_vault)?;
     let locks = state::before_keeping(None)?;
     let has_locked = state::read(from_id, |vault, _| {
-        Ok(vault.list().iter().any(|entry| entry.locked))
+        let fields = [
+            y3p_core::HistoryField::Otp,
+            y3p_core::HistoryField::Password,
+            y3p_core::HistoryField::Token,
+            y3p_core::HistoryField::Notes,
+            y3p_core::HistoryField::SiteRecoveryCodes,
+        ];
+        Ok(vault.list().iter().any(|entry| {
+            entry.locked
+                || !entry.sealed.is_empty()
+                || fields.iter().any(|field| {
+                    vault
+                        .reveal(entry.id, *field)
+                        .is_ok_and(|versions| versions.iter().any(|version| version.locked))
+                })
+        }))
     })?;
     if has_locked && old_password.is_none() {
         return Err(Problem::Locked);
@@ -251,7 +266,7 @@ pub fn fresh_guide(vault: String) -> Result<Option<FreshGuideView>, Problem> {
     let places = state::places()?;
     let from_place = places.iter().find(|(place, _)| place.id == from_id);
     let from_is_open = from_place.is_some_and(|(_, is_open)| *is_open);
-    let from_is_removed = from_place.is_some_and(|(place, _)| place.removed_at_ms.is_some());
+    let from_is_removed = from_place.is_none_or(|(place, _)| place.removed_at_ms.is_some());
     let from_name = if from_is_open {
         state::read(from_id, |v, _| Ok(v.name().to_string())).ok()
     } else {

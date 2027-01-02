@@ -48,14 +48,24 @@ internal class AndroidHttpBridge(private val context: Context? = null) : HttpBri
             conn.readTimeout = waitMs
             conn.requestMethod = request.method
             var hasAcceptEncoding = false
+            var hasUserAgent = false
             for (header in request.headers) {
+                if (hasControlChars(header.name) || hasControlChars(header.value)) {
+                    return HttpOutcome.Fail(HttpFail.OFFLINE)
+                }
                 if (header.name.equals("accept-encoding", ignoreCase = true)) {
                     hasAcceptEncoding = true
+                }
+                if (header.name.equals("user-agent", ignoreCase = true)) {
+                    hasUserAgent = true
                 }
                 conn.setRequestProperty(header.name, header.value)
             }
             if (!hasAcceptEncoding) {
                 conn.setRequestProperty("Accept-Encoding", "identity")
+            }
+            if (!hasUserAgent) {
+                conn.setRequestProperty("User-Agent", "y3p")
             }
             active[token] = conn
             if (token in cancelled) {
@@ -78,6 +88,13 @@ internal class AndroidHttpBridge(private val context: Context? = null) : HttpBri
                 }
             }
             val status = conn.responseCode
+            if (status < 0) {
+                return when {
+                    token in cancelled -> HttpOutcome.Fail(HttpFail.STOPPED)
+                    token in timedOut -> HttpOutcome.Fail(HttpFail.SLOW)
+                    else -> HttpOutcome.Fail(HttpFail.OFFLINE)
+                }
+            }
             val headers = buildList {
                 for ((name, values) in conn.headerFields) {
                     if (name == null || values == null) continue
@@ -87,12 +104,17 @@ internal class AndroidHttpBridge(private val context: Context? = null) : HttpBri
                 }
             }
             val limit = request.most.coerceAtMost(Int.MAX_VALUE.toULong()).toInt()
-            val stream = if (status >= 400) conn.errorStream else runCatching { conn.inputStream }.getOrNull()
-            val body = stream?.use { readUpTo(it, limit) } ?: ByteArray(0)
-            if (token in cancelled) {
-                HttpOutcome.Fail(HttpFail.STOPPED)
+            val body = if (status >= 400) {
+                conn.errorStream?.use { readUpTo(it, limit) } ?: ByteArray(0)
+            } else if (status == 204 || status == 304 || request.method == "HEAD") {
+                ByteArray(0)
             } else {
-                HttpOutcome.Answer(HttpAnswer(status.toUShort(), headers, body))
+                conn.inputStream.use { readUpTo(it, limit) }
+            }
+            when {
+                token in cancelled -> HttpOutcome.Fail(HttpFail.STOPPED)
+                token in timedOut -> HttpOutcome.Fail(HttpFail.SLOW)
+                else -> HttpOutcome.Answer(HttpAnswer(status.toUShort(), headers, body))
             }
         } catch (error: SocketTimeoutException) {
             if (token in cancelled) HttpOutcome.Fail(HttpFail.STOPPED)
@@ -113,6 +135,10 @@ internal class AndroidHttpBridge(private val context: Context? = null) : HttpBri
     }
 
     override fun cancel(token: ULong) {
+        if (token > 1024UL) {
+            val cutoff = token - 1024UL
+            cancelled.removeIf { it < cutoff }
+        }
         cancelled.add(token)
         val conn = active.remove(token) ?: return
         executor.execute { runCatching { conn.disconnect() } }
@@ -128,6 +154,9 @@ internal class AndroidHttpBridge(private val context: Context? = null) : HttpBri
         }.getOrDefault(true)
     }
 }
+
+private fun hasControlChars(text: String): Boolean =
+    text.any { it == '\r' || it == '\n' || it == '\u0000' }
 
 private fun readUpTo(stream: InputStream, limit: Int): ByteArray {
     if (limit <= 0) return ByteArray(0)

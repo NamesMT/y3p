@@ -19,6 +19,7 @@ import 'sync_move.dart';
 import 'sync_setup.dart';
 import 'sync_texts.dart';
 import 'texts.dart';
+import 'unlock.dart';
 import 'vaults.dart';
 
 enum _CopyStep { form, done, kit }
@@ -33,7 +34,7 @@ class CopyToFreshPage extends StatefulWidget {
   State<CopyToFreshPage> createState() => _CopyToFreshPageState();
 }
 
-class _CopyToFreshPageState extends State<CopyToFreshPage> with Try {
+class _CopyToFreshPageState extends State<CopyToFreshPage> with Try, Wait {
   _CopyStep _step = _CopyStep.form;
   TextEditingController? _name;
   TextEditingController? _device;
@@ -59,12 +60,14 @@ class _CopyToFreshPageState extends State<CopyToFreshPage> with Try {
       final list = await entries(vault: widget.fromVault);
       final draftList = await drafts(vault: widget.fromVault);
       if (!mounted) return;
+      final needsOld = list.any((entry) => entry.isLocked);
       setState(() {
         _entries = list.where((entry) => !entry.inTrash).length;
         _drafts = draftList.length;
-        _needsOldPassword = list.any((entry) => entry.isLocked);
+        _needsOldPassword = needsOld;
         _loaded = true;
       });
+      if (needsOld) unawaited(lookAtWait(widget.fromVault));
     } catch (_) {
       // Locked meanwhile.
     }
@@ -94,6 +97,7 @@ class _CopyToFreshPageState extends State<CopyToFreshPage> with Try {
   }
 
   void _create(String password) => attempt(() async {
+    if (wait > 0) return;
     try {
       final result = await copyToFreshVault(
         fromVault: widget.fromVault,
@@ -110,7 +114,12 @@ class _CopyToFreshPageState extends State<CopyToFreshPage> with Try {
         _step = _CopyStep.done;
       });
     } on Problem catch (error) {
-      if (error == Problem.locked && mounted) setState(() => _needsOldPassword = true);
+      if (error == Problem.locked && mounted) {
+        setState(() => _needsOldPassword = true);
+        unawaited(lookAtWait(widget.fromVault));
+        return;
+      }
+      if (mounted) unawaited(lookAtWait(widget.fromVault));
       rethrow;
     }
   });
@@ -212,11 +221,11 @@ class _CopyToFreshPageState extends State<CopyToFreshPage> with Try {
               }),
             ),
           NewPassword(
-            button: t('keys.createAndCopy'),
-            isBusy: isBusy,
+            button: wait > 0 ? t('lock.wait', {'number': wait}) : t('keys.createAndCopy'),
+            isBusy: isBusy || wait > 0,
             check: _check,
             onSubmitted: _create,
-            problem: problem == Problem.wrongCredential ? null : problem,
+            problem: problem == Problem.wrongCredential || problem == Problem.tooSoon ? null : problem,
             problemTitle: t('start.notCreated'),
           ),
         ],

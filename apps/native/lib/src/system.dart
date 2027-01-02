@@ -25,6 +25,9 @@ Future<void> copyRecoveryCode(String vault, String entry, String code) =>
 Future<void> copyFromDraft(String vault, String draft) =>
     _system.invokeMethod('copyFromDraft', {'vault': vault, 'draft': draft});
 
+/// Copies sensitive text (such as a pairing or update code) through Kotlin's auto-clearing clipboard.
+Future<void> copySensitiveText(String text) => _system.invokeMethod('copyText', text);
+
 /// What the user has chosen, for the parts in Kotlin. Nothing: that of the phone.
 Future<void> keepLanguage(String? language) => _system.invokeMethod('language', language);
 

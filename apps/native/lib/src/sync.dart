@@ -258,7 +258,6 @@ class _SyncPageState extends State<SyncPage> with Follow, Try {
     }
 
     final nowMs = DateTime.now().millisecondsSinceEpoch;
-    final line = syncLineText(view, _safety, nowMs);
     final pause = pauseText(view);
     final asksForAccess = _safety?.waitsFor != null || view.isWaitingForAccess;
     final canMove =
@@ -416,8 +415,6 @@ class _SyncPageState extends State<SyncPage> with Follow, Try {
             ).text,
             detail: view.state.kind == SyncLiveKind.offline
                 ? offlineText(view.state.offline ?? SyncOfflineReason.device, view.state.nextMs, view.kind, nowMs)
-                : line.asks
-                ? line.text
                 : null,
             trailing: TextButton(onPressed: isBusy ? null : _syncNow, child: Text(t('sync.now'))),
           ),

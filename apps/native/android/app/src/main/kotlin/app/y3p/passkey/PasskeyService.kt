@@ -26,6 +26,7 @@ import androidx.credentials.provider.PublicKeyCredentialEntry
 import app.y3p.R
 import app.y3p.inChosenLanguage
 import app.y3p.rust.isOpen
+import app.y3p.rust.lockedVaults
 import app.y3p.rust.passkeysForGet
 import app.y3p.rust.start
 import app.y3p.rust.vaults
@@ -58,7 +59,15 @@ class PasskeyService : CredentialProviderService() {
                     )
                     return@runCatching BeginGetCredentialResponse(authenticationActions = listOf(action))
                 }
-                BeginGetCredentialResponse(credentialEntries = buildGetEntries(request, browserOrigin))
+                val entries = buildGetEntries(request, browserOrigin)
+                if (entries.isEmpty() && lockedVaults().isNotEmpty()) {
+                    val action = AuthenticationAction(
+                        title = lang.getString(R.string.native_unlock),
+                        pendingIntent = passkeyPendingIntent(ACTION_UNLOCK_GET),
+                    )
+                    return@runCatching BeginGetCredentialResponse(authenticationActions = listOf(action))
+                }
+                BeginGetCredentialResponse(credentialEntries = entries)
             }
             if (cancellationSignal.isCanceled) return@execute
             response.fold(
@@ -92,15 +101,27 @@ class PasskeyService : CredentialProviderService() {
                     return@runCatching BeginCreateCredentialResponse(createEntries = listOf(entry))
                 }
                 val open = writableOpenVaults()
-                val entries = open.map { vault ->
-                    val label = vault.name
-                        ?: lang.getString(R.string.vault_unnamed, vault.number.toString().padStart(2, '0'))
-                    CreateEntry(
-                        accountName = label,
-                        pendingIntent = passkeyPendingIntent(ACTION_CREATE) {
-                            putExtra(EXTRA_VAULT, vault.id)
-                        },
-                    )
+                val entries = buildList {
+                    for (vault in open) {
+                        val label = vault.name
+                            ?: lang.getString(R.string.vault_unnamed, vault.number.toString().padStart(2, '0'))
+                        add(
+                            CreateEntry(
+                                accountName = label,
+                                pendingIntent = passkeyPendingIntent(ACTION_CREATE) {
+                                    putExtra(EXTRA_VAULT, vault.id)
+                                },
+                            ),
+                        )
+                    }
+                    if (lockedVaults().isNotEmpty()) {
+                        add(
+                            CreateEntry(
+                                accountName = lang.getString(R.string.native_unlock),
+                                pendingIntent = passkeyPendingIntent(ACTION_CREATE),
+                            ),
+                        )
+                    }
                 }
                 BeginCreateCredentialResponse(createEntries = entries)
             }

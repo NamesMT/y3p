@@ -377,13 +377,26 @@ impl<'a, V: Vaults> Joining<'a, V> {
     /// Saves the vault, and it is open. Its first sync is an ordinary one. If this device had it and
     /// was removed, this one takes its place, and what was there becomes an earlier copy.
     ///
+    /// Saves the joined vault inside the caller's open client transaction/lock.
+    ///
+    /// # Errors
+    ///
+    /// Those of [`y3p_client::Client::keep_joined`]: `HasVault` if it is here already.
+    pub fn keep_with(
+        self,
+        joined: Joined,
+        client: &mut y3p_client::Client<V::Env>,
+    ) -> Result<VaultId> {
+        let address = address_of(&joined.place);
+        Ok(client.keep_joined(joined.vault, &joined.place, address)?)
+    }
+
     /// # Errors
     ///
     /// Those of [`y3p_client::Client::keep_joined`]: `HasVault` if it is here already.
     pub fn keep(self, joined: Joined) -> Result<VaultId> {
-        let address = address_of(&joined.place);
         let vaults = self.app.vaults;
-        Ok(vaults.with(|client| client.keep_joined(joined.vault, &joined.place, address))??)
+        vaults.with(|client| self.keep_with(joined, client))?
     }
 }
 

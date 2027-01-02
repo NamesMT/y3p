@@ -63,6 +63,23 @@ pub fn vaults() -> Result<Vec<LockedVault>, Problem> {
 }
 
 #[uniffi::export]
+pub fn locked_vaults() -> Result<Vec<LockedVault>, Problem> {
+    let places = match state::places() {
+        Err(Problem::NoDatabase) => return Ok(Vec::new()),
+        result => result?,
+    };
+    Ok(places
+        .into_iter()
+        .filter(|(place, is_open)| !is_open && place.removed_at_ms.is_none())
+        .map(|(place, _)| LockedVault {
+            id: write_id(&place.id.0),
+            number: place.number,
+            name: place.name,
+        })
+        .collect())
+}
+
+#[uniffi::export]
 pub fn cancel_fingerprint() {
     state::cancel_fingerprint();
 }
@@ -263,6 +280,7 @@ pub struct SavePreview {
     pub origin: String,
     pub account: Option<String>,
     pub is_update: bool,
+    pub entry_name: Option<String>,
 }
 
 #[uniffi::export]
@@ -286,6 +304,7 @@ pub fn preview_save_login(token: i64, vault: Option<String>) -> Result<SavePrevi
         origin: preview.origin,
         account: preview.account,
         is_update: preview.is_update,
+        entry_name: preview.entry_name,
     })
 }
 

@@ -7,6 +7,7 @@ import 'rust/dart/sync.dart';
 import 'rust/problem.dart';
 import 'seconds.dart';
 import 'shell.dart';
+import 'sync.dart';
 import 'sync_parts.dart';
 import 'sync_texts.dart';
 import 'texts.dart';
@@ -150,9 +151,12 @@ class _MoveSyncPageState extends State<MoveSyncPage> with Try {
     } on Problem catch (error) {
       if (!mounted) return;
       setState(() {
-        if (error == Problem.wrongCredential || error == Problem.code) {
+        if (error == Problem.wrongCredential || error == Problem.code || error == Problem.typingMistake) {
           _wrong = 'code';
-        } else if (error == Problem.damaged || error == Problem.unknownFormat || error == Problem.invalidContents) {
+        } else if (error == Problem.damaged ||
+            error == Problem.unknownFormat ||
+            error == Problem.invalidContents ||
+            error == Problem.wrongCodeKind) {
           _failure = (title: t('syncSetup.notWholeUpdateTitle'), text: t('syncSetup.notWholeUpdate'));
         } else if (error == Problem.needsNewerVersion) {
           _failure = (title: t('sync.update'), text: t('syncSetup.updateNewer'));
@@ -171,15 +175,28 @@ class _MoveSyncPageState extends State<MoveSyncPage> with Try {
     if (token == null || preview == null) return;
     setState(() => _failure = null);
     try {
-      _updateToken = null;
-      await followUpdateCode(vault: widget.vault, token: token);
+      final outcome = await followUpdateCode(vault: widget.vault, token: token);
       if (!mounted) return;
+      if (outcome.kind == SyncOutcomeKind.ask) {
+        _updateToken = null;
+        await Navigator.of(context)
+            .pushReplacement(MaterialPageRoute<void>(builder: (_) => SyncQuestionPage(vault: widget.vault)));
+        return;
+      }
+      if (outcome.kind == SyncOutcomeKind.stopped) {
+        setState(() => _failure = outcomeMessage(outcome, preview.kind));
+        return;
+      }
+      _updateToken = null;
       final vaultState = Shell.of(context).vault(widget.vault);
       final vaultName = vaultState == null ? '' : isolated(nameOf(vaultState));
       ScaffoldMessenger.of(context)
           .showSnackBar(SnackBar(content: Text(t('syncSetup.followed', {'vault': vaultName}))));
       Navigator.of(context).pop();
     } on Problem catch (error) {
+      if (error == Problem.notFound) {
+        _updateToken = null;
+      }
       if (mounted) setState(() => _failure = failureText(error, preview.kind));
     }
   });
@@ -552,26 +569,29 @@ class _MoveSyncPageState extends State<MoveSyncPage> with Try {
             ),
             onChanged: (_) => setState(() => _missingFirst = false),
           ),
-          TextField(
-            controller: _codePassword,
-            autocorrect: false,
-            enableSuggestions: false,
-            enableIMEPersonalizedLearning: false,
-            decoration: InputDecoration(
-              labelText: t('syncSetup.codePassword'),
-              helperText: t('syncSetup.codePasswordHint'),
-              errorText: _missingSecond
-                  ? t('syncSetup.typeCodePassword')
-                  : _wrong == 'code'
-                  ? t('syncSetup.wrongUpdate')
-                  : null,
-              errorMaxLines: 3,
+          NoCopy(
+            child: TextField(
+              controller: _codePassword,
+              contextMenuBuilder: pasteMenu,
+              autocorrect: false,
+              enableSuggestions: false,
+              enableIMEPersonalizedLearning: false,
+              decoration: InputDecoration(
+                labelText: t('syncSetup.codePassword'),
+                helperText: t('syncSetup.codePasswordHint'),
+                errorText: _missingSecond
+                    ? t('syncSetup.typeCodePassword')
+                    : _wrong == 'code'
+                    ? t('syncSetup.wrongUpdate')
+                    : null,
+                errorMaxLines: 3,
+              ),
+              onChanged: (_) => setState(() {
+                _missingSecond = false;
+                _wrong = null;
+              }),
+              onSubmitted: (_) => _readCode(),
             ),
-            onChanged: (_) => setState(() {
-              _missingSecond = false;
-              _wrong = null;
-            }),
-            onSubmitted: (_) => _readCode(),
           ),
           if (_failure case (:final title, :final text)) ProblemText.text(text, title: title),
           BusyButton(text: t('common.continue'), isBusy: isBusy, onPressed: _readCode),

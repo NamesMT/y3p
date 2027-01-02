@@ -456,6 +456,25 @@ pub fn passkeys_for_get(
     Ok(found)
 }
 
+fn is_excluded_in_open_vaults(rp_id: &str, exclude: &[Vec<u8>]) -> Result<bool, Problem> {
+    if exclude.is_empty() {
+        return Ok(false);
+    }
+    for (place, is_open) in state::places()? {
+        if is_open
+            && state::read(place.id, |vault, _| {
+                Ok(vault.list().into_iter().any(|entry| {
+                    is_matching_passkey(&entry, rp_id)
+                        .is_some_and(|info| exclude.contains(&info.credential_id))
+                }))
+            })?
+        {
+            return Ok(true);
+        }
+    }
+    Ok(false)
+}
+
 pub fn preview_create_passkey(
     vault: &str,
     request_json: &str,
@@ -484,15 +503,12 @@ pub fn preview_create_passkey(
     if is_read_only {
         return Err(Problem::ReadOnly);
     }
-    let mut already_excluded = false;
+    let already_excluded = is_excluded_in_open_vaults(&rp_id, &exclude)?;
     let mut existing_name = None;
     for entry in entries {
         let Some(info) = is_matching_passkey(&entry, &rp_id) else {
             continue;
         };
-        if exclude.contains(&info.credential_id) {
-            already_excluded = true;
-        }
         if existing_name.is_none()
             && !user_name.is_empty()
             && info.user_name.eq_ignore_ascii_case(&user_name)
@@ -609,17 +625,11 @@ pub fn create_passkey(
             .unwrap_or(&rp_id),
     );
     let exclude = credential_ids(&json, "excludeCredentials")?;
-    let (is_read_only, entries) =
-        state::read(id, |vault, _| Ok((vault.is_read_only(), vault.list())))?;
-    if is_read_only {
+    if state::read(id, |vault, _| Ok(vault.is_read_only()))? {
         return Err(Problem::ReadOnly);
     }
-    for entry in entries {
-        if let Some(info) = is_matching_passkey(&entry, &rp_id)
-            && exclude.contains(&info.credential_id)
-        {
-            return Err(Problem::AlreadyExists);
-        }
+    if is_excluded_in_open_vaults(&rp_id, &exclude)? {
+        return Err(Problem::AlreadyExists);
     }
     let prf = parse_prf(&json, None)?;
     let wants_prf = json

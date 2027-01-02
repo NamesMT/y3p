@@ -121,9 +121,18 @@ pub fn with_compared<T>(
     })
 }
 
-/// Gives how many earlier copies still have a secret without the extra lock.
+/// Gives how long earlier copies still have a secret without the extra lock.
 pub fn bring_back(picked: &[Picked]) -> Result<usize> {
-    let unsealed = with_compared(|client, compared| Ok(client.bring_back(compared, picked)?));
+    let mut vault_id = None;
+    let unsealed = with_compared(|client, compared| {
+        vault_id = Some(compared.vault());
+        Ok(client.bring_back(compared, picked)?)
+    });
+    if unsealed.is_ok()
+        && let Some(id) = vault_id
+    {
+        crate::sync::on_vault_edited(id);
+    }
     // Also after an error: it can be saved all the same.
     tell();
     unsealed
@@ -181,6 +190,9 @@ pub fn take_state(id: VaultId, takes_copy: bool) -> Result<()> {
         Ok((state.locks, taken.ok_or(Problem::Damaged)?.new))
     })?;
     let kept = keep(|client| client.keep_restored(new), locks, false, None);
+    if kept.is_ok() {
+        crate::sync::on_vault_opened(id);
+    }
     tell();
     kept
 }

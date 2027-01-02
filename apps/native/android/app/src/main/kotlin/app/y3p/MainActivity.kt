@@ -60,7 +60,10 @@ class MainActivity : FlutterActivity() {
                 "pick" -> choose(Intent(Intent.ACTION_OPEN_DOCUMENT), IMPORT, result)
                 "read" -> {
                     reader?.finish()
-                    val job = Reader(this, call, result)
+                    val job = Reader(this, call, result) { done ->
+                        if (reader === done) reader = null
+                        if (asking === done) asking = null
+                    }
                     reader = job
                     if (call.argument<String>("source") == "camera" &&
                         checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
@@ -71,7 +74,6 @@ class MainActivity : FlutterActivity() {
                 "stop" -> {
                     if (reader?.token == call.arguments<Number>()?.toLong()) {
                         reader?.finish()
-                        reader = null
                     }
                     result.success(null)
                 }
@@ -108,6 +110,7 @@ class MainActivity : FlutterActivity() {
                 "copyFromDraft" -> copy(result) {
                     draftPassword(call.argument("vault")!!, call.argument("draft")!!)
                 }
+                "copyText" -> copy(result) { call.arguments<String>()!! }
                 "language" -> {
                     keepLanguage(call.arguments())
                     result.success(null)
@@ -195,7 +198,6 @@ class MainActivity : FlutterActivity() {
 
     override fun onStop() {
         reader?.finish()
-        reader = null
         super.onStop()
     }
 

@@ -376,6 +376,7 @@ String problemText(Object problem) => switch (problem) {
   Problem.changed => t('errors.changed'),
   Problem.notConfirmed => t('errors.confirmAccess'),
   Problem.otherKit => t('keys.kitOutdated'),
+  Problem.locked => t('locked.askAllAbout'),
   Problem.busy || Problem.tooSoon => t('native.busy'),
   Problem.offline => t('sync.noAnswer'),
   Problem.slow => t('sync.maybeSlow'),

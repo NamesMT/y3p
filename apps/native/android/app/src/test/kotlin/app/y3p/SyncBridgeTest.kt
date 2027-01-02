@@ -189,4 +189,41 @@ class SyncBridgeTest {
             assertEquals(HttpFail.STOPPED, (outcome as HttpOutcome.Fail).v1)
         }
     }
+
+    @Test
+    fun `rejects CRLF headers and sends generic user agent`() {
+        var seenAgent: String? = null
+        withServer({ socket, incoming ->
+            seenAgent = incoming.headers["user-agent"]
+            writeResponse(socket, 200, "OK", body = "ok".encodeToByteArray())
+        }) { base ->
+            val bridge = AndroidHttpBridge()
+            val bad = bridge.send(req("GET", "$base/ok", listOf(HttpHeader("X-Bad", "a\r\nb")), token = 60UL))
+            assertEquals(HttpFail.OFFLINE, (bad as HttpOutcome.Fail).v1)
+
+            val good = bridge.send(req("GET", "$base/ok", token = 61UL))
+            assertEquals(200.toUShort(), (good as HttpOutcome.Answer).v1.status)
+            assertEquals("y3p", seenAgent)
+        }
+    }
+
+    @Test
+    fun `returns Slow on trickle response exceeding longestMs`() {
+        withServer({ socket, _ ->
+            val out = socket.getOutputStream()
+            out.write("HTTP/1.1 200 OK\r\nContent-Length: 100\r\nConnection: close\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+            out.flush()
+            repeat(10) {
+                Thread.sleep(250)
+                runCatching {
+                    out.write(ByteArray(1) { 'x'.code.toByte() })
+                    out.flush()
+                }
+            }
+        }) { base ->
+            val bridge = AndroidHttpBridge()
+            val out = bridge.send(req("GET", "$base/trickle", waitMs = 5_000UL, longestMs = 1_000UL, token = 70UL))
+            assertEquals(HttpFail.SLOW, (out as HttpOutcome.Fail).v1)
+        }
+    }
 }

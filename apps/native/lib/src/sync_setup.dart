@@ -437,18 +437,21 @@ class _ConnectAgainPageState extends State<ConnectAgainPage> with Try {
               ),
               onChanged: (_) => setState(() => _missingFirst = false),
             ),
-            TextField(
-              controller: _password,
-              autocorrect: false,
-              enableSuggestions: false,
-              enableIMEPersonalizedLearning: false,
-              decoration: InputDecoration(
-                labelText: t('syncSetup.pairingPassword'),
-                helperText: t('syncSetup.pairingPasswordHint'),
-                errorText: _missingSecond ? t('syncSetup.typePairingPassword') : null,
+            NoCopy(
+              child: TextField(
+                controller: _password,
+                contextMenuBuilder: pasteMenu,
+                autocorrect: false,
+                enableSuggestions: false,
+                enableIMEPersonalizedLearning: false,
+                decoration: InputDecoration(
+                  labelText: t('syncSetup.pairingPassword'),
+                  helperText: t('syncSetup.pairingPasswordHint'),
+                  errorText: _missingSecond ? t('syncSetup.typePairingPassword') : null,
+                ),
+                onChanged: (_) => setState(() => _missingSecond = false),
+                onSubmitted: (_) => _next(),
               ),
-              onChanged: (_) => setState(() => _missingSecond = false),
-              onSubmitted: (_) => _next(),
             ),
           ] else if (_kind == JoinKind.serverCode) ...[
             TextField(

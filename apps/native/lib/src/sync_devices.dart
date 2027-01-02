@@ -121,15 +121,21 @@ class _DevicesPageState extends State<DevicesPage> with Try {
   }
 
   Future<void> _trust(List<String> ids) => attempt(() async {
-    final outcome = await trustRemovedDevices(vault: widget.vault, devices: ids);
-    if (!mounted) return;
-    if (outcome.kind == SyncOutcomeKind.ask) {
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => SyncQuestionPage(vault: widget.vault)));
-    } else if (outcome.kind == SyncOutcomeKind.synced) {
-      setState(() {
-        _removed = null;
-        _notice = t('sync.tookOver');
-      });
+    setState(() => _failure = null);
+    try {
+      final outcome = await trustRemovedDevices(vault: widget.vault, devices: ids);
+      if (!mounted) return;
+      if (outcome.kind == SyncOutcomeKind.ask) {
+        await Navigator.of(context)
+            .push(MaterialPageRoute<void>(builder: (_) => SyncQuestionPage(vault: widget.vault)));
+      } else if (outcome.kind == SyncOutcomeKind.synced) {
+        setState(() {
+          _removed = null;
+          _notice = t('sync.tookOver');
+        });
+      }
+    } on Problem catch (error) {
+      if (mounted) setState(() => _failure = failureText(error, widget.kind));
     }
   });
 

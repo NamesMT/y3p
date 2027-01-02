@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:material_ui/material_ui.dart';
 
 import 'parts.dart';
@@ -260,7 +259,13 @@ class _SyncAuthFormState extends State<SyncAuthForm> with Wait {
         setState(() => _localError = t('syncSetup.wrongKit'));
         return;
       }
-      final strict = await isStrictKit(kit: _kit.text);
+      final bool strict;
+      try {
+        strict = await isStrictKit(kit: _kit.text);
+      } on Problem catch (error) {
+        if (mounted) setState(() => _localError = problemText(error));
+        return;
+      }
       if (!mounted) return;
       if (strict && !_isStrict) {
         setState(() => _isStrict = true);
@@ -381,6 +386,7 @@ class _CodeDisplayState extends State<CodeDisplay> {
   late final _codeController = TextEditingController(text: widget.given.code);
   bool _copied = false;
   bool _savedFile = false;
+  Object? _actionProblem;
   bool _reportedExpired = false;
 
   @override
@@ -411,16 +417,26 @@ class _CodeDisplayState extends State<CodeDisplay> {
   }
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.given.code));
-    if (mounted) setState(() => _copied = true);
+    setState(() => _actionProblem = null);
+    try {
+      await copySensitiveText(widget.given.code);
+      if (mounted) setState(() => _copied = true);
+    } catch (error) {
+      if (mounted) setState(() => _actionProblem = error);
+    }
   }
 
   Future<void> _saveFile() async {
-    final place = await createFile('y3p-pairing.txt');
-    if (place == null) return;
-    final bytes = Uint8List.fromList(utf8.encode(widget.given.code));
-    await writeFile(place, bytes);
-    if (mounted) setState(() => _savedFile = true);
+    setState(() => _actionProblem = null);
+    try {
+      final place = await createFile('${t('syncSetup.codeFile')}.txt');
+      if (place == null) return;
+      final bytes = Uint8List.fromList(utf8.encode(widget.given.code));
+      await writeFile(place, bytes);
+      if (mounted) setState(() => _savedFile = true);
+    } catch (error) {
+      if (mounted) setState(() => _actionProblem = error);
+    }
   }
 
   @override
@@ -466,9 +482,10 @@ class _CodeDisplayState extends State<CodeDisplay> {
           ],
         ),
         if (_copied) Hint(t('syncSetup.copied')),
-        if (_savedFile) Hint(t('syncSetup.codeFile')),
+        if (_savedFile) Hint(t('page.saved')),
+        if (_actionProblem case final problem?) ProblemText(problem),
         Text(t('syncSetup.step2', {'kind': widget.kind}), style: Theme.of(context).textTheme.titleMedium),
-        SelectableText(
+        Text(
           widget.given.password,
           style: const TextStyle(
             fontSize: 24,

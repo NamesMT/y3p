@@ -24,6 +24,8 @@ import app.y3p.inChosenLanguage
 import app.y3p.rust.Problem
 import app.y3p.rust.fingerprint
 import app.y3p.rust.isOpen
+import app.y3p.rust.lockedVaults
+import app.y3p.rust.logins
 import app.y3p.rust.start
 import app.y3p.rust.unlock
 import app.y3p.rust.vaults
@@ -44,10 +46,21 @@ class FillActivity : Activity() {
         later({
             start(noBackupFilesDir.path)
             val isOpen = isOpen()
-            isOpen to if (isOpen) answer() else null
+            val requestedVault = intent.getStringExtra(VAULT)
+            if (!isOpen) {
+                Pair(false, null as Parcelable?)
+            } else if (requestedVault == null && logins(form.origin).isEmpty() && lockedVaults().isNotEmpty()) {
+                Pair(false, null as Parcelable?)
+            } else {
+                try {
+                    Pair(true, answer())
+                } catch (_: Problem.NotOpen) {
+                    Pair(false, null as Parcelable?)
+                }
+            }
         }) { done ->
-            val (isOpen, answer) = done.getOrElse { return@later say(R.string.native_failed) }
-            if (isOpen) finish(answer) else ask()
+            val (ready, answer) = done.getOrElse { return@later say(R.string.native_failed) }
+            if (ready) finish(answer) else ask()
         }
     }
 
@@ -61,7 +74,7 @@ class FillActivity : Activity() {
 
     private fun ask() {
         val requested = intent.getStringExtra(VAULT)
-        later({ vaults().filter { requested == null || it.id == requested } }) { found ->
+        later({ lockedVaults().filter { requested == null || it.id == requested } }) { found ->
             val choices = found.getOrNull()
             if (choices.isNullOrEmpty()) say(R.string.native_failed) else ask(choices)
         }

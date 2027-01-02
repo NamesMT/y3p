@@ -399,6 +399,15 @@ fn with_auth<T>(
     }
 }
 
+/// Checks the vault credential locally before any network I/O so `TRYING` is never held across
+/// blocking HTTP requests and remote pairing-password failures never cause vault lockouts.
+fn verify_auth(id: VaultId, auth: &SyncAuth) -> Result<(), Problem> {
+    let asked = state::with_client(|client| Ok(client.ask(id)?))?;
+    with_auth(auth, |typed| {
+        state::try_typed(id, &typed, || Ok(asked.approve(typed)?)).map(drop)
+    })
+}
+
 fn outcome_view(synced: Synced) -> SyncOutcomeView {
     outcome_view_from_ref(&synced)
 }
@@ -809,11 +818,22 @@ pub fn connect_sync(
 ) -> Result<SyncOutcomeView, Problem> {
     let id = vault_id(&vault)?;
     let new_place = place_input(place)?;
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
-    let result = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || Ok(syncing.connect(new_place, typed)?))
-    })?;
+    let result = match with_auth(&auth, |typed| Ok(syncing.connect(new_place, typed)?)) {
+        Ok(result) => result,
+        Err(error) => {
+            if Syncing::new(sync::app(), id, &y3p_sync::Stop::default())
+                .and_then(|s| s.view())
+                .is_ok_and(|view| view.is_some())
+            {
+                sync::on_vault_opened(id);
+                state::tell();
+            }
+            return Err(error);
+        }
+    };
     sync::on_vault_opened(id);
     let view = outcome_view_from_ref(&result);
     sync::on_manual_result(id, &Ok(result));
@@ -833,11 +853,34 @@ pub fn connect_again(
         (JoinKind::S3, Some(settings), _, _) => JoinFrom::S3(settings),
         _ => return Err(Problem::InvalidValue),
     };
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
-    let result = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || Ok(syncing.connect_again(join_from, typed)?))
-    })?;
+    let result = match with_auth(&auth, |typed| {
+        syncing.connect_again(join_from, typed).map_err(|error| {
+            // Vault auth already succeeded above, so WrongCredential here is the pairing password.
+            if matches!(
+                error,
+                y3p_sync::Error::Client(y3p_client::Error::Core(y3p_core::Error::WrongCredential))
+            ) {
+                Problem::Code
+            } else {
+                error.into()
+            }
+        })
+    }) {
+        Ok(result) => result,
+        Err(error) => {
+            if Syncing::new(sync::app(), id, &y3p_sync::Stop::default())
+                .and_then(|s| s.view())
+                .is_ok_and(|view| view.is_some())
+            {
+                sync::on_vault_opened(id);
+                state::tell();
+            }
+            return Err(error);
+        }
+    };
     sync::on_vault_opened(id);
     let view = outcome_view_from_ref(&result);
     sync::on_manual_result(id, &Ok(result));
@@ -866,12 +909,11 @@ pub fn stop_sync_everywhere(
     auth: SyncAuth,
 ) -> Result<SyncStopAllResult, Problem> {
     let id = vault_id(&vault)?;
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
     let made = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || {
-            Ok(syncing.stop_everywhere(delete_files, typed)?)
-        })
+        Ok(syncing.stop_everywhere(delete_files, typed)?)
     })?;
     Ok(match made {
         Made::Done(stopped) => {
@@ -956,11 +998,10 @@ pub fn rename_this_device(vault: String, name: String) -> Result<(), Problem> {
 
 pub fn make_pairing_code(vault: String, auth: SyncAuth) -> Result<SyncCodeResult, Problem> {
     let id = vault_id(&vault)?;
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
-    let made = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || Ok(syncing.pairing(typed)?))
-    })?;
+    let made = with_auth(&auth, |typed| Ok(syncing.pairing(typed)?))?;
     Ok(match made {
         Made::Done(code) => SyncCodeResult {
             code: Some(code_view(code)),
@@ -980,38 +1021,53 @@ pub fn move_sync(
 ) -> Result<SyncMoveResult, Problem> {
     let id = vault_id(&vault)?;
     let new_place = place_input(place)?;
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
-    let moved = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || Ok(syncing.move_to(new_place, typed)?))
-    })?;
-    state::tell();
+    let moved = with_auth(&auth, |typed| Ok(syncing.move_to(new_place, typed)?))?;
     Ok(match moved {
-        Move::Moved(synced) => SyncMoveResult {
-            kind: SyncMoveKind::Moved,
-            outcome: Some(outcome_view(synced)),
-            problem: None,
-        },
-        Move::Not(synced) => SyncMoveResult {
-            kind: SyncMoveKind::NotDone,
-            outcome: Some(outcome_view(synced)),
-            problem: None,
-        },
-        Move::Same => SyncMoveResult {
-            kind: SyncMoveKind::Same,
-            outcome: None,
-            problem: None,
-        },
-        Move::NotEmpty => SyncMoveResult {
-            kind: SyncMoveKind::NotEmpty,
-            outcome: None,
-            problem: None,
-        },
-        Move::Here(problem) => SyncMoveResult {
-            kind: SyncMoveKind::Here,
-            outcome: None,
-            problem: Some(problem.into()),
-        },
+        Move::Moved(synced) => {
+            let view = outcome_view_from_ref(&synced);
+            sync::on_manual_result(id, &Ok(synced));
+            SyncMoveResult {
+                kind: SyncMoveKind::Moved,
+                outcome: Some(view),
+                problem: None,
+            }
+        }
+        Move::Not(synced) => {
+            let view = outcome_view_from_ref(&synced);
+            sync::on_manual_result(id, &Ok(synced));
+            SyncMoveResult {
+                kind: SyncMoveKind::NotDone,
+                outcome: Some(view),
+                problem: None,
+            }
+        }
+        Move::Same => {
+            state::tell();
+            SyncMoveResult {
+                kind: SyncMoveKind::Same,
+                outcome: None,
+                problem: None,
+            }
+        }
+        Move::NotEmpty => {
+            state::tell();
+            SyncMoveResult {
+                kind: SyncMoveKind::NotEmpty,
+                outcome: None,
+                problem: None,
+            }
+        }
+        Move::Here(problem) => {
+            state::tell();
+            SyncMoveResult {
+                kind: SyncMoveKind::Here,
+                outcome: None,
+                problem: Some(problem.into()),
+            }
+        }
     })
 }
 
@@ -1030,13 +1086,13 @@ pub fn change_sync_login(
             address: login.address.ok_or(Problem::InvalidValue)?,
         },
     };
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
-    let synced = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || Ok(syncing.change_login(login, typed)?))
-    })?;
-    state::tell();
-    Ok(outcome_view(synced))
+    let synced = with_auth(&auth, |typed| Ok(syncing.change_login(login, typed)?))?;
+    let view = outcome_view_from_ref(&synced);
+    sync::on_manual_result(id, &Ok(synced));
+    Ok(view)
 }
 
 pub fn make_update_code(
@@ -1046,11 +1102,10 @@ pub fn make_update_code(
 ) -> Result<SyncCodeResult, Problem> {
     let id = vault_id(&vault)?;
     let device = device.as_deref().map(read_device_id).transpose()?;
+    verify_auth(id, &auth)?;
     let op = sync::register_op(Some(id));
     let syncing = Syncing::new(sync::app(), id, &op.stop)?;
-    let made = with_auth(&auth, |typed| {
-        state::try_typed(id, &typed, || Ok(syncing.update_code(device, typed)?))
-    })?;
+    let made = with_auth(&auth, |typed| Ok(syncing.update_code(device, typed)?))?;
     Ok(match made {
         Made::Done(code) => SyncCodeResult {
             code: Some(code_view(code)),
@@ -1069,7 +1124,8 @@ pub fn read_update_code(
     password: String,
 ) -> Result<SyncUpdatePreview, Problem> {
     let id = vault_id(&vault)?;
-    let update = run_with_op(id, |syncing| syncing.read_update(&code, &password))?;
+    let op = sync::register_op(Some(id));
+    let update = Syncing::new(sync::app(), id, &op.stop)?.read_update(&code, &password)?;
     let token = sync::next_handle();
     let preview = SyncUpdatePreview {
         token,
@@ -1077,7 +1133,9 @@ pub fn read_update_code(
         address: update.address.clone(),
         is_same: update.is_same,
     };
-    sync::store_update(token, id, update);
+    if !sync::store_update(token, id, update, &op.stop) {
+        return Err(Problem::NotOpen);
+    }
     Ok(preview)
 }
 
@@ -1086,14 +1144,23 @@ pub fn follow_update_code(vault: String, token: i64) -> Result<SyncOutcomeView, 
     let Some((owner, update)) = sync::take_update(token) else {
         return Err(Problem::NotFound);
     };
+    let op = sync::register_op(Some(id));
     if owner != id {
-        sync::store_update(token, owner, update);
+        let _ = sync::store_update(token, owner, update, &op.stop);
         return Err(Problem::WrongPlace);
     }
-    let op = sync::register_op(Some(id));
     let result = Syncing::new(sync::app(), id, &op.stop).and_then(|s| s.follow(&update));
-    sync::on_manual_result(id, &result);
-    Ok(outcome_view(result?))
+    match result {
+        Ok(synced) => {
+            let view = outcome_view_from_ref(&synced);
+            sync::on_manual_result(id, &Ok(synced));
+            Ok(view)
+        }
+        Err(error) => {
+            let _ = sync::store_update(token, owner, update, &op.stop);
+            Err(error.into())
+        }
+    }
 }
 
 pub fn cancel_update_code(token: i64) {
@@ -1148,8 +1215,11 @@ pub fn take_sync_question(vault: String) -> Result<Option<SyncQuestionView>, Pro
         .and_then(|syncing| syncing.answer(&mut question, []));
     match synced {
         Ok(Synced::Ask { entries, too_large }) => {
-            sync::store_question(id, question);
-            Ok(Some(question_view(id, entries, too_large)?))
+            let view = question_view(id, entries, too_large)?;
+            if !sync::store_question(id, question, &op.stop) {
+                return Err(Problem::NotOpen);
+            }
+            Ok(Some(view))
         }
         Ok(other) => {
             sync::on_answered(id);
@@ -1157,9 +1227,7 @@ pub fn take_sync_question(vault: String) -> Result<Option<SyncQuestionView>, Pro
             Ok(None)
         }
         Err(error) => {
-            if !op.stop.is_stopped() {
-                sync::store_question(id, question);
-            }
+            let _ = sync::store_question(id, question, &op.stop);
             Err(error.into())
         }
     }
@@ -1192,8 +1260,8 @@ pub fn answer_sync_question(
         .and_then(|syncing| syncing.answer(&mut question, mapped));
     match result {
         Ok(Synced::Ask { entries, too_large }) => {
-            if !op.stop.is_stopped() {
-                sync::store_question(id, question);
+            if !sync::store_question(id, question, &op.stop) {
+                return Err(Problem::NotOpen);
             }
             Ok(SyncOutcomeView {
                 kind: SyncOutcomeKind::Ask,
@@ -1212,9 +1280,7 @@ pub fn answer_sync_question(
             Ok(view)
         }
         Err(error) => {
-            if !op.stop.is_stopped() {
-                sync::store_question(id, question);
-            }
+            let _ = sync::store_question(id, question, &op.stop);
             Err(error.into())
         }
     }
@@ -1245,8 +1311,8 @@ pub fn trust_removed_devices(
         .and_then(|syncing| syncing.trust(&mut question, devices));
     match result {
         Ok(Synced::Ask { entries, too_large }) => {
-            if !op.stop.is_stopped() {
-                sync::store_question(id, question);
+            if !sync::store_question(id, question, &op.stop) {
+                return Err(Problem::NotOpen);
             }
             Ok(SyncOutcomeView {
                 kind: SyncOutcomeKind::Ask,
@@ -1265,9 +1331,7 @@ pub fn trust_removed_devices(
             Ok(view)
         }
         Err(error) => {
-            if !op.stop.is_stopped() {
-                sync::store_question(id, question);
-            }
+            let _ = sync::store_question(id, question, &op.stop);
             Err(error.into())
         }
     }
@@ -1281,6 +1345,7 @@ pub fn start_join(from: JoinInput) -> Result<SyncJoinPreview, Problem> {
         (JoinKind::S3, Some(settings), _, _) => JoinFrom::S3(settings),
         _ => return Err(Problem::InvalidValue),
     };
+    let op = sync::register_op(None);
     let joining = Joining::new(sync::app(), join_from)?;
     let preview = joining.preview();
     let token = sync::next_handle();
@@ -1291,7 +1356,9 @@ pub fn start_join(from: JoinInput) -> Result<SyncJoinPreview, Problem> {
         vault: preview.vault.map(|id| write_id(&id.0)),
         needs_cloud_sign_in: preview.account.is_some(),
     };
-    sync::store_joining(token, joining);
+    if !sync::store_joining(token, joining, &op.stop) {
+        return Err(Problem::Stopped);
+    }
     Ok(result)
 }
 
@@ -1307,9 +1374,7 @@ pub fn finish_join(token: i64, auth: SyncAuth, device_name: String) -> Result<St
     let joined = match joined {
         Ok(joined) => joined,
         Err(error) => {
-            if !op.stop.is_stopped() {
-                sync::store_joining(token, joining);
-            }
+            let _ = sync::store_joining(token, joining, &op.stop);
             return Err(error);
         }
     };
@@ -1322,7 +1387,9 @@ pub fn finish_join(token: i64, auth: SyncAuth, device_name: String) -> Result<St
             .filter(|kit| (kit.kind == y3p_core::KitKind::Strict) == is_strict)
             .map(|kit| kit.id.to_string())
     });
-    let id = state::keep_joined_db(locks, has_password, kit_id, || Ok(joining.keep(joined)?))?;
+    let id = state::keep_joined_db(locks, has_password, kit_id, |client| {
+        Ok(joining.keep_with(joined, client)?)
+    })?;
     Ok(write_id(&id.0))
 }
 

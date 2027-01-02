@@ -370,11 +370,12 @@ pub(crate) fn on_network_available() {
 }
 
 pub(crate) fn on_manual_result(id: VaultId, result: &Result<Synced, y3p_sync::Error>) {
+    let online = has_network();
     let wake = with_runtime(|runtime| {
         let worker = runtime.workers.get_mut(&id)?;
         worker
             .timing
-            .end(System.now_ms(), result, has_network(), random_u64());
+            .end(System.now_ms(), result, online, random_u64());
         Some(Arc::clone(&worker.wake))
     });
     if let Some(wake) = wake {
@@ -436,30 +437,42 @@ pub(crate) fn on_lock_all() {
     cancel_stopped_http();
 }
 
-pub(crate) fn store_question(id: VaultId, question: Question) {
+pub(crate) fn store_question(id: VaultId, question: Question, stop: &Stop) -> bool {
     with_runtime(|runtime| {
+        if stop.is_stopped() {
+            return false;
+        }
         runtime.questions.insert(id, question);
-    });
+        true
+    })
 }
 
 pub(crate) fn take_question(id: VaultId) -> Option<Question> {
     with_runtime(|runtime| runtime.questions.remove(&id))
 }
 
-pub(crate) fn store_joining(token: i64, joining: Joining<'static, FfiVaults>) {
+pub(crate) fn store_joining(token: i64, joining: Joining<'static, FfiVaults>, stop: &Stop) -> bool {
     with_runtime(|runtime| {
+        if stop.is_stopped() {
+            return false;
+        }
         runtime.joining.insert(token, joining);
-    });
+        true
+    })
 }
 
 pub(crate) fn take_joining(token: i64) -> Option<Joining<'static, FfiVaults>> {
     with_runtime(|runtime| runtime.joining.remove(&token))
 }
 
-pub(crate) fn store_update(token: i64, vault: VaultId, update: Update) {
+pub(crate) fn store_update(token: i64, vault: VaultId, update: Update, stop: &Stop) -> bool {
     with_runtime(|runtime| {
+        if stop.is_stopped() {
+            return false;
+        }
         runtime.updates.insert(token, (vault, update));
-    });
+        true
+    })
 }
 
 pub(crate) fn take_update(token: i64) -> Option<(VaultId, Update)> {
@@ -504,6 +517,7 @@ fn run_worker(id: VaultId, run_id: u64, stop: Stop, wake: Arc<(Mutex<bool>, Cond
                 let result = Syncing::new(app(), id, &stop).and_then(|sync| sync.sync(wish));
                 let stop_worker =
                     matches!(result, Ok(Synced::Off) | Err(y3p_sync::Error::NotSynced));
+                let online = if stop_worker { false } else { has_network() };
                 let listener = with_runtime(|runtime| {
                     let worker = runtime
                         .workers
@@ -516,7 +530,7 @@ fn run_worker(id: VaultId, run_id: u64, stop: Stop, wake: Arc<(Mutex<bool>, Cond
                     }
                     worker
                         .timing
-                        .end(System.now_ms(), &result, has_network(), random_u64());
+                        .end(System.now_ms(), &result, online, random_u64());
                     if let Some(cursor) = worker.timing.listens()
                         && !worker.listener_running
                     {

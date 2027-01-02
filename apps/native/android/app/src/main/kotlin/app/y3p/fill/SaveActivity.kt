@@ -89,6 +89,11 @@ class SaveActivity : Activity() {
                 originView.text = preview.origin
                 accountView.text = preview.account
                 accountView.visibility = if (preview.account.isNullOrEmpty()) View.GONE else View.VISIBLE
+                if (preview.isUpdate) {
+                    save.text = getString(R.string.popup_loginUpdate, preview.entryName ?: preview.origin)
+                } else {
+                    save.setText(R.string.popup_loginNew)
+                }
             }
         }
         picker.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
@@ -152,11 +157,21 @@ class SaveActivity : Activity() {
             unlockWithFinger(id, getString(R.string.native_unlock)) { result ->
                 if (isDestroyed || isFinishing) return@unlockWithFinger
                 when (result) {
-                    Finger.DONE -> later({ commitSaveLogin(token, id) }) { done ->
+                    Finger.DONE -> later({
+                        val preview = previewSaveLogin(token, id)
+                        if (preview.isUpdate) true else {
+                            commitSaveLogin(token, id)
+                            false
+                        }
+                    }) { done ->
                         if (done.isSuccess) {
-                            committed = true
-                            setResult(RESULT_OK)
-                            finish()
+                            if (done.getOrNull() == true) {
+                                chooseVault(listOf(choices[picker.selectedItemPosition]))
+                            } else {
+                                committed = true
+                                setResult(RESULT_OK)
+                                finish()
+                            }
                         } else {
                             button.isEnabled = true
                             picker.isEnabled = true
@@ -196,16 +211,24 @@ class SaveActivity : Activity() {
             typed.text.clear()
             later({
                 unlock(id, text)
-                commitSaveLogin(token, id)
+                val preview = previewSaveLogin(token, id)
+                if (preview.isUpdate) true else {
+                    commitSaveLogin(token, id)
+                    false
+                }
             }) { done ->
                 button.isEnabled = true
                 picker.isEnabled = true
                 finger.isEnabled = true
                 when (done.exceptionOrNull()) {
                     null -> {
-                        committed = true
-                        setResult(RESULT_OK)
-                        finish()
+                        if (done.getOrNull() == true) {
+                            chooseVault(listOf(choices[picker.selectedItemPosition]))
+                        } else {
+                            committed = true
+                            setResult(RESULT_OK)
+                            finish()
+                        }
                     }
                     is Problem.TooSoon -> problem.setText(R.string.native_busy)
                     is Problem.WrongCredential -> problem.setText(R.string.lock_wrong)

@@ -798,6 +798,8 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_lock(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_locked_vaults(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_login(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_logins(
@@ -900,6 +902,8 @@ internal object UniffiLib {
     ): Byte
     external fun uniffi_y3p_ffi_fn_func_lock(uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_y3p_ffi_fn_func_locked_vaults(uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_login(`vault`: RustBuffer.ByValue,`entry`: RustBuffer.ByValue,`origin`: RustBuffer.ByValue,`withPassword`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_logins(`origin`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -2273,6 +2277,8 @@ data class SavePreview (
     var `account`: kotlin.String?
     , 
     var `isUpdate`: kotlin.Boolean
+    , 
+    var `entryName`: kotlin.String?
     
 ){
     
@@ -2292,19 +2298,22 @@ public object FfiConverterTypeSavePreview: FfiConverterRustBuffer<SavePreview> {
             FfiConverterString.read(buf),
             FfiConverterOptionalString.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
     override fun allocationSize(value: SavePreview) = (
             FfiConverterString.allocationSize(value.`origin`) +
             FfiConverterOptionalString.allocationSize(value.`account`) +
-            FfiConverterBoolean.allocationSize(value.`isUpdate`)
+            FfiConverterBoolean.allocationSize(value.`isUpdate`) +
+            FfiConverterOptionalString.allocationSize(value.`entryName`)
     )
 
     override fun write(value: SavePreview, buf: ByteBuffer) {
             FfiConverterString.write(value.`origin`, buf)
             FfiConverterOptionalString.write(value.`account`, buf)
             FfiConverterBoolean.write(value.`isUpdate`, buf)
+            FfiConverterOptionalString.write(value.`entryName`, buf)
     }
 }
 
@@ -3527,6 +3536,17 @@ public object FfiConverterSequenceTypePasskeyOption: FfiConverterRustBuffer<List
         _status)
 }
     
+    
+
+    @Throws(Problem::class) fun `lockedVaults`(): List<LockedVault> {
+            return FfiConverterSequenceTypeLockedVault.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_locked_vaults(
+    
+        _status)
+}
+    )
+    }
     
 
         /**
