@@ -9,12 +9,16 @@ use serde_json::Value;
 use y3p_core::crypto::HashSetting;
 use y3p_core::test_tools::skip_argon2id;
 use y3p_core::{
-    ClockReport, Credential, Edit, EntryId, EntryType, Env, HistoryField, Kit, KitKind, NewHeader,
-    NewVault, Restored, Vault, VaultId, open_file, read_kit, seal_file,
+    ClockReport, Credential, Edit, EntryId, EntryType, Env, HistoryField, Kit, KitKind, NewDevice,
+    NewHeader, NewVault, Restored, Vault, VaultId, open_file, read_kit, seal_file,
 };
 
+mod access;
+mod compare;
+mod damage;
+
 use crate::second::Alone;
-use crate::{Client, Error, Form, Notes, Store, System, Typed, Unsettled};
+use crate::{Before, Client, Error, Form, Notes, OpenState, Store, System, Typed, Unsettled};
 
 const PASSWORD: &str = "invented words for a test";
 
@@ -61,7 +65,7 @@ const NEW: NewVault<'_> = NewVault {
 };
 
 fn unlock(client: &mut Client<System>, id: VaultId, typed: Typed<'_>) -> Result<(), Error> {
-    let opened = client.closed(id)?.open(&System, typed)?;
+    let opened = client.closed(id)?.open(&mut System, typed)?;
     client.enter(opened)
 }
 
@@ -272,12 +276,12 @@ fn two_processes_lose_nothing_of_each_other() {
 fn a_vault_that_was_locked_meanwhile_stays_locked() {
     let (folder, mut client, id) = device();
     let typed = Typed::Password(PASSWORD);
-    let opened = client.closed(id).unwrap().open(&System, typed).unwrap();
+    let opened = client.closed(id).unwrap().open(&mut System, typed).unwrap();
     client.lock_all();
     assert_eq!(client.enter(opened), Err(Error::NotOpen));
     assert!(!client.is_open(id));
     // Another client has locked nothing, but this is not from there.
-    let opened = client.closed(id).unwrap().open(&System, typed).unwrap();
+    let opened = client.closed(id).unwrap().open(&mut System, typed).unwrap();
     assert_eq!(folder.open().enter(opened), Err(Error::NotOpen));
     unlock(&mut client, id, typed).unwrap();
     assert!(client.is_open(id));
@@ -536,22 +540,31 @@ fn says_when_the_inside_is_damaged() {
     );
 }
 
+fn open_copy(found: &Unsettled, password: &str) -> Result<NewDevice, Error> {
+    let both = found.open(&mut System, Typed::Password(password))?;
+    Ok(both.copy.unwrap().new)
+}
+
+fn take_notes(client: &mut Client<System>) -> Notes {
+    let notes = client.notes();
+    client.notes_read().unwrap();
+    notes
+}
+
 /// Takes the only vault from the second copy.
 fn take_lost(client: &mut Client<System>, id: VaultId) {
     let found = client.unsettled().unwrap();
-    let [Unsettled { vault, here, copy }] = &found[..] else {
-        panic!()
-    };
-    assert_eq!(*vault, id);
-    assert!(here.is_none());
-    let wrong = copy.open(&mut System, Typed::Password("another one"));
+    let [found] = &found[..] else { panic!() };
+    assert_eq!(found.vault, id);
+    assert!(found.here.is_none());
+    let wrong = open_copy(found, "another one");
     assert_eq!(
         wrong.err(),
         Some(Error::Core(y3p_core::Error::WrongCredential))
     );
-    let new = copy.open(&mut System, Typed::Password(PASSWORD)).unwrap();
-    assert_eq!(client.keep(new.vault), Ok(id));
-    assert_eq!(client.take_notes(), Notes::default());
+    let new = open_copy(found, PASSWORD).unwrap();
+    assert_eq!(client.keep_restored(new), Ok(id));
+    assert_eq!(take_notes(client), Notes::default());
     assert!(client.unsettled().unwrap().is_empty());
     // It is the same state.
     assert!(client.copies(id).unwrap().is_empty());
@@ -567,7 +580,7 @@ fn forget_database(folder: &Folder) {
 fn a_lost_vault_comes_from_the_second_copy_as_a_new_device() {
     let (folder, mut client, id) = device();
     add(&mut client, id, "a").unwrap();
-    assert_eq!(client.take_notes(), Notes::default());
+    assert_eq!(take_notes(&mut client), Notes::default());
     let device = client.store.read(id).unwrap().device;
     drop(client);
     forget_database(&folder);
@@ -597,9 +610,8 @@ fn a_backup_in_place_of_a_lost_vault_leaves_what_was_newer() {
     drop(client);
     forget_database(&folder);
     let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
-    let secret = client.unsettled().unwrap().remove(0).copy;
-    let secret = secret.open(&mut System, Typed::Password(PASSWORD));
-    let secret = secret.unwrap().secret;
+    let lost = client.unsettled().unwrap().remove(0);
+    let secret = open_copy(&lost, PASSWORD).unwrap().secret;
     let credential = Credential::Password {
         password: PASSWORD,
         secret: &secret,
@@ -612,7 +624,7 @@ fn a_backup_in_place_of_a_lost_vault_leaves_what_was_newer() {
     client.keep(new.vault).unwrap();
     assert_eq!(names(&mut client, id), [""; 0]);
     assert_eq!(names_in_copies(&mut client, id), [vec!["a".to_owned()]]);
-    assert!(client.copies(id).unwrap()[0].is_damage);
+    assert!(client.copies(id).unwrap()[0].before == Some(Before::Damage));
 }
 
 /// What the earlier copies have, from the oldest to the newest.
@@ -680,19 +692,27 @@ fn a_database_that_went_back_asks_which_state_to_take() {
         fs::rename(&away, &copy).unwrap();
 
         let mut client = folder.open();
-        assert!(client.take_notes().second_copy_failed);
+        assert!(take_notes(&mut client).second_copy_failed);
         let device = client.store.read(id).unwrap().device;
         let typed = [PASSWORD, OTHER].map(Typed::Password);
         assert_eq!(unlock(&mut client, id, typed[1]), Err(Error::TwoStates));
         let found = client.unsettled().unwrap().remove(0);
-        let here = found.here.unwrap();
-        let new = if takes_newer {
-            assert!(found.copy.open(&mut System, typed[0]).is_err());
-            found.copy.open(&mut System, typed[1])
-        } else {
-            here.open(&mut System, typed[0])
+        // The password of either state opens both.
+        let typed_now = typed[usize::from(takes_newer)];
+        let both = found.open(&mut System, typed_now).unwrap();
+        let (here, copy) = (both.here.unwrap(), both.copy.unwrap());
+        let only = |state: &OpenState| {
+            let mut names: Vec<_> = state
+                .only_here
+                .iter()
+                .map(|name| name.to_string())
+                .collect();
+            names.sort();
+            names
         };
-        let new = new.unwrap();
+        assert_eq!(only(&here), ["0", "1", "2", "3", "4"]);
+        assert_eq!(only(&copy), ["new"]);
+        let new = if takes_newer { copy } else { here }.new;
         let name = new
             .vault
             .devices()
@@ -709,7 +729,8 @@ fn a_database_that_went_back_asks_which_state_to_take() {
         let mut other = names_in_copies(&mut client, id).pop().unwrap();
         other.sort();
         assert_eq!(other, all[1]);
-        assert!(client.copies(id).unwrap().last().unwrap().is_damage);
+        let last = client.copies(id).unwrap().pop().unwrap();
+        assert_eq!(last.before, Some(Before::Damage));
         assert!(client.store.read(id).unwrap().device != device);
         // The backup can lack what this device did after the state.
         assert_eq!(client.backup(id).unwrap().unwrap().missing, None);
@@ -727,7 +748,7 @@ fn a_database_that_went_back_asks_which_state_to_take() {
             };
             assert!(open_file_with(&file, credential));
         }
-        assert!(!client.take_notes().second_copy_failed);
+        assert!(!take_notes(&mut client).second_copy_failed);
         drop(client);
         // It is asked once.
         let mut client = folder.open();
@@ -780,8 +801,8 @@ fn a_vault_damaged_inside_comes_from_the_second_copy_and_others_too() {
         let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
         let lost = client.unsettled().unwrap();
         assert_eq!(lost.len(), 2);
-        for Unsettled { copy, .. } in lost {
-            let new = copy.open(&mut System, Typed::Password(PASSWORD)).unwrap();
+        for lost in &lost {
+            let new = open_copy(lost, PASSWORD).unwrap();
             client.keep(new.vault).unwrap();
         }
         assert_eq!(names(&mut client, id).len(), 41);
@@ -842,7 +863,7 @@ fn a_damaged_row_of_the_second_copy_stops_nobody() {
         .unwrap();
     drop(copy);
     let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
-    assert!(client.take_notes().second_copy_damaged);
+    assert!(take_notes(&mut client).second_copy_damaged);
     let lost = client.unsettled().unwrap();
     assert_eq!(lost.len(), 1);
     assert_eq!(lost[0].vault, other);
@@ -884,13 +905,13 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
     fs::rename(&copy, &away).unwrap();
     fs::create_dir(&copy).unwrap();
     add(&mut client, id, "a").unwrap();
-    assert!(client.take_notes().second_copy_failed);
+    assert!(take_notes(&mut client).second_copy_failed);
     assert!(client.unsettled().is_err());
     fs::remove_dir(&copy).unwrap();
     fs::rename(&away, &copy).unwrap();
     // The next save has it again.
     add(&mut client, id, "b").unwrap();
-    assert!(!client.take_notes().second_copy_failed);
+    assert!(!take_notes(&mut client).second_copy_failed);
     drop(client);
 
     // Damage from the first page on, behind it, and only in the vault
@@ -899,7 +920,7 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
         bytes[from..].fill(0xa5);
         fs::write(&copy, bytes).unwrap();
         let mut client = folder.open();
-        let notes = client.take_notes();
+        let notes = take_notes(&mut client);
         assert!(!notes.second_copy_failed);
         // Nobody knows what was in it, unless its list can be read.
         assert_eq!(notes.second_copy_damaged, from < 20480);
@@ -917,17 +938,14 @@ fn a_second_copy_that_fails_does_not_stop_a_save() {
 const OTHER: &str = "other invented words for a test";
 
 fn change_password(client: &mut Client<System>, id: VaultId) {
-    let secret = client.read(id, |vault, _| Ok(vault.secret())).unwrap();
-    client
-        .change(id, None, |vault, env| {
-            let credential = Credential::Password {
-                password: PASSWORD,
-                secret: &secret,
-            };
-            let approval = vault.approve(credential, None)?;
-            vault.change_password(env, approval, OTHER, HashSetting::LowMemory)
-        })
-        .unwrap();
+    change_password_from(client, id, PASSWORD, OTHER);
+}
+
+fn change_password_from(client: &mut Client<System>, id: VaultId, from: &str, to: &str) {
+    let asked = client.ask(id).unwrap();
+    let approval = asked.approve(Typed::Password(from)).unwrap();
+    let changed = asked.change_password(&mut System, approval, to).unwrap();
+    client.take_password(changed).unwrap();
 }
 
 #[test]
@@ -947,8 +965,8 @@ fn an_old_password_opens_nothing_on_this_device() {
         deleted_copies: 1,
         ..Notes::default()
     };
-    assert_eq!(client.take_notes(), notes);
-    assert_eq!(client.take_notes(), Notes::default());
+    assert_eq!(take_notes(&mut client), notes);
+    assert_eq!(take_notes(&mut client), Notes::default());
 
     // Also in nothing that the system keeps beside the files
     for file in fs::read_dir(&folder.0).unwrap() {
@@ -983,7 +1001,7 @@ fn an_old_password_opens_nothing_on_this_device() {
             vault.change_password(env, approval, PASSWORD, HashSetting::LowMemory)
         })
         .unwrap();
-    assert!(client.take_notes().old_access_left);
+    assert!(take_notes(&mut client).old_access_left);
 }
 
 /// A new password is often the first thing after one that was forgotten.
@@ -994,8 +1012,7 @@ fn a_new_password_before_it_is_saved_reaches_the_lost_state_too() {
     drop(client);
     forget_database(&folder);
     let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
-    let copy = client.unsettled().unwrap().remove(0).copy;
-    let new = copy.open(&mut System, Typed::Password(PASSWORD)).unwrap();
+    let new = open_copy(&client.unsettled().unwrap()[0], PASSWORD).unwrap();
     let (mut vault, secret) = (new.vault, new.secret);
     let with = |password| Credential::Password {
         password,
@@ -1235,9 +1252,8 @@ fn two_states(new: &NewVault<'_>) -> (Folder, VaultId, Vec<u8>) {
 }
 
 fn take_copy(client: &mut Client<System>) -> Result<VaultId, Error> {
-    let copy = client.unsettled().unwrap().remove(0).copy;
-    let new = copy.open(&mut System, Typed::Password(OTHER)).unwrap();
-    client.keep(new.vault)
+    let new = open_copy(&client.unsettled()?[0], OTHER)?;
+    client.keep_restored(new)
 }
 
 /// Also in the list of what the second copy can have: then nobody knows which state is newer.
@@ -1357,7 +1373,7 @@ fn the_old_password_of_a_state_that_was_not_taken_is_gone_or_named() {
         }
         let mut client = folder.open();
         take_copy(&mut client).unwrap();
-        assert_eq!(client.take_notes().old_access_left, has_aside);
+        assert_eq!(take_notes(&mut client).old_access_left, has_aside);
         let has_slot = fs::read_dir(&folder.0).unwrap().any(|file| {
             let bytes = fs::read(file.unwrap().path()).unwrap();
             bytes.windows(32).any(|part| part == slot)
@@ -1371,9 +1387,9 @@ fn an_empty_file_is_a_damaged_second_copy() {
     let (folder, client, _) = device();
     drop(client);
     fs::write(folder.0.join("vaults.db.copy"), b"").unwrap();
-    assert!(folder.open().take_notes().second_copy_damaged);
+    assert!(take_notes(&mut folder.open()).second_copy_damaged);
     assert!(fs::exists(folder.0.join("vaults.db.copy.damaged-1")).unwrap());
-    assert!(!folder.open().take_notes().second_copy_damaged);
+    assert!(!take_notes(&mut folder.open()).second_copy_damaged);
 }
 
 #[test]
@@ -1418,8 +1434,7 @@ fn only_one_process_chooses() {
         let take = || {
             skip_argon2id(true);
             let mut client = folder.open();
-            let copy = client.unsettled().unwrap().remove(0).copy;
-            let new = copy.open(&mut System, Typed::Password(OTHER)).unwrap();
+            let new = open_copy(&client.unsettled().unwrap()[0], OTHER).unwrap();
             start.wait();
             client.keep(new.vault)
         };
@@ -1537,7 +1552,7 @@ fn a_removed_vault_can_come_back_until_it_is_erased() {
     assert!(client.places().unwrap().is_empty());
     let mut client = folder.open();
     assert!(client.unsettled().unwrap().is_empty());
-    assert!(client.take_notes() == Notes::default());
+    assert!(take_notes(&mut client) == Notes::default());
 
     // The same vault again: whoever still has it open from before sees that it is another save.
     assert_eq!(client.keep(backup.vault), Ok(id));

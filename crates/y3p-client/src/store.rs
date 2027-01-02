@@ -1,6 +1,6 @@
 //! The database.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::ffi::OsString;
 use std::fs;
 use std::io::Write;
@@ -14,8 +14,10 @@ use rusqlite::{
 use y3p_core::crypto::SecretKey;
 use y3p_core::{DeviceId, FinishedUpload, Saved, SavedState, UploadMark, VaultId, fingerprint};
 
+use crate::access::OldAccess;
 use crate::backup::Written;
 use crate::client::DraftId;
+use crate::copies::{Before, Note};
 use crate::second::{Alone, Second, State};
 use crate::{CopyId, EarlierCopy, Error};
 
@@ -41,8 +43,8 @@ pub struct Store {
     path: PathBuf,
     /// The vaults whose second copy is not up to date, and why.
     pub(crate) behind: BTreeMap<VaultId, Error>,
-    /// The second copy had something that nobody can read any more, and that is not in the database.
-    pub(crate) is_copy_damaged: bool,
+    /// Notes that could not be saved
+    untold: BTreeMap<Note, i64>,
 }
 
 /// A vault of which the second copy has a state that the database does not know.
@@ -60,6 +62,7 @@ pub(crate) struct Kept {
     pub revision: i64,
     pub saved_at: i64,
     pub saved: Saved,
+    pub old: OldAccess,
 }
 
 pub(crate) type SealedDraft = (DraftId, DeviceId, Vec<u8>);
@@ -125,7 +128,7 @@ impl Store {
     }
 
     /// Also says whether all of it can be read. `lock`: if the caller has it already.
-    fn inspect(path: &Path, lock: Option<&fs::File>) -> Result<(Self, bool), Error> {
+    pub(crate) fn inspect(path: &Path, lock: Option<&fs::File>) -> Result<(Self, bool), Error> {
         if !exists(path)? {
             let had_one = fs::metadata(beside(path, ".lock")).is_ok_and(|lock| lock.len() > 0)
                 || exists(&beside(path, ".copy"))?;
@@ -152,7 +155,7 @@ impl Store {
             connection,
             path: path.to_owned(),
             behind: BTreeMap::new(),
-            is_copy_damaged: false,
+            untold: BTreeMap::new(),
         };
         let is_whole = store.compare()?;
         Ok((store, is_whole))
@@ -165,8 +168,8 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// `HasDatabase` if nothing is wrong with it. `Unavailable` if it has a vault that could not be
-    /// written into the second copy. And those of [`Store::open`] that say nothing about damage.
+    /// `HasDatabase` if nothing is wrong with it. `Full` or `Unavailable` if it has a vault that could not
+    /// be written into the second copy. And those of [`Store::open`] that say nothing about damage.
     pub fn set_aside(path: &Path) -> Result<(), Error> {
         let lock = new_file().create(true).open(beside(path, ".lock"))?;
         lock.lock()?;
@@ -174,8 +177,10 @@ impl Store {
             Ok((_, true)) => return Err(Error::HasDatabase),
             Ok((store, false)) => {
                 for (vault, error) in &store.behind {
-                    if *error != Error::TwoStates {
-                        return Err(Error::Unavailable);
+                    match error {
+                        Error::TwoStates => {}
+                        Error::Full => return Err(Error::Full),
+                        _ => return Err(Error::Unavailable),
                     }
                     // The second copy has another state, and keeps this one beside it.
                     let state = store.state(*vault)?;
@@ -243,6 +248,7 @@ impl Store {
             return;
         }
         let (mut states, mut others) = (Vec::new(), Vec::new());
+        let mut is_lost = false;
         match old
             .as_ref()
             .map_err(|error| *error)
@@ -252,7 +258,7 @@ impl Store {
                 for vault in vaults {
                     match old.others(vault) {
                         Ok(found) => others.extend(found),
-                        Err(_) => self.is_copy_damaged = true,
+                        Err(_) => is_lost = true,
                     }
                     // What the database has is enough, unless that is damaged too.
                     let is_known = matches!(old.digest(vault), Ok(Some(digest))
@@ -262,11 +268,14 @@ impl Store {
                     }
                     match old.read(vault) {
                         Ok(Some(state)) => states.push(state),
-                        _ => self.is_copy_damaged = true,
+                        _ => is_lost = true,
                     }
                 }
             }
-            Err(_) => self.is_copy_damaged = true,
+            Err(_) => is_lost = true,
+        }
+        if is_lost {
+            self.note(Note::SecondCopyDamaged);
         }
         for vault in self.vaults().unwrap_or_default() {
             if !states.iter().any(|state| state.vault == vault)
@@ -281,12 +290,12 @@ impl Store {
     }
 
     /// What is saved here of a vault, if it is whole.
-    fn state(&self, vault: VaultId) -> Result<State, Error> {
+    pub(crate) fn state(&self, vault: VaultId) -> Result<State, Error> {
         State::read(&self.connection, vault)?.ok_or(Error::NoVault)
     }
 
     /// Whether the database has saved this state once.
-    fn knows(&self, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
+    pub(crate) fn knows(&self, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
         knows(&self.connection, vault, digest)
     }
 
@@ -359,8 +368,39 @@ impl Store {
             .query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |row| {
                 row.get::<_, i64>(0)
             });
-        let has_aside = |path: &Path| is_taken(path, 1).unwrap_or(true);
+        let has_aside = |path: &Path| asides(path).map_or(true, |all| !all.is_empty());
         busy == Ok(0) && !has_aside(&self.path) && !has_aside(&beside(&self.path, ".copy"))
+    }
+
+    /// For the user, until they have read it. If it cannot be saved, this process says it all the same.
+    pub(crate) fn note(&mut self, note: Note) {
+        if add_note(&self.connection, note, 1).is_err() {
+            self.untold.insert(note, 1);
+        }
+    }
+
+    pub(crate) fn noted(&self, note: Note) -> i64 {
+        let saved = self.connection.query_row(
+            "SELECT number FROM note WHERE what = ?",
+            [note.name()],
+            |row| row.get(0),
+        );
+        let untold = self.untold.get(&note).copied();
+        saved.unwrap_or(0).max(untold.unwrap_or(0))
+    }
+
+    pub(crate) fn forget_notes(&mut self) -> Result<(), Error> {
+        self.connection.execute("DELETE FROM note", [])?;
+        self.untold.clear();
+        Ok(())
+    }
+
+    pub(crate) fn old_access(&self, vault: VaultId) -> Result<OldAccess, Error> {
+        let found = self
+            .connection
+            .prepare("SELECT old_password, old_kit FROM vault WHERE id = ?")?
+            .query_row([vault.0], |row| old_access(row, 0));
+        found.optional()?.ok_or(Error::NoVault)
     }
 
     /// What is saved about kit and backup, and the revision to which it belongs.
@@ -555,13 +595,28 @@ impl Change<'_> {
         vault: VaultId,
         file: &[u8],
         saved_at: i64,
-        is_damage: bool,
-    ) -> Result<(), Error> {
+        now_ms: u64,
+        before: Option<Before>,
+    ) -> Result<CopyId, Error> {
+        let before = before.map(Before::name);
         self.0.execute(
-            "INSERT INTO copy (vault, saved_at, is_damage, file) VALUES (?, ?, ?, ?)",
-            params![vault.0, saved_at, is_damage, file],
+            "INSERT INTO copy (vault, saved_at, kept_at, before, file) VALUES (?, ?, ?, ?, ?)",
+            params![vault.0, saved_at, now_ms.cast_signed(), before, file],
         )?;
-        Ok(())
+        Ok(CopyId(self.0.last_insert_rowid()))
+    }
+
+    pub fn save_old_access(&self, vault: VaultId, old: OldAccess) -> Result<(), Error> {
+        let [password, kit] = [old.password, old.kit].map(|copy| copy.map(|copy| copy.0));
+        self.run(
+            "UPDATE vault SET old_password = ?, old_kit = ? WHERE id = ?",
+            params![password, kit, vault.0],
+        )
+    }
+
+    /// For the user, until they have read it.
+    pub fn note(&self, note: Note, number: i64) -> Result<(), Error> {
+        add_note(&self.0, note, number)
     }
 
     /// From the oldest to the newest.
@@ -581,9 +636,13 @@ impl Change<'_> {
         Ok(())
     }
 
-    pub fn drop_copy(&self, copy: CopyId) -> Result<(), Error> {
-        self.0.execute("DELETE FROM copy WHERE id = ?", [copy.0])?;
-        Ok(())
+    /// `NoCopy` if it is not there any more.
+    pub fn drop_copy(&self, vault: VaultId, copy: CopyId) -> Result<(), Error> {
+        let sql = "DELETE FROM copy WHERE vault = ? AND id = ?";
+        match self.count(sql, params![vault.0, copy.0])? {
+            0 => Err(Error::NoCopy),
+            _ => Ok(()),
+        }
     }
 
     pub fn save_kit(&self, vault: VaultId, kit: &str) -> Result<(), Error> {
@@ -723,12 +782,14 @@ fn is_removed(connection: &Connection, vault: VaultId) -> Result<bool, Error> {
 
 fn copies(connection: &Connection, vault: VaultId) -> Result<Vec<EarlierCopy>, Error> {
     let mut found = connection
-        .prepare("SELECT id, saved_at, is_damage FROM copy WHERE vault = ? ORDER BY id")?;
+        .prepare("SELECT id, saved_at, kept_at, before FROM copy WHERE vault = ? ORDER BY id")?;
     let copies = found.query_map([vault.0], |row| {
+        let before: Option<String> = row.get(3)?;
         Ok(EarlierCopy {
             id: CopyId(row.get(0)?),
             saved_at_ms: row.get::<_, i64>(1)?.cast_unsigned(),
-            is_damage: row.get(2)?,
+            kept_at_ms: row.get::<_, i64>(2)?.cast_unsigned(),
+            before: Before::read(before.as_deref()),
         })
     })?;
     Ok(copies.collect::<Result<_, _>>()?)
@@ -746,11 +807,29 @@ fn read(connection: &Connection, vault: VaultId) -> Result<Kept, Error> {
     connection
         .prepare(
             "SELECT device, secret, revision, file, mark_file, mark, removed, finished_digest,
-             finished_at, finished_repeats, saved_at FROM vault WHERE id = ?",
+             finished_at, finished_repeats, saved_at, old_password, old_kit FROM vault WHERE id = ?",
         )?
         .query_row([vault.0], |row| Ok(kept(row)))
         .optional()?
         .ok_or(Error::NoVault)?
+}
+
+fn add_note(connection: &Connection, note: Note, number: i64) -> Result<(), Error> {
+    connection.execute(
+        "INSERT INTO note (what, number) VALUES (?, ?)
+         ON CONFLICT (what) DO UPDATE SET number = number + excluded.number",
+        params![note.name(), number],
+    )?;
+    Ok(())
+}
+
+/// From two columns that follow each other
+fn old_access(row: &Row<'_>, first: usize) -> rusqlite::Result<OldAccess> {
+    let copy = |column| Ok::<_, rusqlite::Error>(row.get::<_, Option<i64>>(column)?.map(CopyId));
+    Ok(OldAccess {
+        password: copy(first)?,
+        kit: copy(first.saturating_add(1))?,
+    })
 }
 
 fn kept(row: &Row<'_>) -> Result<Kept, Error> {
@@ -774,6 +853,7 @@ fn kept(row: &Row<'_>) -> Result<Kept, Error> {
         secret: SecretKey::from_bytes(&*secret)?,
         revision: row.get(2)?,
         saved_at: row.get(10)?,
+        old: old_access(row, 11)?,
         saved: Saved {
             file: row.get(3)?,
             state: SavedState {
@@ -841,42 +921,52 @@ pub(crate) fn move_file(from: &Path, to: &Path) -> Result<(), Error> {
         moved => moved?,
     }
     #[cfg(unix)]
-    if let Some(folder) = to.parent() {
-        let is_here = folder.as_os_str().is_empty();
-        let folder = if is_here { Path::new(".") } else { folder };
-        fs::File::open(folder)?.sync_all()?;
-    }
+    fs::File::open(folder_of(to))?.sync_all()?;
     Ok(())
 }
 
-fn numbered(path: &Path, number: u32) -> PathBuf {
-    beside(path, &format!(".damaged-{number}"))
+/// What SQLite has beside a database
+pub(crate) const ENDS: [&str; 4] = ["", "-wal", "-shm", "-journal"];
+
+const DAMAGED: &str = ".damaged-";
+
+pub(crate) fn numbered(path: &Path, number: u32) -> PathBuf {
+    beside(path, &format!("{DAMAGED}{number}"))
 }
 
-/// Also if only what SQLite writes beside a database has this name.
-fn is_taken(path: &Path, number: u32) -> Result<bool, Error> {
-    for end in ["", "-wal", "-shm", "-journal"] {
-        if exists(&beside(&numbered(path, number), end))? {
-            return Ok(true);
-        }
+/// The numbers of the damaged files that were put aside, also of one of which only a part is left. The user can
+/// have deleted any of them.
+pub(crate) fn asides(path: &Path) -> Result<BTreeSet<u32>, Error> {
+    let start = path.file_name().unwrap_or_default().to_string_lossy();
+    let start = format!("{start}{DAMAGED}");
+    let mut found = BTreeSet::new();
+    for file in fs::read_dir(folder_of(path))? {
+        let name = file?.file_name();
+        let name = name.to_string_lossy();
+        let number = name.strip_prefix(&*start).and_then(|rest| {
+            let end = rest.find('-').unwrap_or(rest.len());
+            let (number, end) = rest.split_at_checked(end)?;
+            { number.parse::<u32>().ok() }.filter(|_| ENDS.contains(&end))
+        });
+        found.extend(number);
     }
-    Ok(false)
+    Ok(found)
 }
 
 /// For a damaged file. Nothing has this name yet.
 pub(crate) fn free_name(path: &Path) -> Result<PathBuf, Error> {
-    let mut number: u32 = 1;
-    while is_taken(path, number)? {
-        number = number.saturating_add(1);
-    }
-    Ok(numbered(path, number))
+    let last = asides(path)?.last().copied().unwrap_or(0);
+    Ok(numbered(path, last.saturating_add(1)))
 }
 
 /// The name that the last damaged file got.
 fn last_name(path: &Path) -> Result<PathBuf, Error> {
-    let mut number: u32 = 1;
-    while is_taken(path, number.saturating_add(1))? {
-        number = number.saturating_add(1);
-    }
-    Ok(numbered(path, number))
+    Ok(numbered(path, asides(path)?.last().copied().unwrap_or(1)))
+}
+
+fn folder_of(path: &Path) -> &Path {
+    let folder = path
+        .parent()
+        .filter(|folder| !folder.as_os_str().is_empty());
+    folder.unwrap_or(Path::new("."))
 }

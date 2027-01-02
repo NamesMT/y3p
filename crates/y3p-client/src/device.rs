@@ -3,10 +3,14 @@
 use std::collections::BTreeMap;
 
 use rusqlite::{OptionalExtension, params};
-use y3p_core::{Approval, Env, Lock, SealedForPasskey, VaultId, open_with_passkey};
+use y3p_core::{
+    Approval, DeviceId, Env, LocalPurpose, Lock, SealedForPasskey, Vault, VaultId, open_local,
+    open_with_passkey, seal_local,
+};
 use zeroize::Zeroizing;
 
 use crate::client::{Closed, Opened};
+use crate::copies::Note;
 use crate::second::Second;
 use crate::store::Change;
 use crate::{Client, Error, Store};
@@ -100,8 +104,8 @@ impl Store {
         Ok(places.collect::<Result<_, _>>()?)
     }
 
-    /// Nothing if there is none, or if it was removed.
-    fn finger(&self, id: VaultId, column: &str) -> Result<Option<Vec<u8>>, Error> {
+    /// A column that can be empty. Nothing of a vault that was removed.
+    fn sealed(&self, id: VaultId, column: &str) -> Result<Option<Vec<u8>>, Error> {
         let found = self
             .connection
             .prepare(&format!(
@@ -121,6 +125,41 @@ impl Store {
 }
 
 impl Change<'_> {
+    /// See [`Client::came_back`].
+    pub fn save_came_back(
+        &self,
+        vault: &Vault,
+        env: &mut impl Env,
+        devices: &[DeviceId],
+    ) -> Result<(), Error> {
+        let (id, device) = (vault.id(), vault.device());
+        let known = vault.devices();
+        let name = |id: &DeviceId| {
+            let found = known.iter().find(|known| known.id == *id);
+            // The separator is never part of one: a name is a line.
+            found.map_or_else(String::new, |found| found.name.replace('\0', " "))
+        };
+        let names: Vec<_> = devices.iter().map(name).collect();
+        let sealed = if names.is_empty() {
+            None
+        } else {
+            let names = names.join("\0");
+            let purpose = LocalPurpose::Draft;
+            Some(seal_local(
+                env,
+                vault.key(),
+                id,
+                device,
+                purpose,
+                names.as_bytes(),
+            )?)
+        };
+        self.run(
+            "UPDATE vault SET came_back = ? WHERE id = ?",
+            params![sealed, id.0],
+        )
+    }
+
     /// A new password ends it: the user would forget the new one, and whoever knew the old one could have added a
     /// finger of their own.
     pub fn drop_fingerprint(&self, id: VaultId) -> Result<(), Error> {
@@ -150,6 +189,35 @@ impl<E: Env> Client<E> {
     /// Those of the database.
     pub fn places(&self) -> Result<Vec<Place>, Error> {
         self.store.places()
+    }
+
+    /// The names of the devices that had been removed, and count again since this vault came from a backup or
+    /// from another state: section 10 of merging. Until [`Client::came_back_read`].
+    ///
+    /// # Errors
+    ///
+    /// `NotOpen`, and those of the database.
+    pub fn came_back(&self, id: VaultId) -> Result<Vec<String>, Error> {
+        let vault = &self.open.get(&id).ok_or(Error::NotOpen)?.vault;
+        let Some(sealed) = self.store.sealed(id, "came_back")? else {
+            return Ok(Vec::new());
+        };
+        let names = open_local(
+            vault.key(),
+            id,
+            vault.device(),
+            LocalPurpose::Draft,
+            &sealed,
+        )?;
+        let names = String::from_utf8_lossy(&names);
+        Ok(names.split('\0').map(str::to_owned).collect())
+    }
+
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn came_back_read(&mut self, id: VaultId) -> Result<(), Error> {
+        self.store.update(id, "came_back = ?", None::<Vec<u8>>)
     }
 
     /// What the user has chosen for this device. The app gives each its name and its form.
@@ -250,8 +318,9 @@ impl<E: Env> Client<E> {
         change.erase_second(id)?;
         change.commit()?;
         self.store.behind.remove(&id);
-        let is_wiped = self.store.wipe();
-        self.notes.old_access_left |= !is_wiped;
+        if !self.store.wipe() {
+            self.store.note(Note::OldAccessLeft);
+        }
         Ok(())
     }
 
@@ -316,7 +385,7 @@ impl<E: Env> Client<E> {
     ///
     /// Those of the database.
     pub fn fingerprint(&self, id: VaultId) -> Result<Option<Vec<u8>>, Error> {
-        self.store.finger(id, "finger_secret")
+        self.store.sealed(id, "finger_secret")
     }
 
     /// Opens a vault with what the fingerprint gave. Quick: nothing is hashed.
@@ -330,7 +399,7 @@ impl<E: Env> Client<E> {
         secret: &FingerSecret,
     ) -> Result<(), Error> {
         let closed: Closed = self.closed(id)?;
-        let sealed = self.store.finger(id, "finger_key")?;
+        let sealed = self.store.sealed(id, "finger_key")?;
         let sealed = sealed.ok_or(y3p_core::Error::WrongCredential)?;
         let key = open_with_passkey(id, halves(secret)?.0, &sealed)?;
         let opened: Opened = closed.open_with_key(self.env(), &key)?;
@@ -348,7 +417,7 @@ impl<E: Env> Client<E> {
         secret: &FingerSecret,
     ) -> Result<Lock, Error> {
         self.check_open(id)?;
-        let sealed = self.store.finger(id, "finger_lock")?;
+        let sealed = self.store.sealed(id, "finger_lock")?;
         let sealed = sealed.ok_or(y3p_core::Error::WrongCredential)?;
         let (_, second) = halves(secret)?;
         self.read(id, |vault, _| vault.open_lock_with_passkey(second, &sealed))

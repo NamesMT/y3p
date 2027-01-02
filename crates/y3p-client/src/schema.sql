@@ -37,7 +37,13 @@ CREATE TABLE vault (
   finger_key BLOB,
   finger_lock BLOB,
   -- The user removed the vault, and can still put it back.
-  removed_at INTEGER
+  removed_at INTEGER,
+  -- The earlier copies that the password or the kit from before still opens, until the user has shown the
+  -- new one: see `access.rs`. They stay as they are.
+  old_password INTEGER,
+  old_kit INTEGER,
+  -- The names of the devices that count again after a backup, sealed, until the user has read them
+  came_back BLOB
 ) STRICT;
 
 -- The last number that a vault got, also if that one is gone.
@@ -59,13 +65,21 @@ CREATE TABLE draft (
   PRIMARY KEY (vault, id)
 ) STRICT;
 
+-- What the user still has to hear: see `Notes`. It goes once they have read it.
+CREATE TABLE note (
+  what TEXT PRIMARY KEY NOT NULL,
+  number INTEGER NOT NULL
+) STRICT;
+
 -- Earlier files of a vault, in the order in which they were replaced. Only to compare them with it.
 CREATE TABLE copy (
   id INTEGER PRIMARY KEY AUTOINCREMENT,
   vault BLOB NOT NULL REFERENCES vault (id) ON DELETE CASCADE,
   saved_at INTEGER NOT NULL,
-  -- Two states were found, and this is the one that was not taken.
-  is_damage INTEGER NOT NULL,
+  -- When it was replaced
+  kept_at INTEGER NOT NULL,
+  -- `Before` in `copies.rs`, or NULL for an ordinary save
+  before TEXT,
   file BLOB NOT NULL
 ) STRICT;
 

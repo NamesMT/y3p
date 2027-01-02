@@ -1,8 +1,11 @@
 //! Backups: which file the user has, and what is not in it yet.
 
-use y3p_core::{ChangedSince, Env, KitKind, LocalPurpose, VaultId, open_local, seal_local};
+use y3p_core::{
+    ChangedSince, EntryId, Env, KitInfo, KitKind, LocalPurpose, VaultId, open_local, seal_local,
+};
 use zeroize::Zeroizing;
 
+use crate::access::{Known, answer};
 use crate::{Client, Error};
 
 /// A backup that is not written yet.
@@ -28,6 +31,32 @@ pub struct Backup {
     pub missing: Option<ChangedSince>,
 }
 
+/// What a backup lacks, as the apps say it.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Lacks {
+    Unknown,
+    /// These entries, and so many smaller changes
+    Some(Vec<EntryId>, usize),
+    Nothing,
+}
+
+/// So many small changes count, such as another name.
+const MANY: usize = 20;
+
+impl Backup {
+    pub fn lacks(&self) -> Lacks {
+        match &self.missing {
+            None => Lacks::Unknown,
+            Some(ChangedSince { important, others })
+                if !important.is_empty() || *others >= MANY =>
+            {
+                Lacks::Some(important.clone(), *others)
+            }
+            Some(_) => Lacks::Nothing,
+        }
+    }
+}
+
 /// As the database has it.
 pub(crate) struct Written {
     pub saved_kit: Option<String>,
@@ -37,18 +66,27 @@ pub(crate) struct Written {
 }
 
 impl<E: Env> Client<E> {
-    /// The user says that they have the kit with this id.
+    /// The user says that they have the kit with this id. The one before it opens nothing any more.
     ///
     /// # Errors
     ///
     /// `OtherKit` if the vault has another one now. `NotOpen`, and those of the core and the database.
     pub fn confirm_kit(&mut self, id: VaultId, kit: &str) -> Result<(), Error> {
-        self.edit(id, |change, open, _, _| {
+        let known = Known {
+            password: false,
+            kit: true,
+        };
+        let is_answered = self.edit(id, |change, open, env, kept| {
             if open.vault.kit().is_none_or(|now| *now.id != *kit) {
                 return Err(Error::OtherKit);
             }
-            change.save_kit(id, kit)
-        })
+            change.save_kit(id, kit)?;
+            answer(change, &open.vault, env, &kept, known)
+        })?;
+        if is_answered {
+            self.wipe(id);
+        }
+        Ok(())
     }
 
     /// Whether the user has the kit of an open vault.
@@ -58,18 +96,18 @@ impl<E: Env> Client<E> {
     /// `NotOpen`, and those of the core and the database.
     pub fn has_kit(&mut self, id: VaultId) -> Result<bool, Error> {
         let (kit, Written { saved_kit, .. }) = self.written(id)?;
-        Ok(kit.is_some() && saved_kit == kit)
+        Ok(kit.is_some_and(|kit| saved_kit.as_deref() == Some(&**kit.id)))
     }
 
-    /// The id of the kit of now, and what is saved about it and the backup, both of the same moment.
-    fn written(&mut self, id: VaultId) -> Result<(Option<String>, Written), Error> {
+    /// The kit of now, and what is saved about it and the backup, both of the same moment.
+    pub(crate) fn written(&mut self, id: VaultId) -> Result<(Option<KitInfo>, Written), Error> {
         loop {
             let (revision, written) = self.store.backup(id)?;
             let kit = self.read(id, |vault, _| Ok(vault.kit()))?;
             let now = self.open.get(&id).and_then(|open| open.revision);
             // Another process can save in between.
             if now == Some(revision) {
-                return Ok((kit.map(|kit| kit.id.to_string()), written));
+                return Ok((kit, written));
             }
         }
     }
@@ -137,6 +175,7 @@ impl<E: Env> Client<E> {
     /// `NotOpen`, and those of the core and the database.
     pub fn backup(&mut self, id: VaultId) -> Result<Option<Backup>, Error> {
         let (now, written) = self.written(id)?;
+        let now = now.map(|kit| kit.id.to_string());
         let Written { at, kit, mark, .. } = written;
         let Some(at) = at else {
             return Ok(None);
