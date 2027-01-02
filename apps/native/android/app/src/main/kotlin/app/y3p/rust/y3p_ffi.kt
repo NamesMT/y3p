@@ -763,6 +763,10 @@ internal object IntegrityCheckingUniffiLib {
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_start(
     ): Int
+    external fun uniffi_y3p_ffi_checksum_func_take_answer(
+    ): Int
+    external fun uniffi_y3p_ffi_checksum_func_take_plain(
+    ): Int
     external fun uniffi_y3p_ffi_checksum_func_unlock(
     ): Int
     external fun uniffi_y3p_ffi_checksum_func_unlock_with_fingerprint(
@@ -807,6 +811,10 @@ internal object UniffiLib {
     ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_start(`folder`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
+    external fun uniffi_y3p_ffi_fn_func_take_answer(`token`: Long,`source`: RustBuffer.ByValue,`answer`: RustBuffer.ByValue,`isJson`: Byte,`hadPassword`: Byte,`isAgain`: Byte,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
+    external fun uniffi_y3p_ffi_fn_func_take_plain(`token`: Long,uniffi_out_err: Pointer, 
+    ): RustBuffer.ByValue
     external fun uniffi_y3p_ffi_fn_func_unlock(`vault`: RustBuffer.ByValue,`password`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_y3p_ffi_fn_func_unlock_with_fingerprint(`vault`: RustBuffer.ByValue,`secret`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
@@ -1042,6 +1050,29 @@ public object FfiConverterInt: FfiConverter<Int, Int> {
 
     override fun write(value: Int, buf: ByteBuffer) {
         buf.putInt(value)
+    }
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterLong: FfiConverter<Long, Long> {
+    override fun lift(value: Long): Long {
+        return value
+    }
+
+    override fun read(buf: ByteBuffer): Long {
+        return buf.getLong()
+    }
+
+    override fun lower(value: Long): Long {
+        return value
+    }
+
+    override fun allocationSize(value: Long) = 8UL
+
+    override fun write(value: Long, buf: ByteBuffer) {
+        buf.putLong(value)
     }
 }
 
@@ -1891,6 +1922,38 @@ public object FfiConverterSequenceTypeLogin: FfiConverterRustBuffer<List<Login>>
         FfiConverterString.lower(`folder`),_status)
 }
     
+    
+
+        /**
+         * The reader's answer stays out of the screens. They get only what is needed to review it.
+         */
+    @Throws(Problem::class) fun `takeAnswer`(`token`: kotlin.Long, `source`: kotlin.String, `answer`: kotlin.ByteArray, `isJson`: kotlin.Boolean, `hadPassword`: kotlin.Boolean, `isAgain`: kotlin.Boolean): kotlin.String {
+            return FfiConverterString.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_take_answer(
+    
+        
+        FfiConverterLong.lower(`token`),
+        FfiConverterString.lower(`source`),
+        FfiConverterByteArray.lower(`answer`),
+        FfiConverterBoolean.lower(`isJson`),
+        FfiConverterBoolean.lower(`hadPassword`),
+        FfiConverterBoolean.lower(`isAgain`),_status)
+}
+    )
+    }
+    
+
+    @Throws(Problem::class) fun `takePlain`(`token`: kotlin.Long): kotlin.ByteArray {
+            return FfiConverterByteArray.lift(
+    uniffiRustCallWithError(Problem) { _status ->
+    UniffiLib.uniffi_y3p_ffi_fn_func_take_plain(
+    
+        
+        FfiConverterLong.lower(`token`),_status)
+}
+    )
+    }
     
 
         /**

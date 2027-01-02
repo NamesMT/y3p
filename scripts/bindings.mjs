@@ -23,19 +23,24 @@ function run(command, args, cwd, env) {
 }
 
 run('flutter_rust_bridge_codegen', ['generate'], app)
-run('cargo', [
-  'run',
-  '--quiet',
-  '--locked',
-  '--package=y3p-ffi',
-  '--features=bindings',
-  '--bin=kotlin-bindings',
-  '--',
-  'generate',
-  'src:y3p_ffi',
-  '--language=kotlin',
-  '--no-format',
-  `--out-dir=${path.join(app, 'android/app/src/main/kotlin')}`,
-], root, {
-  CARGO_TARGET_DIR: path.join(root, 'target/bindings'),
-})
+for (const [crate, binary] of [
+  ['ffi', 'kotlin'],
+  ['reader', 'reader'],
+]) {
+  run('cargo', [
+    'run',
+    '--quiet',
+    '--locked',
+    `--package=y3p-${crate}`,
+    '--features=bindings',
+    `--bin=${binary}-bindings`,
+    '--',
+    'generate',
+    `src:y3p_${crate}`,
+    '--language=kotlin',
+    '--no-format',
+    `--out-dir=${path.join(app, 'android/app/src/main/kotlin')}`,
+  ], root, {
+    CARGO_TARGET_DIR: path.join(root, 'target/bindings'),
+  })
+}

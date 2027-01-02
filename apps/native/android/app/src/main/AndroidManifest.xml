@@ -5,6 +5,9 @@
     </queries>
 
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
+    <uses-feature android:name="android.hardware.camera.autofocus" android:required="false" />
 
     <application
         android:label="y3p"
@@ -12,6 +15,7 @@
         android:allowBackup="false"
         android:dataExtractionRules="@xml/no_backup"
         android:icon="@mipmap/ic_launcher">
+        <service android:name=".read.ReaderService" android:exported="false" android:isolatedProcess="true" />
         <activity
             android:name=".MainActivity"
             android:exported="true"

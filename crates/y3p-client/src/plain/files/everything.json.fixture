@@ -1,0 +1,271 @@
+{
+  "format": "y3p-export",
+  "version": 1,
+  "exportedAt": "2027-01-01T16:40:59.662Z",
+  "vault": "Home “ü”",
+  "complete": true,
+  "entries": [
+    {
+      "type": "password",
+      "complete": true,
+      "name": "Gone",
+      "account": null,
+      "websites": [],
+      "password": "gone",
+      "passkey": null,
+      "token": null,
+      "expiresOn": null,
+      "code": null,
+      "notes": null,
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": true,
+      "inTrashSince": "2027-01-02T08:53:23.608Z",
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": []
+    },
+    {
+      "type": "code",
+      "complete": true,
+      "name": "A: B & C",
+      "account": "alex@example.com",
+      "websites": [],
+      "password": null,
+      "passkey": null,
+      "token": null,
+      "expiresOn": null,
+      "code": {
+        "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        "algorithm": "SHA1",
+        "digits": 6,
+        "period": 30,
+        "link": "otpauth://totp/A%20%20B%20%26%20C:alex%40example.com?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA1&digits=6&period=30&issuer=A%3A%20B%20%26%20C"
+      },
+      "notes": null,
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": [
+        {
+          "field": "code",
+          "value": {
+            "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+            "algorithm": "SHA256",
+            "digits": 8,
+            "period": 60
+          },
+          "changedAt": "2027-01-02T08:53:23.608Z",
+          "conflicting": false
+        }
+      ]
+    },
+    {
+      "type": "password",
+      "complete": true,
+      "name": "Locked",
+      "account": "alex",
+      "websites": [],
+      "password": "two",
+      "passkey": null,
+      "token": null,
+      "expiresOn": null,
+      "code": null,
+      "notes": "secret",
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.983Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": [
+        {
+          "field": "password",
+          "value": "one",
+          "changedAt": "2027-01-02T08:53:23.608Z",
+          "conflicting": false
+        }
+      ]
+    },
+    {
+      "type": "token",
+      "complete": true,
+      "name": "Registry",
+      "account": null,
+      "websites": [],
+      "password": null,
+      "passkey": null,
+      "token": "token",
+      "expiresOn": "+275760-09-12",
+      "code": null,
+      "notes": null,
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": []
+    },
+    {
+      "type": "password",
+      "complete": true,
+      "name": "No password",
+      "account": null,
+      "websites": [],
+      "password": null,
+      "passkey": null,
+      "token": null,
+      "expiresOn": null,
+      "code": null,
+      "notes": null,
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": []
+    },
+    {
+      "type": "password",
+      "complete": true,
+      "name": "",
+      "account": null,
+      "websites": [],
+      "password": "=1+1",
+      "passkey": null,
+      "token": null,
+      "expiresOn": null,
+      "code": null,
+      "notes": null,
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": []
+    },
+    {
+      "type": "password",
+      "complete": true,
+      "name": "Forum, “ü” 🔑",
+      "account": "alex",
+      "websites": [
+        {
+          "address": "https://a.example",
+          "subdomains": false
+        },
+        {
+          "address": "https://xn--bcher-kva.example",
+          "subdomains": true
+        }
+      ],
+      "password": "three, four",
+      "passkey": {
+        "credentialId": "AP_-",
+        "algorithm": "ES256",
+        "privateKey": "MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgAQIDBAUGBwgJCgsMDQ4PEBESExQVFhcYGRobHB0eHyChRANCAARRXD1uueOWuQTT_sp_VP3NDMHpl783XcpRWtCmw7QDX0U2vjpQ8xj7-aVHWQKiIVAr7w1X4IxTsswKVvF9n5NU",
+        "prfSecret": "BwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwcHBwc",
+        "counter": "time",
+        "rpId": "forum.example",
+        "userHandle": "AP_-",
+        "userName": "alex",
+        "userDisplayName": "Alex “ü”",
+        "createdAt": "2024-02-29T23:59:58.123Z"
+      },
+      "token": null,
+      "expiresOn": null,
+      "code": null,
+      "notes": null,
+      "icon": "key",
+      "iconHue": 42,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": [
+        {
+          "code": "c3",
+          "used": false
+        },
+        {
+          "code": "d4",
+          "used": true
+        }
+      ],
+      "earlierRecoveryCodes": [
+        {
+          "codes": [
+            {
+              "code": "a1",
+              "used": false
+            },
+            {
+              "code": "b2",
+              "used": true
+            }
+          ],
+          "changedAt": "2027-01-02T08:53:23.607Z",
+          "conflicting": false
+        }
+      ],
+      "earlier": [
+        {
+          "field": "password",
+          "value": "two",
+          "changedAt": "2027-01-02T08:53:23.608Z",
+          "conflicting": false
+        },
+        {
+          "field": "password",
+          "value": " a \"quoted\", one ",
+          "changedAt": "2027-01-02T08:53:23.607Z",
+          "conflicting": false
+        },
+        {
+          "field": "notes",
+          "value": "two\nlines\t\u0001\\ / ﻿",
+          "changedAt": "2027-01-02T08:53:23.607Z",
+          "conflicting": false
+        }
+      ]
+    },
+    {
+      "type": "code",
+      "complete": true,
+      "name": "",
+      "account": "alex",
+      "websites": [],
+      "password": null,
+      "passkey": null,
+      "token": null,
+      "expiresOn": null,
+      "code": {
+        "secret": "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ",
+        "algorithm": "SHA512",
+        "digits": 7,
+        "period": 300,
+        "link": "otpauth://totp/alex?secret=GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ&algorithm=SHA512&digits=7&period=300"
+      },
+      "notes": null,
+      "icon": null,
+      "iconHue": null,
+      "changedAt": "2027-01-02T08:53:23.608Z",
+      "inTrash": false,
+      "inTrashSince": null,
+      "recoveryCodes": null,
+      "earlierRecoveryCodes": [],
+      "earlier": []
+    }
+  ]
+}

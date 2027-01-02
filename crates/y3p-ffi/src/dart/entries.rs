@@ -107,7 +107,7 @@ pub struct Website {
 }
 
 impl EntryValues {
-    fn from_form(form: Form) -> Self {
+    pub(super) fn from_form(form: Form) -> Self {
         let website = |(address, subdomains): &(Zeroizing<String>, bool)| Website {
             address: address.to_string(),
             subdomains: *subdomains,

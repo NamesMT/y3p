@@ -7,6 +7,8 @@ import 'backup.dart';
 import 'entry.dart';
 import 'follow.dart';
 import 'form.dart';
+import 'import.dart';
+import 'plain.dart';
 import 'look.dart';
 import 'parts.dart';
 import 'rust/dart.dart';
@@ -186,6 +188,8 @@ class _EntriesState extends State<Entries> with Follow {
             ),
           const PopupMenuDivider(),
         ],
+        item(t('page.import'), () => _open(ImportPage(vault: vault))),
+        item(t('plainExport.title'), () => _open(PlainPage(vault: vault))),
         item(t('backup.title'), () => _open(BackupPage(vault: vault))),
         item(t('trash.title'), () => _open(TrashPage(vault: vault))),
         item(t('settings.title'), () => _open(SettingsPage(vault: vault))),

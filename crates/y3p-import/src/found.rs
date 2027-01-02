@@ -24,6 +24,7 @@ pub(crate) const MAX_WEBSITES: usize = 100;
 /// Everything that was found. Nothing is left out without a word: what cannot be
 /// imported is in `refused`.
 #[derive(Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Found {
     pub entries: Vec<Item>,
     pub refused: Vec<Refused>,
@@ -36,6 +37,7 @@ pub struct Found {
 
 /// An entry that a vault can take.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Item {
     /// The issuer, or the account if there is none. Empty if there is neither.
     pub name: Zeroizing<String>,
@@ -49,6 +51,7 @@ pub struct Item {
 
 /// The secret in use, or its kind if the entry has none in use.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum Secret {
     Otp(Otp),
     /// Exactly as it stands in the file.
@@ -60,6 +63,7 @@ pub enum Secret {
 
 /// What an entry holds, even when its secret is missing.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum EntryKind {
     Code,
     Password,
@@ -79,6 +83,7 @@ impl Secret {
 
 /// What only some files say about an entry.
 #[derive(Debug, Default, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Extra {
     /// In a login, with or without a password.
     pub passkey: Option<crate::Passkey>,
@@ -103,6 +108,7 @@ pub struct Extra {
 
 /// A code for signing in without the second step.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct RecoveryCode {
     pub text: Zeroizing<String>,
     pub used: bool,
@@ -110,6 +116,7 @@ pub struct RecoveryCode {
 
 /// The picture of an entry.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Look {
     pub icon: Option<Zeroizing<String>>,
     /// 0 to 359.
@@ -118,6 +125,7 @@ pub struct Look {
 
 /// A part of an entry that could not be imported.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum Lack {
     /// Fields that the user has made.
     Fields,
@@ -128,6 +136,7 @@ pub enum Lack {
 
 /// A version that is not in use any more.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum Earlier {
     Notes(Zeroizing<String>),
     /// Of the kind of the entry.
@@ -137,6 +146,7 @@ pub enum Earlier {
 
 /// What a one-time code is calculated from.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Otp {
     /// 1 to 128 bytes.
     pub secret: Zeroizing<Vec<u8>>,
@@ -149,6 +159,7 @@ pub struct Otp {
 
 /// The hash function for a one-time code.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum Algorithm {
     Sha1,
     Sha256,
@@ -169,6 +180,7 @@ impl Algorithm {
 
 /// An entry that cannot be imported.
 #[derive(Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Refused {
     /// Counts from 1 in the order of the file. In a backup of authenticator.cc the accounts
     /// have an `index` instead, and that is their order.
@@ -180,6 +192,7 @@ pub struct Refused {
 
 /// Why one entry was refused while the rest could still be read.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum Reason {
     /// Its codes count uses, not time (HOTP).
     Counter,
@@ -206,6 +219,7 @@ pub enum Reason {
 
 /// One QR code of a Google Authenticator export. The numbers are as they stand in it.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub struct Part {
     /// The same in all parts of one export.
     pub export: i32,
@@ -216,6 +230,7 @@ pub struct Part {
 
 /// Why nothing at all could be read. No variant carries data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(feature = "answer", derive(serde::Serialize, serde::Deserialize))]
 pub enum Error {
     /// The input matches none of the formats this crate reads.
     NotRecognised,
@@ -265,7 +280,11 @@ impl Found {
         if before >= MAX_ENTRIES {
             return Err(Error::TooLarge);
         }
-        match read.and_then(check) {
+        let checked = read.and_then(|item| match wrong_item(&item) {
+            Some(reason) => Err((Some(item.name), reason)),
+            None => Ok(item),
+        });
+        match checked {
             Ok(item) => self.entries.push(item),
             Err((name, reason)) => self.refused.push(Refused {
                 position: before.saturating_add(1),
@@ -275,32 +294,54 @@ impl Found {
         }
         Ok(())
     }
+
+    /// How many there are, if this keeps to what the readers promise. What another process gave can be
+    /// anything.
+    #[cfg(feature = "answer")]
+    pub(crate) fn checked_count(&self) -> Option<usize> {
+        let count = self.entries.len().checked_add(self.refused.len())?;
+        let mut positions: Vec<_> = self.refused.iter().map(|one| one.position).collect();
+        positions.sort_unstable();
+        let is_in_order = positions.is_sorted_by(|one, next| one < next)
+            && positions
+                .iter()
+                .all(|position| (1..=count).contains(position));
+        let is_short = |name: &Zeroizing<String>| name.len() <= MAX_NAME_BYTES;
+        let is_right = count <= MAX_ENTRIES
+            && is_in_order
+            && self.entries.iter().all(|item| wrong_item(item).is_none())
+            && self.entries.iter().all(has_few_versions)
+            && self.refused.iter().flat_map(|one| &one.name).all(is_short)
+            && self.part.is_none_or(|part| part.index < part.count);
+        is_right.then_some(count)
+    }
 }
 
-/// Gives the entry back if a vault can take it.
-fn check(item: Item) -> Result<Item, Refusal> {
+/// At most as many as a vault keeps, of the notes, the recovery codes and the secret.
+#[cfg(feature = "answer")]
+fn has_few_versions(item: &Item) -> bool {
+    let extra = item.extra.as_ref();
+    extra.is_none_or(|extra| extra.earlier.len() <= MAX_EARLIER.saturating_mul(3))
+}
+
+/// Why no vault can take this entry.
+fn wrong_item(item: &Item) -> Option<Reason> {
     let is_over = |text: &Option<Zeroizing<String>>, limit| {
         text.as_ref().is_some_and(|text| text.len() > limit)
     };
-    let is_empty = matches!(&item.secret, Secret::Password(password) if password.is_empty());
-    let reason = if is_empty {
-        Reason::NoPassword
-    } else if let Some(reason) = wrong(&item.secret).or_else(|| wrong_extra(item.extra.as_ref()?)) {
-        reason
-    } else if item.name.len() > MAX_NAME_BYTES
+    if matches!(&item.secret, Secret::Password(password) if password.is_empty()) {
+        return Some(Reason::NoPassword);
+    }
+    let reason = wrong(&item.secret).or_else(|| wrong_extra(item.extra.as_ref()?));
+    let is_too_long = item.name.len() > MAX_NAME_BYTES
         || is_over(&item.account, MAX_ACCOUNT_BYTES)
         || is_over(&item.notes, MAX_NOTES_BYTES)
         || item.websites.len() > MAX_WEBSITES
         || item
             .websites
             .iter()
-            .any(|website| website.len() > MAX_ADDRESS_BYTES)
-    {
-        Reason::TooLong
-    } else {
-        return Ok(item);
-    };
-    Err((Some(item.name), reason))
+            .any(|website| website.len() > MAX_ADDRESS_BYTES);
+    reason.or(is_too_long.then_some(Reason::TooLong))
 }
 
 fn wrong(secret: &Secret) -> Option<Reason> {

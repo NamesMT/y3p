@@ -13,16 +13,26 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodCall
 import io.flutter.plugin.common.MethodChannel
-import java.io.ByteArrayOutputStream
+import android.Manifest
+import android.content.pm.PackageManager
+import app.y3p.read.Reader
+import app.y3p.read.matches
+import app.y3p.read.readBounded
+import app.y3p.rust.takePlain
 import kotlin.concurrent.thread
 
 private const val OPEN = 1
 private const val CREATE = 2
+private const val IMPORT = 3
+private const val CAMERA = 4
 
 /** `MAX_LOCAL_FILE_BYTES` of the core */
 private const val MOST_BYTES = 16 * 1024 * 1024
 
 class MainActivity : FlutterActivity() {
+    private var reader: Reader? = null
+    private var asking: Reader? = null
+
     /** Who waits for the file that the user chooses */
     private var choosing: MethodChannel.Result? = null
 
@@ -46,6 +56,35 @@ class MainActivity : FlutterActivity() {
         MethodChannel(flutterEngine.dartExecutor, "app.y3p/system").setMethodCallHandler { call, result ->
             val finger = { done: Finger -> result.success(done.name) }
             when (call.method) {
+                "pick" -> choose(Intent(Intent.ACTION_OPEN_DOCUMENT), IMPORT, result)
+                "read" -> {
+                    reader?.finish()
+                    val job = Reader(this, call, result)
+                    reader = job
+                    if (call.argument<String>("source") == "camera" &&
+                        checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+                        asking = job
+                        requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA)
+                    } else job.start()
+                }
+                "stop" -> {
+                    if (reader?.token == call.arguments<Number>()?.toLong()) {
+                        reader?.finish()
+                        reader = null
+                    }
+                    result.success(null)
+                }
+                "plain" -> answer(result) {
+                    val file = Uri.parse(call.argument<String>("file"))
+                    val bytes = takePlain(call.argument<Number>("token")!!.toLong())
+                    try {
+                        contentResolver.openOutputStream(file, "wt")!!.use { it.write(bytes) }
+                        check(contentResolver.openInputStream(file)!!.use { matches(it, bytes) })
+                        byteArrayOf()
+                    } finally {
+                        bytes.fill(0)
+                    }
+                }
                 "open" -> choose(Intent(Intent.ACTION_OPEN_DOCUMENT), OPEN, result)
                 // Gives where the new file is, for `write`.
                 "create" -> {
@@ -85,7 +124,7 @@ class MainActivity : FlutterActivity() {
     private fun choose(intent: Intent, request: Int, result: MethodChannel.Result) {
         choosing?.success(null)
         choosing = result
-        intent.addCategory(Intent.CATEGORY_OPENABLE).type = if (request == OPEN) "*/*" else "application/octet-stream"
+        intent.addCategory(Intent.CATEGORY_OPENABLE).type = if (request != CREATE) "*/*" else "application/octet-stream"
         @Suppress("DEPRECATION")
         startActivityForResult(intent, request)
     }
@@ -94,11 +133,11 @@ class MainActivity : FlutterActivity() {
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         @Suppress("DEPRECATION")
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != OPEN && requestCode != CREATE) return
+        if (requestCode != OPEN && requestCode != CREATE && requestCode != IMPORT) return
         val result = choosing ?: return
         choosing = null
         val file = data?.data?.takeIf { resultCode == Activity.RESULT_OK } ?: return result.success(null)
-        if (requestCode == CREATE) result.success(file.toString()) else answer(result) { read(file) }
+        if (requestCode != OPEN) result.success(file.toString()) else answer(result) { read(file) }
     }
 
     /** `work` is slow. */
@@ -127,13 +166,22 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun read(file: Uri): ByteArray? = contentResolver.openInputStream(file)?.use { input ->
-        val all = ByteArrayOutputStream()
-        val part = ByteArray(64 * 1024)
-        var count = input.read(part)
-        while (count >= 0 && all.size() <= MOST_BYTES) {
-            all.write(part, 0, count)
-            count = input.read(part)
+        readBounded(input, MOST_BYTES)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grants: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grants)
+        if (requestCode != CAMERA) return
+        val job = asking
+        asking = null
+        if (job != null && reader === job) {
+            if (grants.firstOrNull() == PackageManager.PERMISSION_GRANTED) job.start() else job.finish("Camera")
         }
-        all.toByteArray().takeIf { it.size <= MOST_BYTES }
+    }
+
+    override fun onStop() {
+        reader?.finish()
+        reader = null
+        super.onStop()
     }
 }

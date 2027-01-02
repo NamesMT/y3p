@@ -4,6 +4,8 @@ import type { CodeItem } from '@y3p/import'
 import type { Vaults } from '../vault/client'
 import type { Saving } from '../vault/operations'
 import { Buffer } from 'node:buffer'
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { loadCore, toUtf8 } from '@y3p/core'
 import { loadImport, toNewEntry } from '@y3p/import'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -941,4 +943,37 @@ it('comes back as it was, except for the dates', async () => {
     'same',
     'sameName',
   ])
+})
+
+// `crates/y3p-client`, for the apps outside of a browser, writes the same files from this vault, and its tests compare
+// them with these. After a change, `vitest -u` writes them again.
+it.each([
+  ['json', 'everything.json.fixture'],
+  ['csv', 'passwords.csv'],
+  ['links', 'codes.txt'],
+] as const)('writes the same as the apps: %s', async (format, file) => {
+  const files = path.resolve(import.meta.dirname, '../../../../crates/y3p-client/src/plain/files')
+  const { backup, kit, password } = JSON.parse(readFileSync(path.join(files, 'vault.json'), 'utf8'))
+  const restored = core.restoreBackup({
+    file: Uint8Array.fromBase64(backup),
+    credential: {
+      type: 'kit',
+      code: toUtf8(kit),
+    },
+    deviceName: 'Laptop',
+    clock: CLOCK,
+  })
+  if (restored.type !== 'new')
+    throw new TypeError('needs a newer version')
+  vault = restored.vault
+  const keys = new Keys()
+  keys.holdAll(vault.openLock(ownerOf(vault, password)), passkeysOf(vault, ownerOf(vault, password)))
+  giveKeys(vault, keys)
+  vi.useFakeTimers({
+    now: 1_798_821_659_662,
+    toFake: ['Date'],
+  })
+  const written = text(format)
+  vi.useRealTimers()
+  await expect(written).toMatchFileSnapshot(path.join(files, file))
 })

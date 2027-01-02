@@ -12,11 +12,14 @@ mod device;
 mod env;
 mod error;
 mod form;
+mod import;
 mod password;
+mod plain;
 mod second;
 mod store;
 #[cfg(test)]
 mod tests;
+mod website;
 
 pub use backup::{Backup, NewBackup};
 pub use client::{Asked, Changed, Client, Closed, Draft, DraftId, Opened, Typed};
@@ -25,5 +28,10 @@ pub use device::{BackupNote, FingerSecret, NewFingerprint, Place};
 pub use env::System;
 pub use error::Error;
 pub use form::Form;
+pub use import::{Detail, HasPasskey, Here, Import, Input, Outcome, Row, Why};
 pub use password::{Strength, strength, suggest_password, suggest_words};
+pub use plain::{PlainExport, PlainFormat, PlainParts};
 pub use store::Store;
+pub use website::website_address;
+/// What a file says about an entry
+pub use y3p_import::{Lack, Reason};

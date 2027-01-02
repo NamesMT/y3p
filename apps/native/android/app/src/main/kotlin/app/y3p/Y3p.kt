@@ -13,6 +13,7 @@ import java.util.Locale
 class Y3p : Application() {
     override fun onCreate() {
         super.onCreate()
+        if (android.os.Process.isIsolated()) return
         registerReceiver(
             object : BroadcastReceiver() {
                 override fun onReceive(context: Context, intent: Intent) = screenOff()

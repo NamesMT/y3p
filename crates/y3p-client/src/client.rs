@@ -59,7 +59,7 @@ pub struct Opened {
 
 /// An open vault whose user is asked for the password or the kit. See [`Client::ask`].
 pub struct Asked {
-    vault: Vault,
+    pub(crate) vault: Vault,
     secret: SecretKey,
     revision: i64,
 }
