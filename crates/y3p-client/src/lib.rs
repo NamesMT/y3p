@@ -12,7 +12,9 @@ mod device;
 mod env;
 mod error;
 mod form;
+mod link;
 mod password;
+mod recovery_codes;
 mod second;
 mod store;
 #[cfg(test)]
@@ -24,6 +26,10 @@ pub use copies::{CopyId, EarlierCopy, Notes, Saved, Unsettled};
 pub use device::{BackupNote, FingerSecret, NewFingerprint, Place};
 pub use env::System;
 pub use error::Error;
-pub use form::Form;
-pub use password::{Strength, strength, suggest_password, suggest_words};
+pub use form::{
+    Form, FormAnswer, FormDraft, FormField, IfGone, Start, Values, hue_of, saved_secret,
+};
+pub use link::{LinkProblem, read_setup_link};
+pub use password::{PASSWORD_KINDS, Strength, strength, suggest_password, suggest_words};
+pub use recovery_codes::{mark_recovery_code, recovery_codes};
 pub use store::Store;

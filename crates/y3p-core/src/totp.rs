@@ -155,7 +155,7 @@ fn last_digits(mut number: u32, digits: u8) -> Zeroizing<String> {
 /// Base32 of RFC 4648, in upper case and without `=`: the form in which
 /// websites show the secret of a one-time code.
 #[expect(clippy::indexing_slicing, reason = "5 bits are below 32")]
-pub(crate) fn base32(bytes: &[u8]) -> Zeroizing<String> {
+pub fn base32(bytes: &[u8]) -> Zeroizing<String> {
     clear_stack_after(|| {
         // The whole length first: a buffer that grows would leave copies behind.
         let length = bytes.len().div_ceil(5).saturating_mul(8);

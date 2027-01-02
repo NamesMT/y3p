@@ -14,12 +14,12 @@ use y3p_core::{
 };
 
 use crate::second::Alone;
-use crate::{Client, Error, Form, Notes, Store, System, Typed, Unsettled};
+use crate::{Client, Error, Notes, Store, System, Typed, Unsettled};
 
 const PASSWORD: &str = "invented words for a test";
 
 /// A folder that is gone after the test.
-struct Folder(PathBuf);
+pub(crate) struct Folder(PathBuf);
 
 impl Folder {
     fn new() -> Self {
@@ -39,7 +39,7 @@ impl Folder {
     }
 
     /// Another process that has this vault open.
-    fn open_with(&self, id: VaultId) -> Client<System> {
+    pub(crate) fn open_with(&self, id: VaultId) -> Client<System> {
         let mut client = self.open();
         unlock(&mut client, id, Typed::Password(PASSWORD)).unwrap();
         client
@@ -66,7 +66,7 @@ fn unlock(client: &mut Client<System>, id: VaultId, typed: Typed<'_>) -> Result<
 }
 
 /// A device with one vault, which is open.
-fn device() -> (Folder, Client<System>, VaultId) {
+pub(crate) fn device() -> (Folder, Client<System>, VaultId) {
     skip_argon2id(true);
     let folder = Folder::new();
     let mut client = Client::new(Store::create(&folder.file()).unwrap(), System);
@@ -1141,75 +1141,6 @@ fn a_new_kit_needs_the_password() {
     };
     unlock(&mut client, id, Typed::Kit(code)).unwrap();
     assert_eq!(names(&mut client, id), ["Meanwhile"]);
-}
-
-#[test]
-fn a_form_changes_only_what_the_user_has_changed() {
-    let (_folder, mut client, id) = device();
-    let text = |text: &str| text.to_owned().into();
-    let mut save = |entry: Option<EntryId>, before: &Form, now: &Form| {
-        let edits = now.edits_since(before).map_err(Error::Core)?;
-        client.change(id, None, |vault, env| match entry {
-            Some(entry) => vault.edit(env, entry, edits).map(|()| entry),
-            None => vault.add_entry(env, now.kind, edits),
-        })
-    };
-    let empty = Form::new(EntryType::Code);
-    let mut form = Form {
-        name: text("Forum"),
-        secret: text("gezd gnbv-gy3t qojq"),
-        ..empty.clone()
-    };
-    let wrong = Form {
-        secret: text("gezd1"),
-        ..form.clone()
-    };
-    let wrong = save(None, &empty, &wrong);
-    assert_eq!(wrong, Err(Error::Core(y3p_core::Error::TypingMistake)));
-    let code = save(None, &empty, &form).unwrap();
-
-    form = Form {
-        secret: text("one"),
-        account: text("alex"),
-        websites: vec![
-            (text("https://forum.example"), false),
-            (text("https://a.example"), false),
-        ],
-        notes: text("Notes"),
-        name: text("Forum"),
-        ..Form::new(EntryType::Password)
-    };
-    let login = save(None, &Form::new(EntryType::Password), &form).unwrap();
-    let before = form.clone();
-    form.websites = vec![
-        (text("https://forum.example"), true),
-        (text("https://b.example"), false),
-    ];
-    form.account = text("");
-    save(Some(login), &before, &form).unwrap();
-    // A form that was open before that, with another change.
-    let other = Form {
-        secret: text("two"),
-        ..before.clone()
-    };
-    save(Some(login), &before, &other).unwrap();
-
-    let read = |entry| move |vault: &Vault, _: &System| Form::of(vault, entry);
-    let now = client.read(id, read(login)).unwrap();
-    form.secret = text("two");
-    form.websites
-        .sort_by_key(|(address, _)| address.to_string());
-    let mut websites = now.websites.clone();
-    websites.sort_by_key(|(address, _)| address.to_string());
-    assert!(Form { websites, ..now } == form);
-    let now = client.read(id, read(code)).unwrap();
-    assert_eq!(*now.secret, "GEZDGNBVGY3TQOJQ");
-    let trash = |vault: &mut Vault, env: &mut System| vault.trash(env, code);
-    client.change(id, None, trash).unwrap();
-    assert_eq!(
-        client.read(id, read(code)).err(),
-        Some(Error::Core(y3p_core::Error::NotFound))
-    );
 }
 
 /// A vault whose database went back to an older state, with an entry that the second copy lacks.

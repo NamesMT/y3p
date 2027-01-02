@@ -55,6 +55,7 @@ CREATE TABLE draft (
   vault BLOB NOT NULL REFERENCES vault (id) ON DELETE CASCADE,
   id BLOB NOT NULL,
   device BLOB NOT NULL,
+  saved_at INTEGER NOT NULL,
   sealed BLOB NOT NULL,
   PRIMARY KEY (vault, id)
 ) STRICT;

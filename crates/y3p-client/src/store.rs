@@ -62,7 +62,14 @@ pub(crate) struct Kept {
     pub saved: Saved,
 }
 
-pub(crate) type SealedDraft = (DraftId, DeviceId, Vec<u8>);
+pub(crate) struct SealedDraft {
+    pub id: DraftId,
+    /// The device id for which it was sealed
+    pub device: DeviceId,
+    /// In milliseconds since 1970
+    pub saved_at: i64,
+    pub sealed: Vec<u8>,
+}
 
 impl Store {
     /// Makes a new database, for the first start. It is complete or not there at all, also if the
@@ -425,13 +432,19 @@ impl Store {
         read(&self.connection, vault)
     }
 
-    /// Each with the device id for which it was sealed.
+    /// The newest first
     pub(crate) fn drafts(&self, vault: VaultId) -> Result<Vec<SealedDraft>, Error> {
-        let mut found = self
-            .connection
-            .prepare("SELECT id, device, sealed FROM draft WHERE vault = ? ORDER BY rowid")?;
+        let mut found = self.connection.prepare(
+            "SELECT id, device, saved_at, sealed FROM draft WHERE vault = ?
+             ORDER BY saved_at DESC, rowid DESC",
+        )?;
         let drafts = found.query_map([vault.0], |row| {
-            Ok((DraftId(row.get(0)?), DeviceId(row.get(1)?), row.get(2)?))
+            Ok(SealedDraft {
+                id: DraftId(row.get(0)?),
+                device: DeviceId(row.get(1)?),
+                saved_at: row.get(2)?,
+                sealed: row.get(3)?,
+            })
         })?;
         Ok(drafts.collect::<Result<_, _>>()?)
     }
@@ -633,31 +646,31 @@ impl Change<'_> {
         Ok(())
     }
 
-    pub fn add_draft(
-        &self,
-        vault: VaultId,
-        draft: DraftId,
-        device: DeviceId,
-        sealed: &[u8],
-    ) -> Result<(), Error> {
+    pub fn add_draft(&self, vault: VaultId, draft: &SealedDraft) -> Result<(), Error> {
+        let SealedDraft {
+            id,
+            device,
+            saved_at,
+            sealed,
+        } = draft;
         self.0.execute(
-            "INSERT INTO draft (vault, id, device, sealed) VALUES (?, ?, ?, ?)",
-            params![vault.0, draft.0, device.0, sealed],
+            "INSERT INTO draft (vault, id, device, saved_at, sealed) VALUES (?, ?, ?, ?, ?)",
+            params![vault.0, id.0, device.0, saved_at, sealed],
         )?;
         Ok(())
     }
 
     /// `NoDraft` if it is not there any more.
-    pub fn save_draft(
-        &self,
-        vault: VaultId,
-        draft: DraftId,
-        device: DeviceId,
-        sealed: &[u8],
-    ) -> Result<(), Error> {
+    pub fn save_draft(&self, vault: VaultId, draft: &SealedDraft) -> Result<(), Error> {
+        let SealedDraft {
+            id,
+            device,
+            saved_at,
+            sealed,
+        } = draft;
         let saved = self.0.execute(
-            "UPDATE draft SET device = ?, sealed = ? WHERE vault = ? AND id = ?",
-            params![device.0, sealed, vault.0, draft.0],
+            "UPDATE draft SET device = ?, saved_at = ?, sealed = ? WHERE vault = ? AND id = ?",
+            params![device.0, saved_at, sealed, vault.0, id.0],
         )?;
         if saved == 1 {
             Ok(())

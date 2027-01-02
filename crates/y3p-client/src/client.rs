@@ -6,13 +6,13 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use y3p_core::crypto::{HashSetting, RecoveryCode, SecretKey, VaultKey};
 use y3p_core::{
-    Approval, ClockReport, Credential, DeviceId, Env, KitKind, LocalPurpose, Vault, VaultId,
-    open_local, seal_local,
+    Approval, ClockReport, Credential, Env, KitKind, LocalPurpose, Vault, VaultId, open_local,
+    seal_local,
 };
 use zeroize::Zeroizing;
 
 use crate::copies::{Notes, keep_damaged, keep_replaced};
-use crate::store::{Change, Kept, TwoStates};
+use crate::store::{Change, Kept, SealedDraft, TwoStates};
 use crate::{Error, Store};
 
 /// What the user types to open a vault.
@@ -28,9 +28,11 @@ pub enum Typed<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
 pub struct DraftId(pub [u8; 16]);
 
-/// What is kept of a form. Only the app knows what the bytes mean.
+/// What is kept of a form. `form.rs` knows what the bytes mean.
 pub struct Draft {
     pub id: DraftId,
+    /// In milliseconds since 1970
+    pub saved_at_ms: u64,
     /// `None` if it cannot be read. It stays, until the user drops it.
     pub contents: Option<Zeroizing<Vec<u8>>>,
 }
@@ -409,9 +411,9 @@ impl<E: Env> Client<E> {
         let mut draft = [0; 16];
         self.env.fill_random(&mut draft)?;
         let draft = DraftId(draft);
-        let (device, sealed) = self.seal_draft(id, contents)?;
+        let sealed = self.seal_draft(id, draft, contents)?;
         let change = self.store.change()?;
-        change.add_draft(id, draft, device, &sealed)?;
+        change.add_draft(id, &sealed)?;
         change.commit()?;
         Ok(draft)
     }
@@ -428,20 +430,30 @@ impl<E: Env> Client<E> {
         draft: DraftId,
         contents: &[u8],
     ) -> Result<(), Error> {
-        let (device, sealed) = self.seal_draft(id, contents)?;
+        let sealed = self.seal_draft(id, draft, contents)?;
         let change = self.store.change()?;
-        change.save_draft(id, draft, device, &sealed)?;
+        change.save_draft(id, &sealed)?;
         change.commit()
     }
 
-    fn seal_draft(&mut self, id: VaultId, contents: &[u8]) -> Result<(DeviceId, Vec<u8>), Error> {
+    fn seal_draft(
+        &mut self,
+        id: VaultId,
+        draft: DraftId,
+        contents: &[u8],
+    ) -> Result<SealedDraft, Error> {
         let vault = &self.open.get(&id).ok_or(Error::NotOpen)?.vault;
         let (device, purpose) = (vault.device(), LocalPurpose::Draft);
         let sealed = seal_local(&mut self.env, vault.key(), id, device, purpose, contents)?;
-        Ok((device, sealed))
+        Ok(SealedDraft {
+            id: draft,
+            device,
+            saved_at: self.env.now_ms().cast_signed(),
+            sealed,
+        })
     }
 
-    /// The forms of an open vault that are not saved.
+    /// The forms of an open vault that are not saved, the newest first.
     ///
     /// # Errors
     ///
@@ -449,15 +461,15 @@ impl<E: Env> Client<E> {
     pub fn drafts(&self, id: VaultId) -> Result<Vec<Draft>, Error> {
         let key = self.open.get(&id).ok_or(Error::NotOpen)?.vault.key();
         let drafts = self.store.drafts(id)?;
-        let read =
-            |device, sealed: &[u8]| open_local(key, id, device, LocalPurpose::Draft, sealed).ok();
-        Ok(drafts
-            .iter()
-            .map(|(draft, device, sealed)| Draft {
-                id: *draft,
-                contents: read(*device, sealed),
-            })
-            .collect())
+        let read = |draft: &SealedDraft| {
+            open_local(key, id, draft.device, LocalPurpose::Draft, &draft.sealed).ok()
+        };
+        let draft = |draft: &SealedDraft| Draft {
+            id: draft.id,
+            saved_at_ms: draft.saved_at.cast_unsigned(),
+            contents: read(draft),
+        };
+        Ok(drafts.iter().map(draft).collect())
     }
 
     /// The user does not want it any more.
