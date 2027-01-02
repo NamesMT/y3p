@@ -6,6 +6,7 @@
 import 'dart.dart';
 import 'dart/entries.dart';
 import 'dart/keys.dart';
+import 'dart/safety.dart';
 import 'dart/settings.dart';
 
 import 'dart:async';
@@ -40,7 +41,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String dco_decode_String(dynamic raw);
 
   @protected
+  Access dco_decode_access(dynamic raw);
+
+  @protected
+  BackupOf dco_decode_backup_of(dynamic raw);
+
+  @protected
+  BackupPlace dco_decode_backup_place(dynamic raw);
+
+  @protected
   bool dco_decode_bool(dynamic raw);
+
+  @protected
+  Access dco_decode_box_autoadd_access(dynamic raw);
+
+  @protected
+  CodeSettings dco_decode_box_autoadd_code_settings(dynamic raw);
+
+  @protected
+  CopyReason dco_decode_box_autoadd_copy_reason(dynamic raw);
 
   @protected
   EntryValues dco_decode_box_autoadd_entry_values(dynamic raw);
@@ -49,22 +68,73 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int dco_decode_box_autoadd_i_32(dynamic raw);
 
   @protected
+  Lacks dco_decode_box_autoadd_lacks(dynamic raw);
+
+  @protected
   LastBackup dco_decode_box_autoadd_last_backup(dynamic raw);
+
+  @protected
+  OldKit dco_decode_box_autoadd_old_kit(dynamic raw);
+
+  @protected
+  PlainValue dco_decode_box_autoadd_plain_value(dynamic raw);
+
+  @protected
+  Reading dco_decode_box_autoadd_reading(dynamic raw);
 
   @protected
   Settings dco_decode_box_autoadd_settings(dynamic raw);
 
   @protected
+  StateView dco_decode_box_autoadd_state_view(dynamic raw);
+
+  @protected
+  States dco_decode_box_autoadd_states(dynamic raw);
+
+  @protected
+  TwoStates dco_decode_box_autoadd_two_states(dynamic raw);
+
+  @protected
   Code dco_decode_code(dynamic raw);
 
   @protected
+  CodeSettings dco_decode_code_settings(dynamic raw);
+
+  @protected
+  Comparison dco_decode_comparison(dynamic raw);
+
+  @protected
+  CopyReason dco_decode_copy_reason(dynamic raw);
+
+  @protected
+  Damage dco_decode_damage(dynamic raw);
+
+  @protected
+  DamagedFile dco_decode_damaged_file(dynamic raw);
+
+  @protected
+  DamagedVault dco_decode_damaged_vault(dynamic raw);
+
+  @protected
+  Difference dco_decode_difference(dynamic raw);
+
+  @protected
+  DifferentField dco_decode_different_field(dynamic raw);
+
+  @protected
   Draft dco_decode_draft(dynamic raw);
+
+  @protected
+  EarlierCopy dco_decode_earlier_copy(dynamic raw);
 
   @protected
   Entry dco_decode_entry(dynamic raw);
 
   @protected
   EntryValues dco_decode_entry_values(dynamic raw);
+
+  @protected
+  FieldKind dco_decode_field_kind(dynamic raw);
 
   @protected
   Hash dco_decode_hash(dynamic raw);
@@ -79,16 +149,40 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Kind dco_decode_kind(dynamic raw);
 
   @protected
+  Lacks dco_decode_lacks(dynamic raw);
+
+  @protected
   LastBackup dco_decode_last_backup(dynamic raw);
+
+  @protected
+  List<int> dco_decode_list_CastedPrimitive_i_64(dynamic raw);
 
   @protected
   List<String> dco_decode_list_String(dynamic raw);
 
   @protected
+  List<DamagedFile> dco_decode_list_damaged_file(dynamic raw);
+
+  @protected
+  List<DamagedVault> dco_decode_list_damaged_vault(dynamic raw);
+
+  @protected
+  List<Difference> dco_decode_list_difference(dynamic raw);
+
+  @protected
+  List<DifferentField> dco_decode_list_different_field(dynamic raw);
+
+  @protected
   List<Draft> dco_decode_list_draft(dynamic raw);
 
   @protected
+  List<EarlierCopy> dco_decode_list_earlier_copy(dynamic raw);
+
+  @protected
   List<Entry> dco_decode_list_entry(dynamic raw);
+
+  @protected
+  List<Pick> dco_decode_list_pick(dynamic raw);
 
   @protected
   List<int> dco_decode_list_prim_u_8_loose(dynamic raw);
@@ -109,25 +203,76 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Notes dco_decode_notes(dynamic raw);
 
   @protected
+  OldKit dco_decode_old_kit(dynamic raw);
+
+  @protected
   int? dco_decode_opt_CastedPrimitive_i_64(dynamic raw);
 
   @protected
   String? dco_decode_opt_String(dynamic raw);
 
   @protected
+  Access? dco_decode_opt_box_autoadd_access(dynamic raw);
+
+  @protected
+  CodeSettings? dco_decode_opt_box_autoadd_code_settings(dynamic raw);
+
+  @protected
+  CopyReason? dco_decode_opt_box_autoadd_copy_reason(dynamic raw);
+
+  @protected
   int? dco_decode_opt_box_autoadd_i_32(dynamic raw);
+
+  @protected
+  Lacks? dco_decode_opt_box_autoadd_lacks(dynamic raw);
 
   @protected
   LastBackup? dco_decode_opt_box_autoadd_last_backup(dynamic raw);
 
   @protected
+  OldKit? dco_decode_opt_box_autoadd_old_kit(dynamic raw);
+
+  @protected
+  PlainValue? dco_decode_opt_box_autoadd_plain_value(dynamic raw);
+
+  @protected
+  Reading? dco_decode_opt_box_autoadd_reading(dynamic raw);
+
+  @protected
+  StateView? dco_decode_opt_box_autoadd_state_view(dynamic raw);
+
+  @protected
+  States? dco_decode_opt_box_autoadd_states(dynamic raw);
+
+  @protected
+  TwoStates? dco_decode_opt_box_autoadd_two_states(dynamic raw);
+
+  @protected
+  List<int>? dco_decode_opt_list_CastedPrimitive_i_64(dynamic raw);
+
+  @protected
   PasswordStrength dco_decode_password_strength(dynamic raw);
+
+  @protected
+  Pick dco_decode_pick(dynamic raw);
+
+  @protected
+  Place dco_decode_place(dynamic raw);
+
+  @protected
+  PlainValue dco_decode_plain_value(dynamic raw);
 
   @protected
   Problem dco_decode_problem(dynamic raw);
 
   @protected
+  Reading dco_decode_reading(dynamic raw);
+
+  @protected
   Restored dco_decode_restored(dynamic raw);
+
+  @protected
+  Revealed dco_decode_revealed(dynamic raw);
 
   @protected
   Safety dco_decode_safety(dynamic raw);
@@ -136,7 +281,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Settings dco_decode_settings(dynamic raw);
 
   @protected
+  StateView dco_decode_state_view(dynamic raw);
+
+  @protected
+  States dco_decode_states(dynamic raw);
+
+  @protected
+  TwoStates dco_decode_two_states(dynamic raw);
+
+  @protected
   int dco_decode_u_16(dynamic raw);
+
+  @protected
+  int dco_decode_u_32(dynamic raw);
 
   @protected
   int dco_decode_u_8(dynamic raw);
@@ -165,7 +322,27 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   String sse_decode_String(SseDeserializer deserializer);
 
   @protected
+  Access sse_decode_access(SseDeserializer deserializer);
+
+  @protected
+  BackupOf sse_decode_backup_of(SseDeserializer deserializer);
+
+  @protected
+  BackupPlace sse_decode_backup_place(SseDeserializer deserializer);
+
+  @protected
   bool sse_decode_bool(SseDeserializer deserializer);
+
+  @protected
+  Access sse_decode_box_autoadd_access(SseDeserializer deserializer);
+
+  @protected
+  CodeSettings sse_decode_box_autoadd_code_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CopyReason sse_decode_box_autoadd_copy_reason(SseDeserializer deserializer);
 
   @protected
   EntryValues sse_decode_box_autoadd_entry_values(SseDeserializer deserializer);
@@ -174,22 +351,73 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   int sse_decode_box_autoadd_i_32(SseDeserializer deserializer);
 
   @protected
+  Lacks sse_decode_box_autoadd_lacks(SseDeserializer deserializer);
+
+  @protected
   LastBackup sse_decode_box_autoadd_last_backup(SseDeserializer deserializer);
+
+  @protected
+  OldKit sse_decode_box_autoadd_old_kit(SseDeserializer deserializer);
+
+  @protected
+  PlainValue sse_decode_box_autoadd_plain_value(SseDeserializer deserializer);
+
+  @protected
+  Reading sse_decode_box_autoadd_reading(SseDeserializer deserializer);
 
   @protected
   Settings sse_decode_box_autoadd_settings(SseDeserializer deserializer);
 
   @protected
+  StateView sse_decode_box_autoadd_state_view(SseDeserializer deserializer);
+
+  @protected
+  States sse_decode_box_autoadd_states(SseDeserializer deserializer);
+
+  @protected
+  TwoStates sse_decode_box_autoadd_two_states(SseDeserializer deserializer);
+
+  @protected
   Code sse_decode_code(SseDeserializer deserializer);
 
   @protected
+  CodeSettings sse_decode_code_settings(SseDeserializer deserializer);
+
+  @protected
+  Comparison sse_decode_comparison(SseDeserializer deserializer);
+
+  @protected
+  CopyReason sse_decode_copy_reason(SseDeserializer deserializer);
+
+  @protected
+  Damage sse_decode_damage(SseDeserializer deserializer);
+
+  @protected
+  DamagedFile sse_decode_damaged_file(SseDeserializer deserializer);
+
+  @protected
+  DamagedVault sse_decode_damaged_vault(SseDeserializer deserializer);
+
+  @protected
+  Difference sse_decode_difference(SseDeserializer deserializer);
+
+  @protected
+  DifferentField sse_decode_different_field(SseDeserializer deserializer);
+
+  @protected
   Draft sse_decode_draft(SseDeserializer deserializer);
+
+  @protected
+  EarlierCopy sse_decode_earlier_copy(SseDeserializer deserializer);
 
   @protected
   Entry sse_decode_entry(SseDeserializer deserializer);
 
   @protected
   EntryValues sse_decode_entry_values(SseDeserializer deserializer);
+
+  @protected
+  FieldKind sse_decode_field_kind(SseDeserializer deserializer);
 
   @protected
   Hash sse_decode_hash(SseDeserializer deserializer);
@@ -204,16 +432,44 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Kind sse_decode_kind(SseDeserializer deserializer);
 
   @protected
+  Lacks sse_decode_lacks(SseDeserializer deserializer);
+
+  @protected
   LastBackup sse_decode_last_backup(SseDeserializer deserializer);
+
+  @protected
+  List<int> sse_decode_list_CastedPrimitive_i_64(SseDeserializer deserializer);
 
   @protected
   List<String> sse_decode_list_String(SseDeserializer deserializer);
 
   @protected
+  List<DamagedFile> sse_decode_list_damaged_file(SseDeserializer deserializer);
+
+  @protected
+  List<DamagedVault> sse_decode_list_damaged_vault(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<Difference> sse_decode_list_difference(SseDeserializer deserializer);
+
+  @protected
+  List<DifferentField> sse_decode_list_different_field(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   List<Draft> sse_decode_list_draft(SseDeserializer deserializer);
 
   @protected
+  List<EarlierCopy> sse_decode_list_earlier_copy(SseDeserializer deserializer);
+
+  @protected
   List<Entry> sse_decode_list_entry(SseDeserializer deserializer);
+
+  @protected
+  List<Pick> sse_decode_list_pick(SseDeserializer deserializer);
 
   @protected
   List<int> sse_decode_list_prim_u_8_loose(SseDeserializer deserializer);
@@ -234,13 +490,32 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Notes sse_decode_notes(SseDeserializer deserializer);
 
   @protected
+  OldKit sse_decode_old_kit(SseDeserializer deserializer);
+
+  @protected
   int? sse_decode_opt_CastedPrimitive_i_64(SseDeserializer deserializer);
 
   @protected
   String? sse_decode_opt_String(SseDeserializer deserializer);
 
   @protected
+  Access? sse_decode_opt_box_autoadd_access(SseDeserializer deserializer);
+
+  @protected
+  CodeSettings? sse_decode_opt_box_autoadd_code_settings(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  CopyReason? sse_decode_opt_box_autoadd_copy_reason(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   int? sse_decode_opt_box_autoadd_i_32(SseDeserializer deserializer);
+
+  @protected
+  Lacks? sse_decode_opt_box_autoadd_lacks(SseDeserializer deserializer);
 
   @protected
   LastBackup? sse_decode_opt_box_autoadd_last_backup(
@@ -248,13 +523,57 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  OldKit? sse_decode_opt_box_autoadd_old_kit(SseDeserializer deserializer);
+
+  @protected
+  PlainValue? sse_decode_opt_box_autoadd_plain_value(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  Reading? sse_decode_opt_box_autoadd_reading(SseDeserializer deserializer);
+
+  @protected
+  StateView? sse_decode_opt_box_autoadd_state_view(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  States? sse_decode_opt_box_autoadd_states(SseDeserializer deserializer);
+
+  @protected
+  TwoStates? sse_decode_opt_box_autoadd_two_states(
+    SseDeserializer deserializer,
+  );
+
+  @protected
+  List<int>? sse_decode_opt_list_CastedPrimitive_i_64(
+    SseDeserializer deserializer,
+  );
+
+  @protected
   PasswordStrength sse_decode_password_strength(SseDeserializer deserializer);
+
+  @protected
+  Pick sse_decode_pick(SseDeserializer deserializer);
+
+  @protected
+  Place sse_decode_place(SseDeserializer deserializer);
+
+  @protected
+  PlainValue sse_decode_plain_value(SseDeserializer deserializer);
 
   @protected
   Problem sse_decode_problem(SseDeserializer deserializer);
 
   @protected
+  Reading sse_decode_reading(SseDeserializer deserializer);
+
+  @protected
   Restored sse_decode_restored(SseDeserializer deserializer);
+
+  @protected
+  Revealed sse_decode_revealed(SseDeserializer deserializer);
 
   @protected
   Safety sse_decode_safety(SseDeserializer deserializer);
@@ -263,7 +582,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   Settings sse_decode_settings(SseDeserializer deserializer);
 
   @protected
+  StateView sse_decode_state_view(SseDeserializer deserializer);
+
+  @protected
+  States sse_decode_states(SseDeserializer deserializer);
+
+  @protected
+  TwoStates sse_decode_two_states(SseDeserializer deserializer);
+
+  @protected
   int sse_decode_u_16(SseDeserializer deserializer);
+
+  @protected
+  int sse_decode_u_32(SseDeserializer deserializer);
 
   @protected
   int sse_decode_u_8(SseDeserializer deserializer);
@@ -296,7 +627,31 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_String(String self, SseSerializer serializer);
 
   @protected
+  void sse_encode_access(Access self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_backup_of(BackupOf self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_backup_place(BackupPlace self, SseSerializer serializer);
+
+  @protected
   void sse_encode_bool(bool self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_access(Access self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_code_settings(
+    CodeSettings self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_copy_reason(
+    CopyReason self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_box_autoadd_entry_values(
@@ -308,25 +663,88 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_box_autoadd_i_32(int self, SseSerializer serializer);
 
   @protected
+  void sse_encode_box_autoadd_lacks(Lacks self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_last_backup(
     LastBackup self,
     SseSerializer serializer,
   );
 
   @protected
+  void sse_encode_box_autoadd_old_kit(OldKit self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_plain_value(
+    PlainValue self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_reading(Reading self, SseSerializer serializer);
+
+  @protected
   void sse_encode_box_autoadd_settings(Settings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_state_view(
+    StateView self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_box_autoadd_states(States self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_box_autoadd_two_states(
+    TwoStates self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_code(Code self, SseSerializer serializer);
 
   @protected
+  void sse_encode_code_settings(CodeSettings self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_comparison(Comparison self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_copy_reason(CopyReason self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_damage(Damage self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_damaged_file(DamagedFile self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_damaged_vault(DamagedVault self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_difference(Difference self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_different_field(
+    DifferentField self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_draft(Draft self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_earlier_copy(EarlierCopy self, SseSerializer serializer);
 
   @protected
   void sse_encode_entry(Entry self, SseSerializer serializer);
 
   @protected
   void sse_encode_entry_values(EntryValues self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_field_kind(FieldKind self, SseSerializer serializer);
 
   @protected
   void sse_encode_hash(Hash self, SseSerializer serializer);
@@ -341,16 +759,58 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_kind(Kind self, SseSerializer serializer);
 
   @protected
+  void sse_encode_lacks(Lacks self, SseSerializer serializer);
+
+  @protected
   void sse_encode_last_backup(LastBackup self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_CastedPrimitive_i_64(
+    List<int> self,
+    SseSerializer serializer,
+  );
 
   @protected
   void sse_encode_list_String(List<String> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_damaged_file(
+    List<DamagedFile> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_damaged_vault(
+    List<DamagedVault> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_difference(
+    List<Difference> self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_list_different_field(
+    List<DifferentField> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_draft(List<Draft> self, SseSerializer serializer);
 
   @protected
+  void sse_encode_list_earlier_copy(
+    List<EarlierCopy> self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_list_entry(List<Entry> self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_list_pick(List<Pick> self, SseSerializer serializer);
 
   @protected
   void sse_encode_list_prim_u_8_loose(List<int> self, SseSerializer serializer);
@@ -377,17 +837,83 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_notes(Notes self, SseSerializer serializer);
 
   @protected
+  void sse_encode_old_kit(OldKit self, SseSerializer serializer);
+
+  @protected
   void sse_encode_opt_CastedPrimitive_i_64(int? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_String(String? self, SseSerializer serializer);
 
   @protected
+  void sse_encode_opt_box_autoadd_access(
+    Access? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_code_settings(
+    CodeSettings? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_copy_reason(
+    CopyReason? self,
+    SseSerializer serializer,
+  );
+
+  @protected
   void sse_encode_opt_box_autoadd_i_32(int? self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_opt_box_autoadd_lacks(Lacks? self, SseSerializer serializer);
 
   @protected
   void sse_encode_opt_box_autoadd_last_backup(
     LastBackup? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_old_kit(
+    OldKit? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_plain_value(
+    PlainValue? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_reading(
+    Reading? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_state_view(
+    StateView? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_states(
+    States? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_box_autoadd_two_states(
+    TwoStates? self,
+    SseSerializer serializer,
+  );
+
+  @protected
+  void sse_encode_opt_list_CastedPrimitive_i_64(
+    List<int>? self,
     SseSerializer serializer,
   );
 
@@ -398,10 +924,25 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   );
 
   @protected
+  void sse_encode_pick(Pick self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_place(Place self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_plain_value(PlainValue self, SseSerializer serializer);
+
+  @protected
   void sse_encode_problem(Problem self, SseSerializer serializer);
 
   @protected
+  void sse_encode_reading(Reading self, SseSerializer serializer);
+
+  @protected
   void sse_encode_restored(Restored self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_revealed(Revealed self, SseSerializer serializer);
 
   @protected
   void sse_encode_safety(Safety self, SseSerializer serializer);
@@ -410,7 +951,19 @@ abstract class RustLibApiImplPlatform extends BaseApiImpl<RustLibWire> {
   void sse_encode_settings(Settings self, SseSerializer serializer);
 
   @protected
+  void sse_encode_state_view(StateView self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_states(States self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_two_states(TwoStates self, SseSerializer serializer);
+
+  @protected
   void sse_encode_u_16(int self, SseSerializer serializer);
+
+  @protected
+  void sse_encode_u_32(int self, SseSerializer serializer);
 
   @protected
   void sse_encode_u_8(int self, SseSerializer serializer);

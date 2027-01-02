@@ -453,6 +453,10 @@ impl Store {
         is_removed(&self.connection, vault)
     }
 
+    pub(crate) fn has(&self, vault: VaultId) -> Result<bool, Error> {
+        has(&self.connection, vault)
+    }
+
     pub(crate) fn revision(&self, vault: VaultId) -> Result<i64, Error> {
         self.connection
             .prepare("SELECT revision FROM vault WHERE id = ?")?
@@ -482,8 +486,7 @@ pub(crate) struct Change<'a>(Transaction<'a>, &'a Path);
 
 impl Change<'_> {
     pub fn has(&self, vault: VaultId) -> Result<bool, Error> {
-        let mut found = self.0.prepare("SELECT 1 FROM vault WHERE id = ?")?;
-        Ok(found.exists([vault.0])?)
+        has(&self.0, vault)
     }
 
     pub fn is_removed(&self, vault: VaultId) -> Result<bool, Error> {
@@ -772,6 +775,11 @@ fn look_for_two(
 fn knows(connection: &Connection, vault: VaultId, digest: &[u8; 32]) -> Result<bool, Error> {
     let mut found = connection.prepare("SELECT 1 FROM sent WHERE vault = ? AND digest = ?")?;
     Ok(found.exists(params![vault.0, digest])?)
+}
+
+fn has(connection: &Connection, vault: VaultId) -> Result<bool, Error> {
+    let mut found = connection.prepare("SELECT 1 FROM vault WHERE id = ?")?;
+    Ok(found.exists([vault.0])?)
 }
 
 fn is_removed(connection: &Connection, vault: VaultId) -> Result<bool, Error> {

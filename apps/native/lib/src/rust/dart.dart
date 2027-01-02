@@ -17,8 +17,12 @@ Future<void> start({required String folder}) =>
 /// Says each time that something was locked, opened or saved, here or by Kotlin.
 Future<Stream<void>> watch() => RustLib.instance.api.crateDartWatch();
 
-/// Also those that the user removed.
+/// Also those that the user removed, and those of which only the second copy knows.
 Future<List<VaultState>> vaults() => RustLib.instance.api.crateDartVaults();
+
+/// The user has read which devices count again.
+Future<void> cameBackRead({required String vault}) =>
+    RustLib.instance.api.crateDartCameBackRead(vault: vault);
 
 /// Somebody uses the app: the vaults stay open for some more time.
 void touch() => RustLib.instance.api.crateDartTouch();
@@ -36,7 +40,10 @@ Future<Uint8List> startBackup({required String vault}) =>
 Future<void> finishBackup({required String vault, required List<int> read}) =>
     RustLib.instance.api.crateDartFinishBackup(vault: vault, read: read);
 
-Future<Notes> takeNotes() => RustLib.instance.api.crateDartTakeNotes();
+Future<Notes> notes() => RustLib.instance.api.crateDartNotes();
+
+/// The user has read them.
+Future<void> notesRead() => RustLib.instance.api.crateDartNotesRead();
 
 /// `kit`: the code of the kit. `password` counts only for a strict one.
 Future<Restored> restore({
@@ -50,6 +57,36 @@ Future<Restored> restore({
   password: password,
   deviceName: deviceName,
 );
+
+enum Access { password, kit }
+
+/// Missing entries and other changes. None if the last backup may have been overwritten.
+class Lacks {
+  final List<String> names;
+  final int entries;
+  final int others;
+
+  const Lacks({
+    required this.names,
+    required this.entries,
+    required this.others,
+  });
+
+  static Future<Lacks> default_() =>
+      RustLib.instance.api.crateDartLacksDefault();
+
+  @override
+  int get hashCode => names.hashCode ^ entries.hashCode ^ others.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Lacks &&
+          runtimeType == other.runtimeType &&
+          names == other.names &&
+          entries == other.entries &&
+          others == other.others;
+}
 
 /// What is known of the last backup of a locked vault: see `y3p_client::BackupNote`.
 class LastBackup {
@@ -80,7 +117,7 @@ class LastBackup {
           isWhole == other.isWhole;
 }
 
-/// What the user has to hear. Each is given once. See `y3p_client::Notes`.
+/// What the user has to hear, until they have read it. See `y3p_client::Notes`.
 class Notes {
   final bool secondCopyFailed;
   final bool secondCopyDamaged;
@@ -112,16 +149,34 @@ class Notes {
           oldAccessLeft == other.oldAccessLeft;
 }
 
+class OldKit {
+  final String id;
+  final bool isStrict;
+
+  const OldKit({required this.id, required this.isStrict});
+
+  @override
+  int get hashCode => id.hashCode ^ isStrict.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is OldKit &&
+          runtimeType == other.runtimeType &&
+          id == other.id &&
+          isStrict == other.isStrict;
+}
+
 class Restored {
   final String vault;
 
-  /// The devices that were removed, and count again. The user has to hear of it.
-  final List<String> cameBack;
+  /// Otherwise a later version made the backup. Then it is open only to be read: `safety::reading`.
+  final bool isSaved;
 
-  const Restored({required this.vault, required this.cameBack});
+  const Restored({required this.vault, required this.isSaved});
 
   @override
-  int get hashCode => vault.hashCode ^ cameBack.hashCode;
+  int get hashCode => vault.hashCode ^ isSaved.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -129,7 +184,7 @@ class Restored {
       other is Restored &&
           runtimeType == other.runtimeType &&
           vault == other.vault &&
-          cameBack == other.cameBack;
+          isSaved == other.isSaved;
 }
 
 /// How far a vault can come back if this device is gone.
@@ -146,8 +201,14 @@ class Safety {
   /// When the last backup was written that this kit opens
   final int? backupMs;
 
-  /// How many entries or changes are not in it. `None` if nobody knows.
-  final int? missing;
+  /// What is not in it
+  final Lacks? lacks;
+
+  /// The kit that the user has, if it is not the one that works now. It still opens the vault on this device.
+  final OldKit? oldKit;
+
+  /// What the user has to show, because the old one still opens the vault here
+  final Access? waitsFor;
 
   const Safety({
     required this.vaultName,
@@ -155,7 +216,9 @@ class Safety {
     required this.isStrict,
     required this.hasKit,
     this.backupMs,
-    this.missing,
+    this.lacks,
+    this.oldKit,
+    this.waitsFor,
   });
 
   @override
@@ -165,7 +228,9 @@ class Safety {
       isStrict.hashCode ^
       hasKit.hashCode ^
       backupMs.hashCode ^
-      missing.hashCode;
+      lacks.hashCode ^
+      oldKit.hashCode ^
+      waitsFor.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -177,7 +242,29 @@ class Safety {
           isStrict == other.isStrict &&
           hasKit == other.hasKit &&
           backupMs == other.backupMs &&
-          missing == other.missing;
+          lacks == other.lacks &&
+          oldKit == other.oldKit &&
+          waitsFor == other.waitsFor;
+}
+
+/// When they were saved
+class TwoStates {
+  /// What the database has, if anything
+  final int? hereMs;
+  final int copyMs;
+
+  const TwoStates({this.hereMs, required this.copyMs});
+
+  @override
+  int get hashCode => hereMs.hashCode ^ copyMs.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is TwoStates &&
+          runtimeType == other.runtimeType &&
+          hereMs == other.hereMs &&
+          copyMs == other.copyMs;
 }
 
 /// A vault, as it can be named while it is locked.
@@ -203,6 +290,15 @@ class VaultState {
   final int? removedMs;
   final LastBackup? backup;
 
+  /// A later version has saved it, so it only opens to be read.
+  final bool isReadOnly;
+
+  /// The devices that had been removed and count again. Only while it is open, until the user has read it.
+  final List<String> cameBack;
+
+  /// Two states were found, and the user has to choose one before it opens.
+  final TwoStates? two;
+
   const VaultState({
     required this.id,
     required this.number,
@@ -214,6 +310,9 @@ class VaultState {
     required this.savedMs,
     this.removedMs,
     this.backup,
+    required this.isReadOnly,
+    required this.cameBack,
+    this.two,
   });
 
   @override
@@ -227,7 +326,10 @@ class VaultState {
       showsName.hashCode ^
       savedMs.hashCode ^
       removedMs.hashCode ^
-      backup.hashCode;
+      backup.hashCode ^
+      isReadOnly.hashCode ^
+      cameBack.hashCode ^
+      two.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -243,5 +345,8 @@ class VaultState {
           showsName == other.showsName &&
           savedMs == other.savedMs &&
           removedMs == other.removedMs &&
-          backup == other.backup;
+          backup == other.backup &&
+          isReadOnly == other.isReadOnly &&
+          cameBack == other.cameBack &&
+          two == other.two;
 }

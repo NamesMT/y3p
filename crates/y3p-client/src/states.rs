@@ -38,7 +38,30 @@ pub struct OpenState {
     pub only_here: Vec<Zeroizing<String>>,
 }
 
+/// What is here of the vault of a backup
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Whose {
+    /// Nothing, or only states of which the user still has to choose one: then the backup can take their place.
+    New,
+    /// The backup is only for [`Client::compare`].
+    Here,
+    /// The user can put it back first.
+    Removed,
+}
+
 impl<E: Env> Client<E> {
+    /// # Errors
+    ///
+    /// Those of the database.
+    pub fn whose(&self, id: VaultId) -> Result<Whose, Error> {
+        match self.store.is_removed(id)? {
+            true => Ok(Whose::Removed),
+            false if !self.store.has(id)? => Ok(Whose::New),
+            false if matches!(self.store.two_states(id), Ok(Some(_))) => Ok(Whose::New),
+            false => Ok(Whose::Here),
+        }
+    }
+
     /// The vaults for which the user has to choose: the database lost them, or went back to an older
     /// state. The user takes one of the states, or has a better backup.
     ///

@@ -303,7 +303,10 @@ String problemText(Object problem) => switch (problem) {
   Problem.tooLarge => t('errors.tooLarge'),
   Problem.notOpen => t('errors.locked'),
   Problem.readOnly => t('errors.readOnly'),
-  Problem.busy => t('native.busy'),
+  Problem.changed => t('errors.changed'),
+  Problem.notConfirmed => t('errors.confirmAccess'),
+  Problem.otherKit => t('keys.kitOutdated'),
+  Problem.busy || Problem.tooSoon => t('native.busy'),
   _ => t('errors.other'),
 };
 

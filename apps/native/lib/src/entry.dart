@@ -13,7 +13,8 @@ import 'texts.dart';
 
 /// One entry. Its secrets come here only when the user shows them.
 class EntryPage extends StatefulWidget {
-  const EntryPage({super.key, required this.vault, required this.entry});
+  const EntryPage({super.key, required this.vault, required this.entry, this.readOnly = false});
+  final bool readOnly;
 
   final String vault;
   final String entry;
@@ -94,10 +95,13 @@ class _EntryPageState extends State<EntryPage> with Follow {
     return FormPage(
       title: entry.name.isEmpty ? t('entry.noName') : entry.name,
       onBack: () => Navigator.of(context).pop(),
-      actions: [
-        if (canRead) IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined), tooltip: t('entry.edit')),
-        IconButton(onPressed: _trash, icon: const Icon(Icons.delete_outline), tooltip: t('entry.toTrash')),
-      ],
+      actions: widget.readOnly
+          ? const []
+          : [
+              if (canRead)
+                IconButton(onPressed: _edit, icon: const Icon(Icons.edit_outlined), tooltip: t('entry.edit')),
+              IconButton(onPressed: _trash, icon: const Icon(Icons.delete_outline), tooltip: t('entry.toTrash')),
+            ],
       children: [
         if (entry.account case final account? when account.isNotEmpty) _Value(label: t('field.account'), text: account),
         if (!canRead) Hint(entry.isLocked ? t('locked.askUnnamed') : t('entry.newerSee')),

@@ -7,7 +7,9 @@ import 'kit.dart';
 import 'look.dart';
 import 'parts.dart';
 import 'password.dart';
+import 'recovery.dart';
 import 'rust/dart.dart';
+import 'rust/dart/safety.dart';
 import 'rust/dart/settings.dart';
 import 'rust/problem.dart';
 import 'rust/settings.dart';
@@ -40,8 +42,8 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
   /// The user makes or restores one more.
   bool _isAdding = false;
 
-  /// Of devices that count again after a restore, until the user has read them.
-  List<String> _cameBack = const [];
+  Reading? _reading;
+  List<int>? _compare;
 
   /// Of a vault that is made now, until its kit is saved or skipped.
   String? _newPassword;
@@ -69,10 +71,12 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
   Future<void> read() async {
     List<VaultState>? now;
     Settings? chosen;
+    Reading? backup;
     Object? problem;
     try {
       await start(folder: widget.folder);
       chosen = await settings();
+      backup = await reading();
       now = [
         for (final vault in await vaults())
           if (vault.removedMs == null) vault,
@@ -92,6 +96,7 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
     setState(() {
       _language = language;
       _vaults = now;
+      _reading = backup;
       _settings = chosen;
       _problem = problem;
       if (now == null) return;
@@ -115,30 +120,37 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
   }
 
   void _show(String vault) => setState(() {
+    _compare = null;
     _current = vault;
     _isAdding = false;
   });
 
   Widget _page() {
     final problem = _problem;
-    if (problem != null && problem != Problem.lostDatabase) return Failed(problem: problem, onRetry: refresh);
-    if (_cameBack.isNotEmpty) {
-      return CameBack(devices: _cameBack, onRead: () => setState(() => _cameBack = const []));
+    if (problem == Problem.damagedDatabase || problem == Problem.lostDatabase) {
+      return DamagePage(problem: problem!, retry: refresh);
+    }
+    if (problem != null) return Failed(problem: problem, onRetry: refresh);
+    if (_reading case final backup?) {
+      return OpenVault(key: ValueKey(backup), vault: backup.vault, backup: backup);
     }
     final vaults = _vaults;
-    if (problem == null && vaults == null) return const Scaffold();
-    final current = vaults?.where((vault) => vault.id == _current).firstOrNull;
+    if (vaults == null) return const Scaffold();
+    final current = vaults.where((vault) => vault.id == _current).firstOrNull;
     if (current == null || _isAdding) {
       return Start(
-        isLost: problem != null,
-        isFirst: vaults?.isEmpty ?? true,
+        onCompare: (vault, file) {
+          _show(vault);
+          _compare = file;
+        },
+        isFirst: vaults.isEmpty,
         deviceName: widget.deviceName,
         onCreating: (password) => _newPassword = password,
         onDone: _show,
         onRestored: (restored, kit) {
+          if (!restored.isSaved) return;
           _show(restored.vault);
           setState(() {
-            _cameBack = restored.cameBack;
             if (kit != null) _forgotten = (restored.vault, kit);
           });
         },
@@ -146,6 +158,13 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
       );
     }
     final VaultState(:id, :isOpen) = current;
+    if (current.two != null) return ChooseState(key: ValueKey(id), vault: current);
+    if (current.cameBack.isNotEmpty) {
+      return CameBack(
+        devices: current.cameBack,
+        onRead: () => cameBackRead(vault: id),
+      );
+    }
     if (!isOpen) return Unlock(key: ValueKey(id), vault: current);
     if (_newPassword case final password?) {
       return KitSteps(vault: id, password: password, onDone: () => setState(() => _newPassword = null));
@@ -154,7 +173,16 @@ class _AppState extends State<App> with Follow, WidgetsBindingObserver {
       return SetPassword(vault: id, kit: kit, onDone: () => setState(() => _forgotten = null));
     }
     // Everything on the screen goes with the lock.
-    return OpenVault(key: ValueKey(id), vault: id);
+    return OpenVault(
+      key: ValueKey(id),
+      vault: id,
+      readOnly: current.isReadOnly,
+      takeBackup: () {
+        final file = _compare;
+        _compare = null;
+        return file;
+      },
+    );
   }
 
   @override

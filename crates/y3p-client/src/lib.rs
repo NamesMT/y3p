@@ -33,5 +33,5 @@ pub use env::System;
 pub use error::Error;
 pub use form::Form;
 pub use password::{Strength, strength, suggest_password, suggest_words};
-pub use states::{BothStates, OpenState, Saved, Unsettled};
+pub use states::{BothStates, OpenState, Saved, Unsettled, Whose};
 pub use store::Store;

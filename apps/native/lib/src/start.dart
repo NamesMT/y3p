@@ -19,7 +19,7 @@ enum _Step { welcome, create, restore, removed }
 class Start extends StatefulWidget {
   const Start({
     super.key,
-    required this.isLost,
+    required this.onCompare,
     required this.isFirst,
     required this.deviceName,
     required this.onCreating,
@@ -28,8 +28,7 @@ class Start extends StatefulWidget {
     this.onBack,
   });
 
-  /// There were vaults here before.
-  final bool isLost;
+  final void Function(String, List<int>) onCompare;
   final bool isFirst;
   final String deviceName;
 
@@ -77,20 +76,13 @@ class _StartState extends State<Start> {
 
   Widget _welcome(BuildContext context) {
     final shell = Shell.of(context);
-    final create = (_Step.create, t('start.create'));
-    final restore = (_Step.restore, t('start.restore'));
-    final [first, second] = widget.isLost ? [restore, create] : [create, restore];
+    final first = (_Step.create, t('start.create'));
+    final second = (_Step.restore, t('start.restore'));
     return FormPage(
-      title: widget.isLost
-          ? t('native.lost')
-          : widget.isFirst
-          ? t('start.welcome')
-          : t('native.oneMore'),
+      title: widget.isFirst ? t('start.welcome') : t('native.oneMore'),
       onBack: widget.onBack,
       children: [
-        if (widget.isLost)
-          Text(t('native.lostAbout'))
-        else if (widget.isFirst) ...[
+        if (widget.isFirst) ...[
           Text(t('start.about')),
           LookChoice(
             value: shell.settings.look,
@@ -116,7 +108,12 @@ class _StartState extends State<Start> {
       onDone: widget.onDone,
       onBack: _toWelcome,
     ),
-    _Step.restore => Restore(deviceName: widget.deviceName, onRestored: widget.onRestored, onBack: _toWelcome),
+    _Step.restore => Restore(
+      onCompare: widget.onCompare,
+      deviceName: widget.deviceName,
+      onRestored: widget.onRestored,
+      onBack: _toWelcome,
+    ),
     _Step.removed => RemovedVaults(onBack: _toWelcome),
   };
 }
