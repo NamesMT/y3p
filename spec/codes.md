@@ -294,7 +294,7 @@ sealed key  = nonce (24, random) || seal(key, nonce, aad: info, vault key)
 ```
 
 - Reading: not 72 bytes: `Damaged`. A failure to open: `WrongCredential`.
-- The core seals only for whoever has just given the master password or the kit, like the changes of merging.md, section 7. An open vault is not enough.
+- The core seals only for whoever has just given the master password or the kit, like the changes of merging.md, section 6. An open vault is not enough.
 - The client uses a new passkey and a new random input of 32 bytes for each vault on each device. It keeps the input and the id of the passkey beside the sealed key. It takes the bytes only if the answer says that the user was verified, not only present.
 - The sealed key stays on its device. It is in no backup, export or storage. The passkey can be copied to other devices by whoever keeps it, such as Google or Apple: alone it opens nothing.
 - When the master password changes, on this device or another, the client deletes the sealed key, and never uses it again. When the user turns this off, no copy of it stays on the device.
