@@ -17,7 +17,7 @@ From the first release on, every later version opens your vaults and backups.
 
 ## Get it
 
-It runs in Chrome 157 or newer, and [from 150 with fewer features](../../docs/chrome-versions.md). Each [release](https://github.com/NamesMT/y3p/releases) has it as `y3p-extension-<version>.zip`, and [Get started](../website/guide/start.md) says how to load it.
+It runs in Chrome 157 or newer, and [from 150 with fewer features](../../docs/chrome-versions.md). [Install it from the Chrome Web Store](https://chromewebstore.google.com/detail/y3p-authenticator-officia/jdinbnhdmjdijmhglhphihcplkpapakl). Each [release](https://github.com/NamesMT/y3p/releases) also has it as `y3p-extension-<version>.zip`, and [Get started](../website/guide/start.md#load-it-from-a-folder) says how to load it from a folder.
 
 ## Make it
 

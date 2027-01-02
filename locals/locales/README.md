@@ -17,7 +17,7 @@ t('trash.reminder', { number: 3 })
 - **A whole sentence is one text.** Never put sentences together from parts, or put a word like “code” into one: other languages have another order, genders and cases. Use a choice, or a text for each case.
 - **Description** tells translators what they cannot see: that it is a button, where it stands, what a value is.
 - **Values:** `{name}`. A number is written as the language does it.
-- **`{browser}`** is the name of the browser: Chrome in the extension, and that of the user in the web app. `t()` fills it in by itself. Where a browser needs other words, it is a choice too: `{browser, select, Firefox {…} other {…}}`.
+- **`{browser}`** is the name of the browser: Chrome or Firefox in the extension, and that of the user in the web app. `t()` fills it in by itself. Where a browser needs other words, it is a choice too: `{browser, select, Firefox {…} other {…}}`.
 - **Plurals:** `{number, plural, one {# entry} other {# entries}}`. `#` is the number. `=0 {…}` is for exactly 0.
 - **Choices:** `{kind, select, password {Password copied.} other {Code copied.}}`. `other` is always there.
 - **Parts that look different:** `Press <b>Export</b>, or <link>read more</link>`, drawn with `<T k="…" :v="{ … }">` of `locals/ui/src/lib`. `<b>` is bold, and any other tag is a slot.
@@ -38,4 +38,4 @@ The tests find missing values, tags and plural forms, and keys that nothing uses
 
 ## Another language
 
-Add it to `src/languages.ts` and `src/index.ts`, a column to every sheet, and its folder to the texts of the Chrome Web Store. Add a row to [LANGUAGES.md](./LANGUAGES.md), which says who made and who checked each language: somebody who speaks it fluently has to [review a new one](../../CONTRIBUTING.md#add-a-language).
+Add it to `src/languages.ts` and `src/index.ts`, a column to every sheet, and a file to `apps/extension/store` for the Chrome Web Store. Add a row to [LANGUAGES.md](./LANGUAGES.md), which says who made and who checked each language: somebody who speaks it fluently has to [review a new one](../../CONTRIBUTING.md#add-a-language).

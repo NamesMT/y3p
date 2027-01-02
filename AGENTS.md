@@ -14,7 +14,7 @@ pnpm run check        # also tests, build, publint and rust:check
 pnpm run test:build   # the tests of the checks that every build of the extension runs, and a second build that must be the same
 pnpm run check:js     # check without rust:check: still compiles both WebAssembly modules
 pnpm run build:core   # crates/y3p-wasm and y3p-import-wasm into the folder pkg of packages/core and packages/import
-pnpm run test:browser # everything that needs Chrome, headless: packages/core, packages/import, locals/browser-tests and the built apps/extension
+pnpm run test:browser # everything that needs a browser, headless: packages/core, packages/import, locals/browser-tests, locals/ui, tools/passkey-lab, apps/extension and apps/web
 pnpm run rust:check   # format, clippy, native, doc and wasm tests, cargo deny, builds with the oldest Rust
 cargo nextest run -p y3p-core   # native tests of one crate
 node scripts/require-tests.mjs cargo test -p y3p-core --lib --tests --target wasm32-unknown-unknown --config profile.dev.debug=0
@@ -110,7 +110,7 @@ pnpm -F <name> test   # one package; also build, lint, test:types, test:watch. U
 - `exports` in `package.json` names the files that tsdown writes to `dist`. publint checks them after each build.
 - Tests are Vitest, next to the source. Assert public types with `expectTypeOf`: `test:types` checks them.
 - Releases are manual, through the `release` workflow: never add a `push` trigger to it.
-- A push runs `quickcheck.yml`, which checks again only what changed, and puts the website online if that changed. `checks.yml` is `pnpm run check` on several computers, for the releases and for `fullcheck.yml`. That one also has the tests in browsers and the fuzzing, and is started by hand: before a release, and after a change to the crates, vaults, sync or filling. A new part of `rust:check` gets a line in `checks.yml`.
+- A push runs `quickcheck.yml`, which checks again only what changed; `website.yml` puts the website online if that changed. `checks.yml` is `pnpm run check` on several computers, for the releases and for `fullcheck.yml`. That one also has the tests in browsers and the fuzzing, and is started by hand: before a release, and after a change to the crates, vaults, sync or filling. A new part of `rust:check` gets a line in `checks.yml`.
 - A job that builds what is released runs no tests and uses no cache, and only the jobs that publish can write.
 - Shipped crates have exact versions, in `[workspace.dependencies]`, and `Cargo.lock` is committed. The minimum Rust version is 1.88, and 1.89 for the server.
 - The core does no I/O and must not panic: the lints in `Cargo.toml` and `clippy.toml` enforce much of this. Test code allows them with an attribute.
