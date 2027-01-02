@@ -139,7 +139,7 @@ With the shipped build, two computers and one account at each. No test can open 
 6. Take back what you allowed, in the Google account. Both computers say that they need you, and **Sign in** repairs it, with everything still there.
 7. Stop syncing on one computer, then on the other with **delete the files**. In Google Drive, the files are in the trash, and the folder of the vault is empty.
 
-8. In the web app, sign in to each service, lock the vault, close the browser and open y3p again. After unlocking, it syncs without a window. More than an hour later, OneDrive still does, and Google Drive says **Sync is paused** until you press **Sign in**.
+8. In the web app, sign in to each service, lock the vault, close the browser and open y3p again. After unlocking, it syncs without a window. More than an hour later, OneDrive still does, and for Google Drive a small window opens after you unlock, and closes by itself. Sign out of Google in that browser: after the next hour the window comes once, then **Sync is paused** stays until you press **Sign in**. Try it in Safari too, which may block the window.
 
 ## 15. Unlock with biometrics/passkey
 

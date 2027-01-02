@@ -43,7 +43,7 @@ So y3p shows **This browser can delete this vault** until one of these is true:
 [Sync](./sync.md) works as in the extension, with these differences:
 
 - **A y3p server** allows the web app by default. If you changed `--origins`, include `https://web.y3p.app`.
-- **Google Drive and OneDrive** ask you to sign in again in a window of their own: Google after about an hour, Microsoft after about a day. Locking the vault or closing the app doesn’t sign you out. Until you sign in again, changes stay on this device. The extension renews the login by itself. On an iPhone, signing in from the Home Screen app may fail. A y3p server or S3 works there without that window.
+- **Google Drive and OneDrive** end the sign-in of a web app, see [below](#sign-in-again). On an iPhone, signing in from the Home Screen app may fail. A y3p server or S3 works there without that window.
 - **S3-compatible storage** needs this CORS rule on the bucket. You still need your key.
 
 ```json
@@ -57,3 +57,17 @@ So y3p shows **This browser can delete this vault** until one of these is true:
   }
 ]
 ```
+
+### Google and Microsoft sign you out {#sign-in-again}
+
+**This is a known limit of the web app.** Google gives a web app a sign-in for about an hour, and Microsoft for about a day. Only an app with its own server can get a longer one from Google, and y3p syncs without one. Locking the vault or closing the app doesn’t sign you out.
+
+When the sign-in has ended:
+
+- **You unlock your vault:** y3p opens a small window of Google or Microsoft to renew the sign-in. It usually closes by itself.
+- **That doesn’t work:** sync says **Sync is paused**. Press **Sign in**. This happens if your browser blocks the window, if Google or Microsoft wants to ask you something, or if nothing comes back within 15 seconds. y3p then doesn’t open the window again until you have signed in with that vault open.
+- **The vault stays open:** y3p opens no window while you work. Press **Sign in**, or lock and unlock.
+
+Until you are signed in again, changes stay on this device. Nothing is lost.
+
+To avoid this, use the [browser extension](./sync.md), which renews the sign-in by itself, or sync with a y3p server or S3-compatible storage.

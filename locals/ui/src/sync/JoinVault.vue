@@ -6,7 +6,7 @@ import { computed, nextTick, ref, useTemplateRef, watch } from 'vue'
 import { codeError, symbolsOf } from '../kit/code'
 import Problem from '../lib/Problem.vue'
 import Sheet from '../lib/Sheet.vue'
-import { Button, Field, Input, RadioCard, RadioCards, SecretInput, Textarea } from '../parts'
+import { Button, Field, Input, Notice, RadioCard, RadioCards, SecretInput, Textarea } from '../parts'
 import { cloudOf, CLOUDS } from './clouds'
 import S3Fields from './S3Fields.vue'
 import { emptyS3 } from './values'
@@ -187,6 +187,9 @@ function join() {
       <Field :label="t('syncSetup.nameOfDevice')" :hint="t('syncSetup.nameOfDeviceHint')" :error="errorOf(!device.trim(), t('common.giveDeviceName'))">
         <Input v-model="device" maxlength="100" />
       </Field>
+      <Notice v-if="foundIn && isWebsite" :title="t('syncSetup.webSignInTitle', { owner: foundIn.owner })">
+        {{ t('syncSetup.webSignIn', { storage: found!.type, button: t('sync.signIn') }) }}
+      </Notice>
       <p v-if="foundIn" class="text-small text-muted-foreground">
         {{ t('syncSetup.mayAskSignIn', { storage: found.type, owner: foundIn.owner }) }}
       </p>

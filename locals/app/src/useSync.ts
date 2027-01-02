@@ -24,7 +24,7 @@ import { CLOUD_ADDRESS, readAddress } from './sync/names'
 import { withPermission } from './sync/permission'
 import { takeQuestion } from './sync/question'
 import { bucketAddress, wrongSetting } from './sync/s3'
-import { loginFor, signIn } from './sync/sign-in'
+import { loginFor, renewBriefly, signIn } from './sync/sign-in'
 import { joinText, leaveText, moveText, notEmptyText, pairingText, removeText, signInText, stopText, updateText } from './sync/texts'
 import { codeOf } from './vault/protocol'
 import { errorText } from './vault/texts'
@@ -687,6 +687,13 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
       await vaults.syncNow(number).catch(() => {})
     }
   }
+  /** Right after unlocking. Otherwise the line says that sync is paused. */
+  async function renewLogin(number: number): Promise<void> {
+    const account = vaults.sync(number).value?.account
+    // One that can only be read does not sync.
+    if (account && !viewOf(number)?.readOnly && await renewBriefly(account).catch(() => false))
+      await vaults.syncNow(number).catch(() => {})
+  }
   /** In the click */
   async function allow(number: number): Promise<void> {
     if (await platform.permissions.ask(vaults.sync(number).value!.address))
@@ -1135,6 +1142,7 @@ export function useSync(vaults: Vaults, step: ShallowRef<SyncStep | null>, { sho
     copyCode,
     saveCode,
     signInAgain,
+    renewLogin,
     startJoin,
     takeFile,
     find,

@@ -248,6 +248,7 @@ const sync = {
     'refused',
     'denied',
     'move',
+    'website',
   ],
   MoveSync: [
     '',

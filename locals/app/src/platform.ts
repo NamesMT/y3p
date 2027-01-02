@@ -15,6 +15,9 @@ export interface Values {
   watch: (changed: (changes: Record<string, { newValue?: unknown }>) => void) => () => void
 }
 
+/** `brief`: a window that closes at once, because nobody is asked anything in it. Only on a website. */
+export type SignInWay = 'hidden' | 'brief' | 'window'
+
 export interface Platform {
   /**
    * Whether nothing runs beside the pages. Then each page has its own `session`, and finds out by itself that the
@@ -55,9 +58,9 @@ export interface Platform {
     returnAddress: (type: CloudType) => string
     /**
      * Shows their page, and gives the address with the answer. `null`: the user closed it, or it needs the user and
-     * was not `interactive`. It throws if the page could not be loaded.
+     * `way` is not `window`. It throws if the page could not be loaded, or `brief` came while the user signs in.
      */
-    visit: (address: string, interactive: boolean) => Promise<string | null>
+    visit: (address: string, way: SignInWay) => Promise<string | null>
   }
   /** Whether passkeys can unlock a vault. Firefox has none for an extension, and closes its popup. */
   canUsePasskeys: boolean

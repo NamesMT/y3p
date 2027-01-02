@@ -37,7 +37,8 @@ export const platform: Platform = {
         ? `http://127.0.0.1/mozoauth2/${new URL(address).hostname.split('.')[0]}`
         : address
     },
-    async visit(url, interactive) {
+    async visit(url, way) {
+      const interactive = way === 'window'
       try {
         return await chrome.identity.launchWebAuthFlow({
           url,

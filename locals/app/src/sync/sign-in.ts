@@ -1,4 +1,5 @@
 import type { CloudType } from '@local/ui'
+import type { SignInWay } from '../platform'
 import type { Answer } from './http'
 import type { Account, GivenLogin } from './login'
 import type { Login } from './saved-logins'
@@ -8,7 +9,7 @@ import { driveAccount, SCOPE } from './drive'
 import { checkFirst, checkReach, jsonOf, send } from './http'
 import { LOGINS } from './names'
 import { ONEDRIVE_SCOPE } from './onedrive'
-import { accountKey, savedLogin, saveLogin } from './saved-logins'
+import { accountKey, isNeeded, noteAsks, savedLogin, saveLogin, wantsToAsk } from './saved-logins'
 import { StorageError } from './storage'
 
 // Signing in to Google or Microsoft, in a page: a worker cannot. The address of their page and what
@@ -34,6 +35,8 @@ function waiting() {
 }
 /** So much of its time a login must have left. */
 const LEFT = 5 * 60_000
+/** In milliseconds after unlocking. Later, a window would disturb whoever types already. */
+const SOON = 5_000
 
 export type SignInProblem = 'closed' | 'notAllowed' | StorageProblem
 
@@ -74,7 +77,7 @@ function hasScope(scopes: string | null | undefined, scope: string): boolean {
 }
 
 /** What came back in the address, or `null`: the user closed the window, or without one, somebody has to be asked. */
-async function visit(type: CloudType, page: string, query: Record<string, string>, interactive: boolean, name: string | null): Promise<URLSearchParams | null> {
+async function visit(type: CloudType, page: string, query: Record<string, string>, way: SignInWay, name: string | null): Promise<URLSearchParams | null> {
   await checkReach()
   const state = crypto.getRandomValues(new Uint8Array(16)).toHex()
   const address = `${page}?${new URLSearchParams({
@@ -82,15 +85,15 @@ async function visit(type: CloudType, page: string, query: Record<string, string
     redirect_uri: platform.signIn.returnAddress(type),
     state,
     ...(name && { login_hint: name }),
-    ...(!interactive
+    ...(way !== 'window'
       ? { prompt: 'none' }
       : !name && { prompt: 'select_account' }),
   })}`
-  const back = await platform.signIn.visit(address, interactive).catch(() => undefined)
+  const back = await platform.signIn.visit(address, way).catch(() => undefined)
   if (typeof back !== 'string') {
     if (isClosing)
       throw new StorageError('busy')
-    if (back === undefined || (!platform.signIn.prepare && !navigator.onLine))
+    if (back === undefined || ((way === 'brief' || !platform.signIn.prepare) && !navigator.onLine))
       throw new StorageError('offline')
     return null
   }
@@ -100,11 +103,11 @@ async function visit(type: CloudType, page: string, query: Record<string, string
     : null
 }
 
-type Ask = (client: string, interactive: boolean, name: string | null) => Promise<SignedIn | 'notAllowed' | null>
+type Ask = (client: string, way: SignInWay, name: string | null) => Promise<SignedIn | 'notAllowed' | null>
 
-const askGoogle: Ask = async (client, interactive, name) => {
+const askGoogle: Ask = async (client, way, name) => {
   const asked = Date.now()
-  const given = await visit('googleDrive', GOOGLE_PAGE, { client_id: client, response_type: 'token', scope: SCOPE }, interactive, name)
+  const given = await visit('googleDrive', GOOGLE_PAGE, { client_id: client, response_type: 'token', scope: SCOPE }, way, name)
   const token = given?.get('access_token')
   if (!token)
     return null
@@ -169,7 +172,7 @@ async function renew(client: string, renewal: string): Promise<Login | null> {
   }
 }
 
-const askMicrosoft: Ask = async (client, interactive, name) => {
+const askMicrosoft: Ask = async (client, way, name) => {
   const asked = Date.now()
   const verifier = crypto.getRandomValues(new Uint8Array(32)).toBase64({ alphabet: 'base64url', omitPadding: true })
   const challenge = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier)))
@@ -181,7 +184,7 @@ const askMicrosoft: Ask = async (client, interactive, name) => {
     scope,
     code_challenge: challenge.toBase64({ alphabet: 'base64url', omitPadding: true }),
     code_challenge_method: 'S256',
-  }, interactive, name)
+  }, way, name)
   const code = given?.get('code')
   if (!code)
     return null
@@ -235,13 +238,25 @@ function accountOf(token: string): Account | null {
     : null
 }
 
-async function ask(type: CloudType, interactive: boolean, name: string | null): ReturnType<Ask> {
+async function ask(type: CloudType, way: SignInWay, name: string | null): ReturnType<Ask> {
   const client = platform.signIn.clients[type]
   if (!client)
     return null
   return await (type === 'googleDrive'
     ? askGoogle
-    : askMicrosoft)(client, interactive, name)
+    : askMicrosoft)(client, way, name)
+}
+
+/** How many windows are open, or have given an answer that is not saved yet. */
+let windows = 0
+async function inWindow<T>(run: () => Promise<T>): Promise<T> {
+  windows++
+  try {
+    return await run()
+  }
+  finally {
+    windows--
+  }
 }
 
 /**
@@ -249,9 +264,12 @@ async function ask(type: CloudType, interactive: boolean, name: string | null): 
  * another one is told so, and nothing is kept.
  */
 export async function signIn(type: CloudType, needed: Account | null): Promise<Account | { why: SignInProblem }> {
+  return await inWindow(() => signInNow(type, needed))
+}
+async function signInNow(type: CloudType, needed: Account | null): ReturnType<typeof signIn> {
   let given
   try {
-    given = await ask(type, true, needed?.name || null)
+    given = await ask(type, 'window', needed?.name || null)
   }
   catch (error) {
     if (error instanceof StorageError)
@@ -276,19 +294,22 @@ export async function signIn(type: CloudType, needed: Account | null): Promise<A
   return account
 }
 
+function isGood(login: Login, ended: string | null): boolean {
+  return login.token !== ended && login.until - LEFT > Date.now()
+}
+
 /** For the vault worker, and never with a window. `ended`: what the service does not take any more. */
 export async function loginFor(account: Account, ended: string | null): Promise<GivenLogin> {
   // Several vaults and pages can ask at once.
   return await navigator.locks.request(LOCK, waiting(), async (): Promise<GivenLogin> => {
-    const isGood = (login: Login) => login.token !== ended && login.until - LEFT > Date.now()
     const known = (await readLogins())[accountKey(account)]
-    if (known && isGood(known)) {
+    if (known && isGood(known, ended)) {
       // For a vault that was connected after signing in.
       await saveLogin(account, known)
       return { token: known.token }
     }
     const saved = await savedLogin(account)
-    if (saved && isGood(saved)) {
+    if (saved && isGood(saved, ended)) {
       await keep(account, saved)
       return { token: saved.token }
     }
@@ -310,7 +331,7 @@ export async function loginFor(account: Account, ended: string | null): Promise<
       // Or the button “Sign in” would find it again, and open no window.
       if (known || saved)
         await keep(account, null)
-      given = await ask(account.type, false, account.name || null)
+      given = await ask(account.type, 'hidden', account.name || null)
     }
     catch (error) {
       if (error instanceof StorageError)
@@ -327,4 +348,48 @@ export async function loginFor(account: Account, ended: string | null): Promise<
       return { why: 'busy' }
     throw error
   })
+}
+
+/**
+ * For a website, right after the click or key that unlocked a vault: the browser still lets it open a window then. Gives
+ * whether there is a new login. If somebody has to be asked, it does not try again until the user has signed in.
+ */
+export async function renewBriefly(account: Account): Promise<boolean> {
+  if (!platform.isWebsite || !navigator.onLine)
+    return false
+  const unlocked = Date.now()
+  const given = await loginFor(account, null)
+  if ('token' in given || given.why !== 'signIn' || await wantsToAsk(account))
+    return false
+  // With `cancel`, the user is about to sign in. Without a need, they have locked the vault again.
+  if (!navigator.userActivation?.isActive || Date.now() - unlocked > SOON || windows || platform.signIn.cancel || !isNeeded(account))
+    return false
+  return await inWindow(() => renewInWindow(account))
+}
+async function renewInWindow(account: Account): Promise<boolean> {
+  let result
+  try {
+    result = await ask(account.type, 'brief', account.name || null)
+  }
+  // Nobody knows what they would say.
+  catch {
+    return false
+  }
+  if (!result || result === 'notAllowed' || result.account.id !== account.id) {
+    await navigator.locks.request(LOCK, waiting(), async () => {
+      // Meanwhile the user can have signed in, also in another page.
+      const logins = [(await readLogins())[accountKey(account)], await savedLogin(account)]
+      if (!logins.some(login => login && isGood(login, null)))
+        await noteAsks(account)
+    }).catch(() => {})
+    return false
+  }
+  const { login } = result
+  return await navigator.locks.request(LOCK, waiting(), async () => {
+    // Locked meanwhile
+    if (!isNeeded(account))
+      return false
+    await keep(account, login)
+    return true
+  }).catch(() => false)
 }

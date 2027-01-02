@@ -176,13 +176,40 @@ async function check(cloud, Fake) {
       fake.endLogins()
       fake.renewals.clear()
     }
+    const paused = () => page.getByText('Sync is paused').first().waitFor()
     await page.reload()
     await unlock()
-    await page.getByText('Sync is paused').first().waitFor()
+    // The service refuses the login only now.
+    await paused()
     assert.equal(fake.visits.length, visits)
+
+    step = 'unlocking renews it'
+    await page.reload()
+    await unlock()
+    await add('Seventh')
+    assert.equal(fake.visits.length, visits + 1)
+    assert.equal(fake.visits.at(-1).searchParams.get('prompt'), 'none')
+    assert.equal(fake.visits.at(-1).searchParams.get('login_hint'), 'ana@mail.example')
+
+    step = 'it opens no window again and again'
+    fake.person = 'asks'
+    fake.endLogins()
+    fake.renewals?.clear()
+    await page.reload()
+    await unlock()
+    await paused()
+    for (let times = 0; times < 2; times++) {
+      await page.reload()
+      await unlock()
+      await paused()
+      await until(() => fake.visits.length === visits + 2)
+      await page.waitForTimeout(500)
+    }
+    assert.equal(fake.visits.length, visits + 2)
+    assert.equal(context.pages().filter(other => other.url().startsWith(site.origin)).length, 1)
     await goToSync()
     await press('Sign in')
-    await until(() => fake.visits.length === visits + 1)
+    await until(() => fake.visits.length === visits + 3)
     await page.getByText('Synced just now').first().waitFor()
 
     step = 'stopping sync deletes the login'

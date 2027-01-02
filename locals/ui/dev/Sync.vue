@@ -88,6 +88,7 @@ function act(what: string, next = () => {}) {
     <ConnectSync
       v-if="screen === 'ConnectSync'"
       vault="Personal"
+      :is-website="state === 'website'"
       :from="state === 'move' ? 'https://s3.example.org/vaults' : null"
       :same-server="state === 'like' ? [{ number: 2, name: 'Passwords', address: 'https://y3p.example.org' }] : []"
       :clouds="['googleDrive', 'oneDrive']"
@@ -114,6 +115,7 @@ function act(what: string, next = () => {}) {
     <JoinVault
       v-else-if="screen === 'JoinVault'"
       :clouds="['googleDrive', 'oneDrive']"
+      :is-website="state === 'website'"
       :found="found"
       :strict="isStrict"
       device="Chrome on Linux"

@@ -174,6 +174,9 @@ function connect() {
       <li>{{ t('syncSetup.cloudSame', { owner: cloud.owner }) }}</li>
       <li>{{ t('syncSetup.cloudNoHelp', { owner: cloud.owner }) }}</li>
     </ul>
+    <Notice v-if="isWebsite" :title="t('syncSetup.webSignInTitle', { owner: cloud.owner })">
+      {{ t('syncSetup.webSignIn', { storage: where, button: t('sync.signIn') }) }}
+    </Notice>
     <p>
       {{ t('syncSetup.cloudWindow', { owner: cloud.owner }) }}
     </p>

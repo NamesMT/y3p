@@ -48,6 +48,39 @@ it('offers the server of another vault first', async () => {
   await expect.poll(() => done(page)).toBe('connect like')
 })
 
+it('says in the web app that Google and Microsoft end the sign-in', async () => {
+  for (const [state, type, name, time] of [
+    [
+      'website',
+      'googleDrive',
+      'Google Drive',
+      'about an hour',
+    ],
+    [
+      'website',
+      'oneDrive',
+      'OneDrive',
+      'about a day',
+    ],
+    [
+      '',
+      'googleDrive',
+      'Google Drive',
+      null,
+    ],
+  ] as const) {
+    const page = await open('ConnectSync', state)
+    await page.click(`[role=radio][value=${type}]`)
+    await press(page, 'Continue')
+    await arrive(page, `Connect ${name}`)
+    const text = await textOf(page)
+    if (time)
+      expect(text).toContain(`It ends after ${time}.`)
+    else
+      expect(text).not.toContain('a web app')
+  }
+})
+
 it('says what Google sees before Google opens its window', async () => {
   const page = await open('ConnectSync')
   await page.click('[role=radio][value=googleDrive]')

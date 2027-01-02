@@ -24,6 +24,9 @@ export interface Sealing {
   open: (number: number, sealed: Bytes) => Promise<Bytes | null>
 }
 
+/** In place of a login: without a question, the service gave none, or nothing came back in time. */
+const ASKS = 'asks'
+
 let sealing: Sealing | null = null
 /** What is saved for each vault, as far as this page knows: the device id and the token. */
 const saved = new Map<number, string>()
@@ -34,11 +37,12 @@ export function sealLoginsWith(how: Sealing): void {
 
 export const accountKey = ({ type, id }: Account): string => `${type} ${id}`
 
-function readLogin(plain: Bytes, account: Account): Login | null {
+/** With the key of its account. */
+function readLogin(plain: Bytes): { whose: string, login: Login } | null {
   try {
     const { account: whose, login } = JSON.parse(new TextDecoder().decode(plain)) as { account: string, login: Login }
-    return whose === accountKey(account) && typeof login.token === 'string' && Number.isFinite(login.until)
-      ? login
+    return typeof whose === 'string' && typeof login.token === 'string' && Number.isFinite(login.until)
+      ? { whose, login }
       : null
   }
   // Of another version
@@ -50,18 +54,35 @@ function readLogin(plain: Bytes, account: Account): Login | null {
   }
 }
 
+type Values = Record<string, Bytes | typeof ASKS>
+
+async function readValues(numbers: number[]): Promise<Values> {
+  return await platform.local.get<Values>(numbers.map(loginName)).catch(() => ({}))
+}
+
+async function openLogin(number: number, value: Values[string] | undefined): Promise<ReturnType<typeof readLogin>> {
+  const plain = value && value !== ASKS && await sealing!.open(number, value).catch(() => null)
+  return plain
+    ? readLogin(plain)
+    : null
+}
+
+/** Whether a vault is open here that uses it. */
+export function isNeeded(account: Account): boolean {
+  return !!sealing?.vaults(account).length
+}
+
 /** The one that lasts longest. Another page may have got it. */
 export async function savedLogin(account: Account): Promise<Login | null> {
   const vaults = sealing?.vaults(account) ?? []
   if (!vaults.length)
     return null
-  const values = await platform.local.get<Record<string, Bytes>>(vaults.map(({ number }) => loginName(number))).catch(() => ({} as Record<string, Bytes>))
+  const values = await readValues(vaults.map(({ number }) => number))
   const found = await Promise.all(vaults.map(async ({ number, device }) => {
-    const sealed = values[loginName(number)]
-    const plain = sealed && await sealing!.open(number, sealed).catch(() => null)
-    const login = plain && readLogin(plain, account)
-    if (!login)
+    const found = await openLogin(number, values[loginName(number)])
+    if (found?.whose !== accountKey(account))
       return null
+    const { login } = found
     saved.set(number, `${device} ${login.token}`)
     return login
   }))
@@ -70,12 +91,24 @@ export async function savedLogin(account: Account): Promise<Login | null> {
     : best, null)
 }
 
-/** `null`: deletes it. If it cannot be written, the user has to sign in again after the next lock. */
+/** Meanwhile sync can have been stopped here, or the vault deleted in another page. */
+async function forgetIfOver(number: number, account: Account): Promise<void> {
+  if (sealing!.isOver(number, account) || (await forgottenNumbers()).includes(number))
+    await forgetLogin(number)
+}
+
+/** `null`: deletes it, but not that the service wants to ask. If it cannot be written, the user has to sign in again after the next lock. */
 export async function saveLogin(account: Account, login: Login | null): Promise<void> {
   const vaults = sealing?.vaults(account) ?? []
+  const values = login
+    ? {}
+    : await readValues(vaults.map(({ number }) => number))
   await Promise.all(vaults.map(async ({ number, device }) => {
-    if (!login)
-      return await forgetLogin(number)
+    if (!login) {
+      return values[loginName(number)] === ASKS
+        ? void saved.delete(number)
+        : await forgetLogin(number)
+    }
     const now = `${device} ${login.token}`
     if (saved.get(number) === now)
       return
@@ -86,11 +119,28 @@ export async function saveLogin(account: Account, login: Login | null): Promise<
     if (sealed) {
       await platform.local.set({ [loginName(number)]: sealed })
       saved.set(number, now)
-      // Meanwhile sync can have been stopped here, or the vault deleted in another page.
-      if (sealing!.isOver(number, account) || (await forgottenNumbers()).includes(number))
-        await forgetLogin(number)
+      await forgetIfOver(number, account)
     }
   })).catch(() => {})
+}
+
+/** Under the lock for logins. */
+export async function noteAsks(account: Account): Promise<void> {
+  const numbers = (sealing?.vaults(account) ?? []).map(({ number }) => number)
+  const values = await readValues(numbers)
+  await Promise.all(numbers.map(async (number) => {
+    // Another page can have moved the vault to another account.
+    const found = await openLogin(number, values[loginName(number)])
+    if (found && found.whose !== accountKey(account))
+      return
+    saved.delete(number)
+    await platform.local.set({ [loginName(number)]: ASKS })
+    await forgetIfOver(number, account)
+  })).catch(() => {})
+}
+export async function wantsToAsk(account: Account): Promise<boolean> {
+  const values = await readValues((sealing?.vaults(account) ?? []).map(({ number }) => number))
+  return Object.values(values).includes(ASKS)
 }
 
 /** Of a vault that is not at Google or Microsoft any more, or is removed. Another page can have saved one. */

@@ -16,7 +16,7 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals())
 
 it('tells a page that was not loaded from a user who has to do something', async () => {
-  const visit = () => platform.signIn.visit('https://accounts.example', false)
+  const visit = () => platform.signIn.visit('https://accounts.example', 'hidden')
   flow.mockResolvedValueOnce('https://abc.chromiumapp.org/#state=1')
   expect(await visit()).toBe('https://abc.chromiumapp.org/#state=1')
   flow.mockRejectedValueOnce(new Error('User interaction required.'))

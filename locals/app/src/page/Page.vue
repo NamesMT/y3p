@@ -396,6 +396,7 @@ async function unlock(trying: Promise<Unlocked>) {
     if (!unlocked || current.value?.number !== number || !isOpen.value)
       return
     isRecovering.value = false
+    void sync.renewLogin(number)
     if (unlocked === 'newPassword')
       needsPassword.value = number
     use(number)

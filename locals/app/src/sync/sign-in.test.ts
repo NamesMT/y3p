@@ -124,7 +124,7 @@ it('renews a login without a window: before it ends, and when Google does not ta
   expect(await page.loginFor(ACCOUNT, null)).toEqual({ token: 'token-1' })
   vi.advanceTimersByTime(2 * 60_000)
   expect(await page.loginFor(ACCOUNT, null)).toEqual({ token: 'token-2' })
-  expect(flow.mock.calls.at(-1)![1]).toBe(false)
+  expect(flow.mock.calls.at(-1)![1]).toBe('hidden')
   expect(asked().get('prompt')).toBe('none')
   // Another page has renewed it already.
   expect(await page.loginFor(ACCOUNT, 'token-1')).toEqual({ token: 'token-2' })
@@ -259,8 +259,8 @@ describe('on a website', () => {
         clients: { googleDrive: 'client', oneDrive: 'other' },
         returnAddress: () => REDIRECT,
         prepare: () => () => {},
-        visit: async (address, interactive) => interactive
-          ? await flow(address, interactive)
+        visit: async (address, way) => way !== 'hidden'
+          ? await flow(address, way)
           : null,
       },
       permissions: {
@@ -371,6 +371,147 @@ describe('on a website', () => {
       local['login-1'] = new TextEncoder().encode(text).map(byte => byte ^ 101)
       expect(await page.loginFor(ACCOUNT, null), text).toEqual({ why: 'signIn' })
     }
+  })
+
+  it('renews a login that has ended in a brief window, until the service wants to ask', async () => {
+    const active = { isActive: true }
+    Object.assign(navigator, { userActivation: active })
+    await page.signIn('googleDrive', null)
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    expect(flow).toHaveBeenCalledTimes(1)
+    vi.useFakeTimers({ now: Date.now() + 60 * 60_000 })
+    await reload()
+    active.isActive = false
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    expect(flow).toHaveBeenCalledTimes(1)
+    active.isActive = true
+    expect(await page.renewBriefly(ACCOUNT)).toBe(true)
+    expect(asked().get('prompt')).toBe('none')
+    await reload()
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ token: 'token-2' })
+
+    vi.setSystemTime(Date.now() + 60 * 60_000)
+    // No network is no answer.
+    flow.mockRejectedValueOnce(new Error('offline'))
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    flow.mockResolvedValueOnce(null)
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    expect(flow).toHaveBeenCalledTimes(4)
+    await reload()
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ why: 'signIn' })
+    expect(flow).toHaveBeenCalledTimes(4)
+    await page.signIn('googleDrive', null)
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ token: 'token-5' })
+  })
+
+  it('opens no brief window late or beside another, and keeps what the user signed in to meanwhile', async () => {
+    Object.assign(navigator, {
+      userActivation: { isActive: true },
+    })
+    await page.signIn('googleDrive', null)
+    vi.useFakeTimers({ now: Date.now() + 60 * 60_000 })
+    await reload()
+    const { platform } = await import('../platform')
+    Object.assign(platform.signIn, {
+      cancel: () => {},
+    })
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    Object.assign(platform.signIn, { cancel: undefined })
+    const locks = vi.spyOn(navigator.locks, 'request').mockImplementationOnce(async (...args: unknown[]) => {
+      vi.setSystemTime(Date.now() + 6_000)
+      return await (args.at(-1) as (lock: object) => unknown)({})
+    })
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    expect(locks).toHaveBeenCalledTimes(1)
+    expect(flow).toHaveBeenCalledTimes(1)
+
+    flow.mockImplementationOnce(async () => {
+      await page.signIn('googleDrive', ACCOUNT)
+      return null
+    })
+    expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+    expect(flow.mock.calls.map(([, way]) => way)).toEqual(['window', 'brief', 'window'])
+    await reload()
+    expect(await page.loginFor(ACCOUNT, null)).toEqual({ token: 'token-3' })
+  })
+
+  describe('in a brief window', () => {
+    beforeEach(async () => {
+      Object.assign(navigator, {
+        userActivation: { isActive: true },
+      })
+      await page.signIn('googleDrive', null)
+      vi.useFakeTimers({ now: Date.now() + 60 * 60_000 })
+      await reload()
+      flow.mockClear()
+    })
+
+    it('renews nothing for a vault that was locked meanwhile', async () => {
+      vi.spyOn(navigator.locks, 'request').mockImplementationOnce(async (...args: unknown[]) => {
+        open.clear()
+        return await (args.at(-1) as (lock: object) => unknown)({})
+      })
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      expect(flow).not.toHaveBeenCalled()
+
+      open.add(1)
+      const back = answer()
+      flow.mockImplementationOnce(async (url) => {
+        open.clear()
+        return await back(url)
+      })
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      expect(flow).toHaveBeenCalledOnce()
+      expect(Object.values(session[LOGINS] ?? {})).toEqual([])
+    })
+
+    it('opens one at a time', async () => {
+      const first = page.renewBriefly(ACCOUNT)
+      const { promise, resolve } = Promise.withResolvers<null>()
+      flow.mockImplementationOnce(async () => await promise)
+      await vi.waitFor(() => expect(flow).toHaveBeenCalledOnce())
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      expect(flow).toHaveBeenCalledOnce()
+      resolve(null)
+      expect(await first).toBe(false)
+      expect(local['login-1']).toBe('asks')
+    })
+
+    it('does not ask again for another vault of the account', async () => {
+      const ended = new TextEncoder().encode(JSON.stringify({
+        account: 'googleDrive 1234',
+        login: { token: 'old', until: 1 },
+      })).map(byte => byte ^ 102)
+      flow.mockResolvedValueOnce(null)
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      local['login-2'] = ended
+      open.add(2)
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      expect(flow).toHaveBeenCalledOnce()
+      expect(local['login-1']).toBe('asks')
+    })
+
+    it('notes nothing for a vault that has moved or is gone', async () => {
+      const moved = new TextEncoder().encode(JSON.stringify({
+        account: 'googleDrive 99',
+        login: { token: 'other', until: Date.now() + 60 * 60_000 },
+      })).map(byte => byte ^ 101)
+      flow.mockImplementationOnce(async () => {
+        local['login-1'] = moved
+        return null
+      })
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      expect(local['login-1']).toBe(moved)
+      delete local['login-1']
+      flow.mockImplementationOnce(async () => {
+        isOver = true
+        return null
+      })
+      expect(await page.renewBriefly(ACCOUNT)).toBe(false)
+      expect(flow).toHaveBeenCalledTimes(2)
+      expect(local).toEqual({})
+    })
   })
 
   it('deletes what another page has saved since', async () => {

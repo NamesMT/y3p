@@ -1,6 +1,9 @@
 import type { Platform } from '@local/app/platform'
 import { shallowRef } from 'vue'
 
+/** In milliseconds, for a window that should close by itself. */
+const BRIEF = 15_000
+
 let reserved: Window | null | undefined
 const cancel = shallowRef<() => void>()
 
@@ -27,14 +30,20 @@ export const signIn: Platform['signIn'] = {
     cancel.value = release
     return release
   },
-  async visit(address, interactive) {
-    if (!interactive)
+  async visit(address, way) {
+    if (way === 'hidden')
       return null
-    const popup = reserved === undefined
-      ? window.open()
+    // It never takes the window that a click has reserved.
+    const isBrief = way === 'brief'
+    if (isBrief && cancel.value)
+      throw new Error('Somebody is signing in.')
+    const popup = isBrief
+      ? window.open('', '', 'popup,width=480,height=600')
       : reserved
-    reserved = undefined
-    cancel.value = undefined
+    if (!isBrief) {
+      reserved = undefined
+      cancel.value = undefined
+    }
     if (!popup)
       return null
 
@@ -43,8 +52,16 @@ export const signIn: Platform['signIn'] = {
     const channel = new BroadcastChannel(`sign-in-${state}`)
     const { promise, resolve } = Promise.withResolvers<string | null>()
     const stop = () => resolve(null)
+    const timer = isBrief
+      ? setTimeout(() => {
+          // Works only if their page never came.
+          popup.close()
+          stop()
+        }, BRIEF)
+      : undefined
     try {
-      cancel.value = stop
+      if (!isBrief)
+        cancel.value = stop
       channel.onmessage = ({ data }) => {
         if (typeof data === 'string' && new URLSearchParams(URL.parse(data)?.hash.slice(1)).get('state') === state) {
           channel.postMessage('received')
@@ -55,6 +72,7 @@ export const signIn: Platform['signIn'] = {
       return await promise
     }
     finally {
+      clearTimeout(timer)
       channel.close()
       if (cancel.value === stop)
         cancel.value = undefined
