@@ -8,7 +8,11 @@ const _files = MethodChannel('app.y3p/files');
 
 /// A vault from a backup, with its recovery kit.
 class Restore extends StatefulWidget {
-  const Restore({super.key});
+  const Restore({super.key, required this.isLost, required this.onRestored});
+
+  /// There were vaults here before.
+  final bool isLost;
+  final ValueChanged<Restored> onRestored;
 
   @override
   State<Restore> createState() => _RestoreState();
@@ -31,7 +35,13 @@ class _RestoreState extends State<Restore> {
         });
       }
     } on PlatformException catch (problem) {
-      if (mounted) setState(() => _problem = problem);
+      // The one from before would look as if it were this one.
+      if (mounted) {
+        setState(() {
+          _backup = null;
+          _problem = problem;
+        });
+      }
     }
   }
 
@@ -40,8 +50,10 @@ class _RestoreState extends State<Restore> {
       _isBusy = true;
       _problem = null;
     });
+    final onRestored = widget.onRestored;
     try {
-      await restore(backup: _backup!, kit: _kit.text, password: _password.text, deviceName: 'Phone');
+      final restored = await restore(backup: _backup!, kit: _kit.text, password: _password.text, deviceName: 'Phone');
+      onRestored(restored);
     } catch (problem) {
       if (mounted) setState(() => _problem = problem);
     }
@@ -59,6 +71,8 @@ class _RestoreState extends State<Restore> {
   Widget build(BuildContext context) => FormPage(
     title: 'Restore a vault',
     children: [
+      if (widget.isLost)
+        const Text('The vaults that were saved on this device are gone. Restore them from your last backup.'),
       OutlinedButton(
         onPressed: _isBusy ? null : _choose,
         child: Text(_backup == null ? 'Choose a backup file' : 'Backup file chosen'),

@@ -360,11 +360,11 @@ impl SseDecode for crate::dart::Code {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         let mut var_digits = <String>::sse_decode(deserializer);
-        let mut var_validSeconds = <u16>::sse_decode(deserializer);
+        let mut var_endMs = <i64>::sse_decode(deserializer);
         let mut var_period = <u16>::sse_decode(deserializer);
         return crate::dart::Code {
             digits: var_digits,
-            valid_seconds: var_validSeconds,
+            end_ms: var_endMs,
             period: var_period,
         };
     }
@@ -376,20 +376,14 @@ impl SseDecode for crate::dart::Entry {
         let mut var_id = <String>::sse_decode(deserializer);
         let mut var_name = <String>::sse_decode(deserializer);
         let mut var_account = <Option<String>>::sse_decode(deserializer);
-        let mut var_icon = <Option<String>>::sse_decode(deserializer);
-        let mut var_iconHue = <Option<u16>>::sse_decode(deserializer);
         let mut var_hasCode = <bool>::sse_decode(deserializer);
-        let mut var_hasPassword = <bool>::sse_decode(deserializer);
         let mut var_inTrash = <bool>::sse_decode(deserializer);
         let mut var_isLocked = <bool>::sse_decode(deserializer);
         return crate::dart::Entry {
             id: var_id,
             name: var_name,
             account: var_account,
-            icon: var_icon,
-            icon_hue: var_iconHue,
             has_code: var_hasCode,
-            has_password: var_hasPassword,
             in_trash: var_inTrash,
             is_locked: var_isLocked,
         };
@@ -400,6 +394,25 @@ impl SseDecode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
         deserializer.cursor.read_i32::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        deserializer.cursor.read_i64::<NativeEndian>().unwrap()
+    }
+}
+
+impl SseDecode for Vec<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut len_ = <i32>::sse_decode(deserializer);
+        let mut ans_ = Vec::with_capacity(len_ as usize);
+        for idx_ in 0..len_ {
+            ans_.push(<String>::sse_decode(deserializer));
+        }
+        return ans_;
     }
 }
 
@@ -450,17 +463,6 @@ impl SseDecode for Option<String> {
     }
 }
 
-impl SseDecode for Option<u16> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
-        if (<bool>::sse_decode(deserializer)) {
-            return Some(<u16>::sse_decode(deserializer));
-        } else {
-            return None;
-        }
-    }
-}
-
 impl SseDecode for crate::problem::Problem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
@@ -476,29 +478,42 @@ impl SseDecode for crate::problem::Problem {
             7 => crate::problem::Problem::InvalidContents,
             8 => crate::problem::Problem::InvalidValue,
             9 => crate::problem::Problem::Locked,
-            10 => crate::problem::Problem::MaybeSaved,
-            11 => crate::problem::Problem::NeedsNewerVersion,
-            12 => crate::problem::Problem::NewerDatabase,
-            13 => crate::problem::Problem::NoDatabase,
-            14 => crate::problem::Problem::NoDraft,
-            15 => crate::problem::Problem::NoVault,
-            16 => crate::problem::Problem::NotAllowedForType,
-            17 => crate::problem::Problem::NotFound,
-            18 => crate::problem::Problem::NotOpen,
-            19 => crate::problem::Problem::OutOfMemory,
-            20 => crate::problem::Problem::PasswordTooShort,
-            21 => crate::problem::Problem::RandomFailed,
-            22 => crate::problem::Problem::ReadOnly,
-            23 => crate::problem::Problem::SavedVaultChanged,
-            24 => crate::problem::Problem::StorageChanged,
-            25 => crate::problem::Problem::TooLarge,
-            26 => crate::problem::Problem::TypingMistake,
-            27 => crate::problem::Problem::Unavailable,
-            28 => crate::problem::Problem::UnknownFormat,
-            29 => crate::problem::Problem::WrongCodeKind,
-            30 => crate::problem::Problem::WrongCredential,
-            31 => crate::problem::Problem::WrongPlace,
+            10 => crate::problem::Problem::LostDatabase,
+            11 => crate::problem::Problem::MaybeSaved,
+            12 => crate::problem::Problem::NeedsNewerVersion,
+            13 => crate::problem::Problem::NewerDatabase,
+            14 => crate::problem::Problem::NoDatabase,
+            15 => crate::problem::Problem::NoDraft,
+            16 => crate::problem::Problem::NoVault,
+            17 => crate::problem::Problem::NotAllowedForType,
+            18 => crate::problem::Problem::NotFound,
+            19 => crate::problem::Problem::NotOpen,
+            20 => crate::problem::Problem::OutOfMemory,
+            21 => crate::problem::Problem::PasswordTooShort,
+            22 => crate::problem::Problem::RandomFailed,
+            23 => crate::problem::Problem::ReadOnly,
+            24 => crate::problem::Problem::SavedVaultChanged,
+            25 => crate::problem::Problem::StorageChanged,
+            26 => crate::problem::Problem::TooLarge,
+            27 => crate::problem::Problem::TypingMistake,
+            28 => crate::problem::Problem::Unavailable,
+            29 => crate::problem::Problem::UnknownFormat,
+            30 => crate::problem::Problem::WrongCodeKind,
+            31 => crate::problem::Problem::WrongCredential,
+            32 => crate::problem::Problem::WrongPlace,
             _ => unreachable!("Invalid variant for Problem: {}", inner),
+        };
+    }
+}
+
+impl SseDecode for crate::dart::Restored {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_decode(deserializer: &mut flutter_rust_bridge::for_generated::SseDeserializer) -> Self {
+        let mut var_vault = <String>::sse_decode(deserializer);
+        let mut var_cameBack = <Vec<String>>::sse_decode(deserializer);
+        return crate::dart::Restored {
+            vault: var_vault,
+            came_back: var_cameBack,
         };
     }
 }
@@ -574,7 +589,7 @@ impl flutter_rust_bridge::IntoDart for crate::dart::Code {
     fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
         [
             self.digits.into_into_dart().into_dart(),
-            self.valid_seconds.into_into_dart().into_dart(),
+            self.end_ms.into_into_dart().into_dart(),
             self.period.into_into_dart().into_dart(),
         ]
         .into_dart()
@@ -593,10 +608,7 @@ impl flutter_rust_bridge::IntoDart for crate::dart::Entry {
             self.id.into_into_dart().into_dart(),
             self.name.into_into_dart().into_dart(),
             self.account.into_into_dart().into_dart(),
-            self.icon.into_into_dart().into_dart(),
-            self.icon_hue.into_into_dart().into_dart(),
             self.has_code.into_into_dart().into_dart(),
-            self.has_password.into_into_dart().into_dart(),
             self.in_trash.into_into_dart().into_dart(),
             self.is_locked.into_into_dart().into_dart(),
         ]
@@ -623,28 +635,29 @@ impl flutter_rust_bridge::IntoDart for crate::problem::Problem {
             Self::InvalidContents => 7.into_dart(),
             Self::InvalidValue => 8.into_dart(),
             Self::Locked => 9.into_dart(),
-            Self::MaybeSaved => 10.into_dart(),
-            Self::NeedsNewerVersion => 11.into_dart(),
-            Self::NewerDatabase => 12.into_dart(),
-            Self::NoDatabase => 13.into_dart(),
-            Self::NoDraft => 14.into_dart(),
-            Self::NoVault => 15.into_dart(),
-            Self::NotAllowedForType => 16.into_dart(),
-            Self::NotFound => 17.into_dart(),
-            Self::NotOpen => 18.into_dart(),
-            Self::OutOfMemory => 19.into_dart(),
-            Self::PasswordTooShort => 20.into_dart(),
-            Self::RandomFailed => 21.into_dart(),
-            Self::ReadOnly => 22.into_dart(),
-            Self::SavedVaultChanged => 23.into_dart(),
-            Self::StorageChanged => 24.into_dart(),
-            Self::TooLarge => 25.into_dart(),
-            Self::TypingMistake => 26.into_dart(),
-            Self::Unavailable => 27.into_dart(),
-            Self::UnknownFormat => 28.into_dart(),
-            Self::WrongCodeKind => 29.into_dart(),
-            Self::WrongCredential => 30.into_dart(),
-            Self::WrongPlace => 31.into_dart(),
+            Self::LostDatabase => 10.into_dart(),
+            Self::MaybeSaved => 11.into_dart(),
+            Self::NeedsNewerVersion => 12.into_dart(),
+            Self::NewerDatabase => 13.into_dart(),
+            Self::NoDatabase => 14.into_dart(),
+            Self::NoDraft => 15.into_dart(),
+            Self::NoVault => 16.into_dart(),
+            Self::NotAllowedForType => 17.into_dart(),
+            Self::NotFound => 18.into_dart(),
+            Self::NotOpen => 19.into_dart(),
+            Self::OutOfMemory => 20.into_dart(),
+            Self::PasswordTooShort => 21.into_dart(),
+            Self::RandomFailed => 22.into_dart(),
+            Self::ReadOnly => 23.into_dart(),
+            Self::SavedVaultChanged => 24.into_dart(),
+            Self::StorageChanged => 25.into_dart(),
+            Self::TooLarge => 26.into_dart(),
+            Self::TypingMistake => 27.into_dart(),
+            Self::Unavailable => 28.into_dart(),
+            Self::UnknownFormat => 29.into_dart(),
+            Self::WrongCodeKind => 30.into_dart(),
+            Self::WrongCredential => 31.into_dart(),
+            Self::WrongPlace => 32.into_dart(),
             _ => unreachable!(),
         }
     }
@@ -652,6 +665,22 @@ impl flutter_rust_bridge::IntoDart for crate::problem::Problem {
 impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::problem::Problem {}
 impl flutter_rust_bridge::IntoIntoDart<crate::problem::Problem> for crate::problem::Problem {
     fn into_into_dart(self) -> crate::problem::Problem {
+        self
+    }
+}
+// Codec=Dco (DartCObject based), see doc to use other codecs
+impl flutter_rust_bridge::IntoDart for crate::dart::Restored {
+    fn into_dart(self) -> flutter_rust_bridge::for_generated::DartAbi {
+        [
+            self.vault.into_into_dart().into_dart(),
+            self.came_back.into_into_dart().into_dart(),
+        ]
+        .into_dart()
+    }
+}
+impl flutter_rust_bridge::for_generated::IntoDartExceptPrimitive for crate::dart::Restored {}
+impl flutter_rust_bridge::IntoIntoDart<crate::dart::Restored> for crate::dart::Restored {
+    fn into_into_dart(self) -> crate::dart::Restored {
         self
     }
 }
@@ -704,7 +733,7 @@ impl SseEncode for crate::dart::Code {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         <String>::sse_encode(self.digits, serializer);
-        <u16>::sse_encode(self.valid_seconds, serializer);
+        <i64>::sse_encode(self.end_ms, serializer);
         <u16>::sse_encode(self.period, serializer);
     }
 }
@@ -715,10 +744,7 @@ impl SseEncode for crate::dart::Entry {
         <String>::sse_encode(self.id, serializer);
         <String>::sse_encode(self.name, serializer);
         <Option<String>>::sse_encode(self.account, serializer);
-        <Option<String>>::sse_encode(self.icon, serializer);
-        <Option<u16>>::sse_encode(self.icon_hue, serializer);
         <bool>::sse_encode(self.has_code, serializer);
-        <bool>::sse_encode(self.has_password, serializer);
         <bool>::sse_encode(self.in_trash, serializer);
         <bool>::sse_encode(self.is_locked, serializer);
     }
@@ -728,6 +754,23 @@ impl SseEncode for i32 {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
         serializer.cursor.write_i32::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for i64 {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        serializer.cursor.write_i64::<NativeEndian>(self).unwrap();
+    }
+}
+
+impl SseEncode for Vec<String> {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <i32>::sse_encode(self.len() as _, serializer);
+        for item in self {
+            <String>::sse_encode(item, serializer);
+        }
     }
 }
 
@@ -771,16 +814,6 @@ impl SseEncode for Option<String> {
     }
 }
 
-impl SseEncode for Option<u16> {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
-        <bool>::sse_encode(self.is_some(), serializer);
-        if let Some(value) = self {
-            <u16>::sse_encode(value, serializer);
-        }
-    }
-}
-
 impl SseEncode for crate::problem::Problem {
     // Codec=Sse (Serialization based), see doc to use other codecs
     fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
@@ -796,34 +829,43 @@ impl SseEncode for crate::problem::Problem {
                 crate::problem::Problem::InvalidContents => 7,
                 crate::problem::Problem::InvalidValue => 8,
                 crate::problem::Problem::Locked => 9,
-                crate::problem::Problem::MaybeSaved => 10,
-                crate::problem::Problem::NeedsNewerVersion => 11,
-                crate::problem::Problem::NewerDatabase => 12,
-                crate::problem::Problem::NoDatabase => 13,
-                crate::problem::Problem::NoDraft => 14,
-                crate::problem::Problem::NoVault => 15,
-                crate::problem::Problem::NotAllowedForType => 16,
-                crate::problem::Problem::NotFound => 17,
-                crate::problem::Problem::NotOpen => 18,
-                crate::problem::Problem::OutOfMemory => 19,
-                crate::problem::Problem::PasswordTooShort => 20,
-                crate::problem::Problem::RandomFailed => 21,
-                crate::problem::Problem::ReadOnly => 22,
-                crate::problem::Problem::SavedVaultChanged => 23,
-                crate::problem::Problem::StorageChanged => 24,
-                crate::problem::Problem::TooLarge => 25,
-                crate::problem::Problem::TypingMistake => 26,
-                crate::problem::Problem::Unavailable => 27,
-                crate::problem::Problem::UnknownFormat => 28,
-                crate::problem::Problem::WrongCodeKind => 29,
-                crate::problem::Problem::WrongCredential => 30,
-                crate::problem::Problem::WrongPlace => 31,
+                crate::problem::Problem::LostDatabase => 10,
+                crate::problem::Problem::MaybeSaved => 11,
+                crate::problem::Problem::NeedsNewerVersion => 12,
+                crate::problem::Problem::NewerDatabase => 13,
+                crate::problem::Problem::NoDatabase => 14,
+                crate::problem::Problem::NoDraft => 15,
+                crate::problem::Problem::NoVault => 16,
+                crate::problem::Problem::NotAllowedForType => 17,
+                crate::problem::Problem::NotFound => 18,
+                crate::problem::Problem::NotOpen => 19,
+                crate::problem::Problem::OutOfMemory => 20,
+                crate::problem::Problem::PasswordTooShort => 21,
+                crate::problem::Problem::RandomFailed => 22,
+                crate::problem::Problem::ReadOnly => 23,
+                crate::problem::Problem::SavedVaultChanged => 24,
+                crate::problem::Problem::StorageChanged => 25,
+                crate::problem::Problem::TooLarge => 26,
+                crate::problem::Problem::TypingMistake => 27,
+                crate::problem::Problem::Unavailable => 28,
+                crate::problem::Problem::UnknownFormat => 29,
+                crate::problem::Problem::WrongCodeKind => 30,
+                crate::problem::Problem::WrongCredential => 31,
+                crate::problem::Problem::WrongPlace => 32,
                 _ => {
                     unimplemented!("");
                 }
             },
             serializer,
         );
+    }
+}
+
+impl SseEncode for crate::dart::Restored {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    fn sse_encode(self, serializer: &mut flutter_rust_bridge::for_generated::SseSerializer) {
+        <String>::sse_encode(self.vault, serializer);
+        <Vec<String>>::sse_encode(self.came_back, serializer);
     }
 }
 

@@ -258,12 +258,15 @@ fn two_processes_lose_nothing_of_each_other() {
 
 #[test]
 fn a_vault_that_was_locked_meanwhile_stays_locked() {
-    let (_folder, mut client, id) = device();
+    let (folder, mut client, id) = device();
     let typed = Typed::Password(PASSWORD);
     let opened = client.closed(id).unwrap().open(&System, typed).unwrap();
     client.lock_all();
     assert_eq!(client.enter(opened), Err(Error::NotOpen));
     assert!(!client.is_open(id));
+    // Another client has locked nothing, but this is not from there.
+    let opened = client.closed(id).unwrap().open(&System, typed).unwrap();
+    assert_eq!(folder.open().enter(opened), Err(Error::NotOpen));
     unlock(&mut client, id, typed).unwrap();
     assert!(client.is_open(id));
 }
@@ -390,7 +393,11 @@ fn a_damaged_or_missing_database_never_becomes_an_empty_one() {
         assert_eq!(fs::read(&file).unwrap(), bytes);
     }
     fs::remove_file(&file).unwrap();
-    assert_eq!(error(Store::open(&file)), Some(Error::NoDatabase));
+    assert_eq!(error(Store::open(&file)), Some(Error::LostDatabase));
+    assert_eq!(
+        error(Store::open(&folder.0.join("other.db"))),
+        Some(Error::NoDatabase)
+    );
     fs::write(folder.0.join("vaults.db-wal"), b"the last changes").unwrap();
     assert_eq!(error(Store::create(&file)), Some(Error::HasDatabase));
     fs::remove_file(folder.0.join("vaults.db-wal")).unwrap();

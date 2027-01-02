@@ -1,10 +1,12 @@
 //! The vaults of this process. Dart and Kotlin both begin here, whichever of them starts first.
 
+use std::panic::{AssertUnwindSafe, catch_unwind, resume_unwind};
 use std::path::{Path, PathBuf};
-use std::sync::{Arc, Mutex, MutexGuard};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 
 use y3p_client::{Client, Store, System, Typed};
-use y3p_core::{ClockReport, Credential, EntryId, Kit, Restored, Vault, VaultId, read_header};
+use y3p_core::{ClockReport, Credential, EntryId, Kit, Vault, VaultId, read_header};
+use zeroize::Zeroizing;
 
 use crate::Problem;
 
@@ -15,44 +17,64 @@ pub type Watcher = Arc<dyn Fn() -> bool + Send + Sync>;
 
 struct State {
     file: PathBuf,
-    /// `None` until the first vault is saved.
-    client: Option<Client<System>>,
+    /// Without one: `NoDatabase` until the first vault is saved, or what is wrong.
+    client: Result<Client<System>>,
+    /// Goes up with each lock, also while there is no client.
+    locks: u64,
+}
+
+impl State {
+    fn open(file: PathBuf, locks: u64) -> Self {
+        let client = Store::open(&file).map(|store| Client::new(store, System));
+        Self {
+            file,
+            client: client.map_err(Problem::from),
+            locks,
+        }
+    }
 }
 
 static STATE: Mutex<Option<State>> = Mutex::new(None);
 static WATCHERS: Mutex<Vec<Watcher>> = Mutex::new(Vec::new());
 
-/// Whoever holds this keeps everybody else waiting, also the button that locks. So nothing slow is
-/// done with it, such as hashing a password.
-fn state() -> MutexGuard<'static, Option<State>> {
-    STATE.lock().unwrap_or_else(|broken| {
-        // Something panicked while it changed this, so nobody knows what is in there.
-        let mut state = broken.into_inner();
-        *state = None;
-        STATE.clear_poison();
-        state
-    })
+/// Everybody else waits meanwhile, also the button that locks. So `work` is never slow, such as
+/// hashing a password.
+///
+/// If it panics, nobody knows what it left behind: then everything is locked and read again.
+fn with_state<T>(work: impl FnOnce(&mut Option<State>) -> Result<T>) -> Result<T> {
+    let mut state = STATE.lock().unwrap_or_else(PoisonError::into_inner);
+    match catch_unwind(AssertUnwindSafe(|| work(&mut state))) {
+        Ok(given) => given,
+        Err(panic) => {
+            if let Some(State { file, locks, .. }) = state.take() {
+                *state = Some(State::open(file, locks.wrapping_add(1)));
+            }
+            drop(state);
+            tell();
+            resume_unwind(panic)
+        }
+    }
 }
 
-fn client<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>) -> Result<T> {
-    let mut state = state();
-    let client = state.as_mut().and_then(|state| state.client.as_mut());
-    work(client.ok_or(Problem::NoDatabase)?)
+fn with_client<T>(work: impl FnOnce(&mut Client<System>) -> Result<T>) -> Result<T> {
+    with_state(|state| {
+        let state = state.as_mut().ok_or(Problem::NoDatabase)?;
+        work(state.client.as_mut().map_err(|problem| *problem)?)
+    })
 }
 
 /// Opens the database in this folder, unless that is done already.
 pub fn start(folder: &str) -> Result<()> {
-    let mut state = state();
-    if state.is_none() {
-        let file = Path::new(folder).join("vaults.db");
-        let client = match Store::open(&file) {
-            Ok(store) => Some(Client::new(store, System)),
-            Err(y3p_client::Error::NoDatabase) => None,
-            Err(error) => return Err(error.into()),
+    with_state(|state| {
+        let locks = match state {
+            Some(State { client: Ok(_), .. }) => return Ok(()),
+            Some(State { locks, .. }) => *locks,
+            None => 0,
         };
-        *state = Some(State { file, client });
-    }
-    Ok(())
+        // After a problem, it may be over now.
+        *state = Some(State::open(Path::new(folder).join("vaults.db"), locks));
+        Ok(())
+    })
 }
 
 pub fn watch(watcher: Watcher) {
@@ -60,9 +82,7 @@ pub fn watch(watcher: Watcher) {
 }
 
 fn watchers() -> MutexGuard<'static, Vec<Watcher>> {
-    WATCHERS
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner)
+    WATCHERS.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
 /// Never while `STATE` is held: a watcher may call us.
@@ -76,67 +96,100 @@ fn tell() {
 
 /// Each with whether it is open.
 pub fn vaults() -> Result<Vec<(VaultId, bool)>> {
-    match client(|client| {
-        let ids = client.vaults()?;
-        Ok(ids.into_iter().map(|id| (id, client.is_open(id))).collect())
-    }) {
-        Err(Problem::NoDatabase) if state().is_some() => Ok(Vec::new()),
-        vaults => vaults,
-    }
+    with_state(
+        |state| match &state.as_ref().ok_or(Problem::NoDatabase)?.client {
+            Ok(client) => {
+                let ids = client.vaults()?;
+                Ok(ids.into_iter().map(|id| (id, client.is_open(id))).collect())
+            }
+            Err(Problem::NoDatabase) => Ok(Vec::new()),
+            Err(problem) => Err(*problem),
+        },
+    )
 }
 
 pub fn unlock(id: VaultId, password: &str) -> Result<()> {
-    let closed = client(|client| Ok(client.closed(id)?))?;
+    let closed = with_client(|client| Ok(client.closed(id)?))?;
     let opened = closed.open(&System, Typed::Password(password))?;
-    client(|client| Ok(client.enter(opened)?))?;
+    with_client(|client| Ok(client.enter(opened)?))?;
     tell();
     Ok(())
 }
 
 /// Locks all of them.
 pub fn lock() {
-    if let Some(client) = state().as_mut().and_then(|state| state.client.as_mut()) {
-        client.lock_all();
-    }
+    let _ = with_state(|state| {
+        if let Some(state) = state {
+            state.locks = state.locks.wrapping_add(1);
+            if let Ok(client) = &mut state.client {
+                client.lock_all();
+            }
+        }
+        Ok(())
+    });
     tell();
 }
 
-pub fn restore(backup: &[u8], kit: &Kit, password: &str, device_name: &str) -> Result<VaultId> {
+pub struct Restored {
+    pub vault: VaultId,
+    /// The names of the devices that were removed, and count again.
+    pub came_back: Vec<Zeroizing<String>>,
+}
+
+pub fn restore(backup: &[u8], kit: &Kit, password: &str, device_name: &str) -> Result<Restored> {
     let id = read_header(backup)?.vault;
-    // Before the slow part. What counts is the look when it is saved.
-    if vaults()?.iter().any(|(known, _)| *known == id) {
-        return Err(Problem::HasVault);
-    }
+    let locks = with_state(|state| {
+        let state = state.as_ref().ok_or(Problem::NoDatabase)?;
+        // Before the slow part. What counts is the look when it is saved.
+        match &state.client {
+            Ok(client) if client.vaults()?.contains(&id) => Err(Problem::HasVault),
+            Ok(_) | Err(Problem::NoDatabase | Problem::LostDatabase) => Ok(state.locks),
+            Err(problem) => Err(*problem),
+        }
+    })?;
     let credential = match kit {
         Kit::Normal(code) => Credential::Recovery(code),
         Kit::Strict(secret) => Credential::Password { password, secret },
     };
     let clock = ClockReport::default();
-    match Vault::restore_backup(&mut System, backup, credential, device_name, clock)? {
-        Restored::New(new) => keep(new.vault),
-        Restored::ReadOnly(_) => Err(Problem::NeedsNewerVersion),
-    }
+    let new = match Vault::restore_backup(&mut System, backup, credential, device_name, clock)? {
+        y3p_core::Restored::New(new) => *new,
+        y3p_core::Restored::ReadOnly(_) => return Err(Problem::NeedsNewerVersion),
+    };
+    let devices = new.vault.devices().into_iter();
+    let came_back = devices
+        .filter(|device| new.not_removed.contains(&device.id))
+        .map(|device| device.name)
+        .collect();
+    keep(new.vault, locks)?;
+    tell();
+    Ok(Restored {
+        vault: id,
+        came_back,
+    })
 }
 
-fn keep(vault: Vault) -> Result<VaultId> {
-    let id = {
-        let mut state = state();
+/// Saves it. It stays open, unless something was locked since `locks` was read.
+fn keep(vault: Vault, locks: u64) -> Result<()> {
+    with_state(|state| {
         let state = state.as_mut().ok_or(Problem::NoDatabase)?;
-        let client = match &mut state.client {
-            Some(client) => client,
-            none => none.insert(Client::new(Store::create(&state.file)?, System)),
-        };
-        client.keep(vault)?
-    };
-    tell();
-    Ok(id)
+        if let Err(Problem::NoDatabase | Problem::LostDatabase) = state.client {
+            state.client = Ok(Client::new(Store::create(&state.file)?, System));
+        }
+        let client = state.client.as_mut().map_err(|problem| *problem)?;
+        let id = client.keep(vault)?;
+        if locks != state.locks {
+            client.lock(id);
+        }
+        Ok(())
+    })
 }
 
 pub fn read<T>(
     id: VaultId,
     look: impl FnOnce(&Vault, &System) -> std::result::Result<T, y3p_core::Error>,
 ) -> Result<T> {
-    client(|client| Ok(client.read(id, look)?))
+    with_client(|client| Ok(client.read(id, look)?))
 }
 
 pub fn write_id(id: &[u8; 16]) -> String {

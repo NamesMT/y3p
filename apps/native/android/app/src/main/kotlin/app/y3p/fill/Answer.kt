@@ -14,6 +14,7 @@ import app.y3p.rust.isOpen
 import app.y3p.rust.logins
 import app.y3p.rust.password
 import app.y3p.rust.vaults
+import java.util.UUID
 
 const val FORM = "form"
 const val VAULT = "vault"
@@ -28,16 +29,16 @@ fun Context.answer(form: Form): FillResponse? {
     if (!isOpen()) {
         if (vaults().isEmpty()) return null
         return FillResponse.Builder()
-            .setAuthentication(fields, ask(0) { putExtra(FORM, form) }, row(getString(R.string.unlock), null))
+            .setAuthentication(fields, ask { putExtra(FORM, form) }, row(getString(R.string.unlock), null))
             .build()
     }
     val found = logins(form.origin).ifEmpty { return null }
     val answer = FillResponse.Builder()
-    found.forEachIndexed { index, login ->
+    for (login in found) {
         val row = Dataset.Builder(row(login.name, login.account))
         fields.forEach { row.setValue(it, null) }
         row.setAuthentication(
-            ask(index + 1) {
+            ask {
                 putExtra(FORM, form)
                 putExtra(VAULT, login.vault)
                 putExtra(ENTRY, login.entry)
@@ -63,10 +64,13 @@ private fun Context.row(name: String, account: String?) = RemoteViews(packageNam
     setViewVisibility(R.id.account, if (account.isNullOrEmpty()) View.GONE else View.VISIBLE)
 }
 
-/** Android adds its own values to it, so it has to be mutable. It can only start our own activity. */
-private fun Context.ask(number: Int, extras: Intent.() -> Unit): IntentSender = PendingIntent.getActivity(
+/**
+ * Android adds its own values to it, so it has to be mutable. It can only start our own activity. Without
+ * an identifier, two of them would count as the same one, and the later would change the earlier.
+ */
+private fun Context.ask(extras: Intent.() -> Unit): IntentSender = PendingIntent.getActivity(
     this,
-    number,
-    Intent(this, FillActivity::class.java).apply(extras),
-    PendingIntent.FLAG_CANCEL_CURRENT or PendingIntent.FLAG_MUTABLE,
+    0,
+    Intent(this, FillActivity::class.java).setIdentifier(UUID.randomUUID().toString()).apply(extras),
+    PendingIntent.FLAG_MUTABLE,
 ).intentSender

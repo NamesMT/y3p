@@ -27,8 +27,21 @@ class FillActivity : Activity() {
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
         @Suppress("DEPRECATION")
         form = intent.getParcelableExtra(FORM) ?: return finish()
-        start(noBackupFilesDir.path)
-        if (isOpen()) answerAndFinish() else ask()
+        later({
+            start(noBackupFilesDir.path)
+            isOpen() to if (isOpen()) answer() else null
+        }) { done ->
+            val (isOpen, answer) = done.getOrElse { return@later finish() }
+            if (isOpen) finish(answer) else ask()
+        }
+    }
+
+    /** `work` away from the screen, and `then` back on it, unless the user has left. */
+    private fun <T> later(work: () -> T, then: (Result<T>) -> Unit) {
+        thread {
+            val done = runCatching(work)
+            runOnUiThread { if (!isDestroyed) then(done) }
+        }
     }
 
     private fun ask() {
@@ -41,15 +54,15 @@ class FillActivity : Activity() {
             button.isEnabled = false
             problem.text = ""
             val text = typed.text.toString()
-            thread {
-                val error = runCatching { unlock(vaults().first(), text) }.exceptionOrNull()
-                runOnUiThread {
-                    button.isEnabled = true
-                    when (error) {
-                        null -> answerAndFinish()
-                        is Problem.WrongCredential -> problem.setText(R.string.wrong_password)
-                        else -> problem.setText(R.string.failed)
-                    }
+            later({
+                unlock(vaults().first(), text)
+                answer()
+            }) { done ->
+                button.isEnabled = true
+                when (done.exceptionOrNull()) {
+                    null -> finish(done.getOrNull())
+                    is Problem.WrongCredential -> problem.setText(R.string.wrong_password)
+                    else -> problem.setText(R.string.failed)
                 }
             }
         }
@@ -58,12 +71,14 @@ class FillActivity : Activity() {
         typed.requestFocus()
     }
 
-    private fun answerAndFinish() {
+    /** `null` if there is nothing to fill in. */
+    private fun answer(): Parcelable? {
         val vault = intent.getStringExtra(VAULT)
         val entry = intent.getStringExtra(ENTRY)
-        val answer: Parcelable? = runCatching {
-            if (vault != null && entry != null) filled(form, vault, entry) else answer(form)
-        }.getOrNull()
+        return if (vault != null && entry != null) filled(form, vault, entry) else answer(form)
+    }
+
+    private fun finish(answer: Parcelable?) {
         if (answer != null) {
             setResult(RESULT_OK, Intent().putExtra(AutofillManager.EXTRA_AUTHENTICATION_RESULT, answer))
         }

@@ -20,6 +20,7 @@ enum Problem {
   invalidContents,
   invalidValue,
   locked,
+  lostDatabase,
   maybeSaved,
   needsNewerVersion,
   newerDatabase,

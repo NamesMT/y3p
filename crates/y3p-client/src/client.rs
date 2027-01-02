@@ -2,6 +2,7 @@
 
 use std::collections::BTreeMap;
 use std::fmt;
+use std::sync::atomic::{AtomicU64, Ordering};
 
 use y3p_core::crypto::RecoveryCode;
 use y3p_core::{
@@ -42,14 +43,14 @@ impl fmt::Debug for Draft {
 pub struct Closed {
     id: VaultId,
     kept: Kept,
-    locks: u64,
+    since: Since,
 }
 
 /// For [`Client::enter`].
 pub struct Opened {
     id: VaultId,
     open: Open,
-    locks: u64,
+    since: Since,
 }
 
 struct Open {
@@ -65,8 +66,18 @@ pub struct Client<E> {
     pub(crate) store: Store,
     env: E,
     open: BTreeMap<VaultId, Open>,
-    /// How many times something was locked.
-    locks: u64,
+    since: Since,
+}
+
+/// The time since something was locked last. No two are the same, also not of two clients.
+#[derive(Clone, Copy, PartialEq, Eq)]
+struct Since(u64);
+
+impl Since {
+    fn now() -> Self {
+        static NEXT: AtomicU64 = AtomicU64::new(0);
+        Self(NEXT.fetch_add(1, Ordering::Relaxed))
+    }
 }
 
 impl<E: Env> Client<E> {
@@ -75,7 +86,7 @@ impl<E: Env> Client<E> {
             store,
             env,
             open: BTreeMap::new(),
-            locks: 0,
+            since: Since::now(),
         }
     }
 
@@ -124,7 +135,7 @@ impl<E: Env> Client<E> {
         Ok(Closed {
             id,
             kept: self.store.read(id)?,
-            locks: self.locks,
+            since: self.since,
         })
     }
 
@@ -132,7 +143,7 @@ impl<E: Env> Client<E> {
     ///
     /// `NotOpen` if the user locked meanwhile: then it stays locked.
     pub fn enter(&mut self, opened: Opened) -> Result<(), Error> {
-        if opened.locks != self.locks {
+        if opened.since != self.since {
             return Err(Error::NotOpen);
         }
         self.open.insert(opened.id, opened.open);
@@ -145,12 +156,12 @@ impl<E: Env> Client<E> {
 
     /// Wipes an open vault from memory.
     pub fn lock(&mut self, id: VaultId) {
-        self.locks = self.locks.wrapping_add(1);
+        self.since = Since::now();
         self.open.remove(&id);
     }
 
     pub fn lock_all(&mut self) {
-        self.locks = self.locks.wrapping_add(1);
+        self.since = Since::now();
         self.open.clear();
     }
 
@@ -305,7 +316,7 @@ impl Closed {
         Ok(Opened {
             id: self.id,
             open: opened(env, self.id, &self.kept, credential)?,
-            locks: self.locks,
+            since: self.since,
         })
     }
 }

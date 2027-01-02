@@ -4,20 +4,13 @@ use std::{env, fs, process, thread};
 
 use base64ct::{Base64, Encoding};
 use serde_json::Value;
+use y3p_client::System;
+use y3p_core::Env;
 
-use crate::{Problem, dart, kotlin};
-
-struct Count(AtomicU32);
-
-impl kotlin::Watcher for Count {
-    fn changed(&self) {
-        // It may ask at once.
-        kotlin::is_open();
-        self.0.fetch_add(1, Ordering::SeqCst);
-    }
-}
+use crate::{Problem, dart, kotlin, state};
 
 /// One test, because the state is that of the process.
+#[allow(clippy::arithmetic_side_effects)]
 #[test]
 fn dart_and_kotlin_share_the_open_vaults() {
     let folder = env::temp_dir().join(format!("y3p-ffi-{}", process::id()));
@@ -38,19 +31,36 @@ fn dart_and_kotlin_share_the_open_vaults() {
         )
     };
     let path = || folder.to_str().unwrap().to_owned();
-    let changes = Arc::new(Count(AtomicU32::new(0)));
-    let changed = || changes.0.swap(0, Ordering::SeqCst);
+    let changes = Arc::new(AtomicU32::new(0));
+    let changed = || changes.swap(0, Ordering::SeqCst);
 
     assert_eq!(dart::vaults().err(), Some(Problem::NoDatabase));
     kotlin::start(&path()).unwrap();
-    kotlin::watch(changes.clone());
+    let count = Arc::clone(&changes);
+    state::watch(Arc::new(move || {
+        // It may ask at once.
+        kotlin::is_open();
+        count.fetch_add(1, Ordering::SeqCst);
+        true
+    }));
     dart::start(path()).unwrap();
     assert!(dart::vaults().unwrap().is_empty());
     assert!(!kotlin::is_open());
 
-    let id = restore().unwrap();
-    assert_eq!(changed(), 1);
-    assert_eq!(restore(), Err(Problem::HasVault));
+    // Somebody locks while the first vault is restored: it is saved, and stays locked.
+    let id = thread::scope(|scope| {
+        let restoring = scope.spawn(restore);
+        while !restoring.is_finished() {
+            dart::lock();
+            thread::yield_now();
+        }
+        restoring.join().unwrap().unwrap().vault
+    });
+    assert_eq!(restore().err(), Some(Problem::HasVault));
+    assert_eq!(dart::vaults().unwrap().len(), 1);
+    assert!(!kotlin::is_open());
+    dart::unlock(id.clone(), password.clone()).unwrap();
+    changed();
     let logins = kotlin::logins("https://forum.example").unwrap();
     let login = logins.first().unwrap();
     for other in ["http://forum.example", "https://a.forum.example", ""] {
@@ -68,6 +78,8 @@ fn dart_and_kotlin_share_the_open_vaults() {
         .unwrap();
     let code = dart::code(id.clone(), with_code.id.clone()).unwrap();
     assert!(code.digits.bytes().all(|digit| digit.is_ascii_digit()));
+    let left = code.end_ms - i64::try_from(System.now_ms()).unwrap();
+    assert!((-1000..=i64::from(code.period) * 1000).contains(&left));
 
     dart::lock();
     assert_eq!(changed(), 1);
@@ -96,6 +108,17 @@ fn dart_and_kotlin_share_the_open_vaults() {
     assert_eq!(changed(), 1);
     assert!(kotlin::is_open());
     kotlin::lock();
-    assert_eq!(dart::entries(id).err(), Some(Problem::NotOpen));
+    assert_eq!(dart::entries(id.clone()).err(), Some(Problem::NotOpen));
+
+    // After a panic, everything is locked and works.
+    dart::unlock(id.clone(), password.clone()).unwrap();
+    changed();
+    let panicked = std::panic::catch_unwind(|| {
+        state::read::<()>(state::vault_id(&id).unwrap(), |_, _| panic!("on purpose"))
+    });
+    assert!(panicked.is_err());
+    assert_eq!(changed(), 1);
+    assert!(!kotlin::is_open());
+    dart::unlock(id, password.clone()).unwrap();
     fs::remove_dir_all(&folder).unwrap();
 }

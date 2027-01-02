@@ -87,7 +87,7 @@ abstract class RustLibApi extends BaseApi {
 
   Future<void> crateDartLock();
 
-  Future<String> crateDartRestore({
+  Future<Restored> crateDartRestore({
     required List<int> backup,
     required String kit,
     required String password,
@@ -199,7 +199,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       const TaskConstMeta(debugName: "lock", argNames: []);
 
   @override
-  Future<String> crateDartRestore({
+  Future<Restored> crateDartRestore({
     required List<int> backup,
     required String kit,
     required String password,
@@ -221,7 +221,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
           );
         },
         codec: SseCodec(
-          decodeSuccessData: sse_decode_String,
+          decodeSuccessData: sse_decode_restored,
           decodeErrorData: sse_decode_problem,
         ),
         constMeta: kCrateDartRestoreConstMeta,
@@ -360,6 +360,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int dco_decode_CastedPrimitive_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    throw UnimplementedError(
+      'Not implemented in this codec, please use the other one',
+    );
+  }
+
+  @protected
   RustStreamSink<void> dco_decode_StreamSink_unit_Sse(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     throw UnimplementedError();
@@ -378,12 +386,6 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int dco_decode_box_autoadd_u_16(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw as int;
-  }
-
-  @protected
   Code dco_decode_code(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
@@ -391,7 +393,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
       throw Exception('unexpected arr length: expect 3 but see ${arr.length}');
     return Code(
       digits: dco_decode_String(arr[0]),
-      validSeconds: dco_decode_u_16(arr[1]),
+      endMs: dco_decode_CastedPrimitive_i_64(arr[1]),
       period: dco_decode_u_16(arr[2]),
     );
   }
@@ -400,18 +402,15 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   Entry dco_decode_entry(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     final arr = raw as List<dynamic>;
-    if (arr.length != 9)
-      throw Exception('unexpected arr length: expect 9 but see ${arr.length}');
+    if (arr.length != 6)
+      throw Exception('unexpected arr length: expect 6 but see ${arr.length}');
     return Entry(
       id: dco_decode_String(arr[0]),
       name: dco_decode_String(arr[1]),
       account: dco_decode_opt_String(arr[2]),
-      icon: dco_decode_opt_String(arr[3]),
-      iconHue: dco_decode_opt_box_autoadd_u_16(arr[4]),
-      hasCode: dco_decode_bool(arr[5]),
-      hasPassword: dco_decode_bool(arr[6]),
-      inTrash: dco_decode_bool(arr[7]),
-      isLocked: dco_decode_bool(arr[8]),
+      hasCode: dco_decode_bool(arr[3]),
+      inTrash: dco_decode_bool(arr[4]),
+      isLocked: dco_decode_bool(arr[5]),
     );
   }
 
@@ -419,6 +418,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int dco_decode_i_32(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return raw as int;
+  }
+
+  @protected
+  PlatformInt64 dco_decode_i_64(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return dcoDecodeI64(raw);
+  }
+
+  @protected
+  List<String> dco_decode_list_String(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    return (raw as List<dynamic>).map(dco_decode_String).toList();
   }
 
   @protected
@@ -452,15 +463,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int? dco_decode_opt_box_autoadd_u_16(dynamic raw) {
-    // Codec=Dco (DartCObject based), see doc to use other codecs
-    return raw == null ? null : dco_decode_box_autoadd_u_16(raw);
-  }
-
-  @protected
   Problem dco_decode_problem(dynamic raw) {
     // Codec=Dco (DartCObject based), see doc to use other codecs
     return Problem.values[raw as int];
+  }
+
+  @protected
+  Restored dco_decode_restored(dynamic raw) {
+    // Codec=Dco (DartCObject based), see doc to use other codecs
+    final arr = raw as List<dynamic>;
+    if (arr.length != 2)
+      throw Exception('unexpected arr length: expect 2 but see ${arr.length}');
+    return Restored(
+      vault: dco_decode_String(arr[0]),
+      cameBack: dco_decode_list_String(arr[1]),
+    );
   }
 
   @protected
@@ -501,6 +518,13 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  int sse_decode_CastedPrimitive_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var inner = sse_decode_i_64(deserializer);
+    return inner.toInt();
+  }
+
+  @protected
   RustStreamSink<void> sse_decode_StreamSink_unit_Sse(
     SseDeserializer deserializer,
   ) {
@@ -522,22 +546,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int sse_decode_box_autoadd_u_16(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    return (sse_decode_u_16(deserializer));
-  }
-
-  @protected
   Code sse_decode_code(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var var_digits = sse_decode_String(deserializer);
-    var var_validSeconds = sse_decode_u_16(deserializer);
+    var var_endMs = sse_decode_CastedPrimitive_i_64(deserializer);
     var var_period = sse_decode_u_16(deserializer);
-    return Code(
-      digits: var_digits,
-      validSeconds: var_validSeconds,
-      period: var_period,
-    );
+    return Code(digits: var_digits, endMs: var_endMs, period: var_period);
   }
 
   @protected
@@ -546,20 +560,14 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     var var_id = sse_decode_String(deserializer);
     var var_name = sse_decode_String(deserializer);
     var var_account = sse_decode_opt_String(deserializer);
-    var var_icon = sse_decode_opt_String(deserializer);
-    var var_iconHue = sse_decode_opt_box_autoadd_u_16(deserializer);
     var var_hasCode = sse_decode_bool(deserializer);
-    var var_hasPassword = sse_decode_bool(deserializer);
     var var_inTrash = sse_decode_bool(deserializer);
     var var_isLocked = sse_decode_bool(deserializer);
     return Entry(
       id: var_id,
       name: var_name,
       account: var_account,
-      icon: var_icon,
-      iconHue: var_iconHue,
       hasCode: var_hasCode,
-      hasPassword: var_hasPassword,
       inTrash: var_inTrash,
       isLocked: var_isLocked,
     );
@@ -569,6 +577,24 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   int sse_decode_i_32(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     return deserializer.buffer.getInt32();
+  }
+
+  @protected
+  PlatformInt64 sse_decode_i_64(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    return deserializer.buffer.getPlatformInt64();
+  }
+
+  @protected
+  List<String> sse_decode_list_String(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+
+    var len_ = sse_decode_i_32(deserializer);
+    var ans_ = <String>[];
+    for (var idx_ = 0; idx_ < len_; ++idx_) {
+      ans_.add(sse_decode_String(deserializer));
+    }
+    return ans_;
   }
 
   @protected
@@ -621,21 +647,18 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  int? sse_decode_opt_box_autoadd_u_16(SseDeserializer deserializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    if (sse_decode_bool(deserializer)) {
-      return (sse_decode_box_autoadd_u_16(deserializer));
-    } else {
-      return null;
-    }
-  }
-
-  @protected
   Problem sse_decode_problem(SseDeserializer deserializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     var inner = sse_decode_i_32(deserializer);
     return Problem.values[inner];
+  }
+
+  @protected
+  Restored sse_decode_restored(SseDeserializer deserializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    var var_vault = sse_decode_String(deserializer);
+    var var_cameBack = sse_decode_list_String(deserializer);
+    return Restored(vault: var_vault, cameBack: var_cameBack);
   }
 
   @protected
@@ -673,6 +696,12 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
+  void sse_encode_CastedPrimitive_i_64(int self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_64(sseEncodeCastedPrimitiveI64(self), serializer);
+  }
+
+  @protected
   void sse_encode_StreamSink_unit_Sse(
     RustStreamSink<void> self,
     SseSerializer serializer,
@@ -702,16 +731,10 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_box_autoadd_u_16(int self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-    sse_encode_u_16(self, serializer);
-  }
-
-  @protected
   void sse_encode_code(Code self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_String(self.digits, serializer);
-    sse_encode_u_16(self.validSeconds, serializer);
+    sse_encode_CastedPrimitive_i_64(self.endMs, serializer);
     sse_encode_u_16(self.period, serializer);
   }
 
@@ -721,10 +744,7 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
     sse_encode_String(self.id, serializer);
     sse_encode_String(self.name, serializer);
     sse_encode_opt_String(self.account, serializer);
-    sse_encode_opt_String(self.icon, serializer);
-    sse_encode_opt_box_autoadd_u_16(self.iconHue, serializer);
     sse_encode_bool(self.hasCode, serializer);
-    sse_encode_bool(self.hasPassword, serializer);
     sse_encode_bool(self.inTrash, serializer);
     sse_encode_bool(self.isLocked, serializer);
   }
@@ -733,6 +753,21 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   void sse_encode_i_32(int self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     serializer.buffer.putInt32(self);
+  }
+
+  @protected
+  void sse_encode_i_64(PlatformInt64 self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    serializer.buffer.putPlatformInt64(self);
+  }
+
+  @protected
+  void sse_encode_list_String(List<String> self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_i_32(self.length, serializer);
+    for (final item in self) {
+      sse_encode_String(item, serializer);
+    }
   }
 
   @protected
@@ -789,19 +824,16 @@ class RustLibApiImpl extends RustLibApiImplPlatform implements RustLibApi {
   }
 
   @protected
-  void sse_encode_opt_box_autoadd_u_16(int? self, SseSerializer serializer) {
-    // Codec=Sse (Serialization based), see doc to use other codecs
-
-    sse_encode_bool(self != null, serializer);
-    if (self != null) {
-      sse_encode_box_autoadd_u_16(self, serializer);
-    }
-  }
-
-  @protected
   void sse_encode_problem(Problem self, SseSerializer serializer) {
     // Codec=Sse (Serialization based), see doc to use other codecs
     sse_encode_i_32(self.index, serializer);
+  }
+
+  @protected
+  void sse_encode_restored(Restored self, SseSerializer serializer) {
+    // Codec=Sse (Serialization based), see doc to use other codecs
+    sse_encode_String(self.vault, serializer);
+    sse_encode_list_String(self.cameBack, serializer);
   }
 
   @protected

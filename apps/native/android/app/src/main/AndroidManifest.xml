@@ -36,9 +36,11 @@
                 <action android:name="android.service.autofill.AutofillService"/>
             </intent-filter>
         </service>
-        <!-- Its own task, so that it lies over the other app and never beside ours. -->
+        <!-- Its own task, so that it lies over the other app and never beside ours. Turning the phone must not
+             begin it again: a password can be on its way. -->
         <activity
             android:name=".fill.FillActivity"
+            android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:exported="false"
             android:excludeFromRecents="true"
             android:taskAffinity=""

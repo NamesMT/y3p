@@ -2,6 +2,7 @@
 
 use std::ffi::OsString;
 use std::fs;
+use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
@@ -46,7 +47,8 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// `HasDatabase` if there is one, or what is left of one, whatever is in it.
+    /// `HasDatabase` if there is one, or what is left of one, whatever is in it. After
+    /// `LostDatabase` it makes one all the same: the user has been told.
     pub fn create(path: &Path) -> Result<Self, Error> {
         // Of two processes, the second one would put its empty database in place of the first one.
         let lock = new_file().create(true).open(beside(path, ".lock"))?;
@@ -97,10 +99,15 @@ impl Store {
     ///
     /// # Errors
     ///
-    /// `NoDatabase`, `DamagedDatabase` or `NewerDatabase`.
+    /// `NoDatabase`, `LostDatabase`, `DamagedDatabase` or `NewerDatabase`.
     pub fn open(path: &Path) -> Result<Self, Error> {
         if !fs::exists(path)? {
-            return Err(Error::NoDatabase);
+            let had_one = fs::metadata(beside(path, ".lock")).is_ok_and(|lock| lock.len() > 0);
+            return Err(if had_one {
+                Error::LostDatabase
+            } else {
+                Error::NoDatabase
+            });
         }
         let connection = connect(path)?;
         // What was saved is still there after the power was cut. Apple needs the two with `fullfsync`.
@@ -108,6 +115,12 @@ impl Store {
             "PRAGMA journal_mode = WAL; PRAGMA synchronous = FULL; PRAGMA fullfsync = ON;
              PRAGMA checkpoint_fullfsync = ON; PRAGMA foreign_keys = ON; PRAGMA temp_store = MEMORY;",
         )?;
+        // From now on, a missing database is a loss and not a first start.
+        let mut lock = new_file().create(true).open(beside(path, ".lock"))?;
+        if lock.metadata()?.len() == 0 {
+            lock.write_all(b"made")?;
+            lock.sync_all()?;
+        }
         Ok(Self { connection })
     }
 

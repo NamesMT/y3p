@@ -15,6 +15,7 @@ pub enum Problem {
     InvalidContents,
     InvalidValue,
     Locked,
+    LostDatabase,
     MaybeSaved,
     NeedsNewerVersion,
     NewerDatabase,
@@ -81,6 +82,7 @@ impl From<y3p_client::Error> for Problem {
         match error {
             Error::Core(error) => error.into(),
             Error::NoDatabase => Self::NoDatabase,
+            Error::LostDatabase => Self::LostDatabase,
             Error::HasDatabase => Self::HasDatabase,
             Error::DamagedDatabase => Self::DamagedDatabase,
             Error::NewerDatabase => Self::NewerDatabase,

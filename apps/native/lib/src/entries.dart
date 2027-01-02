@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:material_ui/material_ui.dart';
 
+import 'follow.dart';
 import 'rust/dart.dart';
 import 'seconds.dart';
 
@@ -16,25 +17,19 @@ class Entries extends StatefulWidget {
   State<Entries> createState() => _EntriesState();
 }
 
-class _EntriesState extends State<Entries> {
+class _EntriesState extends State<Entries> with Follow {
   final _search = TextEditingController();
   List<Entry> _all = const [];
   List<Entry> _shown = const [];
-  StreamSubscription<void>? _changes;
 
   @override
   void initState() {
     super.initState();
     _search.addListener(_filter);
-    unawaited(_follow());
   }
 
-  Future<void> _follow() async {
-    _changes = (await watch()).listen((_) => _read());
-    await _read();
-  }
-
-  Future<void> _read() async {
+  @override
+  Future<void> read() async {
     final List<Entry> all;
     try {
       all = await entries(vault: widget.vault);
@@ -60,7 +55,6 @@ class _EntriesState extends State<Entries> {
 
   @override
   void dispose() {
-    unawaited(_changes?.cancel());
     _search.dispose();
     super.dispose();
   }
@@ -149,7 +143,6 @@ class RunningCode extends StatefulWidget {
 
 class _RunningCodeState extends State<RunningCode> {
   Code? _code;
-  DateTime _end = DateTime.fromMillisecondsSinceEpoch(0);
   bool _isReading = false;
 
   @override
@@ -160,7 +153,9 @@ class _RunningCodeState extends State<RunningCode> {
   }
 
   void _look() {
-    if (!_end.isAfter(DateTime.now())) unawaited(_read());
+    final code = _code;
+    // More than a whole period is left if somebody put the clock back.
+    if (code == null || code.left <= 0 || code.left > 1) unawaited(_read());
   }
 
   Future<void> _read() async {
@@ -168,13 +163,7 @@ class _RunningCodeState extends State<RunningCode> {
     _isReading = true;
     try {
       final now = await code(vault: widget.vault, entry: widget.entry);
-      if (!mounted) return;
-      // Codes change with the seconds of the clock.
-      final second = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-      setState(() {
-        _code = now;
-        _end = DateTime.fromMillisecondsSinceEpoch((second + now.validSeconds) * 1000);
-      });
+      if (mounted) setState(() => _code = now);
     } catch (_) {
       // It was locked meanwhile, or it is gone.
     } finally {
@@ -190,11 +179,15 @@ class _RunningCodeState extends State<RunningCode> {
 
   @override
   Widget build(BuildContext context) {
-    final digits = _code?.digits ?? '';
+    final code = _code;
+    if (code == null) return const SizedBox(height: 36);
+    final digits = code.digits;
     final half = digits.length ~/ 2;
     final colours = Theme.of(context).colorScheme;
-    return Row(
+    // With large text, the ring goes below.
+    return Wrap(
       spacing: 12,
+      crossAxisAlignment: WrapCrossAlignment.center,
       children: [
         Text(
           '${digits.substring(0, half)} ${digits.substring(half)}',
@@ -209,7 +202,7 @@ class _RunningCodeState extends State<RunningCode> {
           child: RepaintBoundary(
             child: CustomPaint(
               size: const Size.square(18),
-              painter: _Ring(_end, _code?.period ?? 30, colours.primary, colours.outlineVariant),
+              painter: _Ring(code, colours.primary, colours.outlineVariant),
             ),
           ),
         ),
@@ -218,26 +211,29 @@ class _RunningCodeState extends State<RunningCode> {
   }
 }
 
-class _Ring extends CustomPainter {
-  _Ring(this.end, this.period, this.colour, this.behind) : super(repaint: seconds);
+extension on Code {
+  /// The part of the period that is left.
+  double get left => (endMs - DateTime.now().millisecondsSinceEpoch) / 1000 / period;
+}
 
-  final DateTime end;
-  final int period;
+class _Ring extends CustomPainter {
+  _Ring(this.code, this.colour, this.behind) : super(repaint: seconds);
+
+  final Code code;
   final Color colour;
   final Color behind;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final left = end.difference(DateTime.now()).inMilliseconds / 1000 / period;
     final area = (Offset.zero & size).deflate(1.5);
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 3;
     canvas
       ..drawArc(area, 0, 2 * pi, false, paint..color = behind)
-      ..drawArc(area, -pi / 2, 2 * pi * left.clamp(0, 1), false, paint..color = colour);
+      ..drawArc(area, -pi / 2, 2 * pi * code.left.clamp(0, 1), false, paint..color = colour);
   }
 
   @override
-  bool shouldRepaint(_Ring old) => old.end != end || old.colour != colour || old.behind != behind;
+  bool shouldRepaint(_Ring old) => old.code != code || old.colour != colour || old.behind != behind;
 }

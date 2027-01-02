@@ -9,6 +9,7 @@ import android.view.WindowManager
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
+import java.io.ByteArrayOutputStream
 import kotlin.concurrent.thread
 
 private const val OPEN = 1
@@ -65,6 +66,13 @@ class MainActivity : FlutterActivity() {
     }
 
     private fun read(file: Uri): ByteArray? = contentResolver.openInputStream(file)?.use { input ->
-        input.readNBytes(MOST_BYTES + 1).takeIf { it.size <= MOST_BYTES }
+        val all = ByteArrayOutputStream()
+        val part = ByteArray(64 * 1024)
+        var count = input.read(part)
+        while (count >= 0 && all.size() <= MOST_BYTES) {
+            all.write(part, 0, count)
+            count = input.read(part)
+        }
+        all.toByteArray().takeIf { it.size <= MOST_BYTES }
     }
 }

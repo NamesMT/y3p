@@ -32,6 +32,43 @@ class FormPage extends StatelessWidget {
   );
 }
 
+/// The vaults cannot be opened at all. They stay as they are.
+class Failed extends StatelessWidget {
+  const Failed({super.key, required this.problem, required this.onRetry});
+
+  final Object problem;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => FormPage(
+    title: 'y3p can’t open your vaults',
+    children: [
+      ProblemText(problem),
+      const Text('Nothing was changed or deleted.'),
+      FilledButton(onPressed: onRetry, child: const Text('Try again')),
+    ],
+  );
+}
+
+/// A backup takes removals back: `spec/merging.md`, section 10.
+class CameBack extends StatelessWidget {
+  const CameBack({super.key, required this.devices, required this.onRead});
+
+  final List<String> devices;
+  final VoidCallback onRead;
+
+  @override
+  Widget build(BuildContext context) => FormPage(
+    title: 'Look at your devices',
+    children: [
+      const Text('These devices were removed from the vault, and can come back with the next sync:'),
+      for (final name in devices) Text(name.isEmpty ? 'A device without a name' : name),
+      const Text('After that, remove those that don’t belong there.'),
+      FilledButton(onPressed: onRead, child: const Text('OK')),
+    ],
+  );
+}
+
 class PasswordField extends StatelessWidget {
   const PasswordField({super.key, required this.controller, this.label = 'Master password', this.onSubmitted});
 
@@ -68,6 +105,8 @@ class ProblemText extends StatelessWidget {
       Problem.damaged || Problem.unknownFormat => 'This file is not a y3p backup, or it is damaged.',
       Problem.hasVault => 'This vault is already here.',
       Problem.needsNewerVersion => 'This needs a newer version of y3p.',
+      Problem.damagedDatabase => 'The file with your vaults is damaged.',
+      Problem.newerDatabase => 'A newer version of y3p has changed your vaults. Update y3p.',
       Problem.full => 'There is no space left on this device.',
       final Problem other => 'That did not work (${other.name}).',
       _ => 'That did not work.',

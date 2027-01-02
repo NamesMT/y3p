@@ -1,54 +1,72 @@
-import 'dart:async';
-
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'entries.dart';
+import 'follow.dart';
 import 'look.dart';
+import 'parts.dart';
 import 'restore.dart';
 import 'rust/dart.dart';
+import 'rust/problem.dart';
 import 'unlock.dart';
 
 /// Shows what the state in Rust asks for. Nothing here decides whether a vault is open.
 class App extends StatefulWidget {
-  const App({super.key, required this.vaults});
+  const App({super.key, required this.folder});
 
-  final List<VaultState> vaults;
+  final String folder;
 
   @override
   State<App> createState() => _AppState();
 }
 
-class _AppState extends State<App> {
-  late List<VaultState> _vaults = widget.vaults;
-  StreamSubscription<void>? _changes;
+class _AppState extends State<App> with Follow {
+  List<VaultState>? _vaults;
+  Object? _problem;
+
+  /// Of devices that count again after a restore, until the user has read them.
+  List<String> _cameBack = const [];
 
   @override
-  void initState() {
-    super.initState();
-    unawaited(_follow());
+  Future<void> read() async {
+    List<VaultState>? now;
+    Object? problem;
+    try {
+      await start(folder: widget.folder);
+      now = await vaults();
+    } catch (error) {
+      problem = error;
+    }
+    if (!mounted) return;
+    setState(() {
+      _vaults = now;
+      _problem = problem;
+    });
   }
 
-  Future<void> _follow() async {
-    _changes = (await watch()).listen((_) => _look());
-    // Something can have changed before that.
-    await _look();
-  }
-
-  Future<void> _look() async {
-    final now = await vaults();
-    if (mounted) setState(() => _vaults = now);
-  }
-
-  @override
-  void dispose() {
-    unawaited(_changes?.cancel());
-    super.dispose();
+  Widget _page() {
+    final problem = _problem;
+    if (problem != null && problem != Problem.lostDatabase) return Failed(problem: problem, onRetry: refresh);
+    if (_cameBack.isNotEmpty) {
+      return CameBack(devices: _cameBack, onRead: () => setState(() => _cameBack = const []));
+    }
+    final vaults = _vaults;
+    if (problem == null && vaults == null) return const Scaffold();
+    return switch (vaults?.firstOrNull) {
+      null => Restore(
+        isLost: problem != null,
+        onRestored: (restored) {
+          if (mounted) setState(() => _cameBack = restored.cameBack);
+        },
+      ),
+      VaultState(isOpen: false, :final id) => Unlock(vault: id),
+      // Everything on the screen goes with the lock.
+      VaultState(isOpen: true, :final id) => Entries(key: ValueKey(id), vault: id),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
-    final vault = _vaults.firstOrNull;
     return MaterialApp(
       title: 'y3p',
       theme: look(Brightness.light),
@@ -58,12 +76,7 @@ class _AppState extends State<App> {
           statusBarColor: Color(0x00000000),
           systemNavigationBarColor: Color(0x00000000),
         ),
-        child: switch (vault) {
-          null => const Restore(),
-          VaultState(isOpen: false) => Unlock(vault: vault.id),
-          // Everything on the screen goes with the lock.
-          VaultState(isOpen: true) => Entries(key: ValueKey(vault.id), vault: vault.id),
-        },
+        child: _page(),
       ),
     );
   }

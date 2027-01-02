@@ -1,7 +1,5 @@
 //! What Android asks for through Kotlin, also while Flutter does not run.
 
-use std::sync::Arc;
-
 use y3p_core::HistoryField;
 
 use crate::Problem;
@@ -16,24 +14,10 @@ pub struct Login {
     pub account: Option<String>,
 }
 
-#[uniffi::export(with_foreign)]
-pub trait Watcher: Send + Sync {
-    /// Something was locked, opened or saved, here or by Dart. Called from any thread.
-    fn changed(&self);
-}
-
 /// See `dart::start`. Whichever comes first opens the database.
 #[uniffi::export]
 pub fn start(folder: &str) -> Result<(), Problem> {
     state::start(folder)
-}
-
-#[uniffi::export]
-pub fn watch(watcher: Arc<dyn Watcher>) {
-    state::watch(Arc::new(move || {
-        watcher.changed();
-        true
-    }));
 }
 
 #[uniffi::export]

@@ -9,7 +9,8 @@ import 'package:flutter_rust_bridge/flutter_rust_bridge_for_generated.dart';
 
 import 'problem.dart';
 
-/// `folder` is where the database is. Comes before everything else, and may come again.
+/// `folder` is where the database is. Comes before everything else, and may come again. What is wrong
+/// with the database, [`vaults`] says.
 Future<void> start({required String folder}) =>
     RustLib.instance.api.crateDartStart(folder: folder);
 
@@ -25,7 +26,7 @@ Future<void> unlock({required String vault, required String password}) =>
 Future<void> lock() => RustLib.instance.api.crateDartLock();
 
 /// `kit`: the code of the kit. `password` counts only for a strict one.
-Future<String> restore({
+Future<Restored> restore({
   required List<int> backup,
   required String kit,
   required String password,
@@ -47,18 +48,16 @@ Future<Code> code({required String vault, required String entry}) =>
 class Code {
   final String digits;
 
-  /// 1 to the period.
-  final int validSeconds;
+  /// When the next one comes, in milliseconds since 1970.
+  final int endMs;
+
+  /// In seconds.
   final int period;
 
-  const Code({
-    required this.digits,
-    required this.validSeconds,
-    required this.period,
-  });
+  const Code({required this.digits, required this.endMs, required this.period});
 
   @override
-  int get hashCode => digits.hashCode ^ validSeconds.hashCode ^ period.hashCode;
+  int get hashCode => digits.hashCode ^ endMs.hashCode ^ period.hashCode;
 
   @override
   bool operator ==(Object other) =>
@@ -66,7 +65,7 @@ class Code {
       other is Code &&
           runtimeType == other.runtimeType &&
           digits == other.digits &&
-          validSeconds == other.validSeconds &&
+          endMs == other.endMs &&
           period == other.period;
 }
 
@@ -75,10 +74,7 @@ class Entry {
   final String id;
   final String name;
   final String? account;
-  final String? icon;
-  final int? iconHue;
   final bool hasCode;
-  final bool hasPassword;
   final bool inTrash;
 
   /// Its secrets have the extra lock.
@@ -88,10 +84,7 @@ class Entry {
     required this.id,
     required this.name,
     this.account,
-    this.icon,
-    this.iconHue,
     required this.hasCode,
-    required this.hasPassword,
     required this.inTrash,
     required this.isLocked,
   });
@@ -101,10 +94,7 @@ class Entry {
       id.hashCode ^
       name.hashCode ^
       account.hashCode ^
-      icon.hashCode ^
-      iconHue.hashCode ^
       hasCode.hashCode ^
-      hasPassword.hashCode ^
       inTrash.hashCode ^
       isLocked.hashCode;
 
@@ -116,12 +106,29 @@ class Entry {
           id == other.id &&
           name == other.name &&
           account == other.account &&
-          icon == other.icon &&
-          iconHue == other.iconHue &&
           hasCode == other.hasCode &&
-          hasPassword == other.hasPassword &&
           inTrash == other.inTrash &&
           isLocked == other.isLocked;
+}
+
+class Restored {
+  final String vault;
+
+  /// The devices that were removed, and count again. The user has to hear of it.
+  final List<String> cameBack;
+
+  const Restored({required this.vault, required this.cameBack});
+
+  @override
+  int get hashCode => vault.hashCode ^ cameBack.hashCode;
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is Restored &&
+          runtimeType == other.runtimeType &&
+          vault == other.vault &&
+          cameBack == other.cameBack;
 }
 
 class VaultState {

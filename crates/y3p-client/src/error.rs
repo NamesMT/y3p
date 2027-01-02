@@ -8,8 +8,10 @@ use y3p_core::VaultId;
 pub enum Error {
     /// What the core says.
     Core(y3p_core::Error),
-    /// There is no database. Only the app knows whether that is a first start or a loss.
+    /// There is no database, and there was none before.
     NoDatabase,
+    /// There was a database, and it is gone. The app says so, before it makes a new one.
+    LostDatabase,
     /// A database is there, so no new one is made in its place.
     HasDatabase,
     /// The database cannot be read, or is none of y3p. It stays as it is.
@@ -40,6 +42,7 @@ impl fmt::Display for Error {
         f.write_str(match self {
             Self::Core(error) => return error.fmt(f),
             Self::NoDatabase => "no database",
+            Self::LostDatabase => "the database is gone",
             Self::HasDatabase => "there is a database already",
             Self::DamagedDatabase => "damaged database",
             Self::NewerDatabase => "the database needs a newer version of y3p",
